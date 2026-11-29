@@ -7,6 +7,8 @@ on:
       - 'docs/**'
       - 'aiui.yaml'
       - '.github/workflows/docs.yml'
+  schedule:
+    - cron: '23 4 * * *'
   workflow_dispatch:
 
 permissions:
@@ -30,7 +32,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install PraisonAI UI
-        run: pip install aiui
+        run: pip install --upgrade "aiui>=0.3.189"
 
       - name: Build docs
         run: |
