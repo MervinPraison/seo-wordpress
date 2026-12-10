@@ -15,11 +15,11 @@ function aiseo_render_technical_seo_view() {
     
     <!-- Redirects Manager -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Redirects Manager', 'seo-wordpress'); ?></h2>
+        <h2 class="aiseo-section-title"><?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? esc_html__('Add a redirect', 'seo-wordpress') : esc_html__('Redirects Manager', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('Create New Redirect', 'seo-wordpress'); ?></h3>
+                <h3 class="aiseo-card-title aiseo-easy-hide"><?php esc_html_e('Create New Redirect', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
                 <form id="aiseo-redirect-form">
@@ -55,7 +55,10 @@ function aiseo_render_technical_seo_view() {
                         <?php esc_html_e('Add Redirect', 'seo-wordpress'); ?>
                     </button>
                 </form>
-                <details class="aiseo-cli-hint">
+                <?php if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') : ?>
+                    <p><?php esc_html_e('Type the old address and the address it should open.', 'seo-wordpress'); ?></p>
+                <?php endif; ?>
+                <details class="aiseo-cli-hint aiseo-easy-hide">
                     <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
                     <code>wp aiseo redirects add /old-page /new-page --type=301</code><br>
                     <code>wp aiseo redirects list</code>
@@ -85,7 +88,7 @@ function aiseo_render_technical_seo_view() {
             }
         }
         ?>
-        <div class="aiseo-card">
+        <div class="aiseo-card aiseo-easy-hide">
             <div class="aiseo-card-header">
                 <h3 class="aiseo-card-title"><?php esc_html_e('CSV import and export', 'seo-wordpress'); ?></h3>
             </div>
@@ -134,7 +137,7 @@ function aiseo_render_technical_seo_view() {
     </div>
     
     <!-- XML Sitemap -->
-    <div class="aiseo-form-section">
+    <div class="aiseo-form-section aiseo-easy-hide">
         <h2 class="aiseo-section-title"><?php esc_html_e('XML Sitemap', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
@@ -171,7 +174,7 @@ function aiseo_render_technical_seo_view() {
     </div>
     
     <!-- Image SEO -->
-    <div class="aiseo-form-section">
+    <div class="aiseo-form-section aiseo-easy-hide">
         <h2 class="aiseo-section-title"><?php esc_html_e('Image SEO', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
@@ -195,7 +198,7 @@ function aiseo_render_technical_seo_view() {
     </div>
     
     <!-- Canonical URLs -->
-    <div class="aiseo-form-section">
+    <div class="aiseo-form-section aiseo-easy-hide">
         <h2 class="aiseo-section-title"><?php esc_html_e('Canonical URLs', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
