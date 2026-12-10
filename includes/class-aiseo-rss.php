@@ -47,6 +47,8 @@ class AISEO_RSS {
      * Initialize RSS customization
      */
     public function init() {
+        add_filter('the_posts', array($this, 'drop_hidden_posts'), 10, 2);
+
         $settings = $this->get_settings();
         
         if (!$settings['enabled']) {
@@ -105,6 +107,33 @@ class AISEO_RSS {
         return $this->placeholders;
     }
     
+    /**
+     * Keep hidden and canonicalised posts out of the main feed.
+     *
+     * @param WP_Post[] $posts Posts.
+     * @param WP_Query  $query Query.
+     * @return WP_Post[]
+     */
+    public function drop_hidden_posts($posts, $query) {
+        if (is_admin() || !$query instanceof WP_Query || !$query->is_main_query() || !$query->is_feed()) {
+            return $posts;
+        }
+        if (!class_exists('AISEO_Meta')) {
+            return $posts;
+        }
+        $visible = array();
+        foreach ($posts as $post) {
+            if (!$post instanceof WP_Post) {
+                continue;
+            }
+            if (AISEO_Meta::post_is_noindex($post->ID) || AISEO_Meta::canonical_points_elsewhere($post)) {
+                continue;
+            }
+            $visible[] = $post;
+        }
+        return $visible;
+    }
+
     /**
      * Add content before RSS item
      *
