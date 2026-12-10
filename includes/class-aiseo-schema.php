@@ -297,6 +297,24 @@ class AISEO_Schema {
     }
 
     /**
+     * Entity URL. A later page of this post keeps the permalink.
+     *
+     * @param WP_Post $post Post.
+     * @return string
+     */
+    private function schema_entity_url($post) {
+        $page_url = $this->current_page_url($post);
+        if (! $this->view_is_later_page_of_post($post)) {
+            return $page_url;
+        }
+        $permalink = get_permalink($post);
+        if (! is_string($permalink) || $permalink === '') {
+            return $page_url;
+        }
+        return $permalink;
+    }
+
+    /**
      * WebPage, article, breadcrumb and FAQ nodes with matching @id links.
      *
      * @param WP_Post $post      Post.
@@ -335,7 +353,7 @@ class AISEO_Schema {
         $org_id = $this->site_entity_id();
         $website_id = $home . '#website';
         $type = isset($main['@type']) ? $main['@type'] : '';
-        if (in_array($type, array('Article', 'Product', 'HowTo', 'Recipe', 'Event', 'Course', 'JobPosting'), true) && $this->view_is_later_page_of_post($post)) {
+        if (in_array($type, array('Article', 'BlogPosting', 'NewsArticle', 'Product', 'HowTo', 'Recipe', 'Event', 'Course', 'JobPosting'), true) && $this->view_is_later_page_of_post($post)) {
             $main['url'] = $permalink;
         }
         if ($type !== 'Product') {
@@ -1732,7 +1750,7 @@ class AISEO_Schema {
             '@type' => 'Article',
             'headline' => $this->get_seo_title($post),
             'description' => $this->get_seo_description($post),
-            'url' => $this->current_page_url($post),
+            'url' => $this->schema_entity_url($post),
             'datePublished' => get_the_date('c', $post->ID),
             'dateModified' => get_the_modified_date('c', $post->ID),
             'author' => $this->generate_author_schema($post),
@@ -1771,7 +1789,7 @@ class AISEO_Schema {
             '@type' => 'BlogPosting',
             'headline' => $this->get_seo_title($post),
             'description' => $this->get_seo_description($post),
-            'url' => $this->current_page_url($post),
+            'url' => $this->schema_entity_url($post),
             'datePublished' => get_the_date('c', $post->ID),
             'dateModified' => get_the_modified_date('c', $post->ID),
             'author' => $this->generate_author_schema($post),
