@@ -67,6 +67,9 @@ if ($bulk_easy && $all_posts && class_exists('AISEO_Title_Templates')) {
     $bulk_templates = new AISEO_Title_Templates();
     $bulk_before = count($all_posts);
     $all_posts = array_values(array_filter($all_posts, function ($post) use ($bulk_templates) {
+        if (class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($post->ID) || AISEO_Meta::canonical_points_elsewhere($post))) {
+            return false;
+        }
         $bulk_title = get_post_meta($post->ID, '_aiseo_meta_title', true);
         $bulk_description = get_post_meta($post->ID, '_aiseo_meta_description', true);
         $missing_title = !is_string($bulk_title) || trim($bulk_title) === '';

@@ -79,6 +79,84 @@ function aiseo_collect_dashboard_audit($post_types) {
     return $audit;
 }
 
+/**
+ * Whether a published post still has no title or description after the automatic format.
+ *
+ * @param string[] $post_types Public post types.
+ * @return bool
+ */
+function aiseo_dashboard_has_blank_metadata($post_types) {
+    $cached = get_transient('aiseo_dashboard_blank_meta');
+    if ($cached === 'yes' || $cached === 'no') {
+        return $cached === 'yes';
+    }
+    $posts = get_posts(array(
+        'post_type' => $post_types ? $post_types : array('post'),
+        'post_status' => 'publish',
+        'posts_per_page' => 100,
+        'orderby' => 'modified',
+        'order' => 'DESC',
+        'has_password' => false,
+        'no_found_rows' => true,
+        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Easy dashboard check, cached for five minutes.
+        'meta_query' => array(
+            'relation' => 'OR',
+            array(
+                'relation' => 'OR',
+                array(
+                    'key' => '_aiseo_meta_title',
+                    'compare' => 'NOT EXISTS',
+                ),
+                array(
+                    'key' => '_aiseo_meta_title',
+                    'value' => '',
+                    'compare' => '=',
+                ),
+            ),
+            array(
+                'relation' => 'OR',
+                array(
+                    'key' => '_aiseo_meta_description',
+                    'compare' => 'NOT EXISTS',
+                ),
+                array(
+                    'key' => '_aiseo_meta_description',
+                    'value' => '',
+                    'compare' => '=',
+                ),
+            ),
+        ),
+    ));
+    $templates = class_exists('AISEO_Title_Templates') ? new AISEO_Title_Templates() : null;
+    $blank = false;
+    foreach ($posts as $post) {
+        if (!$post instanceof WP_Post) {
+            continue;
+        }
+        if (class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($post->ID) || AISEO_Meta::canonical_points_elsewhere($post))) {
+            continue;
+        }
+        $saved_title = get_post_meta($post->ID, '_aiseo_meta_title', true);
+        $saved_description = get_post_meta($post->ID, '_aiseo_meta_description', true);
+        $missing_title = !is_string($saved_title) || trim($saved_title) === '';
+        $missing_description = !is_string($saved_description) || trim(wp_strip_all_tags($saved_description)) === '';
+        if ($templates) {
+            if ($missing_title && $templates->format_post_title($post) !== '') {
+                $missing_title = false;
+            }
+            if ($missing_description && $templates->format_post_description($post) !== '') {
+                $missing_description = false;
+            }
+        }
+        if ($missing_title || $missing_description) {
+            $blank = true;
+            break;
+        }
+    }
+    set_transient('aiseo_dashboard_blank_meta', $blank ? 'yes' : 'no', 5 * MINUTE_IN_SECONDS);
+    return $blank;
+}
+
 function aiseo_render_dashboard_view() {
 
 $dashboard_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
@@ -434,7 +512,7 @@ $module_cards = array(
                     break;
                 }
                 $wizard_done = class_exists('AISEO_Setup') ? (new AISEO_Setup())->is_complete() : true;
-                $missing_meta = !empty($counts['missing_title']) || $missing_description_count > 0;
+                $missing_meta = $dashboard_easy ? aiseo_dashboard_has_blank_metadata($recent_types) : (!empty($counts['missing_title']) || $missing_description_count > 0);
                 $home_tagline = trim(wp_strip_all_tags((string) get_bloginfo('description')));
                 $home_needs_description = $easy && $can_manage && get_option('show_on_front') !== 'page' && trim((string) get_option('aiseo_home_description', '')) === '' && $home_tagline === '';
                 $easy_lead = '';
