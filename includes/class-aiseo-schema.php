@@ -22,6 +22,8 @@ class AISEO_Schema {
         add_action('wp_head', array($this, 'print_post_schema'), 20);
         add_action('wp_head', array($this, 'print_archive_schema'), 20);
         add_action('wp_head', array($this, 'print_front_schema'), 20);
+        add_action('woocommerce_product_options_inventory_product_data', array($this, 'product_identifier_fields'));
+        add_action('woocommerce_admin_process_product_object', array($this, 'save_product_identifiers'));
         add_action('template_redirect', array($this, 'maybe_serve_aggregation'), 0);
         add_action('rest_api_init', array($this, 'register_aggregation_route'));
         add_filter('robots_txt', array($this, 'robots_pointer'), 21, 2);
@@ -1046,6 +1048,9 @@ class AISEO_Schema {
             $schema['sku'] = $sku;
         }
         $brand = $product->get_attribute('brand');
+        if (!is_string($brand) || trim($brand) === '') {
+            $brand = get_post_meta($post->ID, '_aiseo_product_brand', true);
+        }
         if (is_string($brand) && trim($brand) !== '') {
             $schema['brand'] = array(
                 '@type' => 'Brand',
@@ -1058,11 +1063,19 @@ class AISEO_Schema {
                 $schema[$attr] = wp_strip_all_tags($value);
             }
         }
+        $gtin = '';
         if (method_exists($product, 'get_global_unique_id')) {
-            $gtin = $product->get_global_unique_id();
-            if (is_string($gtin) && $gtin !== '') {
-                $schema['gtin'] = $gtin;
+            $stored_gtin = $product->get_global_unique_id();
+            if (is_string($stored_gtin)) {
+                $gtin = $stored_gtin;
             }
+        }
+        if ($gtin === '') {
+            $fallback_gtin = get_post_meta($post->ID, '_aiseo_product_gtin', true);
+            $gtin = is_string($fallback_gtin) ? $fallback_gtin : '';
+        }
+        if ($gtin !== '') {
+            $schema['gtin'] = $gtin;
         }
         $image = $this->get_post_image($post->ID);
         if ($image) {
@@ -1104,6 +1117,69 @@ class AISEO_Schema {
         }
 
         return $schema;
+    }
+
+    /**
+     * Brand and GTIN fields when WooCommerce does not already store them.
+     */
+    public function product_identifier_fields() {
+        if (!function_exists('woocommerce_wp_text_input')) {
+            return;
+        }
+        global $post;
+        if (!$post instanceof WP_Post || !function_exists('wc_get_product')) {
+            return;
+        }
+        $product = wc_get_product($post->ID);
+        if (!$product) {
+            return;
+        }
+        $brand = $product->get_attribute('brand');
+        if (!is_string($brand) || trim($brand) === '') {
+            woocommerce_wp_text_input(array(
+                'id' => '_aiseo_product_brand',
+                'label' => __('Brand', 'seo-wordpress'),
+                'description' => __('Shown in Product schema. Hidden when a brand attribute is already set.', 'seo-wordpress'),
+                'desc_tip' => true,
+                'value' => get_post_meta($post->ID, '_aiseo_product_brand', true),
+            ));
+        }
+        $gtin = method_exists($product, 'get_global_unique_id') ? $product->get_global_unique_id() : '';
+        if (!is_string($gtin) || $gtin === '') {
+            woocommerce_wp_text_input(array(
+                'id' => '_aiseo_product_gtin',
+                'label' => __('GTIN', 'seo-wordpress'),
+                'description' => __('Shown in Product schema. Hidden when WooCommerce already has a GTIN.', 'seo-wordpress'),
+                'desc_tip' => true,
+                'value' => get_post_meta($post->ID, '_aiseo_product_gtin', true),
+            ));
+        }
+    }
+
+    /**
+     * Save brand and GTIN entered on the product inventory panel.
+     *
+     * @param WC_Product $product Product being saved.
+     */
+    public function save_product_identifiers($product) {
+        if (!is_object($product) || !method_exists($product, 'get_id') || !method_exists($product, 'update_meta_data')) {
+            return;
+        }
+        $product_id = (int) $product->get_id();
+        if ($product_id < 1 || !current_user_can('edit_post', $product_id)) {
+            return;
+        }
+        $nonce = isset($_POST['woocommerce_meta_nonce']) ? sanitize_text_field(wp_unslash($_POST['woocommerce_meta_nonce'])) : '';
+        if ($nonce === '' || !wp_verify_nonce($nonce, 'woocommerce_save_data')) {
+            return;
+        }
+        if (isset($_POST['_aiseo_product_brand'])) {
+            $product->update_meta_data('_aiseo_product_brand', sanitize_text_field(wp_unslash($_POST['_aiseo_product_brand'])));
+        }
+        if (isset($_POST['_aiseo_product_gtin'])) {
+            $gtin = preg_replace('/[^0-9]/', '', sanitize_text_field(wp_unslash($_POST['_aiseo_product_gtin'])));
+            $product->update_meta_data('_aiseo_product_gtin', is_string($gtin) ? substr($gtin, 0, 14) : '');
+        }
     }
     
     /**
