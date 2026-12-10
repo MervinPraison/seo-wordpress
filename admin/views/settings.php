@@ -1043,7 +1043,7 @@ $analytics_settings = $analytics->get_settings();
                 $org_label = $org_field[1];
                 $org_type = ($org_key === 'email') ? 'email' : 'text';
                 ?>
-                <div class="aiseo-form-group<?php echo $org_key === 'name' ? '' : ' aiseo-easy-hide'; ?>">
+                <div class="aiseo-form-group<?php echo ($org_key !== 'name' || ($settings_easy && trim((string) (isset($org_details['name']) ? $org_details['name'] : '')) === '')) ? ' aiseo-easy-hide' : ''; ?>">
                     <label class="aiseo-form-label" for="<?php echo esc_attr($org_id); ?>"><?php echo esc_html($org_label); ?></label>
                     <input type="<?php echo esc_attr($org_type); ?>" name="<?php echo esc_attr($org_id); ?>" id="<?php echo esc_attr($org_id); ?>" value="<?php echo esc_attr(isset($org_details[$org_key]) ? $org_details[$org_key] : ''); ?>" class="regular-text" />
                 </div>
@@ -1052,15 +1052,26 @@ $analytics_settings = $analytics->get_settings();
             <?php
             $org_logo_id = isset($org_details['logo_id']) ? absint($org_details['logo_id']) : 0;
             $org_logo_src = $org_logo_id ? wp_get_attachment_image_url($org_logo_id, 'medium') : '';
+            $logo_ready = (bool) ($org_logo_id || (int) get_theme_mod('custom_logo'));
+            $org_name_ready = trim((string) (isset($org_details['name']) ? $org_details['name'] : '')) !== '';
             $default_og_id = absint(get_option('aiseo_default_og_image', 0));
             $default_og_src = $default_og_id ? wp_get_attachment_image_url($default_og_id, 'medium') : '';
             ?>
-            <div class="aiseo-form-group">
+            <?php if ($settings_easy && !$org_name_ready && $logo_ready) : ?>
+                <p><?php esc_html_e('Schema uses your site name and logo.', 'seo-wordpress'); ?></p>
+            <?php elseif ($settings_easy && !$org_name_ready) : ?>
+                <p><?php esc_html_e('Schema uses your site name. Choose a logo if you want one on the site.', 'seo-wordpress'); ?></p>
+            <?php elseif ($settings_easy && $logo_ready) : ?>
+                <p><?php esc_html_e('The site name and logo are filled in.', 'seo-wordpress'); ?></p>
+            <?php elseif ($settings_easy) : ?>
+                <p><?php esc_html_e('Choose a logo if you want one on the site.', 'seo-wordpress'); ?></p>
+            <?php endif; ?>
+            <div class="aiseo-form-group<?php echo ($settings_easy && $logo_ready) ? ' aiseo-easy-hide' : ''; ?>">
                 <label class="aiseo-form-label" for="aiseo_org_logo_id"><?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? esc_html__('Logo', 'seo-wordpress') : esc_html__('Organisation logo', 'seo-wordpress'); ?></label>
                 <input type="hidden" name="aiseo_org_logo_id" id="aiseo_org_logo_id" value="<?php echo esc_attr((string) $org_logo_id); ?>" />
                 <p>
                     <button type="button" class="button aiseo-media-select" data-target="aiseo_org_logo_id" data-preview="aiseo_org_logo_preview"><?php esc_html_e('Choose logo', 'seo-wordpress'); ?></button>
-                    <button type="button" class="button aiseo-media-clear" data-target="aiseo_org_logo_id" data-preview="aiseo_org_logo_preview"><?php esc_html_e('Remove', 'seo-wordpress'); ?></button>
+                    <button type="button" class="button aiseo-media-clear<?php echo $org_logo_src ? '' : ' aiseo-easy-hide'; ?>" data-target="aiseo_org_logo_id" data-preview="aiseo_org_logo_preview"><?php esc_html_e('Remove', 'seo-wordpress'); ?></button>
                 </p>
                 <img id="aiseo_org_logo_preview" class="aiseo-media-preview" src="<?php echo esc_url($org_logo_src ? $org_logo_src : ''); ?>" alt=""<?php echo $org_logo_src ? '' : ' hidden'; ?> />
             </div>
