@@ -340,7 +340,12 @@ class AISEO_Sitemap {
         if (!is_string($language) || $language === '') {
             $language = get_bloginfo('language');
         }
-        if (! is_string($language) || $language === '') {
+        $language = strtolower(str_replace('_', '-', (string) $language));
+        $primary = strstr($language, '-', true);
+        if (is_string($primary) && $primary !== '') {
+            $language = $primary;
+        }
+        if (!preg_match('/^[a-z]{2,3}$/', $language)) {
             $language = 'en';
         }
         $publication = get_option('aiseo_news_publication', '');
