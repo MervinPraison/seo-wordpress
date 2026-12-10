@@ -244,12 +244,12 @@ class AISEO_Title_Templates {
      * @return string Template string
      */
     private function get_current_template($templates) {
-        if (is_singular('post')) {
-            return $templates['post_title'];
-        }
-        
         if (is_page()) {
             return $templates['page_title'];
+        }
+
+        if (is_singular()) {
+            return $templates['post_title'];
         }
         
         if (is_category()) {
