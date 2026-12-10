@@ -113,7 +113,7 @@ class AISEO_Image_SEO {
      */
     private function alt_from_attachment($attachment_id) {
         $post = get_post($attachment_id);
-        if ($post instanceof WP_Post && is_string($post->post_title) && $post->post_title !== '' && $post->post_title !== $post->post_name) {
+        if ($post instanceof WP_Post && is_string($post->post_title) && $post->post_title !== '' && $post->post_title !== $post->post_name && !$this->is_generic_image_name($post->post_title)) {
             return sanitize_text_field($post->post_title);
         }
         $file = get_attached_file($attachment_id);
@@ -121,7 +121,37 @@ class AISEO_Image_SEO {
             return '';
         }
         $name = str_replace(array('-', '_'), ' ', pathinfo($file, PATHINFO_FILENAME));
+        if ($this->is_generic_image_name($name)) {
+            return '';
+        }
         return sanitize_text_field($name);
+    }
+
+    /**
+     * Camera rolls and screenshots are not useful alt text.
+     *
+     * @param string $name File name or title.
+     * @return bool
+     */
+    private function is_generic_image_name($name) {
+        $name = strtolower(trim((string) $name));
+        $name = str_replace(array('-', '_'), ' ', $name);
+        $name = preg_replace('/\s+/', ' ', $name);
+        $name = is_string($name) ? trim(preg_replace('/\s+(scaled|rotated)$/', '', $name)) : '';
+        if ($name === '') {
+            return true;
+        }
+        if (preg_match('/^(img|image|photo|picture|dsc|dscn|pxl|wp|screenshot|screen shot)[ ]?\d+$/', $name)) {
+            return true;
+        }
+        if (preg_match('/^(whatsapp image|screenshot)\b/', $name)) {
+            return true;
+        }
+        $compact = str_replace(' ', '', $name);
+        if (preg_match('/^[a-f0-9]{8,}$/', $compact) || preg_match('/^\d{4,}$/', $compact)) {
+            return true;
+        }
+        return false;
     }
 
     /**
