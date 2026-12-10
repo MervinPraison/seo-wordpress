@@ -446,13 +446,14 @@ $module_cards = array(
                     } elseif ($home_needs_description) {
                         $easy_lead = __('The homepage has no description.', 'seo-wordpress');
                     } else {
-                        $easy_lead = __('Search uses each post’s title and text.', 'seo-wordpress');
+                        $easy_lead = __('Your site is ready for search.', 'seo-wordpress');
                     }
                 }
                 ?>
                 <?php if ($easy_lead !== '') : ?>
                     <h2><?php echo esc_html($easy_lead); ?></h2>
                 <?php endif; ?>
+                <?php if (!($easy && $wizard_done && !$setup_next && !$home_needs_description)) : ?>
                 <div class="aiseo-overview-actions">
                     <?php if (!$wizard_done && $can_manage) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup')); ?>"><?php esc_html_e('Start 60-Second Setup Wizard', 'seo-wordpress'); ?></a>
@@ -468,6 +469,7 @@ $module_cards = array(
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=seo-tools')); ?>"><?php esc_html_e('Optimize Content', 'seo-wordpress'); ?></a>
                     <?php endif; ?>
                 </div>
+                <?php endif; ?>
             </div>
         </div>
 
