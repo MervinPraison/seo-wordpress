@@ -102,13 +102,23 @@ function aiseo_render_setup_view($step) {
                 <input type="hidden" name="aiseo_setup_step" value="<?php echo esc_attr((string) $step); ?>" />
 
                 <?php if ($step === 1) : ?>
-                    <h2><?php esc_html_e('Easy mode is on', 'seo-wordpress'); ?></h2>
-                    <p class="aiseo-setup-lead"><?php esc_html_e('Titles, sitemap, and schema use sensible defaults. You can switch anytime from the top bar.', 'seo-wordpress'); ?></p>
-                    <p>
-                        <button type="submit" name="aiseo_setup_action" value="save_advanced" class="button-link">
-                            <?php esc_html_e('Show every control', 'seo-wordpress'); ?>
-                        </button>
-                    </p>
+                    <?php if ($ui_mode === 'easy') : ?>
+                        <h2><?php esc_html_e('Easy mode is on', 'seo-wordpress'); ?></h2>
+                        <p class="aiseo-setup-lead"><?php esc_html_e('Titles, the sitemap, and schema are already on.', 'seo-wordpress'); ?></p>
+                        <p>
+                            <button type="submit" name="aiseo_setup_action" value="save_advanced" class="button-link">
+                                <?php esc_html_e('Show every control', 'seo-wordpress'); ?>
+                            </button>
+                        </p>
+                    <?php else : ?>
+                        <h2><?php esc_html_e('Every control is on', 'seo-wordpress'); ?></h2>
+                        <p class="aiseo-setup-lead"><?php esc_html_e('You can switch to the shorter setup.', 'seo-wordpress'); ?></p>
+                        <p>
+                            <button type="submit" name="aiseo_setup_action" value="save_easy" class="button-link">
+                                <?php esc_html_e('Use Easy mode', 'seo-wordpress'); ?>
+                            </button>
+                        </p>
+                    <?php endif; ?>
 
                     <?php if (!empty($detected_plugins)) : ?>
                         <?php

@@ -141,10 +141,12 @@ class AISEO_Setup {
             exit;
         }
         $step = isset($_POST['aiseo_setup_step']) ? absint($_POST['aiseo_setup_step']) : 1;
-        if ($action === 'save_mode' || $action === 'save_advanced') {
+        if ($action === 'save_advanced' || $action === 'save_easy') {
             $mode = ($action === 'save_advanced') ? 'advanced' : 'easy';
             update_option('aiseo_ui_mode', $mode);
             update_user_meta(get_current_user_id(), 'aiseo_ui_mode', $mode);
+            $step = 2;
+        } elseif ($action === 'save_mode') {
             $step = 2;
         } elseif ($action === 'save_representation') {
             $represents = isset($_POST['aiseo_site_represents']) ? sanitize_key(wp_unslash($_POST['aiseo_site_represents'])) : 'organization';
