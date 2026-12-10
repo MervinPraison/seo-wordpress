@@ -35,6 +35,7 @@ function aiseo_collect_dashboard_audit($post_types) {
     $titles = array();
     $missing_description = array();
     $missing_keyword = array();
+    $description_templates = class_exists('AISEO_Title_Templates') ? new AISEO_Title_Templates() : null;
     foreach ($posts as $post_id) {
         $post_id = absint($post_id);
         if (!$post_id) {
@@ -51,8 +52,19 @@ function aiseo_collect_dashboard_audit($post_types) {
             }
             $titles[$key][] = $post_id;
         }
+        $post = get_post($post_id);
+        if (!$post instanceof WP_Post) {
+            continue;
+        }
+        if (class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($post->ID) || AISEO_Meta::canonical_points_elsewhere($post))) {
+            continue;
+        }
         $description = get_post_meta($post_id, '_aiseo_meta_description', true);
-        if (!is_string($description) || $description === '') {
+        $description_missing = !is_string($description) || trim(wp_strip_all_tags($description)) === '';
+        if ($description_missing && $description_templates && $description_templates->format_post_description($post) !== '') {
+            $description_missing = false;
+        }
+        if ($description_missing) {
             $missing_description[] = $post_id;
         }
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
@@ -514,7 +526,8 @@ $module_cards = array(
                 $wizard_done = class_exists('AISEO_Setup') ? (new AISEO_Setup())->is_complete() : true;
                 $missing_meta = $dashboard_easy ? aiseo_dashboard_has_blank_metadata($recent_types) : (!empty($counts['missing_title']) || $missing_description_count > 0);
                 $home_tagline = trim(wp_strip_all_tags((string) get_bloginfo('description')));
-                $home_needs_description = $easy && $can_manage && get_option('show_on_front') !== 'page' && trim((string) get_option('aiseo_home_description', '')) === '' && $home_tagline === '';
+                $home_name = trim(wp_strip_all_tags((string) get_bloginfo('name')));
+                $home_needs_description = $easy && $can_manage && get_option('show_on_front') !== 'page' && trim((string) get_option('aiseo_home_description', '')) === '' && $home_tagline === '' && $home_name === '';
                 $easy_lead = '';
                 if ($easy) {
                     if (!$wizard_done && $can_manage) {
