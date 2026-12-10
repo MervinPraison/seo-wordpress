@@ -703,6 +703,35 @@ class AISEO_Schema {
                 return;
             }
             $url = $archive;
+            if (function_exists('is_shop') && is_shop() && function_exists('wc_get_page_id')) {
+                $shop_id = (int) wc_get_page_id('shop');
+                if ($shop_id > 0) {
+                    $page_title = get_post_meta($shop_id, '_aiseo_meta_title', true);
+                    $page_description = get_post_meta($shop_id, '_aiseo_meta_description', true);
+                    $shop_title = get_option('aiseo_shop_title', '');
+                    $shop_description = get_option('aiseo_shop_description', '');
+                    if (is_string($page_title) && trim($page_title) !== '') {
+                        $name = $page_title;
+                    } elseif (is_string($shop_title) && trim($shop_title) !== '') {
+                        $name = $shop_title;
+                    }
+                    if (is_string($page_description) && trim($page_description) !== '') {
+                        $description = $page_description;
+                    } elseif (is_string($shop_description) && trim($shop_description) !== '') {
+                        $description = $shop_description;
+                    }
+                    $custom = get_post_meta($shop_id, '_aiseo_canonical_url', true);
+                    $shop_link = get_permalink($shop_id);
+                    if (is_string($custom) && trim($custom) !== '') {
+                        if (class_exists('AISEO_Meta') && is_string($shop_link) && $shop_link !== '' && ! AISEO_Meta::urls_are_same($custom, $shop_link)) {
+                            return;
+                        }
+                        $url = $custom;
+                    } elseif (is_string($shop_link) && $shop_link !== '') {
+                        $url = $shop_link;
+                    }
+                }
+            }
         } elseif (is_author()) {
             $user = get_queried_object();
             if (! $user instanceof WP_User) {

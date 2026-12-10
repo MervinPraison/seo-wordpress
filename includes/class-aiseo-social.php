@@ -104,6 +104,26 @@ class AISEO_Social {
                 $archive = get_post_type_archive_link($post_type->name);
                 $url = is_string($archive) ? $archive : '';
             }
+            if (function_exists('is_shop') && is_shop() && function_exists('wc_get_page_id')) {
+                $shop_id = (int) wc_get_page_id('shop');
+                $page_description = $shop_id ? get_post_meta($shop_id, '_aiseo_meta_description', true) : '';
+                $shop_description = get_option('aiseo_shop_description', '');
+                if (is_string($page_description) && trim(wp_strip_all_tags($page_description)) !== '') {
+                    $description = $page_description;
+                } elseif (is_string($shop_description) && trim(wp_strip_all_tags($shop_description)) !== '') {
+                    $description = $shop_description;
+                }
+                $custom = $shop_id ? get_post_meta($shop_id, '_aiseo_canonical_url', true) : '';
+                if (is_string($custom) && trim($custom) !== '') {
+                    $url = $custom;
+                    $points_elsewhere = true;
+                } elseif ($shop_id) {
+                    $shop_link = get_permalink($shop_id);
+                    if (is_string($shop_link) && $shop_link !== '') {
+                        $url = $shop_link;
+                    }
+                }
+            }
         } elseif (is_author()) {
             $user = get_queried_object();
             if ($user instanceof WP_User) {
@@ -337,6 +357,9 @@ class AISEO_Social {
             if (class_exists('AISEO_Robots')) {
                 $robots = (new AISEO_Robots())->get_settings();
                 $author_hidden = !empty($robots['noindex_author_archives']);
+            }
+            if (!$author_hidden && $author && in_array(get_user_meta($author->ID, '_aiseo_noindex', true), array(true, 1, '1'), true)) {
+                $author_hidden = true;
             }
             if ($author && !$author_hidden) {
                 $author_url = get_author_posts_url($author->ID);
