@@ -515,6 +515,7 @@ class AISEO_Admin {
                 true
             );
             wp_localize_script('aiseo-technical', 'aiseoTechnical', array(
+                'easy' => self::get_ui_mode() === 'easy',
                 'i18n' => array(
                     'loading' => __('Loading redirects...', 'seo-wordpress'),
                     'from' => __('From URL', 'seo-wordpress'),

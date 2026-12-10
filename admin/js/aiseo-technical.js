@@ -11,6 +11,7 @@
     }
 
     var i18n = window.aiseoTechnical && aiseoTechnical.i18n ? aiseoTechnical.i18n : {};
+    var easy = !!(window.aiseoTechnical && aiseoTechnical.easy);
     var currentPage = 1;
     var perPage = 10;
 
@@ -44,18 +45,22 @@
                     html += '<thead><tr>';
                     html += '<th>' + text('from', 'From URL') + '</th>';
                     html += '<th>' + text('to', 'To URL') + '</th>';
-                    html += '<th>' + text('type', 'Type') + '</th>';
-                    html += '<th>' + text('regex', 'Regex') + '</th>';
-                    html += '<th>' + text('hits', 'Hits') + '</th>';
+                    if (!easy) {
+                        html += '<th>' + text('type', 'Type') + '</th>';
+                        html += '<th>' + text('regex', 'Regex') + '</th>';
+                        html += '<th>' + text('hits', 'Hits') + '</th>';
+                    }
                     html += '<th>' + text('actions', 'Actions') + '</th>';
                     html += '</tr></thead><tbody>';
                     $.each(pageRedirects, function (i, redirect) {
                         html += '<tr>';
                         html += '<td><code>' + escapeHtml(redirect.from_url || redirect.from || '') + '</code></td>';
                         html += '<td><code>' + escapeHtml(redirect.to_url || redirect.to || '') + '</code></td>';
-                        html += '<td><span class="aiseo-badge">' + escapeHtml(redirect.type || '') + '</span></td>';
-                        html += '<td>' + (redirect.is_regex ? text('yes', 'Yes') : text('no', 'No')) + '</td>';
-                        html += '<td>' + (redirect.hits || 0) + '</td>';
+                        if (!easy) {
+                            html += '<td><span class="aiseo-badge">' + escapeHtml(redirect.type || '') + '</span></td>';
+                            html += '<td>' + (redirect.is_regex ? text('yes', 'Yes') : text('no', 'No')) + '</td>';
+                            html += '<td>' + (redirect.hits || 0) + '</td>';
+                        }
                         html += '<td><button type="button" class="button button-small aiseo-delete-redirect" data-id="' + escapeHtml(redirect.id) + '"><span class="dashicons dashicons-trash"></span> ' + text('delete', 'Delete') + '</button></td>';
                         html += '</tr>';
                     });
@@ -73,12 +78,16 @@
                         }
                         html += '</span></div></div>';
                     }
+                    $('#aiseo-existing-redirects').removeClass('aiseo-easy-hide');
                     $('#aiseo-redirects-list').html(html);
+                } else if (easy) {
+                    $('#aiseo-existing-redirects').addClass('aiseo-easy-hide');
                 } else {
                     $('#aiseo-redirects-list').html('<p class="aiseo-muted">' + text('none', 'No redirects found. Create one above to get started.') + '</p>');
                 }
             },
             error: function () {
+                $('#aiseo-existing-redirects').removeClass('aiseo-easy-hide');
                 $('#aiseo-redirects-list').html('<p class="aiseo-index-warn">' + text('loadError', 'Error loading redirects.') + '</p>');
             }
         });

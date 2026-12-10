@@ -22,6 +22,9 @@ function aiseo_render_technical_seo_view() {
                 <h3 class="aiseo-card-title aiseo-easy-hide"><?php esc_html_e('Create New Redirect', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
+                <?php if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') : ?>
+                    <p><?php esc_html_e('Type the old address and the address it should open.', 'seo-wordpress'); ?></p>
+                <?php endif; ?>
                 <form id="aiseo-redirect-form">
                     <div class="aiseo-form-group">
                         <label class="aiseo-form-label" for="aiseo_from_url"><?php esc_html_e('From URL', 'seo-wordpress'); ?></label>
@@ -31,7 +34,7 @@ function aiseo_render_technical_seo_view() {
                         <label class="aiseo-form-label" for="aiseo_to_url"><?php esc_html_e('To URL', 'seo-wordpress'); ?></label>
                         <input type="text" id="aiseo_to_url" name="to_url" class="large-text" placeholder="/new-page">
                     </div>
-                    <details class="aiseo-cli-hint">
+                    <details class="aiseo-cli-hint aiseo-easy-hide">
                         <summary><?php esc_html_e('More options', 'seo-wordpress'); ?></summary>
                         <div class="aiseo-form-group">
                             <label class="aiseo-form-label" for="aiseo_redirect_type"><?php esc_html_e('Type', 'seo-wordpress'); ?></label>
@@ -55,9 +58,6 @@ function aiseo_render_technical_seo_view() {
                         <?php esc_html_e('Add Redirect', 'seo-wordpress'); ?>
                     </button>
                 </form>
-                <?php if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') : ?>
-                    <p><?php esc_html_e('Type the old address and the address it should open.', 'seo-wordpress'); ?></p>
-                <?php endif; ?>
                 <details class="aiseo-cli-hint aiseo-easy-hide">
                     <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
                     <code>wp aiseo redirects add /old-page /new-page --type=301</code><br>
@@ -118,11 +118,11 @@ function aiseo_render_technical_seo_view() {
         </div>
         
         <!-- Existing Redirects List -->
-        <div class="aiseo-card">
+        <div class="aiseo-card<?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? ' aiseo-easy-hide' : ''; ?>" id="aiseo-existing-redirects">
             <div class="aiseo-card-header">
                 <h3 class="aiseo-card-title">
                     <?php esc_html_e('Existing Redirects', 'seo-wordpress'); ?>
-                    <button type="button" class="button button-small" id="aiseo-refresh-redirects" style="margin-left: 10px;">
+                    <button type="button" class="button button-small aiseo-easy-hide" id="aiseo-refresh-redirects" style="margin-left: 10px;">
                         <span class="dashicons dashicons-update"></span>
                         <?php esc_html_e('Refresh', 'seo-wordpress'); ?>
                     </button>
