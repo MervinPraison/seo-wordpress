@@ -52,7 +52,7 @@ class AISEO_Advanced_Analysis {
         $analyses['keyword_in_subheadings'] = $this->check_keyword_in_subheadings($html, $focus_keyword, $post->ID);
         $analyses['keyword_density'] = $this->check_keyword_density($text, $focus_keyword);
         $analyses['content_length'] = $this->check_content_length($text);
-        $analyses['paragraph_length'] = $this->check_paragraph_length($prose);
+        $analyses['paragraph_length'] = $this->check_paragraph_length($prose, $post_id);
         $analyses['sentence_length'] = $this->check_sentence_length($text);
         $analyses['subheading_distribution'] = $this->check_subheading_distribution($html, $post->ID);
         $analyses['content_uniqueness'] = $this->check_content_uniqueness($text);
@@ -63,7 +63,7 @@ class AISEO_Advanced_Analysis {
         $analyses['passive_voice'] = $this->check_passive_voice($text);
         $analyses['transition_words'] = $this->check_transition_words($text);
         $analyses['consecutive_sentences'] = $this->check_consecutive_sentences($text);
-        $analyses['paragraph_variation'] = $this->check_paragraph_variation($prose);
+        $analyses['paragraph_variation'] = $this->check_paragraph_variation($prose, $post_id);
         $analyses['sentence_variation'] = $this->check_sentence_variation($text);
         $analyses['complex_words'] = $this->check_complex_words($text);
         $analyses['avg_words_per_sentence'] = $this->check_avg_words_per_sentence($text);
@@ -472,26 +472,86 @@ class AISEO_Advanced_Analysis {
     }
 
     /**
+     * Paragraphs from `<p>` tags in the post and in Elementor or Bricks.
+     * The same text is kept once. Blank lines are used only when there is no paragraph tag.
+     *
      * @param string $content Post content.
+     * @param int    $post_id Post ID.
      * @return string[]
      */
-    private function content_paragraphs($content) {
+    private function content_paragraphs($content, $post_id = 0) {
+        $paragraphs = array();
+        $seen = array();
+        $this->collect_paragraph_tags($content, $paragraphs, $seen);
+        if ($post_id) {
+            foreach (array('_elementor_data', '_bricks_page_content_2') as $key) {
+                $raw = get_post_meta((int) $post_id, $key, true);
+                $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+                if (!is_array($decoded) && is_string($raw)) {
+                    $decoded = json_decode(str_replace('\\/', '/', $raw), true);
+                }
+                if (is_array($decoded)) {
+                    $this->collect_paragraph_tags($decoded, $paragraphs, $seen);
+                }
+            }
+        }
+        if ($paragraphs !== array()) {
+            return $paragraphs;
+        }
         $parts = preg_split('/\n\s*\n/', $this->plain_text($content));
         if (!is_array($parts)) {
             return array();
         }
-        $paragraphs = array();
         foreach ($parts as $part) {
-            $part = trim($part);
-            if ($part !== '') {
-                $paragraphs[] = $part;
-            }
+            $this->remember_content_paragraph($paragraphs, $seen, $part);
         }
         return $paragraphs;
     }
 
-    private function check_paragraph_length($content) {
-        $paragraphs = $this->content_paragraphs($content);
+    /**
+     * @param mixed    $value      HTML or builder JSON.
+     * @param string[] $paragraphs Collected paragraph text.
+     * @param array    $seen       Paragraphs already collected.
+     */
+    private function collect_paragraph_tags($value, &$paragraphs, &$seen) {
+        if (is_string($value)) {
+            if (stripos($value, '<p') === false || !preg_match_all('/<p\b[^>]*>(.*?)<\/p>/is', $value, $matches)) {
+                return;
+            }
+            foreach ($matches[1] as $html) {
+                $this->remember_content_paragraph($paragraphs, $seen, $html);
+            }
+            return;
+        }
+        if (!is_array($value)) {
+            return;
+        }
+        foreach ($value as $child) {
+            $this->collect_paragraph_tags($child, $paragraphs, $seen);
+        }
+    }
+
+    /**
+     * @param string[] $paragraphs Collected paragraph text.
+     * @param array    $seen       Paragraphs already collected.
+     * @param string   $html       Paragraph HTML or text.
+     */
+    private function remember_content_paragraph(&$paragraphs, &$seen, $html) {
+        $text = str_replace("\xc2\xa0", ' ', wp_strip_all_tags((string) $html));
+        $text = trim((string) preg_replace('/\s+/', ' ', $text));
+        if ($text === '') {
+            return;
+        }
+        $key = strtolower($text);
+        if (isset($seen[$key])) {
+            return;
+        }
+        $seen[$key] = true;
+        $paragraphs[] = $text;
+    }
+
+    private function check_paragraph_length($content, $post_id = 0) {
+        $paragraphs = $this->content_paragraphs($content, $post_id);
         if (!$paragraphs) {
             return $this->analysis_result(0, 'poor', __('No paragraphs found', 'seo-wordpress'));
         }
@@ -631,8 +691,8 @@ class AISEO_Advanced_Analysis {
         return $this->analysis_result(4, 'ok', sprintf(__('%d consecutive sentences start with the same word', 'seo-wordpress'), $worst));
     }
 
-    private function check_paragraph_variation($content) {
-        $paragraphs = $this->content_paragraphs($content);
+    private function check_paragraph_variation($content, $post_id = 0) {
+        $paragraphs = $this->content_paragraphs($content, $post_id);
         if (count($paragraphs) < 2) {
             return $this->analysis_result(6, 'ok', __('Not enough paragraphs to judge length variation', 'seo-wordpress'));
         }
