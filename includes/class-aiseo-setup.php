@@ -172,6 +172,11 @@ class AISEO_Setup {
                 'home_title' => isset($_POST['aiseo_home_title']) ? sanitize_text_field(wp_unslash($_POST['aiseo_home_title'])) : '',
                 'home_description' => isset($_POST['aiseo_home_description']) ? sanitize_textarea_field(wp_unslash($_POST['aiseo_home_description'])) : '',
             ));
+            if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') {
+                update_option('aiseo_setup_complete', '1');
+                wp_safe_redirect(admin_url('admin.php?page=aiseo'));
+                exit;
+            }
             $step = 5;
         } elseif ($action === 'finish') {
             update_option('aiseo_setup_complete', '1');
@@ -196,7 +201,7 @@ class AISEO_Setup {
         if ($step < 1 || $step > 5) {
             $step = 1;
         }
-        if ($step === 3 && class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') {
+        if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy' && ($step === 3 || $step === 5)) {
             wp_safe_redirect(admin_url('admin.php?page=aiseo-setup&step=4'));
             exit;
         }
