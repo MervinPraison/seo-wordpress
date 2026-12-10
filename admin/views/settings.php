@@ -723,7 +723,7 @@ $analytics_settings = $analytics->get_settings();
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo_rss_after"><?php esc_html_e('After each post', 'seo-wordpress'); ?></label>
                 <textarea name="aiseo_rss_after" id="aiseo_rss_after" class="large-text" rows="3"><?php echo esc_textarea($rss_settings['after_content']); ?></textarea>
-                <p class="description"><?php echo esc_html__('Placeholders:', 'seo-wordpress'); ?> %post_title%, %post_url%, %post_author%, %site_name%, %site_url%. <?php esc_html_e('The feed is unchanged until this is switched on.', 'seo-wordpress'); ?></p>
+                <p class="description"><?php echo esc_html__('Placeholders:', 'seo-wordpress'); ?> %post_title%, %post_url%, %post_author%, %site_name%, %site_url%. <?php esc_html_e('On by default, so each post in the feed links back to this site. Clear the text to leave the feed unchanged.', 'seo-wordpress'); ?></p>
             </div>
         </div>
 

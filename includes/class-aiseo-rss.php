@@ -24,9 +24,9 @@ class AISEO_RSS {
      * Default settings
      */
     private $defaults = array(
-        'enabled' => false,
+        'enabled' => true,
         'before_content' => '',
-        'after_content' => '',
+        'after_content' => '<p>The post <a href="%post_url%">%post_title%</a> appeared first on %site_name%.</p>',
     );
     
     /**
