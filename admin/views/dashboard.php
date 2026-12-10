@@ -81,6 +81,7 @@ function aiseo_collect_dashboard_audit($post_types) {
 
 function aiseo_render_dashboard_view() {
 
+$dashboard_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
 $api_key = AISEO_Helpers::get_api_key();
 $model = get_option('aiseo_api_model', '');
 if ($model === '' || $model === false) {
@@ -92,7 +93,7 @@ unset($recent_types['attachment']);
 $recent_types = array_values($recent_types);
 
 $counts = get_transient('aiseo_dashboard_counts');
-if (!is_array($counts) || !isset($counts['total'], $counts['missing_title'])) {
+if (!is_array($counts) || !isset($counts['total'], $counts['missing_title'], $counts['missing_description'])) {
     $count_args = array(
         'post_type' => $recent_types ? $recent_types : array('post'),
         'post_status' => 'publish',
@@ -106,7 +107,23 @@ if (!is_array($counts) || !isset($counts['total'], $counts['missing_title'])) {
         'meta_query' => array(
             array(
                 'key' => '_aiseo_meta_title',
-                'compare' => 'EXISTS',
+                'value' => '',
+                'compare' => '!=',
+            ),
+        ),
+    )));
+    $missing_description_query = new WP_Query(array_merge($count_args, array(
+        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin dashboard count cached in 5-minute transient.
+        'meta_query' => array(
+            'relation' => 'OR',
+            array(
+                'key' => '_aiseo_meta_description',
+                'compare' => 'NOT EXISTS',
+            ),
+            array(
+                'key' => '_aiseo_meta_description',
+                'value' => '',
+                'compare' => '=',
             ),
         ),
     )));
@@ -126,13 +143,14 @@ if (!is_array($counts) || !isset($counts['total'], $counts['missing_title'])) {
         'metadata' => $with_title,
         'analyzed' => (int) $keyword_query->found_posts,
         'missing_title' => max(0, $total - $with_title),
+        'missing_description' => (int) $missing_description_query->found_posts,
     );
     wp_reset_postdata();
     set_transient('aiseo_dashboard_counts', $counts, 5 * MINUTE_IN_SECONDS);
 }
 
 $ai_posts_created = 0;
-if (class_exists('AISEO_Post_Creator')) {
+if (!$dashboard_easy && class_exists('AISEO_Post_Creator')) {
     $creator = new AISEO_Post_Creator();
     $stats = $creator->get_statistics();
     $ai_posts_created = isset($stats['total_ai_posts']) ? (int) $stats['total_ai_posts'] : 0;
@@ -150,7 +168,7 @@ $recent_args = array(
 if (!current_user_can('edit_others_posts')) {
     $recent_args['author'] = get_current_user_id();
 }
-$recent_posts = get_posts($recent_args);
+$recent_posts = $dashboard_easy ? array() : get_posts($recent_args);
 
 $badge_for_status = static function ($status) {
     if ($status === 'publish') {
@@ -259,17 +277,29 @@ foreach ($setup_checks as $setup_check) {
     }
 }
 $setup_score = (int) round(100 * $setup_pass / max(1, count($setup_checks)));
-$site_audit = aiseo_collect_dashboard_audit($recent_types);
-$duplicate_count = 0;
-foreach ($site_audit['duplicates'] as $duplicate_group) {
-    $duplicate_count += count($duplicate_group['ids']);
+if ($dashboard_easy) {
+    $site_audit = array(
+        'checked' => 0,
+        'duplicates' => array(),
+        'missing_description' => array(),
+        'missing_keyword' => array(),
+    );
+    $duplicate_count = 0;
+    $missing_description_count = isset($counts['missing_description']) ? (int) $counts['missing_description'] : 0;
+    $missing_keyword_count = 0;
+} else {
+    $site_audit = aiseo_collect_dashboard_audit($recent_types);
+    $duplicate_count = 0;
+    foreach ($site_audit['duplicates'] as $duplicate_group) {
+        $duplicate_count += count($duplicate_group['ids']);
+    }
+    $missing_description_count = count($site_audit['missing_description']);
+    $missing_keyword_count = count($site_audit['missing_keyword']);
 }
-$missing_description_count = count($site_audit['missing_description']);
-$missing_keyword_count = count($site_audit['missing_keyword']);
 $gsc = class_exists('AISEO_Search_Console') ? new AISEO_Search_Console() : null;
 $gsc_summary = null;
 $gsc_error = '';
-if ($gsc && $gsc->is_connected()) {
+if (!$dashboard_easy && $gsc && $gsc->is_connected()) {
     $gsc_result = $gsc->summary();
     if (is_wp_error($gsc_result)) {
         $gsc_error = $gsc_result->get_error_message();
@@ -335,7 +365,7 @@ $module_cards = array(
 ?>
 
 <div class="aiseo-dashboard">
-    <?php $easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy'; ?>
+    <?php $easy = $dashboard_easy; ?>
     <?php if (!$site_is_public) : ?>
         <div class="aiseo-inline-callout aiseo-callout-error aiseo-mb-20">
             <div class="aiseo-callout-copy">
@@ -366,6 +396,7 @@ $module_cards = array(
             <?php endif; ?>
 
             <div class="aiseo-overview-copy">
+                <?php if (!$easy) : ?>
                 <h2><?php esc_html_e('Site SEO Overview', 'seo-wordpress'); ?></h2>
                 <p class="aiseo-muted">
                     <?php
@@ -377,6 +408,7 @@ $module_cards = array(
                     ));
                     ?>
                 </p>
+                <?php endif; ?>
                 <?php if (!$easy) : ?>
                 <ul class="aiseo-check-chips">
                     <?php foreach ($setup_checks as $setup_check) : ?>
