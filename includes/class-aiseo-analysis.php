@@ -33,7 +33,15 @@ class AISEO_Analysis {
         }
         
         $content = $post->post_content . "\n" . AISEO_Helpers::builder_plain_text($post->ID);
-        $title = $post->post_title;
+        $saved_title = get_post_meta($post_id, '_aiseo_meta_title', true);
+        if (is_string($saved_title) && trim($saved_title) !== '') {
+            $title = $saved_title;
+        } elseif (class_exists('AISEO_Title_Templates')) {
+            $formatted_title = (new AISEO_Title_Templates())->format_post_title($post);
+            $title = $formatted_title !== '' ? $formatted_title : $post->post_title;
+        } else {
+            $title = $post->post_title;
+        }
         
         // Get focus keyword if not provided
         if (empty($keyword)) {
