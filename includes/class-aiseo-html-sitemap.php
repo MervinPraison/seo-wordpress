@@ -78,8 +78,94 @@ class AISEO_Html_Sitemap {
             $html .= '<ul>' . $items . '</ul>';
             $html .= '</section>';
         }
+        $html .= $this->taxonomy_groups($limit);
         $html .= '</nav>';
 
         return $html;
+    }
+
+    /**
+     * Indexable categories and tags. Hidden archives are left out.
+     *
+     * @param int $limit Maximum terms per taxonomy.
+     * @return string
+     */
+    private function taxonomy_groups($limit) {
+        $taxonomies = get_taxonomies(array('public' => true), 'objects');
+        $skip = array('post_format', 'product_visibility', 'product_shipping_class', 'product_type');
+        $html = '';
+        foreach ($taxonomies as $name => $object) {
+            if (in_array($name, $skip, true) || $this->taxonomy_hidden($name)) {
+                continue;
+            }
+            $terms = get_terms(array(
+                'taxonomy' => $name,
+                'hide_empty' => true,
+                'number' => $limit,
+                'orderby' => 'name',
+                'order' => 'ASC',
+            ));
+            if (is_wp_error($terms) || !$terms) {
+                continue;
+            }
+            $items = '';
+            foreach ($terms as $term) {
+                if (!$term instanceof WP_Term || $this->term_hidden($term)) {
+                    continue;
+                }
+                $url = get_term_link($term);
+                if (is_wp_error($url) || !is_string($url) || $url === '') {
+                    continue;
+                }
+                $items .= '<li><a href="' . esc_url($url) . '">' . esc_html($term->name) . '</a></li>';
+            }
+            if ($items === '') {
+                continue;
+            }
+            $label = isset($object->labels->name) ? $object->labels->name : $name;
+            $html .= '<section class="aiseo-html-sitemap-group">';
+            $html .= '<h2>' . esc_html($label) . '</h2>';
+            $html .= '<ul>' . $items . '</ul>';
+            $html .= '</section>';
+        }
+        return $html;
+    }
+
+    /**
+     * @param string $taxonomy Taxonomy name.
+     * @return bool
+     */
+    private function taxonomy_hidden($taxonomy) {
+        if (!class_exists('AISEO_Robots')) {
+            return false;
+        }
+        $settings = (new AISEO_Robots())->get_settings();
+        if ($taxonomy === 'category') {
+            return !empty($settings['noindex_categories']);
+        }
+        if ($taxonomy === 'post_tag') {
+            return !empty($settings['noindex_tags']);
+        }
+        return false;
+    }
+
+    /**
+     * @param WP_Term $term Term.
+     * @return bool
+     */
+    private function term_hidden($term) {
+        if (!class_exists('AISEO_Taxonomy_SEO')) {
+            return false;
+        }
+        $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $term->taxonomy);
+        if (!empty($meta['noindex'])) {
+            return true;
+        }
+        $canonical = isset($meta['canonical']) && is_string($meta['canonical']) ? trim($meta['canonical']) : '';
+        if ($canonical === '' || !class_exists('AISEO_Meta')) {
+            return false;
+        }
+        $link = get_term_link($term);
+        return !is_wp_error($link) && is_string($link) && !AISEO_Meta::urls_are_same($canonical, $link);
     }
 }
