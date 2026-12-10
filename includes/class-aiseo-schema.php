@@ -248,6 +248,9 @@ class AISEO_Schema {
         if (! $post || $post->post_status !== 'publish' || post_password_required($post)) {
             return;
         }
+        if (class_exists('AISEO_Meta') && AISEO_Meta::canonical_points_elsewhere($post)) {
+            return;
+        }
 
         $generated = $this->generate_schema($post_id, 'auto');
         if (empty($generated['main']) || ! is_array($generated['main'])) {
@@ -737,6 +740,10 @@ class AISEO_Schema {
             }
             $term_link = get_term_link($term);
             if (is_wp_error($term_link)) {
+                return;
+            }
+            $custom_canonical = isset($meta['canonical']) && is_string($meta['canonical']) ? trim($meta['canonical']) : '';
+            if ($custom_canonical !== '' && class_exists('AISEO_Meta') && ! AISEO_Meta::urls_are_same($custom_canonical, $term_link)) {
                 return;
             }
             $url = $term_link;
