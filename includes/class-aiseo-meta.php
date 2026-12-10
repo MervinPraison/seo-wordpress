@@ -538,6 +538,10 @@ class AISEO_Meta {
         if (!$post_id) {
             return false;
         }
+        $post = get_post($post_id);
+        if ($post instanceof WP_Post && $post->post_password !== '') {
+            return true;
+        }
         if (in_array(get_post_meta($post_id, '_aiseo_noindex', true), array(true, 1, '1'), true)) {
             return true;
         }

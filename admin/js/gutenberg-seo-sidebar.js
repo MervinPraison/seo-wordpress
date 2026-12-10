@@ -88,6 +88,7 @@
                 content: editor.getEditedPostContent() || '',
                 postId: editor.getCurrentPostId(),
                 postTitle: editor.getEditedPostAttribute('title') || '',
+                postPassword: editor.getEditedPostAttribute('password') || '',
                 permalink: (editor.getPermalink && editor.getPermalink()) || ''
             };
         }, []);
@@ -316,7 +317,7 @@
         var postHasText = plain.trim() !== '';
         var titleCovered = title.trim() !== '' || postHasTitle;
         var descriptionCovered = description.trim() !== '' || postHasText;
-        var hiddenFromSearch = meta._aiseo_noindex === '1' || meta._aiseo_noindex === 1 || meta._aiseo_noindex === true;
+        var hiddenFromSearch = meta._aiseo_noindex === '1' || meta._aiseo_noindex === 1 || meta._aiseo_noindex === true || String(editorState.postPassword || '').trim() !== '';
         var showSuggest = easyMode && aiReady && !hiddenFromSearch && (!titleCovered || !descriptionCovered);
         var easyMessage = '';
         if (easyMode) {
