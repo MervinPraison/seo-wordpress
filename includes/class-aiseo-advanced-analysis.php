@@ -989,6 +989,22 @@ class AISEO_Advanced_Analysis {
             }
         }
         $haystack = html_entity_decode(str_replace('\\/', '/', (string) $content));
+        if (stripos($haystack, 'et_pb_') !== false && preg_match_all('/\[et_pb_[^\]]*?\b(?:url|link_option_url)\s*=\s*(["\'])([^"\']+)\1[^\]]*\]/i', $haystack, $divi_links, PREG_SET_ORDER)) {
+            foreach ($divi_links as $match) {
+                $href = $this->plain_builder_url($match[2]);
+                if ($href === '' || isset($html_urls[$href]) || strpos($haystack, $href) !== false && preg_match('/<a\b[^>]*href=(["\'])' . preg_quote($href, '/') . '\1/i', $haystack)) {
+                    continue;
+                }
+                if (strpos($href, 'http') !== 0 || $analysis->link_is_internal($href)) {
+                    continue;
+                }
+                $html_urls[$href] = true;
+                $external++;
+                if (stripos($match[0], 'nofollow') === false) {
+                    $followed++;
+                }
+            }
+        }
         foreach ($this->builder_nofollow_links($post_id) as $link) {
             $href = $link['url'];
             if ($href === '' || isset($html_urls[$href]) || strpos($haystack, $href) !== false) {
