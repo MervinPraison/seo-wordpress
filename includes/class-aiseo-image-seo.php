@@ -137,6 +137,16 @@ class AISEO_Image_SEO {
      * @param int $attachment_id Attachment ID.
      * @return string
      */
+    /**
+     * Alt text the file name or title can already supply.
+     *
+     * @param int $attachment_id Attachment ID.
+     * @return string
+     */
+    public function usable_name_alt($attachment_id) {
+        return $this->alt_from_attachment($attachment_id);
+    }
+
     private function alt_from_attachment($attachment_id) {
         $post = get_post($attachment_id);
         if ($post instanceof WP_Post && is_string($post->post_title) && $post->post_title !== '' && $post->post_title !== $post->post_name && !$this->is_generic_image_name($post->post_title)) {
@@ -395,6 +405,51 @@ class AISEO_Image_SEO {
     }
 
     /**
+     * Easy mode only asks about images whose names cannot be used as a description.
+     *
+     * @param int $limit Rows to return.
+     * @return array{images: array, count: int, names_cover: bool}
+     */
+    public function easy_unnamed_images($limit = 20) {
+        $images = array();
+        $count = 0;
+        $offset = 0;
+        $seen = 0;
+        $saw_missing = false;
+        $limit = max(1, (int) $limit);
+        while ($seen < 200) {
+            $batch = $this->detect_missing_alt_text(array(
+                'posts_per_page' => 40,
+                'offset' => $offset,
+            ));
+            $batch_count = count($batch);
+            if ($batch_count === 0) {
+                break;
+            }
+            $saw_missing = true;
+            foreach ($batch as $image) {
+                if ($this->usable_name_alt((int) $image->ID) !== '') {
+                    continue;
+                }
+                $count++;
+                if (count($images) < $limit) {
+                    $images[] = $image;
+                }
+            }
+            $seen += $batch_count;
+            $offset += $batch_count;
+            if ($batch_count < 40) {
+                break;
+            }
+        }
+        return array(
+            'images' => $images,
+            'count' => $count,
+            'names_cover' => $saw_missing && $count === 0,
+        );
+    }
+
+    /**
      * How many images still need a description, not just the rows on this screen.
      *
      * @return int
@@ -592,6 +647,38 @@ class AISEO_Image_SEO {
         if ($per_page > 50 && !empty($_POST['ids_only'])) {
             $per_page = 50;
         }
+        $easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy' && !empty($_POST['ids_only']);
+        if ($easy) {
+            $images = array();
+            $offset = 0;
+            $seen = 0;
+            while (count($images) < $per_page && $seen < 200) {
+                $batch = $this->detect_missing_alt_text(array(
+                    'posts_per_page' => 40,
+                    'offset' => $offset,
+                    'ids_only' => 1,
+                ));
+                $batch_count = count($batch);
+                if ($batch_count === 0) {
+                    break;
+                }
+                foreach ($batch as $image) {
+                    if ($this->usable_name_alt((int) $image->ID) !== '') {
+                        continue;
+                    }
+                    $images[] = $image;
+                    if (count($images) >= $per_page) {
+                        break;
+                    }
+                }
+                $seen += $batch_count;
+                $offset += $batch_count;
+                if ($batch_count < 40) {
+                    break;
+                }
+            }
+            wp_send_json_success(['images' => $images]);
+        }
         $images = $this->detect_missing_alt_text(array(
             'posts_per_page' => $per_page,
             'offset' => isset($_POST['offset']) ? absint($_POST['offset']) : 0,
@@ -654,9 +741,16 @@ class AISEO_Image_SEO {
      * Render admin page
      */
     public function render_admin_page() {
+        $names_cover = false;
         try {
             $images = $this->detect_missing_alt_text(['posts_per_page' => 20]);
             $missing_total = $this->count_missing_alt_text();
+            if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy' && $missing_total > 0) {
+                $unnamed = $this->easy_unnamed_images(20);
+                $images = $unnamed['images'];
+                $missing_total = (int) $unnamed['count'];
+                $names_cover = !empty($unnamed['names_cover']);
+            }
             global $wpdb;
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Image count for this screen.
             $total_images = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'attachment' AND post_status = 'inherit' AND post_mime_type LIKE 'image/%'");
@@ -669,6 +763,6 @@ class AISEO_Image_SEO {
         }
         
         require_once AISEO_PLUGIN_DIR . 'admin/views/image-seo-page.php';
-        aiseo_render_image_seo_page_view($images, $total_images, $missing_total);
+        aiseo_render_image_seo_page_view($images, $total_images, $missing_total, !empty($names_cover));
     }
 }

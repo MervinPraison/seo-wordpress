@@ -10,7 +10,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-function aiseo_render_image_seo_page_view($images, $total_images, $missing_total = null) {
+function aiseo_render_image_seo_page_view($images, $total_images, $missing_total = null, $names_cover = false) {
     $ui_mode = class_exists('AISEO_Admin') ? AISEO_Admin::get_ui_mode() : 'easy';
     $ai_generated = get_transient('aiseo_image_seo_ai_count');
     if ($ai_generated === false) {
@@ -40,7 +40,9 @@ function aiseo_render_image_seo_page_view($images, $total_images, $missing_total
     <div class="aiseo-tab-content aiseo-tab-content-dashboard">
         <div class="aiseo-page-intro">
             <div>
-                <?php if ($ui_mode === 'easy' && $missing_count > 0) : ?>
+                <?php if ($ui_mode === 'easy' && $names_cover) : ?>
+                    <h2 class="aiseo-page-heading"><?php esc_html_e('Search uses the image names.', 'seo-wordpress'); ?></h2>
+                <?php elseif ($ui_mode === 'easy' && $missing_count > 0) : ?>
                     <h2 class="aiseo-page-heading"><?php esc_html_e('Images need a description', 'seo-wordpress'); ?></h2>
                 <?php elseif ($ui_mode === 'easy') : ?>
                     <h2 class="aiseo-page-heading"><?php esc_html_e('Image descriptions are filled in', 'seo-wordpress'); ?></h2>
@@ -88,9 +90,12 @@ function aiseo_render_image_seo_page_view($images, $total_images, $missing_total
                 <?php if (!empty($images)) : ?>
                     <div class="aiseo-inline-actions">
                         <?php if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy' && !AISEO_Admin::ai_is_ready()) : ?>
-                            <button type="button" class="button button-primary" id="aiseo-fill-alt-from-name">
-                                <?php esc_html_e('Fill missing alt text', 'seo-wordpress'); ?>
-                            </button>
+                            <?php
+                            $image_edit = isset($images[0]->ID) ? get_edit_post_link((int) $images[0]->ID) : '';
+                            if (is_string($image_edit) && $image_edit !== '') :
+                            ?>
+                            <a class="button button-primary" href="<?php echo esc_url($image_edit); ?>"><?php esc_html_e('Edit this image', 'seo-wordpress'); ?></a>
+                            <?php endif; ?>
                         <?php else : ?>
                         <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-fill-missing-alt" data-missing="<?php echo esc_attr((string) (int) $missing_count); ?>">
                             <?php esc_html_e('Fill missing alt text', 'seo-wordpress'); ?>
