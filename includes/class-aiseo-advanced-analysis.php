@@ -1126,12 +1126,30 @@ class AISEO_Advanced_Analysis {
         }
         preg_match_all('/<h2\b/i', (string) $content, $matches);
         $h2 = isset($matches[0]) ? count($matches[0]) : 0;
-        if ($h2 === 0) {
-            foreach ($this->builder_subheadings($content, $post_id) as $heading) {
-                if ($heading['tag'] === 'h2') {
-                    $h2++;
+        $html_h2 = $h2;
+        $seen = array();
+        if ($html_h2 > 0 && preg_match_all('/<h2\b[^>]*>(.*?)<\/h2>/is', (string) $content, $texts)) {
+            foreach ($texts[1] as $text) {
+                $key = $this->subheading_text_key($text);
+                if ($key !== '') {
+                    $seen[$key] = true;
                 }
             }
+        }
+        foreach ($this->builder_subheadings($content, $post_id) as $heading) {
+            if (!is_array($heading) || strtolower((string) (isset($heading['tag']) ? $heading['tag'] : '')) !== 'h2') {
+                continue;
+            }
+            if ($html_h2 === 0) {
+                $h2++;
+                continue;
+            }
+            $key = $this->subheading_text_key(isset($heading['text']) ? $heading['text'] : '');
+            if ($key === '' || isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $h2++;
         }
         if ($h2 >= 3) {
             return $this->analysis_result(6, 'ok', __('This page has several headings. Insert the Table of contents block near the top.', 'seo-wordpress'));
