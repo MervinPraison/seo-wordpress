@@ -272,16 +272,64 @@ class AISEO_Multilingual {
         $languages = $this->get_languages();
         $translations = [];
         
+        $permalink = get_permalink($post_id);
+        if (!is_string($permalink) || $permalink === '') {
+            return [];
+        }
         foreach ($languages as $lang) {
+            $url = $this->translatepress_public_url($lang['code'], $permalink);
+            if ($url === '') {
+                continue;
+            }
             $translations[] = [
                 'language' => $lang['code'],
                 'post_id' => $post_id,
-                'url' => add_query_arg('trp-edit-translation', $lang['code'], get_permalink($post_id)),
+                'url' => $url,
                 'title' => get_the_title($post_id)
             ];
         }
         
         return $translations;
+    }
+
+    /**
+     * Public TranslatePress URL for a language. Never the visual-editor address.
+     *
+     * @param string $language Language code.
+     * @param string $url      Original URL.
+     * @return string
+     */
+    private function translatepress_public_url($language, $url) {
+        if (!class_exists('TRP_Translate_Press')) {
+            return '';
+        }
+        $trp = TRP_Translate_Press::get_trp_instance();
+        if (!is_object($trp) || !method_exists($trp, 'get_component')) {
+            return '';
+        }
+        $converter = $trp->get_component('url_converter');
+        if (!is_object($converter) || !method_exists($converter, 'get_url_for_language')) {
+            return $language === $this->get_default_language() ? $url : '';
+        }
+        $converted = $converter->get_url_for_language($language, $url);
+        if (!is_string($converted) || $converted === '' || strpos($converted, 'trp-edit-translation') !== false) {
+            return $language === $this->get_default_language() ? $url : '';
+        }
+        return $converted;
+    }
+
+    /**
+     * Google wants language tags with a hyphen, such as en-gb.
+     *
+     * @param string $code Language code.
+     * @return string
+     */
+    private function hreflang_code($code) {
+        $code = is_string($code) ? trim($code) : '';
+        if ($code === '' || $code === 'x-default') {
+            return $code;
+        }
+        return strtolower(str_replace('_', '-', $code));
     }
     
     /**
@@ -401,12 +449,40 @@ class AISEO_Multilingual {
                     }
                 }
             }
+        } elseif ($this->active_plugin === 'translatepress') {
+            $current = add_query_arg(array());
+            if (class_exists('AISEO_Meta')) {
+                $current = AISEO_Meta::clean_canonical_url($current);
+            }
+            foreach ($this->get_languages() as $lang) {
+                if (empty($lang['code'])) {
+                    continue;
+                }
+                $url = $this->translatepress_public_url($lang['code'], $current);
+                if ($url === '') {
+                    continue;
+                }
+                $tags[] = array(
+                    'hreflang' => $lang['code'],
+                    'href' => $url,
+                );
+            }
+            $default = $this->get_default_language();
+            foreach ($tags as $tag) {
+                if ($tag['hreflang'] === $default) {
+                    $tags[] = array(
+                        'hreflang' => 'x-default',
+                        'href' => $tag['href'],
+                    );
+                    break;
+                }
+            }
         }
         foreach ($tags as $tag) {
             if (empty($tag['hreflang']) || empty($tag['href'])) {
                 continue;
             }
-            echo '<link rel="alternate" hreflang="' . esc_attr($tag['hreflang']) . '" href="' . esc_url($tag['href']) . '" />' . "\n";
+            echo '<link rel="alternate" hreflang="' . esc_attr($this->hreflang_code($tag['hreflang'])) . '" href="' . esc_url($tag['href']) . '" />' . "\n";
         }
     }
 
@@ -427,7 +503,7 @@ class AISEO_Multilingual {
         $hreflang_tags = $this->generate_hreflang_tags($post_id);
         
         foreach ($hreflang_tags as $tag) {
-            echo '<link rel="alternate" hreflang="' . esc_attr($tag['hreflang']) . '" href="' . esc_url($tag['href']) . '" />' . "\n";
+            echo '<link rel="alternate" hreflang="' . esc_attr($this->hreflang_code($tag['hreflang'])) . '" href="' . esc_url($tag['href']) . '" />' . "\n";
         }
     }
     
