@@ -124,14 +124,12 @@ class AISEO_Metabox {
             $snippet_title = $meta_title;
         }
         
-        // Use post excerpt as default if meta description is empty
+        // Preview the description search will use. The saved field stays empty.
+        if (empty($meta_description) && isset($snippet_templates) && $snippet_templates instanceof AISEO_Title_Templates) {
+            $meta_description = $snippet_templates->format_post_description($post);
+        }
         if (empty($meta_description)) {
-            $meta_description = $post->post_excerpt;
-            // If no excerpt, use first 160 characters of content
-            if (empty($meta_description)) {
-                $content = AISEO_Helpers::post_plain_text($post);
-                $meta_description = wp_trim_words($content, 25, '...');
-            }
+            $meta_description = AISEO_Helpers::truncate_text(AISEO_Helpers::post_plain_text($post), 160);
         }
         
         $metabox_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
