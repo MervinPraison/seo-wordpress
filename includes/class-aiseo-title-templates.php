@@ -185,6 +185,34 @@ class AISEO_Title_Templates {
     }
 
     /**
+     * Description format for the editor snippet. Title, excerpt, and content stay as markers.
+     *
+     * @param WP_Post $post Post.
+     * @return string
+     */
+    public function snippet_description_pattern($post) {
+        if (!$post instanceof WP_Post) {
+            return '';
+        }
+        $templates = $this->get_templates();
+        $key = ($post->post_type === 'page') ? 'page_description' : 'post_description';
+        $template = isset($templates[$key]) && is_string($templates[$key]) ? $templates[$key] : '';
+        if ($template === '') {
+            return '';
+        }
+        return $this->parse_template(
+            $template,
+            array('title' => '%%AISEO_TITLE%%'),
+            $templates,
+            array(
+                '%excerpt%' => '%%AISEO_EXCERPT%%',
+                '%content%' => '%%AISEO_CONTENT%%',
+                '_post' => $post,
+            )
+        );
+    }
+
+    /**
      * Title format for an author archive.
      *
      * @param WP_User $user Author.

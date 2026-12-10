@@ -101,6 +101,17 @@
         return cut + '...';
     }
 
+    function applyDescriptionPattern(pattern, postTitle, excerpt, content) {
+        postTitle = String(postTitle || '').replace(/\s+/g, ' ').trim();
+        excerpt = String(excerpt || '').replace(/\s+/g, ' ').trim();
+        content = String(content || '').replace(/\s+/g, ' ').trim();
+        var filled = String(pattern)
+            .split('%%AISEO_TITLE%%').join(postTitle)
+            .split('%%AISEO_EXCERPT%%').join(truncatePreview(excerpt || content))
+            .split('%%AISEO_CONTENT%%').join(truncatePreview(content));
+        return truncatePreview(filled);
+    }
+
     function mergePlainText(plain, builder) {
         plain = String(plain || '').replace(/\s+/g, ' ').trim();
         builder = String(builder || '').replace(/\s+/g, ' ').trim();
@@ -351,8 +362,13 @@
         var excerptText = htmlToPlainText(editorState.excerpt || '');
         var previewDescription = String(description || '').replace(/\s+/g, ' ').trim();
         if (!previewDescription) {
-            var fallbackText = excerptText || readable;
-            previewDescription = truncatePreview(fallbackText);
+            var descriptionPattern = (window.aiseoSidebar && typeof aiseoSidebar.descriptionPattern === 'string') ? aiseoSidebar.descriptionPattern : '';
+            if (descriptionPattern) {
+                previewDescription = applyDescriptionPattern(descriptionPattern, postTitle, excerptText, readable);
+            } else {
+                var fallbackText = excerptText || readable;
+                previewDescription = truncatePreview(fallbackText);
+            }
         }
         var haystack = ((String(title).trim() ? title : postTitle) + ' ' + readable).toLowerCase();
         var extraPhrases = extra.split(/[\n,]+/).map(function (item) {

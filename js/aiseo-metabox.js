@@ -401,6 +401,17 @@
             return cut + '...';
         }
 
+        function applyDescriptionPattern(pattern, postTitle, excerpt, content) {
+            postTitle = String(postTitle || '').replace(/\s+/g, ' ').trim();
+            excerpt = String(excerpt || '').replace(/\s+/g, ' ').trim();
+            content = String(content || '').replace(/\s+/g, ' ').trim();
+            var filled = String(pattern)
+                .split('%%AISEO_TITLE%%').join(postTitle)
+                .split('%%AISEO_EXCERPT%%').join(truncatePreview(excerpt || content))
+                .split('%%AISEO_CONTENT%%').join(truncatePreview(content));
+            return truncatePreview(filled);
+        }
+
         function snippetDescription(description) {
             if (String(description || '').trim() !== '') {
                 return description;
@@ -408,6 +419,12 @@
             var excerpt = $('#excerpt').length ? htmlToPlainText($('#excerpt').val() || '') : '';
             var builderText = (window.aiseoMetabox && typeof aiseoMetabox.builderText === 'string') ? aiseoMetabox.builderText : '';
             var readable = mergePlainText(editorPlainText(), builderText);
+            var box = document.querySelector('.aiseo-preview-content');
+            var pattern = box ? String(box.getAttribute('data-description-pattern') || '') : '';
+            if (pattern) {
+                var postTitle = $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || '';
+                return applyDescriptionPattern(pattern, postTitle, excerpt, readable);
+            }
             var source = excerpt || readable;
             return source ? truncatePreview(source) : fallbackDescription;
         }
