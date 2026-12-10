@@ -251,6 +251,13 @@ class AISEO_Metabox {
                         <p class="description"><?php esc_html_e('Used in breadcrumbs, schema, and the share category. The post must be in this category.', 'seo-wordpress'); ?></p>
                     </div>
                 <?php endif; ?>
+                <?php
+                $title_ready = is_string($meta_title) && trim($meta_title) !== '';
+                $description_ready = is_string($meta_description) && trim(wp_strip_all_tags($meta_description)) !== '';
+                ?>
+                <?php if ($metabox_easy && $title_ready) : ?>
+                    <input type="hidden" id="aiseo_meta_title" name="aiseo_meta_title" value="<?php echo esc_attr($meta_title); ?>" class="aiseo-title-input" />
+                <?php else : ?>
                 <div class="aiseo-metabox-field">
                     <div class="aiseo-metabox-label-row">
                         <label for="aiseo_meta_title"><?php echo $metabox_easy ? esc_html__('Title', 'seo-wordpress') : esc_html__('SEO title', 'seo-wordpress'); ?></label>
@@ -266,6 +273,10 @@ class AISEO_Metabox {
                     <div class="aiseo-meter-track aiseo-easy-hide"><div class="aiseo-meter-fill aiseo-title-meter"></div></div>
                     <p class="description aiseo-easy-hide"><?php esc_html_e('Recommended: 50–60 characters', 'seo-wordpress'); ?></p>
                 </div>
+                <?php endif; ?>
+                <?php if ($metabox_easy && $description_ready) : ?>
+                    <input type="hidden" id="aiseo_meta_description" name="aiseo_meta_description" value="<?php echo esc_attr($meta_description); ?>" class="aiseo-description-input" />
+                <?php else : ?>
                 <div class="aiseo-metabox-field">
                     <div class="aiseo-metabox-label-row">
                         <label for="aiseo_meta_description"><?php echo $metabox_easy ? esc_html__('Description', 'seo-wordpress') : esc_html__('Meta description', 'seo-wordpress'); ?></label>
@@ -281,10 +292,7 @@ class AISEO_Metabox {
                         </button>
                     </div>
                 </div>
-                <?php
-                $title_ready = is_string($meta_title) && trim($meta_title) !== '';
-                $description_ready = is_string($meta_description) && trim(wp_strip_all_tags($meta_description)) !== '';
-                ?>
+                <?php endif; ?>
                 <div class="aiseo-metabox-actions">
                     <?php if ($metabox_easy && $title_ready && $description_ready) : ?>
                         <p class="aiseo-easy-only"><?php esc_html_e('The title and description are filled in.', 'seo-wordpress'); ?></p>
