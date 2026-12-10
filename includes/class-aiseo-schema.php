@@ -1449,11 +1449,42 @@ class AISEO_Schema {
     }
     
     /**
-     * Generate BreadcrumbList schema
+     * A category or tag that search is told to ignore, or that points at another address.
      *
-     * @param WP_Post $post Post object
-     * @return array|false Schema data or false
+     * @param WP_Term $term Term.
+     * @return bool
      */
+    private function term_hidden_from_search($term) {
+        if (! $term instanceof WP_Term) {
+            return true;
+        }
+        if (class_exists('AISEO_Robots')) {
+            $settings = (new AISEO_Robots())->get_settings();
+            if ($term->taxonomy === 'category' && ! empty($settings['noindex_categories'])) {
+                return true;
+            }
+            if ($term->taxonomy === 'post_tag' && ! empty($settings['noindex_tags'])) {
+                return true;
+            }
+        }
+        if (! class_exists('AISEO_Taxonomy_SEO')) {
+            return false;
+        }
+        $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $term->taxonomy);
+        if (! empty($meta['noindex'])) {
+            return true;
+        }
+        $custom = isset($meta['canonical']) && is_string($meta['canonical']) ? trim($meta['canonical']) : '';
+        if ($custom === '') {
+            return false;
+        }
+        $link = get_term_link($term);
+        if (is_wp_error($link) || ! is_string($link) || $link === '') {
+            return true;
+        }
+        return class_exists('AISEO_Meta') && ! AISEO_Meta::urls_are_same($custom, $link);
+    }
+
     /**
      * Home label shared with the visible breadcrumb trail.
      *
@@ -1469,6 +1500,12 @@ class AISEO_Schema {
         return __('Home', 'seo-wordpress');
     }
 
+    /**
+     * Generate BreadcrumbList schema.
+     *
+     * @param WP_Post $post Post object.
+     * @return array
+     */
     private function generate_breadcrumb_schema($post) {
         $breadcrumbs = array();
         
@@ -1485,7 +1522,7 @@ class AISEO_Schema {
         // Add categories for posts
         if ($post->post_type === 'post') {
             $category = class_exists('AISEO_Breadcrumbs') ? AISEO_Breadcrumbs::primary_category($post->ID) : null;
-            if ($category) {
+            if ($category && ! $this->term_hidden_from_search($category)) {
                 $breadcrumbs[] = array(
                     '@type' => 'ListItem',
                     'position' => $position++,
@@ -1527,10 +1564,13 @@ class AISEO_Schema {
             $parents = array_reverse($parents);
             
             foreach ($parents as $parent) {
+                if (class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($parent->ID) || AISEO_Meta::canonical_points_elsewhere($parent))) {
+                    continue;
+                }
                 $breadcrumbs[] = array(
                     '@type' => 'ListItem',
                     'position' => $position++,
-                    'name' => $parent->post_title,
+                    'name' => class_exists('AISEO_Breadcrumbs') ? AISEO_Breadcrumbs::post_title($parent) : $parent->post_title,
                     'item' => get_permalink($parent->ID),
                 );
             }
@@ -1540,7 +1580,7 @@ class AISEO_Schema {
         $breadcrumbs[] = array(
             '@type' => 'ListItem',
             'position' => $position,
-            'name' => $post->post_title,
+            'name' => class_exists('AISEO_Breadcrumbs') ? AISEO_Breadcrumbs::post_title($post) : $post->post_title,
             'item' => get_permalink($post->ID),
         );
         
