@@ -2436,6 +2436,17 @@ class AISEO_Schema {
         if ($url === '' && $content !== '' && preg_match('/\bsrc=["\'](https?:\/\/[^"\']+\.(?:jpe?g|png|gif|webp)(?:\?[^"\']*)?)["\']/i', $content, $matches)) {
             $url = $matches[1];
         }
+        if ($url === '' && preg_match('/\[et_pb_(?:fullwidth_)?image\b([^\]]*)\]/i', $content, $divi)) {
+            if (preg_match('/\bsrc=["\']([^"\']+)["\']/i', $divi[1], $src)) {
+                $url = $src[1];
+            }
+            if (preg_match('/\balt=["\']([^"\']*)["\']/i', $divi[1], $alt_match)) {
+                $alt = trim(html_entity_decode($alt_match[1]));
+            }
+            if ($url === '') {
+                $alt = '';
+            }
+        }
         if ($url === '' && class_exists('AISEO_Helpers')) {
             $url = AISEO_Helpers::builder_image_url($post_id);
             $builder_alts = AISEO_Helpers::builder_image_alts($post_id);
