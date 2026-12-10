@@ -159,16 +159,88 @@ class AISEO_Helpers {
      * @return string Cleaned content
      */
     public static function strip_shortcodes_and_tags($content) {
-        // Remove shortcodes
-        $content = strip_shortcodes($content);
-        
-        // Remove HTML tags
-        $content = wp_strip_all_tags($content);
-        
-        // Remove extra whitespace
-        $content = preg_replace('/\s+/', ' ', $content);
-        
-        return trim($content);
+        $content = preg_replace('/\[\/?[^\]]*\]/', ' ', (string) $content);
+        $content = wp_strip_all_tags(is_string($content) ? $content : '');
+        $content = preg_replace('/\s+/', ' ', (string) $content);
+        return trim(is_string($content) ? $content : '');
+    }
+
+    /**
+     * Plain text of a post, including Elementor, Divi, and Bricks body text.
+     *
+     * @param WP_Post $post Post.
+     * @return string
+     */
+    public static function post_plain_text($post) {
+        if (!$post instanceof WP_Post) {
+            return '';
+        }
+        $text = self::strip_shortcodes_and_tags((string) $post->post_content);
+        $builder = self::builder_plain_text((int) $post->ID);
+        if ($builder !== '') {
+            $text = trim($text . ' ' . $builder);
+        }
+        if (strlen($text) > 20000) {
+            $text = substr($text, 0, 20000);
+        }
+        return $text;
+    }
+
+    /**
+     * Text stored outside post_content by Elementor or Bricks.
+     *
+     * @param int $post_id Post ID.
+     * @return string
+     */
+    public static function builder_plain_text($post_id) {
+        $chunks = array();
+        $elementor = get_post_meta($post_id, '_elementor_data', true);
+        if (is_string($elementor) && $elementor !== '') {
+            $decoded = json_decode($elementor, true);
+            if (is_array($decoded)) {
+                self::collect_builder_strings($decoded, $chunks);
+            }
+        }
+        $bricks = get_post_meta($post_id, '_bricks_page_content_2', true);
+        if (is_string($bricks) && $bricks !== '') {
+            $decoded = json_decode($bricks, true);
+            if (is_array($decoded)) {
+                self::collect_builder_strings($decoded, $chunks);
+            }
+        } elseif (is_array($bricks)) {
+            self::collect_builder_strings($bricks, $chunks);
+        }
+        $text = trim(preg_replace('/\s+/', ' ', implode(' ', $chunks)));
+        return is_string($text) ? $text : '';
+    }
+
+    /**
+     * Collect readable strings from builder JSON. Skips URLs and style keys.
+     *
+     * @param mixed  $value  JSON value.
+     * @param array  $chunks Collected strings.
+     * @param string $key    Current key.
+     */
+    private static function collect_builder_strings($value, &$chunks, $key = '') {
+        $skip = array('id', 'url', 'href', 'src', 'css', 'class', 'html_id', 'custom_css', 'background_image', 'link', 'elType', 'widgetType', 'isInner');
+        if (is_string($value)) {
+            $text = trim(wp_strip_all_tags($value));
+            if ($text === '' || in_array($key, $skip, true) || preg_match('#^(https?:)?//#', $text) || strlen($text) < 2) {
+                return;
+            }
+            $chunks[] = $text;
+            return;
+        }
+        if (!is_array($value)) {
+            return;
+        }
+        foreach ($value as $child_key => $child) {
+            $name = is_string($child_key) ? $child_key : '';
+            if (in_array($name, $skip, true)) {
+                continue;
+            }
+            self::collect_builder_strings($child, $chunks, $name);
+        }
     }
     
     /**

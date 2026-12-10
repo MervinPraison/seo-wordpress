@@ -150,14 +150,15 @@ class AISEO_Title_Templates {
         }
         $templates = $this->get_templates();
         $key = ($post->post_type === 'page') ? 'page_description' : 'post_description';
-        $excerpt = (is_string($post->post_excerpt) && $post->post_excerpt !== '') ? $post->post_excerpt : wp_strip_all_tags((string) $post->post_content);
+        $plain = AISEO_Helpers::post_plain_text($post);
+        $excerpt = (is_string($post->post_excerpt) && $post->post_excerpt !== '') ? $post->post_excerpt : $plain;
         $parsed = $this->parse_template(
             $templates[$key],
             array('title' => $post->post_title),
             $templates,
             array(
                 '%excerpt%' => AISEO_Helpers::truncate_text($excerpt, 160),
-                '%content%' => AISEO_Helpers::truncate_text(wp_strip_all_tags((string) $post->post_content), 160),
+                '%content%' => AISEO_Helpers::truncate_text($plain, 160),
                 '_post' => $post,
             )
         );

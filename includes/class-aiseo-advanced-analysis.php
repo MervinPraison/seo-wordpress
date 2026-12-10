@@ -27,7 +27,7 @@ class AISEO_Advanced_Analysis {
             return new WP_Error('invalid_post', __('Invalid post ID', 'seo-wordpress'));
         }
         
-        $content = $post->post_content;
+        $content = $post->post_content . "\n" . AISEO_Helpers::builder_plain_text($post->ID);
         $title = $post->post_title;
         
         if (empty($focus_keyword)) {

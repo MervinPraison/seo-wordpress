@@ -620,7 +620,7 @@ class AISEO_Meta {
         }
         
         // Fallback to content
-        return AISEO_Helpers::truncate_text($post->post_content, 160);
+        return AISEO_Helpers::truncate_text(AISEO_Helpers::post_plain_text($post), 160);
     }
     
     /**
