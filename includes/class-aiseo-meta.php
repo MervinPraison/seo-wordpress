@@ -613,20 +613,14 @@ class AISEO_Meta {
         } elseif (is_home()) {
             $posts_page = (int) get_option('page_for_posts');
             $custom = $posts_page ? get_post_meta($posts_page, '_aiseo_canonical_url', true) : '';
-            if (is_string($custom) && trim($custom) !== '') {
-                $url = $custom;
-            } else {
-                $url = $paged > 1 ? get_pagenum_link($paged) : ($posts_page ? get_permalink($posts_page) : home_url('/'));
-            }
+            $own = $posts_page ? get_permalink($posts_page) : home_url('/');
+            $url = self::canonical_for_page(is_string($custom) ? $custom : '', is_string($own) ? $own : home_url('/'), $paged);
         } elseif (function_exists('is_shop') && is_shop() && function_exists('wc_get_page_id')) {
             $shop_id = (int) wc_get_page_id('shop');
             $custom = $shop_id ? get_post_meta($shop_id, '_aiseo_canonical_url', true) : '';
-            if (is_string($custom) && trim($custom) !== '') {
-                $url = $custom;
-            } else {
-                $shop_link = $shop_id ? get_permalink($shop_id) : '';
-                $url = ($paged > 1 || !is_string($shop_link) || $shop_link === '') ? get_pagenum_link($paged) : $shop_link;
-            }
+            $shop_link = $shop_id ? get_permalink($shop_id) : '';
+            $own = (is_string($shop_link) && $shop_link !== '') ? $shop_link : get_pagenum_link(1);
+            $url = self::canonical_for_page(is_string($custom) ? $custom : '', is_string($own) ? $own : '', $paged);
         } else {
             $url = get_pagenum_link($paged);
         }
@@ -681,6 +675,37 @@ class AISEO_Meta {
             return esc_url(self::clean_canonical_url(trailingslashit($permalink) . user_trailingslashit($suffix, 'single_paged')));
         }
         return esc_url(self::clean_canonical_url((string) get_permalink($post->ID)));
+    }
+
+    /**
+     * Later pages of an archive point at themselves.
+     * A canonical that names a different URL still wins.
+     *
+     * @param string $custom Saved canonical.
+     * @param string $own    This archive's first page.
+     * @param int    $paged  Page number.
+     * @return string
+     */
+    public static function canonical_for_page($custom, $own, $paged) {
+        $custom = is_string($custom) ? trim($custom) : '';
+        $own = is_string($own) ? trim($own) : '';
+        $paged = (int) $paged;
+        if ($paged > 1 && ($custom === '' || self::canonical_urls_match($custom, $own))) {
+            $page_url = get_pagenum_link($paged);
+            return is_string($page_url) ? $page_url : $own;
+        }
+        return $custom !== '' ? $custom : $own;
+    }
+
+    /**
+     * @param string $left  First URL.
+     * @param string $right Second URL.
+     * @return bool
+     */
+    private static function canonical_urls_match($left, $right) {
+        $left = untrailingslashit(strtolower(self::clean_canonical_url($left)));
+        $right = untrailingslashit(strtolower(self::clean_canonical_url($right)));
+        return $left !== '' && $left === $right;
     }
 
     /**

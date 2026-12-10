@@ -498,17 +498,14 @@ class AISEO_Taxonomy_SEO {
             echo '<meta name="keywords" content="' . esc_attr($meta['keywords']) . '">' . "\n";
         }
         
-        // Canonical URL
-        $canonical = !empty($meta['canonical']) ? esc_url($meta['canonical']) : '';
-        if ($canonical === '') {
-            $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
-            if ($paged > 1) {
-                $canonical = esc_url(get_pagenum_link($paged));
-            } else {
-                $term_link = get_term_link($term);
-                $canonical = is_wp_error($term_link) ? '' : esc_url($term_link);
-            }
-        }
+        // Canonical URL. A later page points at itself unless the term names another URL.
+        $term_link = get_term_link($term);
+        $own = is_wp_error($term_link) ? '' : $term_link;
+        $custom = !empty($meta['canonical']) ? $meta['canonical'] : '';
+        $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
+        $canonical = class_exists('AISEO_Meta')
+            ? AISEO_Meta::canonical_for_page(is_string($custom) ? $custom : '', is_string($own) ? $own : '', $paged)
+            : (is_string($own) ? $own : '');
         if (class_exists('AISEO_Meta')) {
             $canonical = AISEO_Meta::clean_canonical_url($canonical);
         }
