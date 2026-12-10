@@ -26,6 +26,7 @@ class AISEO_Meta {
         add_action('wp_head', array($this, 'output_post_type_description'), 2);
         add_action('wp_head', array($this, 'output_archive_canonical'), 2);
         add_action('wp_head', array($this, 'output_search_meta'), 2);
+        add_action('wp_head', array($this, 'output_adjacent_page_links'), 3);
         add_filter('wp_robots', array($this, 'filter_post_robots'), 20);
         add_action('show_user_profile', array($this, 'render_author_seo_fields'));
         add_action('edit_user_profile', array($this, 'render_author_seo_fields'));
@@ -660,6 +661,231 @@ class AISEO_Meta {
             return;
         }
         echo '<link rel="canonical" href="' . esc_url($url) . '">' . "\n";
+    }
+
+    /**
+     * rel prev and rel next for a later archive page and for a split post.
+     * Page 1 of a post that is not split is left to WordPress.
+     */
+    public function output_adjacent_page_links() {
+        if (is_admin() || is_feed() || is_404() || is_embed() || $this->view_is_noindex()) {
+            return;
+        }
+        $links = is_singular() ? $this->singular_adjacent_links() : $this->archive_adjacent_links();
+        $printed = array();
+        foreach ($links as $rel => $url) {
+            if (is_string($url) && $url !== '') {
+                $printed[$rel] = $url;
+            }
+        }
+        if (!$printed) {
+            return;
+        }
+        remove_action('wp_head', 'adjacent_posts_rel_link_wp_head');
+        foreach ($printed as $rel => $url) {
+            echo '<link rel="' . esc_attr($rel) . '" href="' . esc_url($url) . '">' . "\n";
+        }
+    }
+
+    /**
+     * @return bool
+     */
+    private function view_is_noindex() {
+        if ('0' === (string) get_option('blog_public')) {
+            return true;
+        }
+        $robots = apply_filters('wp_robots', array());
+        return is_array($robots) && !empty($robots['noindex']);
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    private function singular_adjacent_links() {
+        $post = get_queried_object();
+        if (!$post instanceof WP_Post) {
+            return array();
+        }
+        $pages = $this->split_page_count($post);
+        if ($pages < 2) {
+            return array();
+        }
+        $page = (int) get_query_var('page');
+        if ($page < 1) {
+            $page = 1;
+        }
+        if ($page > $pages) {
+            return array();
+        }
+        $self = $this->singular_page_address($post, $page);
+        if ($self === '' || !self::urls_are_same($self, self::canonical_url($post))) {
+            return array();
+        }
+        $links = array();
+        if ($page >= 2) {
+            $links['prev'] = $this->singular_page_address($post, $page - 1);
+        }
+        if ($page < $pages) {
+            $links['next'] = $this->singular_page_address($post, $page + 1);
+        }
+        return $links;
+    }
+
+    /**
+     * @param WP_Post $post Post.
+     * @return int
+     */
+    private function split_page_count($post) {
+        $content = $post->post_content;
+        if (!is_string($content) || strpos($content, '<!--nextpage-->') === false) {
+            return 1;
+        }
+        return substr_count($content, '<!--nextpage-->') + 1;
+    }
+
+    /**
+     * The address the canonical tag uses for one page of a split post.
+     *
+     * @param WP_Post $post Post.
+     * @param int     $page Page number.
+     * @return string
+     */
+    private function singular_page_address($post, $page) {
+        $permalink = get_permalink($post->ID);
+        if (!is_string($permalink) || $permalink === '') {
+            return '';
+        }
+        $page = (int) $page;
+        if ($page > 1) {
+            if (get_option('permalink_structure') === '') {
+                $permalink = add_query_arg('page', $page, $permalink);
+            } else {
+                global $wp_rewrite;
+                if ('page' === get_option('show_on_front') && (int) get_option('page_on_front') === (int) $post->ID) {
+                    $suffix = $wp_rewrite->pagination_base . '/' . $page;
+                } else {
+                    $suffix = (string) $page;
+                }
+                $permalink = trailingslashit($permalink) . user_trailingslashit($suffix, 'single_paged');
+            }
+        }
+        return esc_url(self::clean_canonical_url($permalink));
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    private function archive_adjacent_links() {
+        if (is_singular() || (!is_home() && !is_archive() && !is_search())) {
+            return array();
+        }
+        global $wp_query;
+        $pages = ($wp_query instanceof WP_Query) ? (int) $wp_query->max_num_pages : 0;
+        $page = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
+        if ($pages < 2 || $page > $pages || $this->archive_canonical_is_foreign()) {
+            return array();
+        }
+        $links = array();
+        if ($page >= 2) {
+            $links['prev'] = $this->archive_page_address($page - 1);
+        }
+        if ($page < $pages) {
+            $links['next'] = $this->archive_page_address($page + 1);
+        }
+        return $links;
+    }
+
+    /**
+     * A saved canonical that names another URL.
+     *
+     * @return bool
+     */
+    private function archive_canonical_is_foreign() {
+        $pair = $this->archive_saved_canonical();
+        if ($pair === null) {
+            return false;
+        }
+        $custom = $pair[0];
+        if ($custom === '') {
+            return false;
+        }
+        return !self::canonical_urls_match($custom, $pair[1]);
+    }
+
+    /**
+     * Saved canonical and this archive's first page, when the view has one.
+     *
+     * @return array{0:string,1:string}|null
+     */
+    private function archive_saved_canonical() {
+        if (is_category() || is_tag() || is_tax()) {
+            $term = get_queried_object();
+            if (!$term instanceof WP_Term) {
+                return array('', '');
+            }
+            $link = get_term_link($term);
+            $own = (is_wp_error($link) || !is_string($link)) ? '' : $link;
+            $custom = '';
+            if (class_exists('AISEO_Taxonomy_SEO')) {
+                $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $term->taxonomy);
+                $custom = (!empty($meta['canonical']) && is_string($meta['canonical'])) ? $meta['canonical'] : '';
+            }
+            return array($custom, $own);
+        }
+        if (is_home()) {
+            $posts_page = (int) get_option('page_for_posts');
+            $custom = $posts_page ? get_post_meta($posts_page, '_aiseo_canonical_url', true) : '';
+            $own = $posts_page ? get_permalink($posts_page) : home_url('/');
+            return array(is_string($custom) ? $custom : '', is_string($own) ? $own : home_url('/'));
+        }
+        if (function_exists('is_shop') && is_shop() && function_exists('wc_get_page_id')) {
+            $shop_id = (int) wc_get_page_id('shop');
+            $custom = $shop_id ? get_post_meta($shop_id, '_aiseo_canonical_url', true) : '';
+            $shop_link = $shop_id ? get_permalink($shop_id) : '';
+            $own = (is_string($shop_link) && $shop_link !== '') ? $shop_link : get_pagenum_link(1);
+            return array(is_string($custom) ? $custom : '', is_string($own) ? $own : '');
+        }
+        return null;
+    }
+
+    /**
+     * The address the canonical tag uses for one page of this archive.
+     *
+     * @param int $page Page number.
+     * @return string
+     */
+    private function archive_page_address($page) {
+        $page = max(1, (int) $page);
+        $url = '';
+        if (is_category() || is_tag() || is_tax()) {
+            $pair = $this->archive_saved_canonical();
+            $custom = is_array($pair) ? $pair[0] : '';
+            $own = is_array($pair) ? $pair[1] : '';
+            $url = self::canonical_for_page($custom, $own, $page);
+        } elseif (is_author()) {
+            $user = get_queried_object();
+            if (!$user instanceof WP_User) {
+                return '';
+            }
+            $url = $page > 1 ? get_pagenum_link($page) : get_author_posts_url($user->ID);
+        } elseif (is_home()) {
+            $pair = $this->archive_saved_canonical();
+            $custom = is_array($pair) ? $pair[0] : '';
+            $own = is_array($pair) ? $pair[1] : home_url('/');
+            $url = self::canonical_for_page($custom, $own, $page);
+        } elseif (function_exists('is_shop') && is_shop() && function_exists('wc_get_page_id')) {
+            $pair = $this->archive_saved_canonical();
+            $custom = is_array($pair) ? $pair[0] : '';
+            $own = is_array($pair) ? $pair[1] : '';
+            $url = self::canonical_for_page($custom, $own, $page);
+        } elseif (is_search()) {
+            $query = get_search_query(false);
+            $query = is_string($query) ? trim(wp_strip_all_tags($query)) : '';
+            $url = $page > 1 ? get_pagenum_link($page) : get_search_link($query);
+        } else {
+            $url = get_pagenum_link($page);
+        }
+        return esc_url(self::clean_canonical_url(is_string($url) ? $url : ''));
     }
     
     /**
