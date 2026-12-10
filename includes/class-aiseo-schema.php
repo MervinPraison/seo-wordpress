@@ -433,17 +433,34 @@ class AISEO_Schema {
         }
         foreach (array('_elementor_data', '_bricks_page_content_2') as $key) {
             $raw = get_post_meta($post->ID, $key, true);
+            if (is_array($raw)) {
+                $file = $this->builder_widget_video_url($raw);
+                if ($file !== '') {
+                    return $file;
+                }
+                continue;
+            }
             if (! is_string($raw) || $raw === '') {
                 continue;
             }
-            $raw = str_replace('\\/', '/', $raw);
-            $found = $this->video_url_in_text($raw);
+            $text = str_replace('\\/', '/', $raw);
+            $found = $this->video_url_in_text($text);
             if ($found !== '') {
                 return $found;
             }
-            $file = $this->self_hosted_video_url($raw);
+            $file = $this->self_hosted_video_url($text);
             if ($file !== '') {
                 return $file;
+            }
+            $decoded = json_decode($raw, true);
+            if (! is_array($decoded)) {
+                $decoded = json_decode($text, true);
+            }
+            if (is_array($decoded)) {
+                $file = $this->builder_widget_video_url($decoded);
+                if ($file !== '') {
+                    return $file;
+                }
             }
         }
         return '';
@@ -509,6 +526,66 @@ class AISEO_Schema {
             return '';
         }
         return $url;
+    }
+
+    /**
+     * The file URL stored on an Elementor or Bricks video widget.
+     * Background video, images, and links in text are not the video.
+     *
+     * @param mixed $value Builder JSON.
+     * @return string
+     */
+    private function builder_widget_video_url($value) {
+        if (! is_array($value)) {
+            return '';
+        }
+        $type = '';
+        if (isset($value['widgetType']) && is_string($value['widgetType'])) {
+            $type = $value['widgetType'];
+        } elseif (isset($value['name']) && is_string($value['name'])) {
+            $type = $value['name'];
+        }
+        if ($type === 'video') {
+            $settings = (isset($value['settings']) && is_array($value['settings'])) ? $value['settings'] : array();
+            $file = $this->widget_video_file($settings);
+            if ($file !== '') {
+                return $file;
+            }
+        }
+        foreach ($value as $child) {
+            if (! is_array($child)) {
+                continue;
+            }
+            $found = $this->builder_widget_video_url($child);
+            if ($found !== '') {
+                return $found;
+            }
+        }
+        return '';
+    }
+
+    /**
+     * @param array $settings Video widget settings.
+     * @return string
+     */
+    private function widget_video_file($settings) {
+        foreach (array('hosted_url', 'external_url', 'fileUrl', 'videoFile', 'file', 'media') as $key) {
+            if (! isset($settings[$key])) {
+                continue;
+            }
+            $value = $settings[$key];
+            $url = '';
+            if (is_string($value)) {
+                $url = $value;
+            } elseif (is_array($value) && isset($value['url']) && is_string($value['url'])) {
+                $url = $value['url'];
+            }
+            $file = $this->video_file_url($url);
+            if ($file !== '') {
+                return $file;
+            }
+        }
+        return '';
     }
 
     /**
