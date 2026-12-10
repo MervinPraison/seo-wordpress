@@ -137,17 +137,26 @@ function aiseo_render_setup_view($step) {
                                     ?>
                                 </p>
                             </div>
+                            <?php if ($ui_mode !== 'easy') : ?>
                             <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations#aiseo-import-section')); ?>" class="button button-secondary">
                                 <?php esc_html_e('Import Data', 'seo-wordpress'); ?>
                             </a>
+                            <?php endif; ?>
                         </div>
                     <?php endif; ?>
 
                     <div class="aiseo-setup-footer">
                         <button type="submit" name="aiseo_setup_action" value="skip" class="button-link"><?php esc_html_e('Skip setup', 'seo-wordpress'); ?></button>
+                        <?php if ($ui_mode === 'easy' && !empty($detected_plugins)) : ?>
+                            <button type="submit" name="aiseo_setup_action" value="save_mode" class="button-link"><?php esc_html_e('Start setup', 'seo-wordpress'); ?></button>
+                            <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations#aiseo-import-section')); ?>" class="button button-primary button-hero">
+                                <?php esc_html_e('Import your SEO data', 'seo-wordpress'); ?>
+                            </a>
+                        <?php else : ?>
                         <button type="submit" name="aiseo_setup_action" value="save_mode" class="button button-primary button-hero">
                             <?php esc_html_e('Start Setup', 'seo-wordpress'); ?> &rarr;
                         </button>
+                        <?php endif; ?>
                     </div>
 
                 <?php elseif ($step === 2) : ?>
