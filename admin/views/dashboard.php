@@ -653,6 +653,33 @@ $module_cards = array(
                             <span><?php esc_html_e('Avg. position', 'seo-wordpress'); ?></span>
                         </div>
                     </div>
+                    <?php
+                    $gsc_lists = array(
+                        'queries' => __('Top queries', 'seo-wordpress'),
+                        'pages' => __('Top pages', 'seo-wordpress'),
+                        'countries' => __('Countries', 'seo-wordpress'),
+                        'devices' => __('Devices', 'seo-wordpress'),
+                    );
+                    foreach ($gsc_lists as $gsc_key => $gsc_label) :
+                        $gsc_rows = isset($gsc_summary[$gsc_key]) && is_array($gsc_summary[$gsc_key]) ? $gsc_summary[$gsc_key] : array();
+                        if ($gsc_rows === array()) {
+                            continue;
+                        }
+                        ?>
+                        <h4 class="aiseo-subhead"><?php echo esc_html($gsc_label); ?></h4>
+                        <ul class="aiseo-list-compact">
+                            <?php foreach (array_slice($gsc_rows, 0, 5) as $gsc_row) :
+                                if (!is_array($gsc_row) || empty($gsc_row['label'])) {
+                                    continue;
+                                }
+                                ?>
+                                <li>
+                                    <?php echo esc_html((string) $gsc_row['label']); ?>
+                                    <span class="aiseo-muted">(<?php echo esc_html(number_format_i18n((int) $gsc_row['clicks'])); ?>)</span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endforeach; ?>
                 <?php elseif ($gsc_error !== '') : ?>
                     <p class="aiseo-muted"><?php echo esc_html($gsc_error); ?></p>
                 <?php else : ?>

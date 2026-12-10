@@ -67,7 +67,7 @@ class AISEO_Search_Console {
      */
     public function summary() {
         $cached = get_transient(self::TRANSIENT);
-        if (is_array($cached) && isset($cached['clicks'], $cached['impressions'], $cached['queries'], $cached['pages'])) {
+        if (is_array($cached) && isset($cached['clicks'], $cached['impressions'], $cached['queries'], $cached['pages'], $cached['countries'], $cached['devices'])) {
             return $cached;
         }
         $fetched = $this->fetch_summary();
@@ -220,6 +220,14 @@ class AISEO_Search_Console {
         if (is_wp_error($pages)) {
             $pages = array();
         }
+        $countries = $this->query_search_analytics($access, $start, $end, array('country'), 10);
+        if (is_wp_error($countries)) {
+            $countries = array();
+        }
+        $devices = $this->query_search_analytics($access, $start, $end, array('device'), 5);
+        if (is_wp_error($devices)) {
+            $devices = array();
+        }
         $row = isset($totals[0]) && is_array($totals[0]) ? $totals[0] : array();
         return array(
             'clicks' => isset($row['clicks']) ? (int) round($row['clicks']) : 0,
@@ -231,6 +239,8 @@ class AISEO_Search_Console {
             'property' => $this->property_url(),
             'queries' => $this->map_analytics_rows($queries, 'query'),
             'pages' => $this->map_analytics_rows($pages, 'page'),
+            'countries' => $this->map_analytics_rows($countries, 'country'),
+            'devices' => $this->map_analytics_rows($devices, 'device'),
         );
     }
 
