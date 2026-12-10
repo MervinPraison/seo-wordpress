@@ -815,6 +815,12 @@ class AISEO_Social {
         if (preg_match('/<img\b[^>]*>/i', $content, $tag_match)) {
             $tag = $tag_match[0];
         }
+        if ($tag === '') {
+            $divi = $this->first_divi_share_image($content);
+            if ($divi) {
+                return $divi;
+            }
+        }
         $src = '';
         if ($tag !== '' && preg_match('/\bsrc=["\']([^"\']+)["\']/i', $tag, $matches)) {
             $src = $matches[1];
@@ -845,6 +851,30 @@ class AISEO_Social {
         return array(
             'url' => $src,
             'alt' => $alt_text,
+        );
+    }
+
+    /**
+     * First Divi image module when the content has no img tag.
+     * The caption is the shortcode alt. A filename is not used as alt text.
+     *
+     * @param string $content Post content.
+     * @return array|false
+     */
+    private function first_divi_share_image($content) {
+        if (!preg_match('/\[et_pb_(?:fullwidth_)?image\b([^\]]*)\]/i', (string) $content, $divi)) {
+            return false;
+        }
+        if (!preg_match('/\bsrc=["\']([^"\']+)["\']/i', $divi[1], $src) || $src[1] === '') {
+            return false;
+        }
+        $alt = '';
+        if (preg_match('/\balt=["\']([^"\']*)["\']/i', $divi[1], $alt_match)) {
+            $alt = trim(html_entity_decode($alt_match[1]));
+        }
+        return array(
+            'url' => $src[1],
+            'alt' => $alt,
         );
     }
     
