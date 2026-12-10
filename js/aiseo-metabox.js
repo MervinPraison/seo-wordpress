@@ -374,6 +374,46 @@
             return String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
         }
 
+        function editorHtml() {
+            if (window.wp && wp.data && wp.data.select('core/editor')) {
+                try {
+                    return wp.data.select('core/editor').getEditedPostContent() || '';
+                } catch (ignore) {
+                    /* Classic editor fallback below. */
+                }
+            }
+            if (window.tinymce && tinymce.get('content')) {
+                return tinymce.get('content').getContent() || '';
+            }
+            return $('#content').val() || '';
+        }
+
+        function firstParagraphText(html, builder) {
+            var source = String(html || '');
+            var pattern = /<p\b[^>]*>([\s\S]*?)<\/p>/gi;
+            var found = pattern.exec(source);
+            var intro = '';
+            var usedParagraph = false;
+            while (found) {
+                intro = htmlToPlainText(found[1]);
+                if (intro) {
+                    usedParagraph = true;
+                    break;
+                }
+                found = pattern.exec(source);
+            }
+            if (!intro) {
+                intro = htmlToPlainText(source);
+            }
+            if (!intro) {
+                intro = String(builder || '').replace(/\s+/g, ' ').trim();
+            }
+            if (!usedParagraph && intro) {
+                intro = intro.split(/\s+/).slice(0, 150).join(' ');
+            }
+            return intro;
+        }
+
         function editorPlainText() {
             if (window.wp && wp.data && wp.data.select('core/editor')) {
                 try {
@@ -461,6 +501,14 @@
                     haystack.indexOf(keyword.toLowerCase()) !== -1
                         ? 'The focus keyword appears in the title or content.'
                         : 'The focus keyword does not appear in the title or content.'
+                ));
+                var intro = firstParagraphText(editorHtml(), builderText).toLowerCase();
+                var inIntro = intro.indexOf(keyword.toLowerCase()) !== -1;
+                items.push(liveCheckItem(
+                    inIntro ? 'good' : 'warning',
+                    inIntro
+                        ? 'The focus keyword is in the first paragraph.'
+                        : 'The focus keyword is not in the first paragraph.'
                 ));
             }
             extra.forEach(function (phrase) {

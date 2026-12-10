@@ -78,6 +78,32 @@
         return (plain + ' ' + builder).trim();
     }
 
+    function firstParagraphText(html, builder) {
+        var source = String(html || '');
+        var pattern = /<p\b[^>]*>([\s\S]*?)<\/p>/gi;
+        var found = pattern.exec(source);
+        var intro = '';
+        var usedParagraph = false;
+        while (found) {
+            intro = htmlToPlainText(found[1]);
+            if (intro) {
+                usedParagraph = true;
+                break;
+            }
+            found = pattern.exec(source);
+        }
+        if (!intro) {
+            intro = htmlToPlainText(source);
+        }
+        if (!intro) {
+            intro = String(builder || '').replace(/\s+/g, ' ').trim();
+        }
+        if (!usedParagraph && intro) {
+            intro = intro.split(/\s+/).slice(0, 150).join(' ');
+        }
+        return intro;
+    }
+
     function fleschEase(html) {
         var text = htmlToPlainText(html);
         if (!text) {
@@ -312,6 +338,14 @@
                 message: hasKeyword
                     ? __('The focus keyword appears in the title or content.', 'seo-wordpress')
                     : __('The focus keyword does not appear in the title or content.', 'seo-wordpress')
+            });
+            var intro = firstParagraphText(editorState.content, builderText).toLowerCase();
+            var inIntro = intro.indexOf(keyword.toLowerCase()) !== -1;
+            checks.push({
+                status: inIntro ? 'good' : 'warning',
+                message: inIntro
+                    ? __('The focus keyword is in the first paragraph.', 'seo-wordpress')
+                    : __('The focus keyword is not in the first paragraph.', 'seo-wordpress')
             });
         }
         extraPhrases.forEach(function (phrase) {
