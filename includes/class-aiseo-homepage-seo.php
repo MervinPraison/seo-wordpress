@@ -152,6 +152,9 @@ class AISEO_Homepage_SEO {
             if (!is_string($description) || trim($description) === '') {
                 $description = get_bloginfo('description');
             }
+            if (!is_string($description) || trim(wp_strip_all_tags($description)) === '') {
+                $description = self::latest_posts_description();
+            }
             if (class_exists('AISEO_Helpers')) {
                 $description = AISEO_Helpers::truncate_text(wp_strip_all_tags((string) $description), 160);
             }
@@ -195,6 +198,31 @@ class AISEO_Homepage_SEO {
             $text = class_exists('AISEO_Helpers') ? AISEO_Helpers::truncate_text($tagline, 160) : trim($tagline);
         }
         return $text;
+    }
+
+    /**
+     * Fallback when the latest-posts homepage has no saved description and no tagline.
+     *
+     * @return string
+     */
+    public static function latest_posts_description() {
+        $saved = get_option(self::OPTION_HOME_DESCRIPTION, '');
+        if (is_string($saved) && trim(wp_strip_all_tags($saved)) !== '') {
+            return '';
+        }
+        if (trim(wp_strip_all_tags((string) get_bloginfo('description'))) !== '') {
+            return '';
+        }
+        $name = trim(wp_strip_all_tags((string) get_bloginfo('name')));
+        if ($name === '') {
+            return '';
+        }
+        $description = sprintf(
+            /* translators: %s: site name. */
+            __('Latest posts from %s.', 'seo-wordpress'),
+            $name
+        );
+        return class_exists('AISEO_Helpers') ? AISEO_Helpers::truncate_text($description, 160) : $description;
     }
 
     /**

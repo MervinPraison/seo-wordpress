@@ -874,7 +874,17 @@ class AISEO_Schema {
         if (! is_front_page()) {
             return;
         }
-        $this->echo_graph($this->site_graph_nodes());
+        $graph = $this->site_graph_nodes();
+        if (is_home() && class_exists('AISEO_Homepage_SEO') && isset($graph[0]) && is_array($graph[0]) && empty($graph[0]['description'])) {
+            $description = AISEO_Homepage_SEO::latest_posts_description();
+            if ($description !== '' && class_exists('AISEO_Meta')) {
+                $description = AISEO_Meta::description_for_page($description);
+            }
+            if ($description !== '') {
+                $graph[0]['description'] = $description;
+            }
+        }
+        $this->echo_graph($graph);
     }
 
     /**

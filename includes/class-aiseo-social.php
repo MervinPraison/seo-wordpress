@@ -78,6 +78,9 @@ class AISEO_Social {
                     $description = AISEO_Homepage_SEO::posts_page_description((int) get_option('page_for_posts'));
                 } else {
                     $description = get_bloginfo('description');
+                    if (is_front_page() && class_exists('AISEO_Homepage_SEO') && trim(wp_strip_all_tags((string) $description)) === '') {
+                        $description = AISEO_Homepage_SEO::latest_posts_description();
+                    }
                 }
             }
             $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
