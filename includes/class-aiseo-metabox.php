@@ -53,7 +53,7 @@ class AISEO_Metabox {
         foreach ($post_types as $post_type) {
             add_meta_box(
                 'aiseo_metabox',
-                __('AISEO - AI SEO Optimization', 'aiseo'),
+                __('AISEO - AI SEO Optimization', 'seo-wordpress'),
                 array($this, 'render_metabox'),
                 $post_type,
                 'normal',
@@ -118,8 +118,8 @@ class AISEO_Metabox {
                         </div>
                     </div>
                     <div class="aiseo-score-ring-copy">
-                        <strong><?php esc_html_e('SEO score', 'aiseo'); ?></strong>
-                        <p><?php echo esc_html(sprintf(/* translators: %s: good, ok, or poor */ __('Status: %s', 'aiseo'), ucfirst($seo_status))); ?></p>
+                        <strong><?php esc_html_e('SEO score', 'seo-wordpress'); ?></strong>
+                        <p><?php echo esc_html(sprintf(/* translators: %s: good, ok, or poor */ __('Status: %s', 'seo-wordpress'), ucfirst($seo_status))); ?></p>
                     </div>
                 </div>
             </div>
@@ -127,29 +127,29 @@ class AISEO_Metabox {
             <?php $this->render_checklist($score_data, $meta_title, $meta_description, $focus_keyword); ?>
 
             <div class="aiseo-metabox-tabs" role="tablist">
-                <button type="button" class="aiseo-metabox-tab is-active" role="tab" id="aiseo-tab-seo" aria-selected="true" aria-controls="aiseo-panel-seo"><?php esc_html_e('SEO', 'aiseo'); ?></button>
-                <button type="button" class="aiseo-metabox-tab" role="tab" id="aiseo-tab-readability" aria-selected="false" aria-controls="aiseo-panel-readability"><?php esc_html_e('Readability', 'aiseo'); ?></button>
-                <button type="button" class="aiseo-metabox-tab" role="tab" id="aiseo-tab-social" aria-selected="false" aria-controls="aiseo-panel-social"><?php esc_html_e('Social', 'aiseo'); ?></button>
-                <button type="button" class="aiseo-metabox-tab" role="tab" id="aiseo-tab-schema" aria-selected="false" aria-controls="aiseo-panel-schema"><?php esc_html_e('Schema', 'aiseo'); ?></button>
-                <button type="button" class="aiseo-metabox-tab" role="tab" id="aiseo-tab-advanced" aria-selected="false" aria-controls="aiseo-panel-advanced"><?php esc_html_e('Advanced', 'aiseo'); ?></button>
+                <button type="button" class="aiseo-metabox-tab is-active" role="tab" id="aiseo-tab-seo" aria-selected="true" aria-controls="aiseo-panel-seo"><?php esc_html_e('SEO', 'seo-wordpress'); ?></button>
+                <button type="button" class="aiseo-metabox-tab" role="tab" id="aiseo-tab-readability" aria-selected="false" aria-controls="aiseo-panel-readability"><?php esc_html_e('Readability', 'seo-wordpress'); ?></button>
+                <button type="button" class="aiseo-metabox-tab" role="tab" id="aiseo-tab-social" aria-selected="false" aria-controls="aiseo-panel-social"><?php esc_html_e('Social', 'seo-wordpress'); ?></button>
+                <button type="button" class="aiseo-metabox-tab" role="tab" id="aiseo-tab-schema" aria-selected="false" aria-controls="aiseo-panel-schema"><?php esc_html_e('Schema', 'seo-wordpress'); ?></button>
+                <button type="button" class="aiseo-metabox-tab" role="tab" id="aiseo-tab-advanced" aria-selected="false" aria-controls="aiseo-panel-advanced"><?php esc_html_e('Advanced', 'seo-wordpress'); ?></button>
             </div>
 
             <div class="aiseo-metabox-panel is-active" id="aiseo-panel-seo" role="tabpanel" aria-labelledby="aiseo-tab-seo">
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_focus_keyword"><?php esc_html_e('Focus keyword', 'aiseo'); ?></label>
+                    <label for="aiseo_focus_keyword"><?php esc_html_e('Focus keyword', 'seo-wordpress'); ?></label>
                     <div class="aiseo-metabox-field-row">
-                        <input type="text" id="aiseo_focus_keyword" name="aiseo_focus_keyword" value="<?php echo esc_attr($focus_keyword); ?>" class="regular-text" placeholder="<?php esc_attr_e('e.g. wordpress seo', 'aiseo'); ?>" />
+                        <input type="text" id="aiseo_focus_keyword" name="aiseo_focus_keyword" value="<?php echo esc_attr($focus_keyword); ?>" class="regular-text" placeholder="<?php esc_attr_e('e.g. wordpress seo', 'seo-wordpress'); ?>" />
                         <button type="button" class="button button-secondary aiseo-generate-btn" data-field="keyword">
                             <span class="dashicons dashicons-admin-generic" aria-hidden="true"></span>
-                            <?php esc_html_e('Generate with AI', 'aiseo'); ?>
+                            <?php esc_html_e('Generate with AI', 'seo-wordpress'); ?>
                         </button>
                     </div>
-                    <p class="description"><?php esc_html_e('Main keyword to optimise for.', 'aiseo'); ?></p>
+                    <p class="description"><?php esc_html_e('Main keyword to optimise for.', 'seo-wordpress'); ?></p>
                 </div>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_additional_keywords"><?php esc_html_e('Extra keywords', 'aiseo'); ?></label>
+                    <label for="aiseo_additional_keywords"><?php esc_html_e('Extra keywords', 'seo-wordpress'); ?></label>
                     <textarea id="aiseo_additional_keywords" name="aiseo_additional_keywords" class="large-text" rows="2"><?php echo esc_textarea(implode(', ', AISEO_Helpers::get_additional_keywords($post->ID))); ?></textarea>
-                    <p class="description"><?php esc_html_e('Up to four more phrases, separated by commas. Rank Math allows five keywords in total on the free plan; the first field stays the primary.', 'aiseo'); ?></p>
+                    <p class="description"><?php esc_html_e('Up to four more phrases, separated by commas. Rank Math allows five keywords in total on the free plan; the first field stays the primary.', 'seo-wordpress'); ?></p>
                 </div>
                 <?php if (is_object_in_taxonomy($post->post_type, 'category')) : ?>
                     <?php
@@ -161,9 +161,9 @@ class AISEO_Metabox {
                     ));
                     ?>
                     <div class="aiseo-metabox-field">
-                        <label for="aiseo_primary_category"><?php esc_html_e('Primary category', 'aiseo'); ?></label>
+                        <label for="aiseo_primary_category"><?php esc_html_e('Primary category', 'seo-wordpress'); ?></label>
                         <select id="aiseo_primary_category" name="aiseo_primary_category">
-                            <option value=""><?php esc_html_e('First category', 'aiseo'); ?></option>
+                            <option value=""><?php esc_html_e('First category', 'seo-wordpress'); ?></option>
                             <?php if (!is_wp_error($category_choices)) : ?>
                                 <?php foreach ($category_choices as $choice) : ?>
                                     <option value="<?php echo esc_attr($choice->term_id); ?>" <?php selected($primary_category, (int) $choice->term_id); ?>>
@@ -172,47 +172,47 @@ class AISEO_Metabox {
                                 <?php endforeach; ?>
                             <?php endif; ?>
                         </select>
-                        <p class="description"><?php esc_html_e('Used in breadcrumbs, schema, and the share category. The post must be in this category.', 'aiseo'); ?></p>
+                        <p class="description"><?php esc_html_e('Used in breadcrumbs, schema, and the share category. The post must be in this category.', 'seo-wordpress'); ?></p>
                     </div>
                 <?php endif; ?>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_meta_title"><?php esc_html_e('SEO title', 'aiseo'); ?></label>
+                    <label for="aiseo_meta_title"><?php esc_html_e('SEO title', 'seo-wordpress'); ?></label>
                     <div class="aiseo-metabox-field-row">
-                        <input type="text" id="aiseo_meta_title" name="aiseo_meta_title" value="<?php echo esc_attr($meta_title); ?>" class="aiseo-title-input" placeholder="<?php esc_attr_e('Auto-generated if empty', 'aiseo'); ?>" maxlength="70" />
+                        <input type="text" id="aiseo_meta_title" name="aiseo_meta_title" value="<?php echo esc_attr($meta_title); ?>" class="aiseo-title-input" placeholder="<?php esc_attr_e('Auto-generated if empty', 'seo-wordpress'); ?>" maxlength="70" />
                         <button type="button" class="button button-secondary aiseo-generate-btn" data-field="title">
                             <span class="dashicons dashicons-admin-generic" aria-hidden="true"></span>
-                            <?php esc_html_e('Generate with AI', 'aiseo'); ?>
+                            <?php esc_html_e('Generate with AI', 'seo-wordpress'); ?>
                         </button>
                     </div>
                     <p class="description">
                         <span class="aiseo-char-count"><span class="aiseo-current-count">0</span> / 60</span>
-                        <span class="aiseo-metabox-hint"><?php esc_html_e('Recommended: 50–60 characters', 'aiseo'); ?></span>
+                        <span class="aiseo-metabox-hint"><?php esc_html_e('Recommended: 50–60 characters', 'seo-wordpress'); ?></span>
                     </p>
                 </div>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_meta_description"><?php esc_html_e('Meta description', 'aiseo'); ?></label>
-                    <textarea id="aiseo_meta_description" name="aiseo_meta_description" class="aiseo-description-input large-text" rows="3" placeholder="<?php esc_attr_e('Auto-generated if empty', 'aiseo'); ?>" maxlength="200"><?php echo esc_textarea($meta_description); ?></textarea>
+                    <label for="aiseo_meta_description"><?php esc_html_e('Meta description', 'seo-wordpress'); ?></label>
+                    <textarea id="aiseo_meta_description" name="aiseo_meta_description" class="aiseo-description-input large-text" rows="3" placeholder="<?php esc_attr_e('Auto-generated if empty', 'seo-wordpress'); ?>" maxlength="200"><?php echo esc_textarea($meta_description); ?></textarea>
                     <button type="button" class="button button-secondary aiseo-generate-btn" data-field="description">
                         <span class="dashicons dashicons-admin-generic" aria-hidden="true"></span>
-                        <?php esc_html_e('Generate with AI', 'aiseo'); ?>
+                        <?php esc_html_e('Generate with AI', 'seo-wordpress'); ?>
                     </button>
                     <p class="description">
                         <span class="aiseo-char-count"><span class="aiseo-current-count">0</span> / 160</span>
-                        <span class="aiseo-metabox-hint"><?php esc_html_e('Recommended: 150–160 characters', 'aiseo'); ?></span>
+                        <span class="aiseo-metabox-hint"><?php esc_html_e('Recommended: 150–160 characters', 'seo-wordpress'); ?></span>
                     </p>
                 </div>
                 <div class="aiseo-metabox-actions">
                     <button type="button" class="button aiseo-analyze-btn">
                         <span class="dashicons dashicons-chart-bar" aria-hidden="true"></span>
-                        <?php esc_html_e('Analyse content', 'aiseo'); ?>
+                        <?php esc_html_e('Analyse content', 'seo-wordpress'); ?>
                     </button>
                 </div>
                 <div class="aiseo-analysis-results" hidden>
-                    <h3><?php esc_html_e('Content analysis', 'aiseo'); ?></h3>
+                    <h3><?php esc_html_e('Content analysis', 'seo-wordpress'); ?></h3>
                     <div class="aiseo-analysis-content"></div>
                 </div>
                 <div class="aiseo-preview-results">
-                    <h3><?php esc_html_e('Search snippet', 'aiseo'); ?></h3>
+                    <h3><?php esc_html_e('Search snippet', 'seo-wordpress'); ?></h3>
                     <div class="aiseo-preview-content">
                         <div class="aiseo-snippet-title"><?php echo esc_html($meta_title); ?></div>
                         <div class="aiseo-snippet-url"><?php echo esc_html((string) wp_parse_url(get_permalink($post), PHP_URL_HOST) . (string) wp_parse_url(get_permalink($post), PHP_URL_PATH)); ?></div>
@@ -229,8 +229,8 @@ class AISEO_Metabox {
                 $flesch = isset($readability['flesch_kincaid']) ? (float) $readability['flesch_kincaid'] : 0;
                 ?>
                 <div class="aiseo-readability-score">
-                    <strong><?php echo esc_html(sprintf(/* translators: %s: Flesch Reading Ease number */ __('Flesch Reading Ease: %s', 'aiseo'), number_format_i18n($flesch, 1))); ?></strong>
-                    <p class="description"><?php esc_html_e('60–80 is a comfortable web reading range. This is a text metric, not a search ranking.', 'aiseo'); ?></p>
+                    <strong><?php echo esc_html(sprintf(/* translators: %s: Flesch Reading Ease number */ __('Flesch Reading Ease: %s', 'seo-wordpress'), number_format_i18n($flesch, 1))); ?></strong>
+                    <p class="description"><?php esc_html_e('60–80 is a comfortable web reading range. This is a text metric, not a search ranking.', 'seo-wordpress'); ?></p>
                 </div>
                 <ul class="aiseo-seo-checks aiseo-metabox-checks" id="aiseo-live-readability">
                     <?php
@@ -261,24 +261,24 @@ class AISEO_Metabox {
                 $share_image = $og_image_url ? $og_image_url : get_the_post_thumbnail_url($post, 'medium');
                 ?>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_og_title"><?php esc_html_e('Social title', 'aiseo'); ?></label>
+                    <label for="aiseo_og_title"><?php esc_html_e('Social title', 'seo-wordpress'); ?></label>
                     <input type="text" id="aiseo_og_title" name="aiseo_og_title" class="large-text" value="<?php echo esc_attr(is_string($og_title) ? $og_title : ''); ?>" />
-                    <p class="description"><?php esc_html_e('Used for Open Graph and X. Leave blank to use the SEO title.', 'aiseo'); ?></p>
+                    <p class="description"><?php esc_html_e('Used for Open Graph and X. Leave blank to use the SEO title.', 'seo-wordpress'); ?></p>
                 </div>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_og_description"><?php esc_html_e('Social description', 'aiseo'); ?></label>
+                    <label for="aiseo_og_description"><?php esc_html_e('Social description', 'seo-wordpress'); ?></label>
                     <textarea id="aiseo_og_description" name="aiseo_og_description" class="large-text" rows="3"><?php echo esc_textarea(is_string($og_description) ? $og_description : ''); ?></textarea>
-                    <p class="description"><?php esc_html_e('Used for Open Graph and X. Leave blank to use the meta description.', 'aiseo'); ?></p>
+                    <p class="description"><?php esc_html_e('Used for Open Graph and X. Leave blank to use the meta description.', 'seo-wordpress'); ?></p>
                 </div>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_og_image"><?php esc_html_e('Social image', 'aiseo'); ?></label>
+                    <label for="aiseo_og_image"><?php esc_html_e('Social image', 'seo-wordpress'); ?></label>
                     <input type="hidden" id="aiseo_og_image" name="aiseo_og_image" value="<?php echo esc_attr((string) $og_image_id); ?>" />
                     <img class="aiseo-og-preview-img" src="<?php echo $og_image_url ? esc_url($og_image_url) : ''; ?>" alt="" />
                     <div class="aiseo-og-image-tools">
-                        <button type="button" class="button aiseo-og-image-select"><?php esc_html_e('Select image', 'aiseo'); ?></button>
-                        <button type="button" class="button aiseo-og-image-remove" <?php disabled(!$og_image_id); ?>><?php esc_html_e('Remove', 'aiseo'); ?></button>
+                        <button type="button" class="button aiseo-og-image-select"><?php esc_html_e('Select image', 'seo-wordpress'); ?></button>
+                        <button type="button" class="button aiseo-og-image-remove" <?php disabled(!$og_image_id); ?>><?php esc_html_e('Remove', 'seo-wordpress'); ?></button>
                     </div>
-                    <p class="description"><?php esc_html_e('Used for Open Graph and X. Leave empty to use the featured image.', 'aiseo'); ?></p>
+                    <p class="description"><?php esc_html_e('Used for Open Graph and X. Leave empty to use the featured image.', 'seo-wordpress'); ?></p>
                 </div>
                 <?php
                 $twitter_card = get_post_meta($post->ID, '_aiseo_twitter_card_type', true);
@@ -287,15 +287,15 @@ class AISEO_Metabox {
                 }
                 ?>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_twitter_card_type"><?php esc_html_e('X card type', 'aiseo'); ?></label>
+                    <label for="aiseo_twitter_card_type"><?php esc_html_e('X card type', 'seo-wordpress'); ?></label>
                     <select id="aiseo_twitter_card_type" name="aiseo_twitter_card_type">
-                        <option value="" <?php selected($twitter_card, ''); ?>><?php esc_html_e('Automatic (large image when a featured or social image is set)', 'aiseo'); ?></option>
-                        <option value="summary" <?php selected($twitter_card, 'summary'); ?>><?php esc_html_e('Summary', 'aiseo'); ?></option>
-                        <option value="summary_large_image" <?php selected($twitter_card, 'summary_large_image'); ?>><?php esc_html_e('Summary with large image', 'aiseo'); ?></option>
+                        <option value="" <?php selected($twitter_card, ''); ?>><?php esc_html_e('Automatic (large image when a featured or social image is set)', 'seo-wordpress'); ?></option>
+                        <option value="summary" <?php selected($twitter_card, 'summary'); ?>><?php esc_html_e('Summary', 'seo-wordpress'); ?></option>
+                        <option value="summary_large_image" <?php selected($twitter_card, 'summary_large_image'); ?>><?php esc_html_e('Summary with large image', 'seo-wordpress'); ?></option>
                     </select>
                 </div>
                 <div class="aiseo-share-preview">
-                    <h3><?php esc_html_e('Social share', 'aiseo'); ?></h3>
+                    <h3><?php esc_html_e('Social share', 'seo-wordpress'); ?></h3>
                     <div class="aiseo-share-card">
                         <?php if ($share_image) : ?>
                             <img class="aiseo-share-image" src="<?php echo esc_url($share_image); ?>" alt="">
@@ -314,17 +314,17 @@ class AISEO_Metabox {
                 $schema_type = get_post_meta($post->ID, '_aiseo_schema_type', true);
                 $schema_type = is_string($schema_type) ? strtolower($schema_type) : '';
                 $schema_choices = array(
-                    'auto' => __('Automatic', 'aiseo'),
-                    'article' => __('Article', 'aiseo'),
-                    'blogposting' => __('Blog posting', 'aiseo'),
-                    'webpage' => __('Web page', 'aiseo'),
-                    'newsarticle' => __('News article', 'aiseo'),
-                    'product' => __('Product', 'aiseo'),
-                    'howto' => __('How-to', 'aiseo'),
-                    'recipe' => __('Recipe', 'aiseo'),
-                    'event' => __('Event', 'aiseo'),
-                    'course' => __('Course', 'aiseo'),
-                    'jobposting' => __('Job posting', 'aiseo'),
+                    'auto' => __('Automatic', 'seo-wordpress'),
+                    'article' => __('Article', 'seo-wordpress'),
+                    'blogposting' => __('Blog posting', 'seo-wordpress'),
+                    'webpage' => __('Web page', 'seo-wordpress'),
+                    'newsarticle' => __('News article', 'seo-wordpress'),
+                    'product' => __('Product', 'seo-wordpress'),
+                    'howto' => __('How-to', 'seo-wordpress'),
+                    'recipe' => __('Recipe', 'seo-wordpress'),
+                    'event' => __('Event', 'seo-wordpress'),
+                    'course' => __('Course', 'seo-wordpress'),
+                    'jobposting' => __('Job posting', 'seo-wordpress'),
                 );
                 if ($schema_type === '' || !isset($schema_choices[$schema_type])) {
                     $schema_type = 'auto';
@@ -349,26 +349,26 @@ class AISEO_Metabox {
                 $faq_rows = array_slice($faq_rows, 0, 8);
                 ?>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_schema_type"><?php esc_html_e('Schema type', 'aiseo'); ?></label>
+                    <label for="aiseo_schema_type"><?php esc_html_e('Schema type', 'seo-wordpress'); ?></label>
                     <select id="aiseo_schema_type" name="aiseo_schema_type">
                         <?php foreach ($schema_choices as $schema_value => $schema_label) : ?>
                             <option value="<?php echo esc_attr($schema_value); ?>" <?php selected($schema_type, $schema_value); ?>><?php echo esc_html($schema_label); ?></option>
                         <?php endforeach; ?>
                     </select>
-                    <p class="description"><?php esc_html_e('Automatic follows the post type. Product needs WooCommerce. How-to and Recipe use lists in the content. Event and Job posting use the fields below.', 'aiseo'); ?></p>
+                    <p class="description"><?php esc_html_e('Automatic follows the post type. Product needs WooCommerce. How-to and Recipe use lists in the content. Event and Job posting use the fields below.', 'seo-wordpress'); ?></p>
                 </div>
                 <?php
                 $event_start = get_post_meta($post->ID, '_aiseo_event_start', true);
                 $event_location = get_post_meta($post->ID, '_aiseo_event_location', true);
                 ?>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_event_start"><?php esc_html_e('Event start', 'aiseo'); ?></label>
+                    <label for="aiseo_event_start"><?php esc_html_e('Event start', 'seo-wordpress'); ?></label>
                     <input type="datetime-local" id="aiseo_event_start" name="aiseo_event_start" value="<?php echo esc_attr(is_string($event_start) ? $event_start : ''); ?>" />
                 </div>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_event_location"><?php esc_html_e('Event location', 'aiseo'); ?></label>
+                    <label for="aiseo_event_location"><?php esc_html_e('Event location', 'seo-wordpress'); ?></label>
                     <input type="text" id="aiseo_event_location" name="aiseo_event_location" class="large-text" value="<?php echo esc_attr(is_string($event_location) ? $event_location : ''); ?>" />
-                    <p class="description"><?php esc_html_e('Used when schema type is Event. Leave blank to use the organisation address.', 'aiseo'); ?></p>
+                    <p class="description"><?php esc_html_e('Used when schema type is Event. Leave blank to use the organisation address.', 'seo-wordpress'); ?></p>
                 </div>
                 <?php
                 $job_location = get_post_meta($post->ID, '_aiseo_job_location', true);
@@ -379,21 +379,21 @@ class AISEO_Metabox {
                 }
                 ?>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_job_location"><?php esc_html_e('Job location', 'aiseo'); ?></label>
+                    <label for="aiseo_job_location"><?php esc_html_e('Job location', 'seo-wordpress'); ?></label>
                     <input type="text" id="aiseo_job_location" name="aiseo_job_location" class="large-text" value="<?php echo esc_attr(is_string($job_location) ? $job_location : ''); ?>" />
                 </div>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_job_type"><?php esc_html_e('Employment type', 'aiseo'); ?></label>
+                    <label for="aiseo_job_type"><?php esc_html_e('Employment type', 'seo-wordpress'); ?></label>
                     <select id="aiseo_job_type" name="aiseo_job_type">
                         <?php
                         $job_types = array(
-                            'FULL_TIME' => __('Full time', 'aiseo'),
-                            'PART_TIME' => __('Part time', 'aiseo'),
-                            'CONTRACTOR' => __('Contractor', 'aiseo'),
-                            'TEMPORARY' => __('Temporary', 'aiseo'),
-                            'INTERN' => __('Intern', 'aiseo'),
-                            'VOLUNTEER' => __('Volunteer', 'aiseo'),
-                            'OTHER' => __('Other', 'aiseo'),
+                            'FULL_TIME' => __('Full time', 'seo-wordpress'),
+                            'PART_TIME' => __('Part time', 'seo-wordpress'),
+                            'CONTRACTOR' => __('Contractor', 'seo-wordpress'),
+                            'TEMPORARY' => __('Temporary', 'seo-wordpress'),
+                            'INTERN' => __('Intern', 'seo-wordpress'),
+                            'VOLUNTEER' => __('Volunteer', 'seo-wordpress'),
+                            'OTHER' => __('Other', 'seo-wordpress'),
                         );
                         foreach ($job_types as $job_value => $job_label) :
                             ?>
@@ -402,18 +402,18 @@ class AISEO_Metabox {
                     </select>
                 </div>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_job_through"><?php esc_html_e('Application closes', 'aiseo'); ?></label>
+                    <label for="aiseo_job_through"><?php esc_html_e('Application closes', 'seo-wordpress'); ?></label>
                     <input type="datetime-local" id="aiseo_job_through" name="aiseo_job_through" value="<?php echo esc_attr(is_string($job_through) ? $job_through : ''); ?>" />
                 </div>
                 <fieldset class="aiseo-metabox-field">
-                    <legend><?php esc_html_e('FAQ', 'aiseo'); ?></legend>
-                    <p class="description"><?php esc_html_e('Included in the JSON-LD graph. Leave a pair blank to skip it.', 'aiseo'); ?></p>
+                    <legend><?php esc_html_e('FAQ', 'seo-wordpress'); ?></legend>
+                    <p class="description"><?php esc_html_e('Included in the JSON-LD graph. Leave a pair blank to skip it.', 'seo-wordpress'); ?></p>
                     <?php foreach ($faq_rows as $faq_index => $faq_row) : ?>
                         <div class="aiseo-faq-row">
-                            <label class="screen-reader-text" for="<?php echo esc_attr('aiseo_faq_question_' . $faq_index); ?>"><?php esc_html_e('Question', 'aiseo'); ?></label>
-                            <input type="text" id="<?php echo esc_attr('aiseo_faq_question_' . $faq_index); ?>" name="aiseo_faq_question[]" class="large-text" value="<?php echo esc_attr((string) $faq_row['question']); ?>" placeholder="<?php esc_attr_e('Question', 'aiseo'); ?>" />
-                            <label class="screen-reader-text" for="<?php echo esc_attr('aiseo_faq_answer_' . $faq_index); ?>"><?php esc_html_e('Answer', 'aiseo'); ?></label>
-                            <textarea id="<?php echo esc_attr('aiseo_faq_answer_' . $faq_index); ?>" name="aiseo_faq_answer[]" class="large-text" rows="2" placeholder="<?php esc_attr_e('Answer', 'aiseo'); ?>"><?php echo esc_textarea((string) $faq_row['answer']); ?></textarea>
+                            <label class="screen-reader-text" for="<?php echo esc_attr('aiseo_faq_question_' . $faq_index); ?>"><?php esc_html_e('Question', 'seo-wordpress'); ?></label>
+                            <input type="text" id="<?php echo esc_attr('aiseo_faq_question_' . $faq_index); ?>" name="aiseo_faq_question[]" class="large-text" value="<?php echo esc_attr((string) $faq_row['question']); ?>" placeholder="<?php esc_attr_e('Question', 'seo-wordpress'); ?>" />
+                            <label class="screen-reader-text" for="<?php echo esc_attr('aiseo_faq_answer_' . $faq_index); ?>"><?php esc_html_e('Answer', 'seo-wordpress'); ?></label>
+                            <textarea id="<?php echo esc_attr('aiseo_faq_answer_' . $faq_index); ?>" name="aiseo_faq_answer[]" class="large-text" rows="2" placeholder="<?php esc_attr_e('Answer', 'seo-wordpress'); ?>"><?php echo esc_textarea((string) $faq_row['answer']); ?></textarea>
                         </div>
                     <?php endforeach; ?>
                 </fieldset>
@@ -426,47 +426,47 @@ class AISEO_Metabox {
                 $exclude_sitemap = in_array(get_post_meta($post->ID, '_aiseo_exclude_sitemap', true), array(true, 1, '1'), true);
                 ?>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_canonical_url"><?php esc_html_e('Canonical URL', 'aiseo'); ?></label>
+                    <label for="aiseo_canonical_url"><?php esc_html_e('Canonical URL', 'seo-wordpress'); ?></label>
                     <input type="url" id="aiseo_canonical_url" name="aiseo_canonical_url" value="<?php echo esc_attr($canonical_url); ?>" class="large-text" placeholder="<?php echo esc_attr(get_permalink($post->ID)); ?>" />
-                    <p class="description"><?php esc_html_e('Leave empty to use the default permalink.', 'aiseo'); ?></p>
+                    <p class="description"><?php esc_html_e('Leave empty to use the default permalink.', 'seo-wordpress'); ?></p>
                 </div>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_breadcrumb_title"><?php esc_html_e('Breadcrumb title', 'aiseo'); ?></label>
+                    <label for="aiseo_breadcrumb_title"><?php esc_html_e('Breadcrumb title', 'seo-wordpress'); ?></label>
                     <input type="text" id="aiseo_breadcrumb_title" name="aiseo_breadcrumb_title" value="<?php echo esc_attr(is_string($breadcrumb_title) ? $breadcrumb_title : ''); ?>" class="regular-text" />
-                    <p class="description"><?php esc_html_e('Leave empty to use the post title in the breadcrumb trail.', 'aiseo'); ?></p>
+                    <p class="description"><?php esc_html_e('Leave empty to use the post title in the breadcrumb trail.', 'seo-wordpress'); ?></p>
                 </div>
                 <fieldset class="aiseo-metabox-field">
-                    <legend><?php esc_html_e('Robots', 'aiseo'); ?></legend>
+                    <legend><?php esc_html_e('Robots', 'seo-wordpress'); ?></legend>
                     <label>
                         <input type="checkbox" name="aiseo_noindex" value="1" <?php checked(in_array($noindex, array(true, 1, '1'), true)); ?> />
-                        <?php esc_html_e('No index', 'aiseo'); ?>
+                        <?php esc_html_e('No index', 'seo-wordpress'); ?>
                     </label>
                     <label>
                         <input type="checkbox" name="aiseo_nofollow" value="1" <?php checked(in_array($nofollow, array(true, 1, '1'), true)); ?> />
-                        <?php esc_html_e('No follow', 'aiseo'); ?>
+                        <?php esc_html_e('No follow', 'seo-wordpress'); ?>
                     </label>
                     <label>
                         <input type="checkbox" name="aiseo_noarchive" value="1" <?php checked(in_array($noarchive, array(true, 1, '1'), true)); ?> />
-                        <?php esc_html_e('No archive', 'aiseo'); ?>
+                        <?php esc_html_e('No archive', 'seo-wordpress'); ?>
                     </label>
                     <label>
                         <input type="checkbox" name="aiseo_nosnippet" value="1" <?php checked(in_array($nosnippet, array(true, 1, '1'), true)); ?> />
-                        <?php esc_html_e('No snippet', 'aiseo'); ?>
+                        <?php esc_html_e('No snippet', 'seo-wordpress'); ?>
                     </label>
                 </fieldset>
                 <div class="aiseo-metabox-field">
                     <label>
                         <input type="checkbox" name="aiseo_cornerstone" value="1" <?php checked($is_cornerstone); ?> />
-                        <?php esc_html_e('Cornerstone content', 'aiseo'); ?>
+                        <?php esc_html_e('Cornerstone content', 'seo-wordpress'); ?>
                     </label>
-                    <p class="description"><?php esc_html_e('Raises sitemap priority and prefers this URL in internal link suggestions.', 'aiseo'); ?></p>
+                    <p class="description"><?php esc_html_e('Raises sitemap priority and prefers this URL in internal link suggestions.', 'seo-wordpress'); ?></p>
                 </div>
                 <div class="aiseo-metabox-field">
                     <label>
                         <input type="checkbox" name="aiseo_exclude_sitemap" value="1" <?php checked($exclude_sitemap); ?> />
-                        <?php esc_html_e('Exclude from the XML sitemap', 'aiseo'); ?>
+                        <?php esc_html_e('Exclude from the XML sitemap', 'seo-wordpress'); ?>
                     </label>
-                    <p class="description"><?php esc_html_e('Noindex already removes the URL from the sitemap. Use this when the page should stay indexable but not listed.', 'aiseo'); ?></p>
+                    <p class="description"><?php esc_html_e('Noindex already removes the URL from the sitemap. Use this when the page should stay indexable but not listed.', 'seo-wordpress'); ?></p>
                 </div>
                 <?php if (current_user_can('aiseo_manage_redirects')) :
                     $redirect_to = get_post_meta($post->ID, '_aiseo_redirect_to', true);
@@ -476,17 +476,17 @@ class AISEO_Metabox {
                     }
                     ?>
                     <div class="aiseo-metabox-field">
-                        <label for="aiseo_redirect_to"><?php esc_html_e('Redirect this URL', 'aiseo'); ?></label>
-                        <input type="text" id="aiseo_redirect_to" name="aiseo_redirect_to" class="large-text" value="<?php echo esc_attr(is_string($redirect_to) ? $redirect_to : ''); ?>" placeholder="<?php esc_attr_e('/new-page or https://example.com/page', 'aiseo'); ?>" />
+                        <label for="aiseo_redirect_to"><?php esc_html_e('Redirect this URL', 'seo-wordpress'); ?></label>
+                        <input type="text" id="aiseo_redirect_to" name="aiseo_redirect_to" class="large-text" value="<?php echo esc_attr(is_string($redirect_to) ? $redirect_to : ''); ?>" placeholder="<?php esc_attr_e('/new-page or https://example.com/page', 'seo-wordpress'); ?>" />
                         <select id="aiseo_redirect_type" name="aiseo_redirect_type">
-                            <option value="" <?php selected($redirect_type, ''); ?>><?php esc_html_e('No redirect', 'aiseo'); ?></option>
+                            <option value="" <?php selected($redirect_type, ''); ?>><?php esc_html_e('No redirect', 'seo-wordpress'); ?></option>
                             <option value="301" <?php selected($redirect_type, '301'); ?>>301</option>
                             <option value="302" <?php selected($redirect_type, '302'); ?>>302</option>
                             <option value="307" <?php selected($redirect_type, '307'); ?>>307</option>
                             <option value="308" <?php selected($redirect_type, '308'); ?>>308</option>
                             <option value="410" <?php selected($redirect_type, '410'); ?>>410</option>
                         </select>
-                        <p class="description"><?php esc_html_e('Sends visitors away from this permalink. Leave empty for no redirect.', 'aiseo'); ?></p>
+                        <p class="description"><?php esc_html_e('Sends visitors away from this permalink. Leave empty for no redirect.', 'seo-wordpress'); ?></p>
                     </div>
                 <?php endif; ?>
             </div>
@@ -772,7 +772,7 @@ class AISEO_Metabox {
             'status' => ($title_length >= 50 && $title_length <= 60) ? 'good' : 'warning',
             'message' => sprintf(
                 /* translators: %d: character count */
-                __('SEO title length is %d characters. Aim for 50 to 60.', 'aiseo'),
+                __('SEO title length is %d characters. Aim for 50 to 60.', 'seo-wordpress'),
                 $title_length
             ),
         );
@@ -780,7 +780,7 @@ class AISEO_Metabox {
             'status' => ($description_length >= 120 && $description_length <= 160) ? 'good' : 'warning',
             'message' => sprintf(
                 /* translators: %d: character count */
-                __('Meta description length is %d characters. Aim for 120 to 160.', 'aiseo'),
+                __('Meta description length is %d characters. Aim for 120 to 160.', 'seo-wordpress'),
                 $description_length
             ),
         );
@@ -789,24 +789,24 @@ class AISEO_Metabox {
             $checks[] = array(
                 'status' => $in_title ? 'good' : 'poor',
                 'message' => $in_title
-                    ? __('The focus keyword appears in the SEO title.', 'aiseo')
-                    : __('The focus keyword does not appear in the SEO title.', 'aiseo'),
+                    ? __('The focus keyword appears in the SEO title.', 'seo-wordpress')
+                    : __('The focus keyword does not appear in the SEO title.', 'seo-wordpress'),
             );
         }
 
         $labels = array(
-            'keyword_density' => __('Keyword density', 'aiseo'),
-            'additional_keywords' => __('Extra keywords', 'aiseo'),
-            'readability' => __('Readability', 'aiseo'),
-            'sentence_length' => __('Sentence length', 'aiseo'),
-            'paragraph_structure' => __('Paragraphs', 'aiseo'),
-            'content_length' => __('Content length', 'aiseo'),
-            'keyword_in_title' => __('Keyword in the post title', 'aiseo'),
-            'keyword_in_headings' => __('Keyword in headings', 'aiseo'),
-            'keyword_in_intro' => __('Keyword in the introduction', 'aiseo'),
-            'internal_links' => __('Internal links', 'aiseo'),
-            'external_links' => __('External links', 'aiseo'),
-            'images' => __('Images', 'aiseo'),
+            'keyword_density' => __('Keyword density', 'seo-wordpress'),
+            'additional_keywords' => __('Extra keywords', 'seo-wordpress'),
+            'readability' => __('Readability', 'seo-wordpress'),
+            'sentence_length' => __('Sentence length', 'seo-wordpress'),
+            'paragraph_structure' => __('Paragraphs', 'seo-wordpress'),
+            'content_length' => __('Content length', 'seo-wordpress'),
+            'keyword_in_title' => __('Keyword in the post title', 'seo-wordpress'),
+            'keyword_in_headings' => __('Keyword in headings', 'seo-wordpress'),
+            'keyword_in_intro' => __('Keyword in the introduction', 'seo-wordpress'),
+            'internal_links' => __('Internal links', 'seo-wordpress'),
+            'external_links' => __('External links', 'seo-wordpress'),
+            'images' => __('Images', 'seo-wordpress'),
         );
         if (!empty($score_data['analyses']) && is_array($score_data['analyses'])) {
             foreach ($labels as $key => $label) {
@@ -824,7 +824,7 @@ class AISEO_Metabox {
         foreach ($checks as $check) {
             $status = in_array($check['status'], array('good', 'ok'), true) ? 'good' : ($check['status'] === 'poor' ? 'poor' : 'warning');
             $icon = $status === 'good' ? 'yes-alt' : ($status === 'poor' ? 'dismiss' : 'warning');
-            $prefix = $status === 'good' ? __('Good', 'aiseo') : ($status === 'poor' ? __('Problem', 'aiseo') : __('Needs improvement', 'aiseo'));
+            $prefix = $status === 'good' ? __('Good', 'seo-wordpress') : ($status === 'poor' ? __('Problem', 'seo-wordpress') : __('Needs improvement', 'seo-wordpress'));
             echo '<li class="aiseo-check-' . esc_attr($status) . '">';
             echo '<span class="dashicons dashicons-' . esc_attr($icon) . '" aria-hidden="true"></span> ';
             echo '<span class="screen-reader-text">' . esc_html($prefix) . ': </span>';

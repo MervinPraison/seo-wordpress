@@ -106,49 +106,49 @@ class AISEO_Admin {
     private function define_tabs() {
         $this->tabs = array(
             'dashboard' => array(
-                'title' => __('Dashboard', 'aiseo'),
+                'title' => __('Dashboard', 'seo-wordpress'),
                 'icon' => 'dashicons-dashboard',
                 'capability' => 'edit_posts',
                 'callback' => array($this, 'render_dashboard_tab'),
             ),
             'settings' => array(
-                'title' => __('Settings', 'aiseo'),
+                'title' => __('Settings', 'seo-wordpress'),
                 'icon' => 'dashicons-admin-settings',
                 'capability' => 'aiseo_manage_settings',
                 'callback' => array($this, 'render_settings_tab'),
             ),
             'technical-seo' => array(
-                'title' => __('Technical SEO', 'aiseo'),
+                'title' => __('Technical SEO', 'seo-wordpress'),
                 'icon' => 'dashicons-admin-tools',
                 'capability' => 'aiseo_manage_settings',
                 'callback' => array($this, 'render_technical_seo_tab'),
             ),
             'seo-tools' => array(
-                'title' => __('SEO Tools', 'aiseo'),
+                'title' => __('SEO Tools', 'seo-wordpress'),
                 'icon' => 'dashicons-search',
                 'capability' => 'edit_posts',
                 'callback' => array($this, 'render_seo_tools_tab'),
             ),
             'bulk-operations' => array(
-                'title' => __('Bulk Operations', 'aiseo'),
+                'title' => __('Bulk Operations', 'seo-wordpress'),
                 'icon' => 'dashicons-admin-page',
                 'capability' => 'edit_posts',
                 'callback' => array($this, 'render_bulk_operations_tab'),
             ),
             'monitoring' => array(
-                'title' => __('Monitoring', 'aiseo'),
+                'title' => __('Monitoring', 'seo-wordpress'),
                 'icon' => 'dashicons-chart-line',
                 'capability' => 'edit_posts',
                 'callback' => array($this, 'render_monitoring_tab'),
             ),
             'advanced' => array(
-                'title' => __('Advanced', 'aiseo'),
+                'title' => __('Advanced', 'seo-wordpress'),
                 'icon' => 'dashicons-admin-generic',
                 'capability' => 'manage_options',
                 'callback' => array($this, 'render_advanced_tab'),
             ),
             'ai-content' => array(
-                'title' => __('AI Content', 'aiseo'),
+                'title' => __('AI Content', 'seo-wordpress'),
                 'icon' => 'dashicons-edit',
                 'capability' => 'edit_posts',
                 'callback' => array($this, 'render_ai_content_tab'),
@@ -180,8 +180,8 @@ class AISEO_Admin {
      */
     public function add_admin_menu() {
         add_menu_page(
-            __('Praison AI SEO', 'aiseo'),
-            __('AISEO', 'aiseo'),
+            __('Praison AI SEO', 'seo-wordpress'),
+            __('AISEO', 'seo-wordpress'),
             'edit_posts',
             'aiseo',
             array($this, 'render_admin_page'),
@@ -224,12 +224,12 @@ class AISEO_Admin {
             'refreshNonce' => wp_create_nonce('aiseo_refresh_nonce'),
             'nonceRefreshAction' => 'aiseo_refresh_nonce',
             'strings' => array(
-                'generating' => __('Generating...', 'aiseo'),
-                'success' => __('Success!', 'aiseo'),
-                'error' => __('Error occurred', 'aiseo'),
-                'confirm' => __('Are you sure?', 'aiseo'),
-                'sessionExpired' => __('Session expired. Refreshing...', 'aiseo'),
-                'redirectAdded' => __('Redirect added.', 'aiseo'),
+                'generating' => __('Generating...', 'seo-wordpress'),
+                'success' => __('Success!', 'seo-wordpress'),
+                'error' => __('Error occurred', 'seo-wordpress'),
+                'confirm' => __('Are you sure?', 'seo-wordpress'),
+                'sessionExpired' => __('Session expired. Refreshing...', 'seo-wordpress'),
+                'redirectAdded' => __('Redirect added.', 'seo-wordpress'),
             ),
         ));
 
@@ -244,36 +244,36 @@ class AISEO_Admin {
             );
             wp_localize_script('aiseo-bulk', 'aiseoBulk', array(
                 'i18n' => array(
-                    'selectPosts' => __('Please select at least one post', 'aiseo'),
-                    'processing' => __('Processing', 'aiseo'),
-                    'of' => __('of', 'aiseo'),
-                    'complete' => __('Complete! Review and approve changes below.', 'aiseo'),
-                    'selectSave' => __('Please select at least one item to save', 'aiseo'),
-                    'saving' => __('Saving...', 'aiseo'),
-                    'saveApproved' => __('Save Approved Changes', 'aiseo'),
-                    'saved' => __('Saved', 'aiseo'),
-                    'changes' => __('changes successfully!', 'aiseo'),
-                    'title' => __('Title', 'aiseo'),
-                    'description' => __('Description', 'aiseo'),
-                    'analysis' => __('Analysis', 'aiseo'),
-                    'newField' => __('New', 'aiseo'),
-                    'error' => __('Error', 'aiseo'),
-                    'unknownError' => __('Unknown error', 'aiseo'),
-                    'noResults' => __('No results to display.', 'aiseo'),
-                    'sessionError' => __('Session Error: Please log out and log back in to WordPress', 'aiseo'),
-                    'connectionError' => __('Connection error', 'aiseo'),
-                    'importConfirm' => __('Import SEO data from this plugin? This may take a few minutes.', 'aiseo'),
-                    'importing' => __('Importing...', 'aiseo'),
-                    'success' => __('Success!', 'aiseo'),
-                    'imported' => __('Imported', 'aiseo'),
-                    'itemsFrom' => __('items from', 'aiseo'),
-                    'importFailed' => __('Import failed', 'aiseo'),
-                    'exporting' => __('Exporting...', 'aiseo'),
-                    'preparing' => __('Preparing export...', 'aiseo'),
-                    'noExport' => __('No data to export.', 'aiseo'),
-                    'exported' => __('Exported', 'aiseo'),
-                    'postsTo' => __('posts to', 'aiseo'),
-                    'exportFailed' => __('Export failed', 'aiseo'),
+                    'selectPosts' => __('Please select at least one post', 'seo-wordpress'),
+                    'processing' => __('Processing', 'seo-wordpress'),
+                    'of' => __('of', 'seo-wordpress'),
+                    'complete' => __('Complete! Review and approve changes below.', 'seo-wordpress'),
+                    'selectSave' => __('Please select at least one item to save', 'seo-wordpress'),
+                    'saving' => __('Saving...', 'seo-wordpress'),
+                    'saveApproved' => __('Save Approved Changes', 'seo-wordpress'),
+                    'saved' => __('Saved', 'seo-wordpress'),
+                    'changes' => __('changes successfully!', 'seo-wordpress'),
+                    'title' => __('Title', 'seo-wordpress'),
+                    'description' => __('Description', 'seo-wordpress'),
+                    'analysis' => __('Analysis', 'seo-wordpress'),
+                    'newField' => __('New', 'seo-wordpress'),
+                    'error' => __('Error', 'seo-wordpress'),
+                    'unknownError' => __('Unknown error', 'seo-wordpress'),
+                    'noResults' => __('No results to display.', 'seo-wordpress'),
+                    'sessionError' => __('Session Error: Please log out and log back in to WordPress', 'seo-wordpress'),
+                    'connectionError' => __('Connection error', 'seo-wordpress'),
+                    'importConfirm' => __('Import SEO data from this plugin? This may take a few minutes.', 'seo-wordpress'),
+                    'importing' => __('Importing...', 'seo-wordpress'),
+                    'success' => __('Success!', 'seo-wordpress'),
+                    'imported' => __('Imported', 'seo-wordpress'),
+                    'itemsFrom' => __('items from', 'seo-wordpress'),
+                    'importFailed' => __('Import failed', 'seo-wordpress'),
+                    'exporting' => __('Exporting...', 'seo-wordpress'),
+                    'preparing' => __('Preparing export...', 'seo-wordpress'),
+                    'noExport' => __('No data to export.', 'seo-wordpress'),
+                    'exported' => __('Exported', 'seo-wordpress'),
+                    'postsTo' => __('posts to', 'seo-wordpress'),
+                    'exportFailed' => __('Export failed', 'seo-wordpress'),
                 ),
             ));
         }
@@ -287,49 +287,49 @@ class AISEO_Admin {
             );
             wp_localize_script('aiseo-technical', 'aiseoTechnical', array(
                 'i18n' => array(
-                    'loading' => __('Loading redirects...', 'aiseo'),
-                    'from' => __('From URL', 'aiseo'),
-                    'to' => __('To URL', 'aiseo'),
-                    'type' => __('Type', 'aiseo'),
-                    'regex' => __('Regex', 'aiseo'),
-                    'hits' => __('Hits', 'aiseo'),
-                    'actions' => __('Actions', 'aiseo'),
-                    'yes' => __('Yes', 'aiseo'),
-                    'no' => __('No', 'aiseo'),
-                    'delete' => __('Delete', 'aiseo'),
-                    'items' => __('items', 'aiseo'),
-                    'previous' => __('Previous', 'aiseo'),
-                    'next' => __('Next', 'aiseo'),
-                    'of' => __('of', 'aiseo'),
-                    'none' => __('No redirects found. Create one above to get started.', 'aiseo'),
-                    'loadError' => __('Error loading redirects.', 'aiseo'),
-                    'adding' => __('Adding...', 'aiseo'),
-                    'added' => __('Redirect added.', 'aiseo'),
-                    'addRedirect' => __('Add Redirect', 'aiseo'),
-                    'deleteConfirm' => __('Are you sure you want to delete this redirect?', 'aiseo'),
-                    'deleting' => __('Deleting...', 'aiseo'),
-                    'error' => __('Error', 'aiseo'),
-                    'regenerating' => __('Regenerating...', 'aiseo'),
-                    'sitemapOk' => __('Sitemap regenerated successfully!', 'aiseo'),
-                    'regenerate' => __('Regenerate Sitemap', 'aiseo'),
-                    'searching' => __('Searching...', 'aiseo'),
-                    'searchingImages' => __('Searching for images without alt text...', 'aiseo'),
-                    'found' => __('Found', 'aiseo'),
-                    'missingAlt' => __('images without alt text:', 'aiseo'),
-                    'image' => __('Image', 'aiseo'),
-                    'post' => __('Post', 'aiseo'),
-                    'generateAlt' => __('Generate Alt', 'aiseo'),
-                    'editPost' => __('Edit Post', 'aiseo'),
-                    'allHaveAlt' => __('All images have alt text.', 'aiseo'),
-                    'findMissing' => __('Find Images Missing Alt Text', 'aiseo'),
-                    'generateAllConfirm' => __('Generate alt text for all images? This may take a while.', 'aiseo'),
-                    'generating' => __('Generating...', 'aiseo'),
-                    'progress' => __('Generating Alt Text Progress', 'aiseo'),
-                    'status' => __('Status', 'aiseo'),
-                    'completed' => __('Completed', 'aiseo'),
-                    'failed' => __('Failed', 'aiseo'),
-                    'noImages' => __('No images found that need alt text.', 'aiseo'),
-                    'generateAll' => __('Generate Alt Text for All Images', 'aiseo'),
+                    'loading' => __('Loading redirects...', 'seo-wordpress'),
+                    'from' => __('From URL', 'seo-wordpress'),
+                    'to' => __('To URL', 'seo-wordpress'),
+                    'type' => __('Type', 'seo-wordpress'),
+                    'regex' => __('Regex', 'seo-wordpress'),
+                    'hits' => __('Hits', 'seo-wordpress'),
+                    'actions' => __('Actions', 'seo-wordpress'),
+                    'yes' => __('Yes', 'seo-wordpress'),
+                    'no' => __('No', 'seo-wordpress'),
+                    'delete' => __('Delete', 'seo-wordpress'),
+                    'items' => __('items', 'seo-wordpress'),
+                    'previous' => __('Previous', 'seo-wordpress'),
+                    'next' => __('Next', 'seo-wordpress'),
+                    'of' => __('of', 'seo-wordpress'),
+                    'none' => __('No redirects found. Create one above to get started.', 'seo-wordpress'),
+                    'loadError' => __('Error loading redirects.', 'seo-wordpress'),
+                    'adding' => __('Adding...', 'seo-wordpress'),
+                    'added' => __('Redirect added.', 'seo-wordpress'),
+                    'addRedirect' => __('Add Redirect', 'seo-wordpress'),
+                    'deleteConfirm' => __('Are you sure you want to delete this redirect?', 'seo-wordpress'),
+                    'deleting' => __('Deleting...', 'seo-wordpress'),
+                    'error' => __('Error', 'seo-wordpress'),
+                    'regenerating' => __('Regenerating...', 'seo-wordpress'),
+                    'sitemapOk' => __('Sitemap regenerated successfully!', 'seo-wordpress'),
+                    'regenerate' => __('Regenerate Sitemap', 'seo-wordpress'),
+                    'searching' => __('Searching...', 'seo-wordpress'),
+                    'searchingImages' => __('Searching for images without alt text...', 'seo-wordpress'),
+                    'found' => __('Found', 'seo-wordpress'),
+                    'missingAlt' => __('images without alt text:', 'seo-wordpress'),
+                    'image' => __('Image', 'seo-wordpress'),
+                    'post' => __('Post', 'seo-wordpress'),
+                    'generateAlt' => __('Generate Alt', 'seo-wordpress'),
+                    'editPost' => __('Edit Post', 'seo-wordpress'),
+                    'allHaveAlt' => __('All images have alt text.', 'seo-wordpress'),
+                    'findMissing' => __('Find Images Missing Alt Text', 'seo-wordpress'),
+                    'generateAllConfirm' => __('Generate alt text for all images? This may take a while.', 'seo-wordpress'),
+                    'generating' => __('Generating...', 'seo-wordpress'),
+                    'progress' => __('Generating Alt Text Progress', 'seo-wordpress'),
+                    'status' => __('Status', 'seo-wordpress'),
+                    'completed' => __('Completed', 'seo-wordpress'),
+                    'failed' => __('Failed', 'seo-wordpress'),
+                    'noImages' => __('No images found that need alt text.', 'seo-wordpress'),
+                    'generateAll' => __('Generate Alt Text for All Images', 'seo-wordpress'),
                 ),
             ));
         }
@@ -343,25 +343,25 @@ class AISEO_Admin {
             );
             wp_localize_script('aiseo-seo-tools', 'aiseoSeoTools', array(
                 'i18n' => array(
-                    'selectPost' => __('Please select a post first', 'aiseo'),
-                    'generating' => __('Generating...', 'aiseo'),
-                    'failed' => __('Failed to generate', 'aiseo'),
-                    'connectionError' => __('Connection error', 'aiseo'),
-                    'generateTitle' => __('Generate Title', 'aiseo'),
-                    'generateDescription' => __('Generate Description', 'aiseo'),
-                    'analyzing' => __('Analyzing...', 'aiseo'),
-                    'analysisResults' => __('Analysis Results', 'aiseo'),
-                    'seoScore' => __('SEO Score', 'aiseo'),
-                    'failedAnalyze' => __('Failed to analyze', 'aiseo'),
-                    'analyzeContent' => __('Analyze Content', 'aiseo'),
-                    'gettingSuggestions' => __('Getting suggestions...', 'aiseo'),
-                    'untitled' => __('Untitled', 'aiseo'),
-                    'noSuggestions' => __('No suggestions found', 'aiseo'),
-                    'getLinking' => __('Get Linking Suggestions', 'aiseo'),
-                    'characters' => __('characters', 'aiseo'),
-                    'noVariations' => __('No variations generated. Try a different post.', 'aiseo'),
-                    'generateTitleVariations' => __('Generate Title Variations', 'aiseo'),
-                    'generateDescVariations' => __('Generate Description Variations', 'aiseo'),
+                    'selectPost' => __('Please select a post first', 'seo-wordpress'),
+                    'generating' => __('Generating...', 'seo-wordpress'),
+                    'failed' => __('Failed to generate', 'seo-wordpress'),
+                    'connectionError' => __('Connection error', 'seo-wordpress'),
+                    'generateTitle' => __('Generate Title', 'seo-wordpress'),
+                    'generateDescription' => __('Generate Description', 'seo-wordpress'),
+                    'analyzing' => __('Analyzing...', 'seo-wordpress'),
+                    'analysisResults' => __('Analysis Results', 'seo-wordpress'),
+                    'seoScore' => __('SEO Score', 'seo-wordpress'),
+                    'failedAnalyze' => __('Failed to analyze', 'seo-wordpress'),
+                    'analyzeContent' => __('Analyze Content', 'seo-wordpress'),
+                    'gettingSuggestions' => __('Getting suggestions...', 'seo-wordpress'),
+                    'untitled' => __('Untitled', 'seo-wordpress'),
+                    'noSuggestions' => __('No suggestions found', 'seo-wordpress'),
+                    'getLinking' => __('Get Linking Suggestions', 'seo-wordpress'),
+                    'characters' => __('characters', 'seo-wordpress'),
+                    'noVariations' => __('No variations generated. Try a different post.', 'seo-wordpress'),
+                    'generateTitleVariations' => __('Generate Title Variations', 'seo-wordpress'),
+                    'generateDescVariations' => __('Generate Description Variations', 'seo-wordpress'),
                 ),
             ));
         }
@@ -375,47 +375,47 @@ class AISEO_Admin {
             );
             wp_localize_script('aiseo-ai-content', 'aiseoAiContent', array(
                 'i18n' => array(
-                    'enterTopic' => __('Please enter a topic', 'aiseo'),
-                    'generating' => __('Generating Content...', 'aiseo'),
-                    'error' => __('Error:', 'aiseo'),
-                    'failedContent' => __('Failed to generate content', 'aiseo'),
-                    'connectionError' => __('Connection error', 'aiseo'),
-                    'timeout60' => __('Request timed out (60s). Please try again with shorter content.', 'aiseo'),
-                    'generatePost' => __('Generate Post', 'aiseo'),
-                    'noContent' => __('No content to create post from', 'aiseo'),
-                    'creating' => __('Creating Post...', 'aiseo'),
-                    'success' => __('Success!', 'aiseo'),
-                    'postCreated' => __('Post created!', 'aiseo'),
-                    'editPost' => __('Edit post', 'aiseo'),
-                    'errorOccurred' => __('Error occurred', 'aiseo'),
-                    'timeout30' => __('Request timed out (30s). The post may still be creating in the background.', 'aiseo'),
-                    'createPost' => __('Create Post', 'aiseo'),
-                    'enterRewrite' => __('Please enter content to rewrite', 'aiseo'),
-                    'rewriting' => __('Rewriting...', 'aiseo'),
-                    'unexpectedFormat' => __('Rewrite completed but content format is unexpected.', 'aiseo'),
-                    'rewriteFailed' => __('Rewrite failed', 'aiseo'),
-                    'rewriteContent' => __('Rewrite Content', 'aiseo'),
-                    'gettingSuggestions' => __('Getting suggestions...', 'aiseo'),
-                    'noSuggestions' => __('No suggestions generated. Try a different topic.', 'aiseo'),
-                    'failedSuggestions' => __('Failed to get suggestions', 'aiseo'),
-                    'getSuggestions' => __('Get Suggestions', 'aiseo'),
-                    'failedOutline' => __('Failed to generate outline', 'aiseo'),
-                    'introduction' => __('Introduction', 'aiseo'),
-                    'mainSections' => __('Main Sections', 'aiseo'),
-                    'section' => __('Section', 'aiseo'),
-                    'conclusion' => __('Conclusion', 'aiseo'),
-                    'cta' => __('Call to Action', 'aiseo'),
-                    'emptyOutline' => __('No outline generated. Try a different topic or check your API key.', 'aiseo'),
-                    'generateOutline' => __('Generate Outline', 'aiseo'),
-                    'enterContent' => __('Please enter content', 'aiseo'),
-                    'failedFaq' => __('Failed to generate FAQs', 'aiseo'),
-                    'noQuestion' => __('No question', 'aiseo'),
-                    'noAnswer' => __('No answer', 'aiseo'),
-                    'emptyFaq' => __('No FAQs generated. Try different content or check your API key.', 'aiseo'),
-                    'generateFaqs' => __('Generate FAQs', 'aiseo'),
-                    'copied' => __('Copied!', 'aiseo'),
-                    'generatedFrom' => __('Generated from', 'aiseo'),
-                    'serverError' => __('Server error (500). Check if the post was created anyway.', 'aiseo'),
+                    'enterTopic' => __('Please enter a topic', 'seo-wordpress'),
+                    'generating' => __('Generating Content...', 'seo-wordpress'),
+                    'error' => __('Error:', 'seo-wordpress'),
+                    'failedContent' => __('Failed to generate content', 'seo-wordpress'),
+                    'connectionError' => __('Connection error', 'seo-wordpress'),
+                    'timeout60' => __('Request timed out (60s). Please try again with shorter content.', 'seo-wordpress'),
+                    'generatePost' => __('Generate Post', 'seo-wordpress'),
+                    'noContent' => __('No content to create post from', 'seo-wordpress'),
+                    'creating' => __('Creating Post...', 'seo-wordpress'),
+                    'success' => __('Success!', 'seo-wordpress'),
+                    'postCreated' => __('Post created!', 'seo-wordpress'),
+                    'editPost' => __('Edit post', 'seo-wordpress'),
+                    'errorOccurred' => __('Error occurred', 'seo-wordpress'),
+                    'timeout30' => __('Request timed out (30s). The post may still be creating in the background.', 'seo-wordpress'),
+                    'createPost' => __('Create Post', 'seo-wordpress'),
+                    'enterRewrite' => __('Please enter content to rewrite', 'seo-wordpress'),
+                    'rewriting' => __('Rewriting...', 'seo-wordpress'),
+                    'unexpectedFormat' => __('Rewrite completed but content format is unexpected.', 'seo-wordpress'),
+                    'rewriteFailed' => __('Rewrite failed', 'seo-wordpress'),
+                    'rewriteContent' => __('Rewrite Content', 'seo-wordpress'),
+                    'gettingSuggestions' => __('Getting suggestions...', 'seo-wordpress'),
+                    'noSuggestions' => __('No suggestions generated. Try a different topic.', 'seo-wordpress'),
+                    'failedSuggestions' => __('Failed to get suggestions', 'seo-wordpress'),
+                    'getSuggestions' => __('Get Suggestions', 'seo-wordpress'),
+                    'failedOutline' => __('Failed to generate outline', 'seo-wordpress'),
+                    'introduction' => __('Introduction', 'seo-wordpress'),
+                    'mainSections' => __('Main Sections', 'seo-wordpress'),
+                    'section' => __('Section', 'seo-wordpress'),
+                    'conclusion' => __('Conclusion', 'seo-wordpress'),
+                    'cta' => __('Call to Action', 'seo-wordpress'),
+                    'emptyOutline' => __('No outline generated. Try a different topic or check your API key.', 'seo-wordpress'),
+                    'generateOutline' => __('Generate Outline', 'seo-wordpress'),
+                    'enterContent' => __('Please enter content', 'seo-wordpress'),
+                    'failedFaq' => __('Failed to generate FAQs', 'seo-wordpress'),
+                    'noQuestion' => __('No question', 'seo-wordpress'),
+                    'noAnswer' => __('No answer', 'seo-wordpress'),
+                    'emptyFaq' => __('No FAQs generated. Try different content or check your API key.', 'seo-wordpress'),
+                    'generateFaqs' => __('Generate FAQs', 'seo-wordpress'),
+                    'copied' => __('Copied!', 'seo-wordpress'),
+                    'generatedFrom' => __('Generated from', 'seo-wordpress'),
+                    'serverError' => __('Server error (500). Check if the post was created anyway.', 'seo-wordpress'),
                 ),
             ));
         }
@@ -429,45 +429,45 @@ class AISEO_Admin {
             );
             wp_localize_script('aiseo-advanced', 'aiseoAdvanced', array(
                 'i18n' => array(
-                    'saving' => __('Saving...', 'aiseo'),
-                    'saved' => __('Settings saved successfully!', 'aiseo'),
-                    'error' => __('Error', 'aiseo'),
-                    'saveSettings' => __('Save Post Type Settings', 'aiseo'),
-                    'enterKeyword' => __('Please enter a keyword', 'aiseo'),
-                    'researching' => __('Researching...', 'aiseo'),
-                    'suggestionsFor' => __('Keyword Suggestions for:', 'aiseo'),
-                    'researchKeyword' => __('Research Keyword', 'aiseo'),
-                    'generating' => __('Generating...', 'aiseo'),
-                    'reportTitle' => __('SEO Report Generated', 'aiseo'),
-                    'metric' => __('Metric', 'aiseo'),
-                    'value' => __('Value', 'aiseo'),
-                    'postsAnalyzed' => __('Posts Analyzed', 'aiseo'),
-                    'metadataGenerated' => __('Metadata Generated', 'aiseo'),
-                    'aiPosts' => __('AI Posts Created', 'aiseo'),
-                    'apiRequests' => __('API Requests', 'aiseo'),
-                    'connectionError' => __('Connection error', 'aiseo'),
-                    'generateReport' => __('Generate Full Report', 'aiseo'),
-                    'noReport' => __('No report data available', 'aiseo'),
-                    'reportHeading' => __('AISEO SEO Report', 'aiseo'),
-                    'generated' => __('Generated', 'aiseo'),
-                    'recentScores' => __('Recent Post Scores', 'aiseo'),
-                    'postTitle' => __('Post Title', 'aiseo'),
-                    'seoScore' => __('SEO Score', 'aiseo'),
-                    'enterTopic' => __('Please enter a topic', 'aiseo'),
-                    'generatingBrief' => __('Generating Brief...', 'aiseo'),
-                    'targetKeywords' => __('Target keywords', 'aiseo'),
-                    'wordCount' => __('Recommended word count', 'aiseo'),
-                    'structure' => __('Content structure', 'aiseo'),
-                    'keyTopics' => __('Key topics', 'aiseo'),
-                    'seoTips' => __('SEO tips', 'aiseo'),
-                    'failedBrief' => __('Failed to generate brief', 'aiseo'),
-                    'generateBrief' => __('Generate Content Brief', 'aiseo'),
-                    'noBrief' => __('No brief content to create post from', 'aiseo'),
-                    'creating' => __('Creating Post...', 'aiseo'),
-                    'postCreated' => __('Post created. ', 'aiseo'),
-                    'editPost' => __('Edit post', 'aiseo'),
-                    'fromBrief' => __('Generated from Content Brief', 'aiseo'),
-                    'createFromBrief' => __('Create Post from Brief', 'aiseo'),
+                    'saving' => __('Saving...', 'seo-wordpress'),
+                    'saved' => __('Settings saved successfully!', 'seo-wordpress'),
+                    'error' => __('Error', 'seo-wordpress'),
+                    'saveSettings' => __('Save Post Type Settings', 'seo-wordpress'),
+                    'enterKeyword' => __('Please enter a keyword', 'seo-wordpress'),
+                    'researching' => __('Researching...', 'seo-wordpress'),
+                    'suggestionsFor' => __('Keyword Suggestions for:', 'seo-wordpress'),
+                    'researchKeyword' => __('Research Keyword', 'seo-wordpress'),
+                    'generating' => __('Generating...', 'seo-wordpress'),
+                    'reportTitle' => __('SEO Report Generated', 'seo-wordpress'),
+                    'metric' => __('Metric', 'seo-wordpress'),
+                    'value' => __('Value', 'seo-wordpress'),
+                    'postsAnalyzed' => __('Posts Analyzed', 'seo-wordpress'),
+                    'metadataGenerated' => __('Metadata Generated', 'seo-wordpress'),
+                    'aiPosts' => __('AI Posts Created', 'seo-wordpress'),
+                    'apiRequests' => __('API Requests', 'seo-wordpress'),
+                    'connectionError' => __('Connection error', 'seo-wordpress'),
+                    'generateReport' => __('Generate Full Report', 'seo-wordpress'),
+                    'noReport' => __('No report data available', 'seo-wordpress'),
+                    'reportHeading' => __('AISEO SEO Report', 'seo-wordpress'),
+                    'generated' => __('Generated', 'seo-wordpress'),
+                    'recentScores' => __('Recent Post Scores', 'seo-wordpress'),
+                    'postTitle' => __('Post Title', 'seo-wordpress'),
+                    'seoScore' => __('SEO Score', 'seo-wordpress'),
+                    'enterTopic' => __('Please enter a topic', 'seo-wordpress'),
+                    'generatingBrief' => __('Generating Brief...', 'seo-wordpress'),
+                    'targetKeywords' => __('Target keywords', 'seo-wordpress'),
+                    'wordCount' => __('Recommended word count', 'seo-wordpress'),
+                    'structure' => __('Content structure', 'seo-wordpress'),
+                    'keyTopics' => __('Key topics', 'seo-wordpress'),
+                    'seoTips' => __('SEO tips', 'seo-wordpress'),
+                    'failedBrief' => __('Failed to generate brief', 'seo-wordpress'),
+                    'generateBrief' => __('Generate Content Brief', 'seo-wordpress'),
+                    'noBrief' => __('No brief content to create post from', 'seo-wordpress'),
+                    'creating' => __('Creating Post...', 'seo-wordpress'),
+                    'postCreated' => __('Post created. ', 'seo-wordpress'),
+                    'editPost' => __('Edit post', 'seo-wordpress'),
+                    'fromBrief' => __('Generated from Content Brief', 'seo-wordpress'),
+                    'createFromBrief' => __('Create Post from Brief', 'seo-wordpress'),
                 ),
             ));
         }
@@ -532,14 +532,14 @@ class AISEO_Admin {
 
         // Check user capabilities
         if (!current_user_can('edit_posts')) {
-            wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'aiseo'));
+            wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'seo-wordpress'));
         }
         
         ?>
         <div class="wrap aiseo-admin-wrap">
             <h1 class="aiseo-admin-title">
                 <span class="dashicons dashicons-chart-line"></span>
-                <?php echo esc_html__('Praison AI SEO', 'aiseo'); ?>
+                <?php echo esc_html__('Praison AI SEO', 'seo-wordpress'); ?>
                 <span class="aiseo-version">v<?php echo esc_html(AISEO_VERSION); ?></span>
             </h1>
             
@@ -570,10 +570,10 @@ class AISEO_Admin {
             ?>
             <div class="notice notice-warning aiseo-api-warning">
                 <p>
-                    <strong><?php esc_html_e('OpenAI API key is optional', 'aiseo'); ?></strong>
-                    <?php esc_html_e('Titles, sitemaps, schema and analysis work without it. Add a key only if you want AI writing.', 'aiseo'); ?>
+                    <strong><?php esc_html_e('OpenAI API key is optional', 'seo-wordpress'); ?></strong>
+                    <?php esc_html_e('Titles, sitemaps, schema and analysis work without it. Add a key only if you want AI writing.', 'seo-wordpress'); ?>
                     <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings')); ?>" class="button button-primary button-small">
-                        <?php esc_html_e('Configure Now', 'aiseo'); ?>
+                        <?php esc_html_e('Configure Now', 'seo-wordpress'); ?>
                     </a>
                 </p>
             </div>
@@ -612,7 +612,7 @@ class AISEO_Admin {
         
         // Check capability
         if (!current_user_can($tab['capability'])) {
-            wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'aiseo'));
+            wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'seo-wordpress'));
         }
         
         // Call tab callback
@@ -686,7 +686,7 @@ class AISEO_Admin {
         
         // Check capabilities
         if (!current_user_can('edit_posts')) {
-            wp_send_json_error(array('message' => __('Insufficient permissions', 'aiseo')));
+            wp_send_json_error(array('message' => __('Insufficient permissions', 'seo-wordpress')));
         }
         
         $action = isset($_POST['action_type']) ? sanitize_key($_POST['action_type']) : '';
@@ -706,7 +706,7 @@ class AISEO_Admin {
                 $this->ajax_get_stats();
                 break;
             default:
-                wp_send_json_error(array('message' => __('Invalid action', 'aiseo')));
+                wp_send_json_error(array('message' => __('Invalid action', 'seo-wordpress')));
         }
     }
     
@@ -719,7 +719,7 @@ class AISEO_Admin {
         $length = isset($_POST['length']) ? sanitize_key($_POST['length']) : 'medium';
         
         if (empty($topic)) {
-            wp_send_json_error(array('message' => __('Topic is required', 'aiseo')));
+            wp_send_json_error(array('message' => __('Topic is required', 'seo-wordpress')));
         }
         
         $creator = new AISEO_Post_Creator();
@@ -745,12 +745,12 @@ class AISEO_Admin {
         $meta_type = isset($_POST['meta_type']) ? sanitize_key($_POST['meta_type']) : 'title';
         
         if (!$post_id) {
-            wp_send_json_error(array('message' => __('Post ID is required', 'aiseo')));
+            wp_send_json_error(array('message' => __('Post ID is required', 'seo-wordpress')));
         }
         
         $post = get_post($post_id);
         if (!$post) {
-            wp_send_json_error(array('message' => __('Post not found', 'aiseo')));
+            wp_send_json_error(array('message' => __('Post not found', 'seo-wordpress')));
         }
         
         $api = new AISEO_API();
@@ -776,11 +776,11 @@ class AISEO_Admin {
         $post_id = isset($_POST['post_id']) ? absint($_POST['post_id']) : 0;
         
         if (!$post_id) {
-            wp_send_json_error(array('message' => __('Post ID is required', 'aiseo')));
+            wp_send_json_error(array('message' => __('Post ID is required', 'seo-wordpress')));
         }
         
         if (!class_exists('AISEO_Analysis')) {
-            wp_send_json_error(array('message' => __('Analysis class not found', 'aiseo')));
+            wp_send_json_error(array('message' => __('Analysis class not found', 'seo-wordpress')));
         }
         
         $analysis = new AISEO_Analysis();
@@ -1174,7 +1174,7 @@ class AISEO_Admin {
     public function handle_export_redirects() {
         check_admin_referer('aiseo_export_redirects');
         if (!current_user_can('aiseo_manage_redirects')) {
-            wp_die(esc_html__('Permission denied', 'aiseo'), '', array('response' => 403));
+            wp_die(esc_html__('Permission denied', 'seo-wordpress'), '', array('response' => 403));
         }
         $csv = (new AISEO_Redirects())->export_redirects();
         nocache_headers();
@@ -1190,7 +1190,7 @@ class AISEO_Admin {
     public function handle_import_redirects() {
         check_admin_referer('aiseo_import_redirects');
         if (!current_user_can('aiseo_manage_redirects')) {
-            wp_die(esc_html__('Permission denied', 'aiseo'), '', array('response' => 403));
+            wp_die(esc_html__('Permission denied', 'seo-wordpress'), '', array('response' => 403));
         }
         $redirect = admin_url('admin.php?page=aiseo&tab=technical-seo');
         if (empty($_FILES['aiseo_redirects_csv']['tmp_name']) || !is_uploaded_file($_FILES['aiseo_redirects_csv']['tmp_name'])) {
@@ -1287,7 +1287,7 @@ class AISEO_Admin {
         $name = str_replace(array('-', '_'), ' ', (string) $name);
         $name = trim($name);
 
-        return $name !== '' ? ucwords($name) : __('Image', 'aiseo');
+        return $name !== '' ? ucwords($name) : __('Image', 'seo-wordpress');
     }
 
     /**

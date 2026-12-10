@@ -36,8 +36,8 @@ class AISEO_Image_SEO {
     public function add_admin_menu() {
         add_submenu_page(
             'aiseo',
-            __('Image SEO', 'aiseo'),
-            __('Image SEO', 'aiseo'),
+            __('Image SEO', 'seo-wordpress'),
+            __('Image SEO', 'seo-wordpress'),
             'upload_files',
             'aiseo-image-seo',
             [$this, 'render_admin_page']
@@ -59,9 +59,9 @@ class AISEO_Image_SEO {
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('aiseo_image_seo'),
             'strings' => [
-                'generating' => __('Generating alt text...', 'aiseo'),
-                'success' => __('Alt text generated successfully', 'aiseo'),
-                'error' => __('Failed to generate alt text', 'aiseo')
+                'generating' => __('Generating alt text...', 'seo-wordpress'),
+                'success' => __('Alt text generated successfully', 'seo-wordpress'),
+                'error' => __('Failed to generate alt text', 'seo-wordpress')
             ]
         ]);
     }
@@ -134,11 +134,11 @@ class AISEO_Image_SEO {
     public function generate_alt_text($image_id, $options = []) {
         // Validate image ID
         if (!wp_attachment_is_image($image_id)) {
-            return new WP_Error('invalid_image', __('Invalid image ID', 'aiseo'));
+            return new WP_Error('invalid_image', __('Invalid image ID', 'seo-wordpress'));
         }
 
         if (!current_user_can('edit_post', $image_id)) {
-            return new WP_Error('rest_forbidden', __('You are not allowed to edit this image.', 'aiseo'));
+            return new WP_Error('rest_forbidden', __('You are not allowed to edit this image.', 'seo-wordpress'));
         }
         
         // Get image data
@@ -150,7 +150,7 @@ class AISEO_Image_SEO {
         // Check if alt text already exists
         $existing_alt = get_post_meta($image_id, '_wp_attachment_image_alt', true);
         if (!empty($existing_alt) && empty($options['overwrite'])) {
-            return new WP_Error('alt_exists', __('Alt text already exists', 'aiseo'));
+            return new WP_Error('alt_exists', __('Alt text already exists', 'seo-wordpress'));
         }
         
         // Prepare context for AI with image URL
@@ -333,13 +333,13 @@ class AISEO_Image_SEO {
             $checks['alt_text_present'] = [
                 'score' => 30,
                 'status' => 'good',
-                'message' => __('Alt text is present', 'aiseo')
+                'message' => __('Alt text is present', 'seo-wordpress')
             ];
         } else {
             $checks['alt_text_present'] = [
                 'score' => 0,
                 'status' => 'poor',
-                'message' => __('Missing alt text', 'aiseo')
+                'message' => __('Missing alt text', 'seo-wordpress')
             ];
         }
         
@@ -351,7 +351,7 @@ class AISEO_Image_SEO {
                 'score' => 10,
                 'status' => 'good',
                 /* translators: %d: number. */
-                'message' => sprintf(__('Alt text length is optimal (%d chars)', 'aiseo'), $alt_length)
+                'message' => sprintf(__('Alt text length is optimal (%d chars)', 'seo-wordpress'), $alt_length)
             ];
         } else if ($alt_length > 0) {
             $score += 5;
@@ -359,7 +359,7 @@ class AISEO_Image_SEO {
                 'score' => 5,
                 'status' => 'ok',
                 /* translators: %d: number. */
-                'message' => sprintf(__('Alt text length could be improved (%d chars)', 'aiseo'), $alt_length)
+                'message' => sprintf(__('Alt text length could be improved (%d chars)', 'seo-wordpress'), $alt_length)
             ];
         }
         
@@ -373,7 +373,7 @@ class AISEO_Image_SEO {
                 'score' => 20,
                 'status' => 'good',
                 /* translators: %s: text. */
-                'message' => sprintf(__('Focus keyword "%s" found in alt text', 'aiseo'), $focus_keyword)
+                'message' => sprintf(__('Focus keyword "%s" found in alt text', 'seo-wordpress'), $focus_keyword)
             ];
         }
         
@@ -384,7 +384,7 @@ class AISEO_Image_SEO {
             $checks['image_title'] = [
                 'score' => 10,
                 'status' => 'good',
-                'message' => __('Image has descriptive title', 'aiseo')
+                'message' => __('Image has descriptive title', 'seo-wordpress')
             ];
         }
         
@@ -397,7 +397,7 @@ class AISEO_Image_SEO {
             $checks['filename'] = [
                 'score' => 10,
                 'status' => 'good',
-                'message' => __('Filename is SEO-friendly', 'aiseo')
+                'message' => __('Filename is SEO-friendly', 'seo-wordpress')
             ];
         }
         
@@ -410,7 +410,7 @@ class AISEO_Image_SEO {
                 'score' => 20,
                 'status' => 'good',
                 /* translators: numeric value. */
-                'message' => sprintf(__('Image size is optimized (%.1f KB)', 'aiseo'), $filesize)
+                'message' => sprintf(__('Image size is optimized (%.1f KB)', 'seo-wordpress'), $filesize)
             ];
         } else if ($filesize < 200) {
             $score += 10;
@@ -418,7 +418,7 @@ class AISEO_Image_SEO {
                 'score' => 10,
                 'status' => 'ok',
                 /* translators: numeric value. */
-                'message' => sprintf(__('Image size is acceptable (%.1f KB)', 'aiseo'), $filesize)
+                'message' => sprintf(__('Image size is acceptable (%.1f KB)', 'seo-wordpress'), $filesize)
             ];
         }
         
@@ -439,16 +439,16 @@ class AISEO_Image_SEO {
             check_ajax_referer('aiseo_image_seo', 'nonce');
             
             if (!current_user_can('upload_files')) {
-                wp_send_json_error(['message' => __('Permission denied', 'aiseo')]);
+                wp_send_json_error(['message' => __('Permission denied', 'seo-wordpress')]);
             }
             
             if (!isset($_POST['image_id'])) {
-                wp_send_json_error(['message' => __('Image ID is required', 'aiseo')]);
+                wp_send_json_error(['message' => __('Image ID is required', 'seo-wordpress')]);
             }
             
             $image_id = absint(wp_unslash($_POST['image_id']));
             if (!$image_id || !current_user_can('edit_post', $image_id)) {
-                wp_send_json_error(['message' => __('Permission denied', 'aiseo')]);
+                wp_send_json_error(['message' => __('Permission denied', 'seo-wordpress')]);
             }
             $overwrite = !empty($_POST['overwrite']);
             
@@ -460,7 +460,7 @@ class AISEO_Image_SEO {
             
             wp_send_json_success([
                 'alt_text' => $alt_text,
-                'message' => __('Alt text generated successfully', 'aiseo')
+                'message' => __('Alt text generated successfully', 'seo-wordpress')
             ]);
         } catch (Exception $e) {
             // Error logged via AISEO_Helpers::log()
@@ -475,7 +475,7 @@ class AISEO_Image_SEO {
         check_ajax_referer('aiseo_image_seo', 'nonce');
         
         if (!current_user_can('upload_files')) {
-            wp_send_json_error(['message' => __('Permission denied', 'aiseo')]);
+            wp_send_json_error(['message' => __('Permission denied', 'seo-wordpress')]);
         }
         
         $images = $this->detect_missing_alt_text();

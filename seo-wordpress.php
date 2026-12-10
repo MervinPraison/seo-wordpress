@@ -1,16 +1,16 @@
 <?php
 /**
- * Plugin Name: AISEO
- * Plugin URI: https://github.com/MervinPraison/WordPressAISEO
+ * Plugin Name: Praison AI SEO
+ * Plugin URI: https://seo.praison.ai
  * Description: AI-powered SEO optimization for WordPress. Automatically generate meta descriptions, titles, schema markup, and comprehensive SEO analysis using artificial intelligence.
- * Version: 5.0.13
+ * Version: 5.0.14
  * Author: MervinPraison
  * Author URI: https://mer.vin
  * License: GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain: aiseo
+ * Text Domain: seo-wordpress
  * Domain Path: /languages
- * Requires at least: 5.0
+ * Requires at least: 5.4
  * Requires PHP: 7.4
  */
 
@@ -20,7 +20,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('AISEO_VERSION', '5.0.13');
+define('AISEO_VERSION', '5.0.14');
 
 // Register AJAX actions immediately, before init hooks. Guard so aiseo_init() does not construct AISEO_Admin twice.
 if (is_admin() && defined('DOING_AJAX') && DOING_AJAX) {

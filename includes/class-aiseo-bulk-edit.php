@@ -65,7 +65,7 @@ class AISEO_Bulk_Edit {
      */
     public function bulk_update($updates) {
         if (empty($updates) || !is_array($updates)) {
-            return new WP_Error('invalid_data', __('Invalid update data provided', 'aiseo'));
+            return new WP_Error('invalid_data', __('Invalid update data provided', 'seo-wordpress'));
         }
         
         $results = [
@@ -89,7 +89,7 @@ class AISEO_Bulk_Edit {
                 $results['failed']++;
                 $results['errors'][] = sprintf(
                     /* translators: %d: post ID */
-                    __('Post %d not found', 'aiseo'),
+                    __('Post %d not found', 'seo-wordpress'),
                     $post_id
                 );
                 continue;
@@ -99,7 +99,7 @@ class AISEO_Bulk_Edit {
                 $results['failed']++;
                 $results['errors'][] = sprintf(
                     /* translators: %d: post ID */
-                    __('You are not allowed to edit post %d.', 'aiseo'),
+                    __('You are not allowed to edit post %d.', 'seo-wordpress'),
                     $post_id
                 );
                 continue;
@@ -166,7 +166,7 @@ class AISEO_Bulk_Edit {
      */
     public function bulk_generate($post_ids, $options = []) {
         if (empty($post_ids) || !is_array($post_ids)) {
-            return new WP_Error('invalid_data', __('Invalid post IDs provided', 'aiseo'));
+            return new WP_Error('invalid_data', __('Invalid post IDs provided', 'seo-wordpress'));
         }
         
         $defaults = [
@@ -194,7 +194,7 @@ class AISEO_Bulk_Edit {
                 $results['failed']++;
                 $results['errors'][] = sprintf(
                     /* translators: %d: post ID */
-                    __('Post %d not found', 'aiseo'),
+                    __('Post %d not found', 'seo-wordpress'),
                     $post_id
                 );
                 continue;
@@ -204,7 +204,7 @@ class AISEO_Bulk_Edit {
                 $results['failed']++;
                 $results['errors'][] = sprintf(
                     /* translators: %d: post ID */
-                    __('You are not allowed to edit post %d.', 'aiseo'),
+                    __('You are not allowed to edit post %d.', 'seo-wordpress'),
                     $post_id
                 );
                 continue;
@@ -270,7 +270,7 @@ class AISEO_Bulk_Edit {
      */
     public function bulk_delete($post_ids, $meta_keys = []) {
         if (empty($post_ids) || !is_array($post_ids)) {
-            return new WP_Error('invalid_data', __('Invalid post IDs provided', 'aiseo'));
+            return new WP_Error('invalid_data', __('Invalid post IDs provided', 'seo-wordpress'));
         }
         
         $allowed_meta_keys = [
@@ -289,7 +289,7 @@ class AISEO_Bulk_Edit {
         }
 
         if (empty($meta_keys)) {
-            return new WP_Error('invalid_data', __('No valid metadata keys to delete', 'aiseo'));
+            return new WP_Error('invalid_data', __('No valid metadata keys to delete', 'seo-wordpress'));
         }
         
         $results = [
@@ -331,7 +331,7 @@ class AISEO_Bulk_Edit {
      */
     public function preview_changes($updates) {
         if (empty($updates) || !is_array($updates)) {
-            return new WP_Error('invalid_data', __('Invalid update data provided', 'aiseo'));
+            return new WP_Error('invalid_data', __('Invalid update data provided', 'seo-wordpress'));
         }
         
         $preview = [];

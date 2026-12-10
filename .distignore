@@ -1,48 +1,81 @@
-# Development files
-.git
-.gitignore
-.gitattributes
-.env
-.env.example
-.distignore
-.release.sh
-release.sh
-phpcs.xml
-phpunit.xml
-mkdocs.yml
-docs/
-AGENTS.md
+# Portable .distignore (verified identical in wp-cli/dist-archive-command AND 10up rsync --exclude-from)
+# Rules: NO '!' negation, NO inline comments, NO trailing '/*', NO '**' globstar.
 
-.github
-ARCHITECTURE.md
-WORDPRESS-ORG-CHECKLIST.md
-*.md
-!readme.txt
+# VCS & CI
+/.git
+/.github
+/.gitignore
+/.gitattributes
+/.distignore
+/.travis.yml
+/.gitlab-ci.yml
 
-# Tests
-tests/
-test-results-*.log
-languages/.gitkeep
-
-# Build files
-node_modules/
-vendor/
-composer.json
-composer.lock
-package.json
-package-lock.json
-
-# IDE files
-.vscode/
-.idea/
-.cursor/
-.claude/
-add-logging.js
-api-index.jsonl
-*.swp
-*.swo
-*~
-
-# OS files
+# AI / IDE / OS
+/.vscode
+/.idea
+/.claude
+/.cursor
 .DS_Store
 Thumbs.db
+
+# Env & Secrets
+/.env
+/.env.example
+/.env.local
+/.svn-deploy
+
+# Docs & Markdown (readme.txt is preserved)
+*.md
+/README.md
+/AGENTS.md
+/CHANGELOG.md
+/CONTRIBUTING.md
+/SECURITY.md
+/WORDPRESS-ORG-CHECKLIST.md
+/check.md
+/setup.md
+/docs
+/mkdocs.yml
+/aiui.yaml
+/aiui.template.yaml
+
+# WP.org Storefront Assets (deployed to SVN /assets, never inside plugin trunk/)
+/.wordpress-org
+/assets-wporg
+
+# Packaging, Scripts & Tests
+/tests
+/scripts
+/dist
+/build
+/release.sh
+/build-zip.sh
+/deploy.sh
+/publish.sh
+*.sh
+*.zip
+*.log
+*.bak
+*.tmp
+
+# Dev Tooling & Dependencies
+/node_modules
+/vendor
+/composer.json
+/composer.lock
+/package.json
+/package-lock.json
+/gulpfile.js
+/phpcs.xml
+/phpcs.xml.dist
+/phpstan.neon
+/phpstan.neon.dist
+/phpunit.xml
+/phpunit.xml.dist
+/playwright.config.js
+
+# seo-wordpress specific exclusions
+/add-logging.js
+/api-index.jsonl
+test-results-*.log
+/languages/.gitkeep

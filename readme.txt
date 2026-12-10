@@ -1,9 +1,9 @@
 === AISEO ===
 Contributors: MervinPraison
 Tags: seo, ai, openai, schema, sitemap
-Requires at least: 5.0
-Tested up to: 7.1
-Stable tag: 5.0.13
+Requires at least: 5.4
+Tested up to: 7.2
+Stable tag: 5.0.14
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -163,6 +163,12 @@ Yes! AISEO is compatible with WPML, Polylang, and TranslatePress. It can sync me
 8. Import/Export functionality
 
 == Changelog ==
+
+= 5.0.14 =
+* Tested and verified compatibility with WordPress 7.2
+* Align main bootstrap filename (`seo-wordpress.php`) and all i18n text domains to `seo-wordpress`
+* Hardening: whitelist `orderby` and `order` parameters in 404 monitor and redirect queries
+* Refresh WordPress.org storefront banner and screenshot assets and standardize automated CI/CD release and documentation workflows
 
 = 5.0.13 =
 * Use the WordPress 7.0 AI Client and Connectors for title and description generation when available

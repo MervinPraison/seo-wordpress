@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_call:
+    inputs:
+      plugin_slug:
+        required: true
+        type: string
+      main_file:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-check:
+    name: PHP Lint, Metadata & Staged Plugin Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - name: PHP syntax lint
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' f; do
+            php -l "$f" >/dev/null
+          done < <(find . -name '*.php' -not -path './.git/*' -not -path './vendor/*' -not -path './node_modules/*' -print0)
+
+      - name: Validate readme.txt & plugin header parity
+        env:
+          MAIN_FILE: ${{ inputs.main_file }}
+        run: |
+          set -euo pipefail
+          MAIN="${MAIN_FILE:-seo-wordpress.php}"
+          if [[ -z "$MAIN" ]]; then
+            for f in *.php; do
+              if grep -qE '^[[:space:]]*\*?[[:space:]]*Plugin Name:' "$f" 2>/dev/null; then
+                MAIN="$f"
+                break
+              fi
+            done
+          fi
+          VER="$(grep -m1 -E '^[[:space:]]*\*?[[:space:]]*Version:' "$MAIN" | sed -E 's/.*Version:[[:space:]]*([0-9]+\.[0-9]+(\.[0-9]+)?).*/\1/' | tr -d '\r')"
+          STABLE="$(grep -m1 -E '^Stable tag:' readme.txt | sed -E 's/^Stable tag:[[:space:]]*//' | tr -d '\r')"
+          echo "Main file: $MAIN | Version: $VER | Stable tag: $STABLE"
+          if [[ "$STABLE" == "trunk" ]]; then
+            echo "::error::Stable tag: trunk is forbidden."
+            exit 1
+          fi
+          if [[ "$VER" != "$STABLE" ]]; then
+            echo "::error::Version mismatch: $MAIN ($VER) != readme.txt ($STABLE)."
+            exit 1
+          fi
+          CL_COUNT="$(grep -ciE '^==[[:space:]]*Changelog[[:space:]]*==' readme.txt || true)"
+          if [[ "$CL_COUNT" -ne 1 ]]; then
+            echo "::error::Expected exactly 1 '== Changelog ==' heading in readme.txt, found $CL_COUNT."
+            exit 1
+          fi
+
+      - name: Run repository PHP tests if present
+        run: |
+          if [[ -f "tests/run-tests.php" ]]; then
+            php tests/run-tests.php
+          elif [[ -f "tests/test-php.php" ]]; then
+            php tests/test-php.php
+          fi
+
+      - name: Stage clean .distignore build for Plugin Check
+        env:
+          PLUGIN_SLUG: ${{ inputs.plugin_slug }}
+        run: |
+          set -euo pipefail
+          SLUG="${PLUGIN_SLUG:-seo-wordpress}"
+          mkdir -p "./build/${SLUG}"
+          rsync -rc --exclude-from=.distignore ./ "./build/${SLUG}/"
+          echo "BUILD_DIR=./build/${SLUG}" >> "$GITHUB_ENV"
+
+      - name: WordPress Plugin Check (PCP on staged build)
+        uses: WordPress/plugin-check-action@v1
+        with:
+          build-dir: ${{ env.BUILD_DIR }}
+          strict: 'false'

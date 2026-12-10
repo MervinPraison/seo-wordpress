@@ -44,7 +44,7 @@ class AISEO_Import_Export {
         $post_ids = get_posts($query_args);
         
         if (empty($post_ids)) {
-            return new WP_Error('no_posts', __('No posts found to export', 'aiseo'));
+            return new WP_Error('no_posts', __('No posts found to export', 'seo-wordpress'));
         }
         
         $export_data = [
@@ -84,7 +84,7 @@ class AISEO_Import_Export {
         }
 
         if (empty($export_data['posts'])) {
-            return new WP_Error('no_posts', __('No posts found to export', 'aiseo'));
+            return new WP_Error('no_posts', __('No posts found to export', 'seo-wordpress'));
         }
 
         $export_data['post_count'] = count($export_data['posts']);
@@ -141,7 +141,7 @@ class AISEO_Import_Export {
         $options = wp_parse_args($options, $defaults);
         
         if (empty($import_data['posts']) || !is_array($import_data['posts'])) {
-            return new WP_Error('invalid_data', __('Invalid import data format', 'aiseo'));
+            return new WP_Error('invalid_data', __('Invalid import data format', 'seo-wordpress'));
         }
         
         $results = [
@@ -165,7 +165,7 @@ class AISEO_Import_Export {
                 $results['failed']++;
                 $results['errors'][] = sprintf(
                     /* translators: %d: post ID */
-                    __('You are not allowed to edit post %d.', 'aiseo'),
+                    __('You are not allowed to edit post %d.', 'seo-wordpress'),
                     $post_id
                 );
                 continue;
@@ -228,7 +228,7 @@ class AISEO_Import_Export {
         ]);
         
         if (empty($posts)) {
-            return new WP_Error('no_posts', __('No posts found', 'aiseo'));
+            return new WP_Error('no_posts', __('No posts found', 'seo-wordpress'));
         }
         
         $results = [
@@ -325,7 +325,7 @@ class AISEO_Import_Export {
         ]);
         
         if (empty($posts)) {
-            return new WP_Error('no_posts', __('No posts found', 'aiseo'));
+            return new WP_Error('no_posts', __('No posts found', 'seo-wordpress'));
         }
         
         $results = [
@@ -425,7 +425,7 @@ class AISEO_Import_Export {
         ]);
         
         if (empty($posts)) {
-            return new WP_Error('no_posts', __('No posts found', 'aiseo'));
+            return new WP_Error('no_posts', __('No posts found', 'seo-wordpress'));
         }
         
         $results = [
@@ -501,7 +501,7 @@ class AISEO_Import_Export {
         } elseif ($source === 'seopress') {
             $result = $this->import_from_seopress($options);
         } else {
-            return new WP_Error('aiseo_import_source', __('Unknown import source.', 'aiseo'));
+            return new WP_Error('aiseo_import_source', __('Unknown import source.', 'seo-wordpress'));
         }
         if (is_array($result) && !isset($result['count']) && isset($result['success'])) {
             $result['count'] = $result['success'];
@@ -529,7 +529,7 @@ class AISEO_Import_Export {
             'fields' => 'ids',
         ));
         if (empty($posts)) {
-            return new WP_Error('no_posts', __('No posts found', 'aiseo'));
+            return new WP_Error('no_posts', __('No posts found', 'seo-wordpress'));
         }
         $results = array(
             'success' => 0,

@@ -198,11 +198,11 @@ class AISEO_Core {
             return;
         }
 
-        $parent_title = __('AISEO', 'aiseo');
+        $parent_title = __('AISEO', 'seo-wordpress');
         if (!is_admin() && is_singular()) {
             $bar_post = get_queried_object_id();
             if ($bar_post && class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($bar_post)) {
-                $parent_title = __('AISEO: noindex', 'aiseo');
+                $parent_title = __('AISEO: noindex', 'seo-wordpress');
             }
         }
         $wp_admin_bar->add_node(array(
@@ -215,20 +215,20 @@ class AISEO_Core {
             $wp_admin_bar->add_node(array(
                 'parent' => 'aiseo',
                 'id' => 'aiseo-settings',
-                'title' => __('Settings', 'aiseo'),
+                'title' => __('Settings', 'seo-wordpress'),
                 'href' => admin_url('admin.php?page=aiseo&tab=settings'),
             ));
             $wp_admin_bar->add_node(array(
                 'parent' => 'aiseo',
                 'id' => 'aiseo-setup',
-                'title' => __('Setup wizard', 'aiseo'),
+                'title' => __('Setup wizard', 'seo-wordpress'),
                 'href' => admin_url('admin.php?page=aiseo-setup'),
             ));
             if (!in_array(get_option('aiseo_enable_sitemap', '1'), array(false, 0, '0', ''), true)) {
                 $wp_admin_bar->add_node(array(
                     'parent' => 'aiseo',
                     'id' => 'aiseo-sitemap',
-                    'title' => __('XML sitemap', 'aiseo'),
+                    'title' => __('XML sitemap', 'seo-wordpress'),
                     'href' => home_url('/sitemap_index.xml'),
                     'meta' => array('target' => '_blank', 'rel' => 'noopener noreferrer'),
                 ));
@@ -237,7 +237,7 @@ class AISEO_Core {
                 $wp_admin_bar->add_node(array(
                     'parent' => 'aiseo',
                     'id' => 'aiseo-llms',
-                    'title' => __('llms.txt', 'aiseo'),
+                    'title' => __('llms.txt', 'seo-wordpress'),
                     'href' => home_url('/llms.txt'),
                     'meta' => array('target' => '_blank', 'rel' => 'noopener noreferrer'),
                 ));
@@ -246,7 +246,7 @@ class AISEO_Core {
                 $wp_admin_bar->add_node(array(
                     'parent' => 'aiseo',
                     'id' => 'aiseo-schema-map',
-                    'title' => __('Schema map', 'aiseo'),
+                    'title' => __('Schema map', 'seo-wordpress'),
                     'href' => home_url('/aiseo-schema.json'),
                     'meta' => array('target' => '_blank', 'rel' => 'noopener noreferrer'),
                 ));
@@ -261,7 +261,7 @@ class AISEO_Core {
                     $wp_admin_bar->add_node(array(
                         'parent' => 'aiseo',
                         'id' => 'aiseo-edit',
-                        'title' => __('Edit SEO', 'aiseo'),
+                        'title' => __('Edit SEO', 'seo-wordpress'),
                         'href' => $edit_link,
                     ));
                 }
@@ -316,7 +316,7 @@ class AISEO_Core {
     public function add_cron_intervals($schedules) {
         $schedules['aiseo_five_minutes'] = array(
             'interval' => 300,
-            'display' => __('Every 5 Minutes', 'aiseo'),
+            'display' => __('Every 5 Minutes', 'seo-wordpress'),
         );
         
         return $schedules;

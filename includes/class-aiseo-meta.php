@@ -751,26 +751,26 @@ class AISEO_Meta {
         $noindex = get_user_meta($user->ID, '_aiseo_noindex', true);
         wp_nonce_field('aiseo_author_seo', 'aiseo_author_seo_nonce');
         ?>
-        <h2><?php esc_html_e('AISEO author archive', 'aiseo'); ?></h2>
+        <h2><?php esc_html_e('AISEO author archive', 'seo-wordpress'); ?></h2>
         <table class="form-table" role="presentation">
             <tr>
-                <th scope="row"><label for="aiseo_author_title"><?php esc_html_e('SEO title', 'aiseo'); ?></label></th>
+                <th scope="row"><label for="aiseo_author_title"><?php esc_html_e('SEO title', 'seo-wordpress'); ?></label></th>
                 <td>
                     <input type="text" class="regular-text" name="aiseo_author_title" id="aiseo_author_title" value="<?php echo esc_attr(is_string($title) ? $title : ''); ?>" />
                 </td>
             </tr>
             <tr>
-                <th scope="row"><label for="aiseo_author_description"><?php esc_html_e('Meta description', 'aiseo'); ?></label></th>
+                <th scope="row"><label for="aiseo_author_description"><?php esc_html_e('Meta description', 'seo-wordpress'); ?></label></th>
                 <td>
                     <textarea class="large-text" rows="3" name="aiseo_author_description" id="aiseo_author_description"><?php echo esc_textarea(is_string($description) ? $description : ''); ?></textarea>
                 </td>
             </tr>
             <tr>
-                <th scope="row"><?php esc_html_e('Search engines', 'aiseo'); ?></th>
+                <th scope="row"><?php esc_html_e('Search engines', 'seo-wordpress'); ?></th>
                 <td>
                     <label for="aiseo_author_noindex">
                         <input type="checkbox" name="aiseo_author_noindex" id="aiseo_author_noindex" value="1" <?php checked(in_array($noindex, array(true, 1, '1'), true)); ?> />
-                        <?php esc_html_e('Noindex this author archive', 'aiseo'); ?>
+                        <?php esc_html_e('Noindex this author archive', 'seo-wordpress'); ?>
                     </label>
                 </td>
             </tr>

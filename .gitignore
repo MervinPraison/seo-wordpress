@@ -1,143 +1,41 @@
-# WordPress Core Files
-*.log
-.htaccess
-wp-config.php
-wp-content/advanced-cache.php
-wp-content/backup-db/
-wp-content/backups/
-wp-content/blogs.dir/
-wp-content/cache/
-wp-content/upgrade/
-wp-content/uploads/
-wp-content/mu-plugins/
-wp-content/wp-cache-config.php
-wp-content/plugins/hello.php
-
-# WordPress Specific
-/.wordpress-org/
-sitemap.xml
-sitemap.xml.gz
-wp-sitemap.xml
-wp-sitemap.xml.gz
-
-# Large/binary files
-*.sql
-*.tar.gz
-*.zip
-
-# OS Files
+# OS & IDE
 .DS_Store
 .DS_Store?
 ._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
 Thumbs.db
-desktop.ini
-
-# Editor/IDE Files
 .vscode/
 .idea/
-*.sublime-project
-*.sublime-workspace
 *.swp
 *.swo
 *~
-.project
-.settings/
-.buildpath
-.externalToolBuilders/
-.metadata
-.phpintel/
 
-# Node.js
+# Dependencies & Build Artifacts
 node_modules/
-npm-debug.log
-yarn-error.log
-yarn-debug.log
-package-lock.json
-yarn.lock
-.npm/
-.yarn/
-.pnp.*
+vendor/
+dist/
+build/
+*.zip
+*.log
+error_log
+*.bak
+*.tmp
 
-# Build files
-/build/
-/dist/
-/vendor/
-/assets/dist/
-/assets/build/
-*.min.js
-*.min.css
-*.map
+# Environment & Local Secrets
+.env
+.env.*
+!.env.example
 
-# Composer
-/vendor/
-composer.lock
-composer.phar
-
-# Testing
-/tests/tmp/
-/tests/cache/
-/tmp/
-/temp/
-phpunit.xml
+# Testing & Coverage
 .phpunit.result.cache
 coverage/
-.coverage
-*.cover
-
-# Playwright
-/tests/playwright/node_modules/
-/tests/playwright/.playwright/
-/tests/logs/
-/test-results/
-/playwright-report/
-/playwright/.cache/
-
-# Environment files
-.env
-.env.local
-.env.*.local
-.env.development
-.env.production
-.env.test
-
-# Logs
-logs/
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-error_log
-
-# Backup files
-*.bak
-*.backup
-*.old
-*.orig
-
-# Temporary files
-*.tmp
-*.temp
+test-results/
+playwright-report/
+playwright/.cache/
+tests/tmp/
+tests/cache/
+tests/logs/
+tests/playwright/node_modules/
+tests/playwright/.playwright/
 
 # SVN
 .svn/
-
-# Git
-.git/
-.gitattributes
-
-# Deployment
-/deploy/
-/releases/
-
-# Build artifacts
-aiseo-*.zip
-build-wordpress-org.sh
-
-# Plugin specific (optional - uncomment if needed)
-# /languages/*.pot
-# /languages/*.mo
-
-.vscode

@@ -92,11 +92,11 @@ class AISEO_Taxonomy_SEO {
             'nonce' => wp_create_nonce('aiseo_admin_nonce'),
             'taxonomy' => $screen->taxonomy,
             'i18n' => array(
-                'generating' => __('Generating...', 'aiseo'),
-                'failed' => __('Failed to generate', 'aiseo'),
-                'connectionError' => __('Connection error', 'aiseo'),
-                'generateTitle' => __('Generate title', 'aiseo'),
-                'generateDescription' => __('Generate description', 'aiseo'),
+                'generating' => __('Generating...', 'seo-wordpress'),
+                'failed' => __('Failed to generate', 'seo-wordpress'),
+                'connectionError' => __('Connection error', 'seo-wordpress'),
+                'generateTitle' => __('Generate title', 'seo-wordpress'),
+                'generateDescription' => __('Generate description', 'seo-wordpress'),
             ),
         ));
     }
@@ -110,14 +110,14 @@ class AISEO_Taxonomy_SEO {
         $taxonomy = isset($_POST['taxonomy']) ? sanitize_key(wp_unslash($_POST['taxonomy'])) : '';
         $field = isset($_POST['field']) ? sanitize_key(wp_unslash($_POST['field'])) : '';
         if (!$term_id || !$taxonomy || !in_array($field, array('title', 'description'), true)) {
-            wp_send_json_error(__('Invalid request.', 'aiseo'));
+            wp_send_json_error(__('Invalid request.', 'seo-wordpress'));
         }
         if (!current_user_can('edit_term', $term_id)) {
-            wp_send_json_error(__('Permission denied', 'aiseo'));
+            wp_send_json_error(__('Permission denied', 'seo-wordpress'));
         }
         $term = get_term($term_id, $taxonomy);
         if (!$term || is_wp_error($term)) {
-            wp_send_json_error(__('Term not found.', 'aiseo'));
+            wp_send_json_error(__('Term not found.', 'seo-wordpress'));
         }
         $content = $term->name;
         if (is_string($term->description) && $term->description !== '') {
@@ -152,14 +152,14 @@ class AISEO_Taxonomy_SEO {
         <tr class="form-field">
             <th colspan="2">
                 <h2 style="margin: 20px 0 10px; padding: 0; font-size: 1.3em;">
-                    <?php esc_html_e('AISEO SEO Settings', 'aiseo'); ?>
+                    <?php esc_html_e('AISEO SEO Settings', 'seo-wordpress'); ?>
                 </h2>
             </th>
         </tr>
         
         <tr class="form-field">
             <th scope="row">
-                <label for="aiseo_title"><?php esc_html_e('SEO Title', 'aiseo'); ?></label>
+                <label for="aiseo_title"><?php esc_html_e('SEO Title', 'seo-wordpress'); ?></label>
             </th>
             <td>
                 <input type="text" 
@@ -169,18 +169,18 @@ class AISEO_Taxonomy_SEO {
                        class="large-text" />
                 <p>
                     <button type="button" class="button aiseo-generate-term-seo" data-field="title" data-term-id="<?php echo esc_attr((string) $term->term_id); ?>">
-                        <?php esc_html_e('Generate title', 'aiseo'); ?>
+                        <?php esc_html_e('Generate title', 'seo-wordpress'); ?>
                     </button>
                 </p>
                 <p class="description">
-                    <?php esc_html_e('Custom SEO title for this term archive page. Leave empty to use default.', 'aiseo'); ?>
+                    <?php esc_html_e('Custom SEO title for this term archive page. Leave empty to use default.', 'seo-wordpress'); ?>
                 </p>
             </td>
         </tr>
         
         <tr class="form-field">
             <th scope="row">
-                <label for="aiseo_description"><?php esc_html_e('SEO Description', 'aiseo'); ?></label>
+                <label for="aiseo_description"><?php esc_html_e('SEO Description', 'seo-wordpress'); ?></label>
             </th>
             <td>
                 <textarea name="aiseo_description" 
@@ -189,18 +189,18 @@ class AISEO_Taxonomy_SEO {
                           class="large-text"><?php echo esc_textarea($meta['description']); ?></textarea>
                 <p>
                     <button type="button" class="button aiseo-generate-term-seo" data-field="description" data-term-id="<?php echo esc_attr((string) $term->term_id); ?>">
-                        <?php esc_html_e('Generate description', 'aiseo'); ?>
+                        <?php esc_html_e('Generate description', 'seo-wordpress'); ?>
                     </button>
                 </p>
                 <p class="description">
-                    <?php esc_html_e('Leave empty to use the category or tag description format in Settings. Recommended: 155–160 characters.', 'aiseo'); ?>
+                    <?php esc_html_e('Leave empty to use the category or tag description format in Settings. Recommended: 155–160 characters.', 'seo-wordpress'); ?>
                 </p>
             </td>
         </tr>
         
         <tr class="form-field">
             <th scope="row">
-                <label for="aiseo_keywords"><?php esc_html_e('Meta Keywords', 'aiseo'); ?></label>
+                <label for="aiseo_keywords"><?php esc_html_e('Meta Keywords', 'seo-wordpress'); ?></label>
             </th>
             <td>
                 <input type="text" 
@@ -209,14 +209,14 @@ class AISEO_Taxonomy_SEO {
                        value="<?php echo esc_attr($meta['keywords']); ?>" 
                        class="large-text" />
                 <p class="description">
-                    <?php esc_html_e('Comma-separated keywords for this term.', 'aiseo'); ?>
+                    <?php esc_html_e('Comma-separated keywords for this term.', 'seo-wordpress'); ?>
                 </p>
             </td>
         </tr>
         
         <tr class="form-field">
             <th scope="row">
-                <label for="aiseo_canonical"><?php esc_html_e('Canonical URL', 'aiseo'); ?></label>
+                <label for="aiseo_canonical"><?php esc_html_e('Canonical URL', 'seo-wordpress'); ?></label>
             </th>
             <td>
                 <input type="url" 
@@ -225,20 +225,20 @@ class AISEO_Taxonomy_SEO {
                        value="<?php echo esc_url($meta['canonical']); ?>" 
                        class="large-text" />
                 <p class="description">
-                    <?php esc_html_e('Custom canonical URL. Leave empty to use default term URL.', 'aiseo'); ?>
+                    <?php esc_html_e('Custom canonical URL. Leave empty to use default term URL.', 'seo-wordpress'); ?>
                 </p>
             </td>
         </tr>
         
         <tr class="form-field">
-            <th scope="row"><?php esc_html_e('Robots Settings', 'aiseo'); ?></th>
+            <th scope="row"><?php esc_html_e('Robots Settings', 'seo-wordpress'); ?></th>
             <td>
                 <label>
                     <input type="checkbox" 
                            name="aiseo_noindex" 
                            value="1" 
                            <?php checked($meta['noindex'], true); ?> />
-                    <?php esc_html_e('NoIndex this term (prevent search engines from indexing)', 'aiseo'); ?>
+                    <?php esc_html_e('NoIndex this term (prevent search engines from indexing)', 'seo-wordpress'); ?>
                 </label>
                 <br />
                 <label>
@@ -246,7 +246,7 @@ class AISEO_Taxonomy_SEO {
                            name="aiseo_nofollow" 
                            value="1" 
                            <?php checked($meta['nofollow'], true); ?> />
-                    <?php esc_html_e('NoFollow this term (prevent search engines from following links)', 'aiseo'); ?>
+                    <?php esc_html_e('NoFollow this term (prevent search engines from following links)', 'seo-wordpress'); ?>
                 </label>
             </td>
         </tr>

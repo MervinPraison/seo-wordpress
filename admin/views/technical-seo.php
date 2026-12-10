@@ -15,24 +15,24 @@ function aiseo_render_technical_seo_view() {
     
     <!-- Redirects Manager -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Redirects Manager', 'aiseo'); ?></h2>
+        <h2 class="aiseo-section-title"><?php esc_html_e('Redirects Manager', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('Create New Redirect', 'aiseo'); ?></h3>
+                <h3 class="aiseo-card-title"><?php esc_html_e('Create New Redirect', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
                 <form id="aiseo-redirect-form">
                     <div class="aiseo-form-group">
-                        <label class="aiseo-form-label" for="aiseo_from_url"><?php esc_html_e('From URL', 'aiseo'); ?></label>
+                        <label class="aiseo-form-label" for="aiseo_from_url"><?php esc_html_e('From URL', 'seo-wordpress'); ?></label>
                         <input type="text" id="aiseo_from_url" name="from_url" class="large-text" placeholder="/old-page" required>
                     </div>
                     <div class="aiseo-form-group">
-                        <label class="aiseo-form-label" for="aiseo_to_url"><?php esc_html_e('To URL', 'aiseo'); ?></label>
+                        <label class="aiseo-form-label" for="aiseo_to_url"><?php esc_html_e('To URL', 'seo-wordpress'); ?></label>
                         <input type="text" id="aiseo_to_url" name="to_url" class="large-text" placeholder="/new-page">
                     </div>
                     <div class="aiseo-form-group">
-                        <label class="aiseo-form-label" for="aiseo_redirect_type"><?php esc_html_e('Type', 'aiseo'); ?></label>
+                        <label class="aiseo-form-label" for="aiseo_redirect_type"><?php esc_html_e('Type', 'seo-wordpress'); ?></label>
                         <select id="aiseo_redirect_type" name="redirect_type" class="regular-text">
                             <option value="301">301 (Permanent)</option>
                             <option value="302">302 (Temporary)</option>
@@ -44,15 +44,15 @@ function aiseo_render_technical_seo_view() {
                     <div class="aiseo-form-group">
                         <label>
                             <input type="checkbox" name="is_regex" id="aiseo_is_regex" value="1" />
-                            <?php esc_html_e('From URL is a regular expression', 'aiseo'); ?>
+                            <?php esc_html_e('From URL is a regular expression', 'seo-wordpress'); ?>
                         </label>
                     </div>
                     <button type="submit" class="button button-primary">
                         <span class="dashicons dashicons-plus"></span>
-                        <?php esc_html_e('Add Redirect', 'aiseo'); ?>
+                        <?php esc_html_e('Add Redirect', 'seo-wordpress'); ?>
                     </button>
                 </form>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'aiseo'); ?></strong><br>
+                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'seo-wordpress'); ?></strong><br>
                 <code>wp aiseo redirects add /old-page /new-page --type=301</code><br>
                 <code>wp aiseo redirects list</code></p>
             </div>
@@ -65,35 +65,35 @@ function aiseo_render_technical_seo_view() {
                 $imported_count = isset($_GET['aiseo_imported']) ? absint($_GET['aiseo_imported']) : 0;
                 echo '<div class="notice notice-success is-dismissible"><p>' . esc_html(sprintf(
                     /* translators: %d: number of redirects imported */
-                    _n('%d redirect imported.', '%d redirects imported.', $imported_count, 'aiseo'),
+                    _n('%d redirect imported.', '%d redirects imported.', $imported_count, 'seo-wordpress'),
                     $imported_count
                 )) . '</p></div>';
             } elseif ($redirect_notice === 'missing') {
-                echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__('Choose a CSV file to import.', 'aiseo') . '</p></div>';
+                echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__('Choose a CSV file to import.', 'seo-wordpress') . '</p></div>';
             } elseif ($redirect_notice === 'too_large') {
-                echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__('The CSV file is larger than 512 KB.', 'aiseo') . '</p></div>';
+                echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__('The CSV file is larger than 512 KB.', 'seo-wordpress') . '</p></div>';
             }
         }
         ?>
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('CSV import and export', 'aiseo'); ?></h3>
+                <h3 class="aiseo-card-title"><?php esc_html_e('CSV import and export', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p class="description"><?php esc_html_e('Columns: Source URL, Target URL, Type. Type may be 301, 302, 307, 308, or 410.', 'aiseo'); ?></p>
+                <p class="description"><?php esc_html_e('Columns: Source URL, Target URL, Type. Type may be 301, 302, 307, 308, or 410.', 'seo-wordpress'); ?></p>
                 <p>
                     <a class="button" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=aiseo_export_redirects'), 'aiseo_export_redirects')); ?>">
-                        <?php esc_html_e('Export redirects', 'aiseo'); ?>
+                        <?php esc_html_e('Export redirects', 'seo-wordpress'); ?>
                     </a>
                 </p>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" enctype="multipart/form-data">
                     <?php wp_nonce_field('aiseo_import_redirects'); ?>
                     <input type="hidden" name="action" value="aiseo_import_redirects" />
                     <div class="aiseo-form-group">
-                        <label class="aiseo-form-label" for="aiseo_redirects_csv"><?php esc_html_e('Import CSV', 'aiseo'); ?></label>
+                        <label class="aiseo-form-label" for="aiseo_redirects_csv"><?php esc_html_e('Import CSV', 'seo-wordpress'); ?></label>
                         <input type="file" name="aiseo_redirects_csv" id="aiseo_redirects_csv" accept=".csv,text/csv" />
                     </div>
-                    <button type="submit" class="button"><?php esc_html_e('Import redirects', 'aiseo'); ?></button>
+                    <button type="submit" class="button"><?php esc_html_e('Import redirects', 'seo-wordpress'); ?></button>
                 </form>
             </div>
         </div>
@@ -102,16 +102,16 @@ function aiseo_render_technical_seo_view() {
         <div class="aiseo-card">
             <div class="aiseo-card-header">
                 <h3 class="aiseo-card-title">
-                    <?php esc_html_e('Existing Redirects', 'aiseo'); ?>
+                    <?php esc_html_e('Existing Redirects', 'seo-wordpress'); ?>
                     <button type="button" class="button button-small" id="aiseo-refresh-redirects" style="margin-left: 10px;">
                         <span class="dashicons dashicons-update"></span>
-                        <?php esc_html_e('Refresh', 'aiseo'); ?>
+                        <?php esc_html_e('Refresh', 'seo-wordpress'); ?>
                     </button>
                 </h3>
             </div>
             <div class="aiseo-card-body">
                 <div id="aiseo-redirects-list">
-                    <p><?php esc_html_e('Loading redirects...', 'aiseo'); ?></p>
+                    <p><?php esc_html_e('Loading redirects...', 'seo-wordpress'); ?></p>
                 </div>
             </div>
         </div>
@@ -119,35 +119,35 @@ function aiseo_render_technical_seo_view() {
     
     <!-- XML Sitemap -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('XML Sitemap', 'aiseo'); ?></h2>
+        <h2 class="aiseo-section-title"><?php esc_html_e('XML Sitemap', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('Sitemap Settings', 'aiseo'); ?></h3>
+                <h3 class="aiseo-card-title"><?php esc_html_e('Sitemap Settings', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p><?php esc_html_e('Your sitemap is automatically generated at:', 'aiseo'); ?></p>
+                <p><?php esc_html_e('Your sitemap is automatically generated at:', 'seo-wordpress'); ?></p>
                 <p><a href="<?php echo esc_url(home_url('/sitemap_index.xml')); ?>" target="_blank" rel="noopener noreferrer">
                     <?php echo esc_url(home_url('/sitemap_index.xml')); ?>
                 </a></p>
-                <p class="description"><?php esc_html_e('/sitemap.xml also works as an alias.', 'aiseo'); ?></p>
+                <p class="description"><?php esc_html_e('/sitemap.xml also works as an alias.', 'seo-wordpress'); ?></p>
                 
                 <div class="aiseo-stat-grid aiseo-mt-20">
                     <div class="aiseo-stat-item">
-                        <div class="aiseo-stat-label"><?php esc_html_e('Auto-generated', 'aiseo'); ?></div>
+                        <div class="aiseo-stat-label"><?php esc_html_e('Auto-generated', 'seo-wordpress'); ?></div>
                     </div>
                     <div class="aiseo-stat-item">
-                        <div class="aiseo-stat-label"><?php esc_html_e('Cached 24hrs', 'aiseo'); ?></div>
+                        <div class="aiseo-stat-label"><?php esc_html_e('Cached 24hrs', 'seo-wordpress'); ?></div>
                     </div>
                     <div class="aiseo-stat-item">
-                        <div class="aiseo-stat-label"><?php esc_html_e('All post types', 'aiseo'); ?></div>
+                        <div class="aiseo-stat-label"><?php esc_html_e('All post types', 'seo-wordpress'); ?></div>
                     </div>
                 </div>
                 
                 <div class="aiseo-mt-20">
                     <button type="button" class="button button-secondary" id="aiseo-regenerate-sitemap">
                         <span class="dashicons dashicons-update"></span>
-                        <?php esc_html_e('Regenerate Sitemap', 'aiseo'); ?>
+                        <?php esc_html_e('Regenerate Sitemap', 'seo-wordpress'); ?>
                     </button>
                 </div>
             </div>
@@ -156,26 +156,26 @@ function aiseo_render_technical_seo_view() {
     
     <!-- Image SEO -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Image SEO', 'aiseo'); ?></h2>
+        <h2 class="aiseo-section-title"><?php esc_html_e('Image SEO', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('Bulk Alt Text Generation', 'aiseo'); ?></h3>
+                <h3 class="aiseo-card-title"><?php esc_html_e('Bulk Alt Text Generation', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p><?php esc_html_e('Generate AI-powered alt text for all images:', 'aiseo'); ?></p>
+                <p><?php esc_html_e('Generate AI-powered alt text for all images:', 'seo-wordpress'); ?></p>
                 <div class="aiseo-button-group">
                     <button type="button" class="button button-primary" id="aiseo-generate-all-alt">
                         <span class="dashicons dashicons-images-alt2"></span>
-                        <?php esc_html_e('Generate Alt Text for All Images', 'aiseo'); ?>
+                        <?php esc_html_e('Generate Alt Text for All Images', 'seo-wordpress'); ?>
                     </button>
                     <button type="button" class="button button-secondary" id="aiseo-find-missing-alt">
                         <span class="dashicons dashicons-search"></span>
-                        <?php esc_html_e('Find Images Missing Alt Text', 'aiseo'); ?>
+                        <?php esc_html_e('Find Images Missing Alt Text', 'seo-wordpress'); ?>
                     </button>
                 </div>
                 <div id="aiseo-image-results" style="margin-top:20px;"></div>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'aiseo'); ?></strong><br>
+                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'seo-wordpress'); ?></strong><br>
                 <code>wp aiseo image generate-alt --all</code><br>
                 <code>wp aiseo image missing-alt</code></p>
             </div>
@@ -184,13 +184,13 @@ function aiseo_render_technical_seo_view() {
     
     <!-- Canonical URLs -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Canonical URLs', 'aiseo'); ?></h2>
+        <h2 class="aiseo-section-title"><?php esc_html_e('Canonical URLs', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-body">
-                <p><?php esc_html_e('Canonical URLs are automatically added to all posts and pages to prevent duplicate content issues.', 'aiseo'); ?></p>
+                <p><?php esc_html_e('Canonical URLs are automatically added to all posts and pages to prevent duplicate content issues.', 'seo-wordpress'); ?></p>
                 <div class="aiseo-alert aiseo-alert-success aiseo-mt-20">
-                    <strong><?php esc_html_e('Status:', 'aiseo'); ?></strong> <?php esc_html_e('Enabled and working automatically', 'aiseo'); ?>
+                    <strong><?php esc_html_e('Status:', 'seo-wordpress'); ?></strong> <?php esc_html_e('Enabled and working automatically', 'seo-wordpress'); ?>
                 </div>
             </div>
         </div>

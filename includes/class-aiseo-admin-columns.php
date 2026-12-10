@@ -63,17 +63,17 @@ class AISEO_Admin_Columns {
         foreach ($columns as $key => $label) {
             $new[$key] = $label;
             if ($key === 'title') {
-                $new['aiseo_score'] = __('SEO', 'aiseo');
-                $new['aiseo_title'] = __('SEO title', 'aiseo');
-                $new['aiseo_keyword'] = __('Focus keyword', 'aiseo');
-                $new['aiseo_index'] = __('Index', 'aiseo');
+                $new['aiseo_score'] = __('SEO', 'seo-wordpress');
+                $new['aiseo_title'] = __('SEO title', 'seo-wordpress');
+                $new['aiseo_keyword'] = __('Focus keyword', 'seo-wordpress');
+                $new['aiseo_index'] = __('Index', 'seo-wordpress');
             }
         }
         if (!isset($new['aiseo_title'])) {
-            $new['aiseo_score'] = __('SEO', 'aiseo');
-            $new['aiseo_title'] = __('SEO title', 'aiseo');
-            $new['aiseo_keyword'] = __('Focus keyword', 'aiseo');
-            $new['aiseo_index'] = __('Index', 'aiseo');
+            $new['aiseo_score'] = __('SEO', 'seo-wordpress');
+            $new['aiseo_title'] = __('SEO title', 'seo-wordpress');
+            $new['aiseo_keyword'] = __('Focus keyword', 'seo-wordpress');
+            $new['aiseo_index'] = __('Index', 'seo-wordpress');
         }
         return $new;
     }
@@ -93,7 +93,7 @@ class AISEO_Admin_Columns {
         if ($column === 'aiseo_score') {
             $score = $this->field_score($post_id);
             $status = $score >= 70 ? 'good' : ($score >= 40 ? 'ok' : 'poor');
-            echo '<span class="aiseo-col-score aiseo-col-score-' . esc_attr($status) . '" title="' . esc_attr__('From saved title, description and keyword. This is not a search ranking.', 'aiseo') . '">' . esc_html((string) $score) . '</span>';
+            echo '<span class="aiseo-col-score aiseo-col-score-' . esc_attr($status) . '" title="' . esc_attr__('From saved title, description and keyword. This is not a search ranking.', 'seo-wordpress') . '">' . esc_html((string) $score) . '</span>';
             return;
         }
         if ($column === 'aiseo_title') {
@@ -111,9 +111,9 @@ class AISEO_Admin_Columns {
         }
         if ($column === 'aiseo_index') {
             if (class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post_id)) {
-                echo '<span class="aiseo-col-noindex">' . esc_html__('noindex', 'aiseo') . '</span>';
+                echo '<span class="aiseo-col-noindex">' . esc_html__('noindex', 'seo-wordpress') . '</span>';
             } else {
-                echo '<span class="aiseo-col-index">' . esc_html__('index', 'aiseo') . '</span>';
+                echo '<span class="aiseo-col-index">' . esc_html__('index', 'seo-wordpress') . '</span>';
             }
         }
     }
@@ -133,22 +133,22 @@ class AISEO_Admin_Columns {
         ?>
         <fieldset class="inline-edit-col-left aiseo-quick-edit-fields">
             <div class="inline-edit-col">
-                <legend class="inline-edit-legend"><?php esc_html_e('AISEO', 'aiseo'); ?></legend>
+                <legend class="inline-edit-legend"><?php esc_html_e('AISEO', 'seo-wordpress'); ?></legend>
                 <label>
-                    <span class="title"><?php esc_html_e('SEO title', 'aiseo'); ?></span>
+                    <span class="title"><?php esc_html_e('SEO title', 'seo-wordpress'); ?></span>
                     <span class="input-text-wrap">
                         <input type="text" name="aiseo_qe_title" value="" />
                     </span>
                 </label>
                 <label>
-                    <span class="title"><?php esc_html_e('Keyword', 'aiseo'); ?></span>
+                    <span class="title"><?php esc_html_e('Keyword', 'seo-wordpress'); ?></span>
                     <span class="input-text-wrap">
                         <input type="text" name="aiseo_qe_keyword" value="" />
                     </span>
                 </label>
                 <label>
                     <input type="checkbox" name="aiseo_qe_noindex" value="1" />
-                    <?php esc_html_e('Noindex', 'aiseo'); ?>
+                    <?php esc_html_e('Noindex', 'seo-wordpress'); ?>
                 </label>
             </div>
         </fieldset>
@@ -191,8 +191,8 @@ class AISEO_Admin_Columns {
      * @return array
      */
     public function bulk_actions($actions) {
-        $actions['aiseo_exclude_sitemap'] = __('Exclude from XML sitemap', 'aiseo');
-        $actions['aiseo_include_sitemap'] = __('Include in XML sitemap', 'aiseo');
+        $actions['aiseo_exclude_sitemap'] = __('Exclude from XML sitemap', 'seo-wordpress');
+        $actions['aiseo_include_sitemap'] = __('Include in XML sitemap', 'seo-wordpress');
         return $actions;
     }
 

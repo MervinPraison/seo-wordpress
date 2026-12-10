@@ -232,6 +232,11 @@ class AISEO_Redirects {
         $args = wp_parse_args($args, $defaults);
         $table_name = $wpdb->prefix . 'aiseo_404_log';
         
+        // Whitelist allowed orderby columns and order direction
+        $allowed_orderby = array( 'timestamp', 'url', 'hits', 'referrer' );
+        $orderby = in_array( $args['orderby'], $allowed_orderby, true ) ? $args['orderby'] : 'timestamp';
+        $order = strtoupper( (string) $args['order'] ) === 'ASC' ? 'ASC' : 'DESC';
+        
         // Build query
         $where = '1=1';
         
@@ -243,16 +248,16 @@ class AISEO_Redirects {
             $where .= $wpdb->prepare(' AND timestamp <= %s', $args['date_to']);
         }
         
-        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name and dynamic WHERE/ORDER BY are safe, values are prepared
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is safe, $where is prepared, $orderby/$order are whitelisted
         $query = $wpdb->prepare(
             "SELECT url, COUNT(*) as hits, MAX(timestamp) as last_hit, referrer
              FROM {$table_name}
              WHERE {$where}
              GROUP BY url
-             ORDER BY {$args['orderby']} {$args['order']}
+             ORDER BY {$orderby} {$order}
              LIMIT %d OFFSET %d",
-            $args['limit'],
-            $args['offset']
+            absint( $args['limit'] ),
+            absint( $args['offset'] )
         );
         
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared , WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query is prepared above with $wpdb->prepare()
@@ -498,13 +503,18 @@ class AISEO_Redirects {
         $args = wp_parse_args($args, $defaults);
         $table_name = $wpdb->prefix . 'aiseo_redirects';
         
-        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name and ORDER BY are safe, values are prepared
+        // Whitelist allowed orderby columns and order direction
+        $allowed_orderby = array( 'created_at', 'source_url', 'target_url', 'hits', 'redirect_type' );
+        $orderby = in_array( $args['orderby'], $allowed_orderby, true ) ? $args['orderby'] : 'created_at';
+        $order = strtoupper( (string) $args['order'] ) === 'ASC' ? 'ASC' : 'DESC';
+        
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is safe, $orderby/$order are whitelisted
         $query = $wpdb->prepare(
             "SELECT * FROM {$table_name}
-             ORDER BY {$args['orderby']} {$args['order']}
+             ORDER BY {$orderby} {$order}
              LIMIT %d OFFSET %d",
-            $args['limit'],
-            $args['offset']
+            absint( $args['limit'] ),
+            absint( $args['offset'] )
         );
         
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared , WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query is prepared above with $wpdb->prepare()

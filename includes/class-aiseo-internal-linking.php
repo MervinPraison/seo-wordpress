@@ -358,7 +358,7 @@ class AISEO_Internal_Linking {
         if (!AISEO_Helpers::get_api_key()) {
             return array(
                 $related_post->post_title,
-                __('Read more', 'aiseo'),
+                __('Read more', 'seo-wordpress'),
             );
         }
         $api = new AISEO_API();

@@ -25,8 +25,8 @@ class AISEO_Roles {
      */
     public function capabilities() {
         return array(
-            'aiseo_manage_settings' => __('Manage AISEO settings', 'aiseo'),
-            'aiseo_manage_redirects' => __('Manage redirects', 'aiseo'),
+            'aiseo_manage_settings' => __('Manage AISEO settings', 'seo-wordpress'),
+            'aiseo_manage_redirects' => __('Manage redirects', 'seo-wordpress'),
         );
     }
 
@@ -87,6 +87,6 @@ class AISEO_Roles {
                 }
             }
         }
-        add_settings_error('aiseo_roles', 'aiseo_roles_saved', __('Role access saved.', 'aiseo'), 'updated');
+        add_settings_error('aiseo_roles', 'aiseo_roles_saved', __('Role access saved.', 'seo-wordpress'), 'updated');
     }
 }

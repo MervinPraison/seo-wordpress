@@ -101,8 +101,8 @@ class AISEO_Breadcrumbs {
         }
         register_block_type('aiseo/breadcrumbs', array(
             'api_version' => 2,
-            'title' => __('AISEO Breadcrumbs', 'aiseo'),
-            'description' => __('Breadcrumb trail for the current page.', 'aiseo'),
+            'title' => __('AISEO Breadcrumbs', 'seo-wordpress'),
+            'description' => __('Breadcrumb trail for the current page.', 'seo-wordpress'),
             'category' => 'widgets',
             'icon' => 'arrow-right-alt',
             'attributes' => array(
@@ -132,12 +132,12 @@ class AISEO_Breadcrumbs {
         );
         wp_localize_script('aiseo-breadcrumbs-block', 'aiseoBreadcrumbsBlock', array(
             'i18n' => array(
-                'title' => __('AISEO Breadcrumbs', 'aiseo'),
-                'description' => __('Breadcrumb trail for the current page.', 'aiseo'),
-                'settings' => __('Breadcrumb settings', 'aiseo'),
-                'separator' => __('Separator', 'aiseo'),
-                'home' => __('Home label', 'aiseo'),
-                'placeholder' => __('Breadcrumb trail', 'aiseo'),
+                'title' => __('AISEO Breadcrumbs', 'seo-wordpress'),
+                'description' => __('Breadcrumb trail for the current page.', 'seo-wordpress'),
+                'settings' => __('Breadcrumb settings', 'seo-wordpress'),
+                'separator' => __('Separator', 'seo-wordpress'),
+                'home' => __('Home label', 'seo-wordpress'),
+                'placeholder' => __('Breadcrumb trail', 'seo-wordpress'),
             ),
         ));
     }
@@ -309,7 +309,7 @@ class AISEO_Breadcrumbs {
                 );
             } else {
                 $breadcrumbs[] = array(
-                    'title' => __('Blog', 'aiseo'),
+                    'title' => __('Blog', 'seo-wordpress'),
                     'url' => '',
                     'current' => true,
                 );
@@ -432,7 +432,7 @@ class AISEO_Breadcrumbs {
         if (function_exists('is_shop') && is_shop()) {
             $shop_id = function_exists('wc_get_page_id') ? wc_get_page_id('shop') : 0;
             $breadcrumbs[] = array(
-                'title' => $shop_id > 0 ? get_the_title($shop_id) : __('Shop', 'aiseo'),
+                'title' => $shop_id > 0 ? get_the_title($shop_id) : __('Shop', 'seo-wordpress'),
                 'url' => $shop_id > 0 ? get_permalink($shop_id) : '',
                 'current' => true,
             );
@@ -590,7 +590,7 @@ class AISEO_Breadcrumbs {
         if (is_search()) {
             $breadcrumbs[] = array(
                 /* translators: %s: text. */
-                'title' => sprintf(__('Search: %s', 'aiseo'), get_search_query()),
+                'title' => sprintf(__('Search: %s', 'seo-wordpress'), get_search_query()),
                 'url' => '',
                 'current' => true,
             );
@@ -601,7 +601,7 @@ class AISEO_Breadcrumbs {
         // 404
         if (is_404()) {
             $breadcrumbs[] = array(
-                'title' => __('Page Not Found', 'aiseo'),
+                'title' => __('Page Not Found', 'seo-wordpress'),
                 'url' => '',
                 'current' => true,
             );
@@ -683,7 +683,7 @@ class AISEO_Breadcrumbs {
      * @return string HTML
      */
     private function generate_html($breadcrumbs, $separator, $wrapper_class, $settings) {
-        $html = '<nav class="' . esc_attr($wrapper_class) . '" aria-label="' . esc_attr__('Breadcrumb', 'aiseo') . '"><ol>';
+        $html = '<nav class="' . esc_attr($wrapper_class) . '" aria-label="' . esc_attr__('Breadcrumb', 'seo-wordpress') . '"><ol>';
         $count = count($breadcrumbs);
 
         foreach ($breadcrumbs as $index => $crumb) {

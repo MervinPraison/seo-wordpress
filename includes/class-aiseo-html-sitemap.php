@@ -46,7 +46,7 @@ class AISEO_Html_Sitemap {
             return '';
         }
 
-        $html = '<nav class="aiseo-html-sitemap" aria-label="' . esc_attr__('HTML sitemap', 'aiseo') . '">';
+        $html = '<nav class="aiseo-html-sitemap" aria-label="' . esc_attr__('HTML sitemap', 'seo-wordpress') . '">';
         foreach ($types as $name => $object) {
             $posts = get_posts(array(
                 'post_type' => $name,

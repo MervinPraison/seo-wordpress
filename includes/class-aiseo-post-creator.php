@@ -36,7 +36,7 @@ class AISEO_Post_Creator {
     public function create_post($args) {
         // Validate required arguments
         if (empty($args['topic']) && empty($args['title'])) {
-            return new WP_Error('missing_topic', __('Topic or title is required', 'aiseo'));
+            return new WP_Error('missing_topic', __('Topic or title is required', 'seo-wordpress'));
         }
         
         // Parse arguments with defaults
@@ -59,12 +59,12 @@ class AISEO_Post_Creator {
         $post_type = sanitize_key($args['post_type']);
         $post_type_object = get_post_type_object($post_type);
         if (!$post_type_object || empty($post_type_object->cap->create_posts) || !current_user_can($post_type_object->cap->create_posts)) {
-            return new WP_Error('rest_cannot_create', __('You are not allowed to create this type of post.', 'aiseo'));
+            return new WP_Error('rest_cannot_create', __('You are not allowed to create this type of post.', 'seo-wordpress'));
         }
 
         $current_user_id = get_current_user_id();
         if (!$current_user_id) {
-            return new WP_Error('rest_forbidden', __('You must be logged in to create a post.', 'aiseo'));
+            return new WP_Error('rest_forbidden', __('You must be logged in to create a post.', 'seo-wordpress'));
         }
 
         $requested_author = absint($args['post_author']);
@@ -74,7 +74,7 @@ class AISEO_Post_Creator {
 
         $post_status = sanitize_key($args['post_status']);
         if ($post_status === 'publish' && !current_user_can($post_type_object->cap->publish_posts)) {
-            return new WP_Error('rest_cannot_publish', __('You are not allowed to publish posts.', 'aiseo'));
+            return new WP_Error('rest_cannot_publish', __('You are not allowed to publish posts.', 'seo-wordpress'));
         }
         if (!in_array($post_status, array('draft', 'pending', 'publish', 'private', 'future'), true)) {
             $post_status = 'draft';

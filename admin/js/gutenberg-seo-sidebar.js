@@ -153,20 +153,20 @@
         var titleLen = snippetTitle.length;
         checks.push({
             status: (titleLen >= 50 && titleLen <= 60) ? 'good' : 'warning',
-            message: __('SEO title length is', 'aiseo') + ' ' + titleLen + ' ' + __('characters. Aim for 50 to 60.', 'aiseo')
+            message: __('SEO title length is', 'seo-wordpress') + ' ' + titleLen + ' ' + __('characters. Aim for 50 to 60.', 'seo-wordpress')
         });
         var descLen = description.length;
         checks.push({
             status: (descLen >= 120 && descLen <= 160) ? 'good' : 'warning',
-            message: __('Meta description length is', 'aiseo') + ' ' + descLen + ' ' + __('characters. Aim for 120 to 160.', 'aiseo')
+            message: __('Meta description length is', 'seo-wordpress') + ' ' + descLen + ' ' + __('characters. Aim for 120 to 160.', 'seo-wordpress')
         });
         if (keyword) {
             var hasKeyword = haystack.indexOf(keyword.toLowerCase()) !== -1;
             checks.push({
                 status: hasKeyword ? 'good' : 'poor',
                 message: hasKeyword
-                    ? __('The focus keyword appears in the title or content.', 'aiseo')
-                    : __('The focus keyword does not appear in the title or content.', 'aiseo')
+                    ? __('The focus keyword appears in the title or content.', 'seo-wordpress')
+                    : __('The focus keyword does not appear in the title or content.', 'seo-wordpress')
             });
         }
         extraPhrases.forEach(function (phrase) {
@@ -177,20 +177,20 @@
             checks.push({
                 status: found ? 'good' : 'warning',
                 message: found
-                    ? __('Extra keyword appears in the content:', 'aiseo') + ' ' + phrase
-                    : __('Extra keyword is missing from the content:', 'aiseo') + ' ' + phrase
+                    ? __('Extra keyword appears in the content:', 'seo-wordpress') + ' ' + phrase
+                    : __('Extra keyword is missing from the content:', 'seo-wordpress') + ' ' + phrase
             });
         });
         if (flesch !== null) {
             checks.push({
                 status: flesch >= 50 ? 'good' : 'warning',
-                message: __('Flesch Reading Ease:', 'aiseo') + ' ' + flesch + '. ' + __('60–80 is comfortable to read. This is not a search ranking.', 'aiseo')
+                message: __('Flesch Reading Ease:', 'seo-wordpress') + ' ' + flesch + '. ' + __('60–80 is comfortable to read. This is not a search ranking.', 'seo-wordpress')
             });
         }
         if (noindex) {
             checks.push({
                 status: 'warning',
-                message: __('This post is set to noindex.', 'aiseo')
+                message: __('This post is set to noindex.', 'seo-wordpress')
             });
         }
 
@@ -205,11 +205,11 @@
                 PluginDocumentSettingPanel,
                 {
                     name: 'aiseo-seo-fields',
-                    title: __('AISEO', 'aiseo'),
+                    title: __('AISEO', 'seo-wordpress'),
                     icon: 'search'
                 },
                 el(TextControl, {
-                    label: __('SEO title', 'aiseo'),
+                    label: __('SEO title', 'seo-wordpress'),
                     value: title,
                     onChange: function (value) {
                         updateMeta('_aiseo_meta_title', value);
@@ -217,7 +217,7 @@
                     help: title.length + ' / 60'
                 }),
                 el(TextareaControl, {
-                    label: __('Meta description', 'aiseo'),
+                    label: __('Meta description', 'seo-wordpress'),
                     value: description,
                     onChange: function (value) {
                         updateMeta('_aiseo_meta_description', value);
@@ -225,42 +225,42 @@
                     help: description.length + ' / 160'
                 }),
                 el(TextControl, {
-                    label: __('Focus keyword', 'aiseo'),
+                    label: __('Focus keyword', 'seo-wordpress'),
                     value: keyword,
                     onChange: function (value) {
                         updateMeta('_aiseo_focus_keyword', value);
                     }
                 }),
                 el(TextareaControl, {
-                    label: __('Extra keywords', 'aiseo'),
+                    label: __('Extra keywords', 'seo-wordpress'),
                     value: extra,
                     onChange: function (value) {
                         updateMeta('_aiseo_additional_keywords', value);
                     },
-                    help: __('Up to four more phrases, separated by commas.', 'aiseo')
+                    help: __('Up to four more phrases, separated by commas.', 'seo-wordpress')
                 }),
                 el('div', { className: 'aiseo-preview-content aiseo-gutenberg-snippet' },
-                    el('div', { className: 'aiseo-snippet-title' }, snippetTitle || __('Untitled', 'aiseo')),
+                    el('div', { className: 'aiseo-snippet-title' }, snippetTitle || __('Untitled', 'seo-wordpress')),
                     el('div', { className: 'aiseo-snippet-url' }, snippetUrl),
                     el('div', { className: 'aiseo-snippet-description' }, description)
                 ),
                 el('ul', { className: 'aiseo-gutenberg-checks' }, checks.map(checkItem)),
                 el(CheckboxControl, {
-                    label: __('Noindex this post', 'aiseo'),
+                    label: __('Noindex this post', 'seo-wordpress'),
                     checked: noindex,
                     onChange: function (checked) {
                         updateMeta('_aiseo_noindex', checked ? '1' : '0');
                     }
                 }),
                 el(CheckboxControl, {
-                    label: __('Exclude from the XML sitemap', 'aiseo'),
+                    label: __('Exclude from the XML sitemap', 'seo-wordpress'),
                     checked: excludeSitemap,
                     onChange: function (checked) {
                         updateMeta('_aiseo_exclude_sitemap', checked ? '1' : '0');
                     }
                 }),
                 relatedList.length ? el('div', { className: 'aiseo-related-links' },
-                    el('p', { className: 'aiseo-muted' }, __('Related posts to link', 'aiseo')),
+                    el('p', { className: 'aiseo-muted' }, __('Related posts to link', 'seo-wordpress')),
                     relatedList.map(function (item) {
                         return el('p', { key: String(item.post_id) },
                             el('a', { href: item.post_url, target: '_blank', rel: 'noopener noreferrer' }, item.post_title || '')
@@ -272,32 +272,32 @@
                 PluginDocumentSettingPanel,
                 {
                     name: 'aiseo-social',
-                    title: __('AISEO Social', 'aiseo'),
+                    title: __('AISEO Social', 'seo-wordpress'),
                     icon: 'share'
                 },
                 el(TextControl, {
-                    label: __('Social title', 'aiseo'),
+                    label: __('Social title', 'seo-wordpress'),
                     value: ogTitle,
                     onChange: function (value) {
                         updateMeta('_aiseo_og_title', value);
                     },
-                    help: __('Leave blank to use the SEO title.', 'aiseo')
+                    help: __('Leave blank to use the SEO title.', 'seo-wordpress')
                 }),
                 el(TextareaControl, {
-                    label: __('Social description', 'aiseo'),
+                    label: __('Social description', 'seo-wordpress'),
                     value: ogDescription,
                     onChange: function (value) {
                         updateMeta('_aiseo_og_description', value);
                     },
-                    help: __('Leave blank to use the meta description.', 'aiseo')
+                    help: __('Leave blank to use the meta description.', 'seo-wordpress')
                 }),
                 el(SelectControl, {
-                    label: __('X card type', 'aiseo'),
+                    label: __('X card type', 'seo-wordpress'),
                     value: twitterCard,
                     options: [
-                        { label: __('Automatic', 'aiseo'), value: '' },
-                        { label: __('Summary', 'aiseo'), value: 'summary' },
-                        { label: __('Summary with large image', 'aiseo'), value: 'summary_large_image' }
+                        { label: __('Automatic', 'seo-wordpress'), value: '' },
+                        { label: __('Summary', 'seo-wordpress'), value: 'summary' },
+                        { label: __('Summary with large image', 'seo-wordpress'), value: 'summary_large_image' }
                     ],
                     onChange: function (value) {
                         updateMeta('_aiseo_twitter_card_type', value);
@@ -311,7 +311,7 @@
                     allowedTypes: ['image'],
                     value: ogImage,
                     render: function (obj) {
-                        return el(Button, { isSecondary: true, onClick: obj.open }, ogImage ? __('Change image', 'aiseo') : __('Select social image', 'aiseo'));
+                        return el(Button, { isSecondary: true, onClick: obj.open }, ogImage ? __('Change image', 'seo-wordpress') : __('Select social image', 'seo-wordpress'));
                     }
                 }) : null,
                 ogImage ? el(Button, {
@@ -320,38 +320,38 @@
                     onClick: function () {
                         updateMeta('_aiseo_og_image', 0);
                     }
-                }, __('Remove image', 'aiseo')) : null
+                }, __('Remove image', 'seo-wordpress')) : null
             ),
             el(
                 PluginDocumentSettingPanel,
                 {
                     name: 'aiseo-schema',
-                    title: __('AISEO Schema', 'aiseo'),
+                    title: __('AISEO Schema', 'seo-wordpress'),
                     icon: 'media-code'
                 },
                 el(SelectControl, {
-                    label: __('Schema type', 'aiseo'),
+                    label: __('Schema type', 'seo-wordpress'),
                     value: schemaType,
                     options: [
-                        { label: __('Automatic', 'aiseo'), value: 'auto' },
-                        { label: __('Article', 'aiseo'), value: 'article' },
-                        { label: __('Blog posting', 'aiseo'), value: 'blogposting' },
-                        { label: __('Web page', 'aiseo'), value: 'webpage' },
-                        { label: __('News article', 'aiseo'), value: 'newsarticle' },
-                        { label: __('Product', 'aiseo'), value: 'product' },
-                        { label: __('How-to', 'aiseo'), value: 'howto' },
-                        { label: __('Recipe', 'aiseo'), value: 'recipe' },
-                        { label: __('Event', 'aiseo'), value: 'event' },
-                        { label: __('Course', 'aiseo'), value: 'course' },
-                        { label: __('Job posting', 'aiseo'), value: 'jobposting' }
+                        { label: __('Automatic', 'seo-wordpress'), value: 'auto' },
+                        { label: __('Article', 'seo-wordpress'), value: 'article' },
+                        { label: __('Blog posting', 'seo-wordpress'), value: 'blogposting' },
+                        { label: __('Web page', 'seo-wordpress'), value: 'webpage' },
+                        { label: __('News article', 'seo-wordpress'), value: 'newsarticle' },
+                        { label: __('Product', 'seo-wordpress'), value: 'product' },
+                        { label: __('How-to', 'seo-wordpress'), value: 'howto' },
+                        { label: __('Recipe', 'seo-wordpress'), value: 'recipe' },
+                        { label: __('Event', 'seo-wordpress'), value: 'event' },
+                        { label: __('Course', 'seo-wordpress'), value: 'course' },
+                        { label: __('Job posting', 'seo-wordpress'), value: 'jobposting' }
                     ],
                     onChange: function (value) {
                         updateMeta('_aiseo_schema_type', value);
                     },
-                    help: __('Product needs WooCommerce. Event and Job posting use the fields below.', 'aiseo')
+                    help: __('Product needs WooCommerce. Event and Job posting use the fields below.', 'seo-wordpress')
                 }),
                 el(TextControl, {
-                    label: __('Event start', 'aiseo'),
+                    label: __('Event start', 'seo-wordpress'),
                     type: 'datetime-local',
                     value: eventStart,
                     onChange: function (value) {
@@ -359,37 +359,37 @@
                     }
                 }),
                 el(TextControl, {
-                    label: __('Event location', 'aiseo'),
+                    label: __('Event location', 'seo-wordpress'),
                     value: eventLocation,
                     onChange: function (value) {
                         updateMeta('_aiseo_event_location', value);
                     }
                 }),
                 el(TextControl, {
-                    label: __('Job location', 'aiseo'),
+                    label: __('Job location', 'seo-wordpress'),
                     value: jobLocation,
                     onChange: function (value) {
                         updateMeta('_aiseo_job_location', value);
                     }
                 }),
                 el(SelectControl, {
-                    label: __('Employment type', 'aiseo'),
+                    label: __('Employment type', 'seo-wordpress'),
                     value: jobType,
                     options: [
-                        { label: __('Full time', 'aiseo'), value: 'FULL_TIME' },
-                        { label: __('Part time', 'aiseo'), value: 'PART_TIME' },
-                        { label: __('Contractor', 'aiseo'), value: 'CONTRACTOR' },
-                        { label: __('Temporary', 'aiseo'), value: 'TEMPORARY' },
-                        { label: __('Intern', 'aiseo'), value: 'INTERN' },
-                        { label: __('Volunteer', 'aiseo'), value: 'VOLUNTEER' },
-                        { label: __('Other', 'aiseo'), value: 'OTHER' }
+                        { label: __('Full time', 'seo-wordpress'), value: 'FULL_TIME' },
+                        { label: __('Part time', 'seo-wordpress'), value: 'PART_TIME' },
+                        { label: __('Contractor', 'seo-wordpress'), value: 'CONTRACTOR' },
+                        { label: __('Temporary', 'seo-wordpress'), value: 'TEMPORARY' },
+                        { label: __('Intern', 'seo-wordpress'), value: 'INTERN' },
+                        { label: __('Volunteer', 'seo-wordpress'), value: 'VOLUNTEER' },
+                        { label: __('Other', 'seo-wordpress'), value: 'OTHER' }
                     ],
                     onChange: function (value) {
                         updateMeta('_aiseo_job_type', value);
                     }
                 }),
                 el(TextControl, {
-                    label: __('Application closes', 'aiseo'),
+                    label: __('Application closes', 'seo-wordpress'),
                     type: 'datetime-local',
                     value: jobThrough,
                     onChange: function (value) {
@@ -401,55 +401,55 @@
                 PluginDocumentSettingPanel,
                 {
                     name: 'aiseo-advanced',
-                    title: __('AISEO Advanced', 'aiseo'),
+                    title: __('AISEO Advanced', 'seo-wordpress'),
                     icon: 'admin-generic'
                 },
                 el(TextControl, {
-                    label: __('Canonical URL', 'aiseo'),
+                    label: __('Canonical URL', 'seo-wordpress'),
                     type: 'url',
                     value: canonical,
                     onChange: function (value) {
                         updateMeta('_aiseo_canonical_url', value);
                     },
-                    help: __('Leave empty to use the default permalink.', 'aiseo')
+                    help: __('Leave empty to use the default permalink.', 'seo-wordpress')
                 }),
                 el(TextControl, {
-                    label: __('Breadcrumb title', 'aiseo'),
+                    label: __('Breadcrumb title', 'seo-wordpress'),
                     value: breadcrumbTitle,
                     onChange: function (value) {
                         updateMeta('_aiseo_breadcrumb_title', value);
                     }
                 }),
                 el(CheckboxControl, {
-                    label: __('No follow', 'aiseo'),
+                    label: __('No follow', 'seo-wordpress'),
                     checked: flagOn(meta._aiseo_nofollow),
                     onChange: function (checked) {
                         updateMeta('_aiseo_nofollow', checked ? '1' : '0');
                     }
                 }),
                 el(CheckboxControl, {
-                    label: __('No archive', 'aiseo'),
+                    label: __('No archive', 'seo-wordpress'),
                     checked: flagOn(meta._aiseo_noarchive),
                     onChange: function (checked) {
                         updateMeta('_aiseo_noarchive', checked ? '1' : '0');
                     }
                 }),
                 el(CheckboxControl, {
-                    label: __('No snippet', 'aiseo'),
+                    label: __('No snippet', 'seo-wordpress'),
                     checked: flagOn(meta._aiseo_nosnippet),
                     onChange: function (checked) {
                         updateMeta('_aiseo_nosnippet', checked ? '1' : '0');
                     }
                 }),
                 el(CheckboxControl, {
-                    label: __('Cornerstone content', 'aiseo'),
+                    label: __('Cornerstone content', 'seo-wordpress'),
                     checked: flagOn(meta._aiseo_cornerstone),
                     onChange: function (checked) {
                         updateMeta('_aiseo_cornerstone', checked ? '1' : '0');
                     }
                 }),
                 window.aiseoSidebar && aiseoSidebar.canRedirect ? el(TextControl, {
-                    label: __('Redirect this URL', 'aiseo'),
+                    label: __('Redirect this URL', 'seo-wordpress'),
                     type: 'url',
                     value: redirectTo,
                     onChange: function (value) {
@@ -457,10 +457,10 @@
                     }
                 }) : null,
                 window.aiseoSidebar && aiseoSidebar.canRedirect ? el(SelectControl, {
-                    label: __('Redirect type', 'aiseo'),
+                    label: __('Redirect type', 'seo-wordpress'),
                     value: redirectType,
                     options: [
-                        { label: __('None', 'aiseo'), value: '' },
+                        { label: __('None', 'seo-wordpress'), value: '' },
                         { label: '301', value: '301' },
                         { label: '302', value: '302' },
                         { label: '307', value: '307' },

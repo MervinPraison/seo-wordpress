@@ -202,7 +202,7 @@ class AISEO_Analysis {
             return array(
                 'score' => 100,
                 'status' => 'ok',
-                'message' => __('No extra keywords set.', 'aiseo'),
+                'message' => __('No extra keywords set.', 'seo-wordpress'),
                 'missing' => array(),
             );
         }
@@ -217,7 +217,7 @@ class AISEO_Analysis {
             return array(
                 'score' => 100,
                 'status' => 'good',
-                'message' => __('All extra keywords appear in the content.', 'aiseo'),
+                'message' => __('All extra keywords appear in the content.', 'seo-wordpress'),
                 'missing' => array(),
             );
         }
@@ -226,7 +226,7 @@ class AISEO_Analysis {
             'status' => 'warning',
             'message' => sprintf(
                 /* translators: %s: comma-separated keywords */
-                __('Extra keywords missing from the content: %s.', 'aiseo'),
+                __('Extra keywords missing from the content: %s.', 'seo-wordpress'),
                 implode(', ', $missing)
             ),
             'missing' => $missing,

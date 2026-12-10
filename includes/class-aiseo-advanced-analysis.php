@@ -24,7 +24,7 @@ class AISEO_Advanced_Analysis {
     public function analyze_comprehensive($post_id, $focus_keyword = '') {
         $post = get_post($post_id);
         if (!$post) {
-            return new WP_Error('invalid_post', __('Invalid post ID', 'aiseo'));
+            return new WP_Error('invalid_post', __('Invalid post ID', 'seo-wordpress'));
         }
         
         $content = $post->post_content;
@@ -107,17 +107,17 @@ class AISEO_Advanced_Analysis {
      */
     private function check_keyword_in_url($post_id, $keyword) {
         if (empty($keyword)) {
-            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => __('No focus keyword set', 'aiseo')];
+            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => __('No focus keyword set', 'seo-wordpress')];
         }
         
         $permalink = get_permalink($post_id);
         $slug = basename(wp_parse_url($permalink, PHP_URL_PATH));
         
         if (stripos($slug, str_replace(' ', '-', strtolower($keyword))) !== false) {
-            return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => __('Focus keyword found in URL', 'aiseo')];
+            return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => __('Focus keyword found in URL', 'seo-wordpress')];
         }
         
-        return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('Focus keyword not in URL', 'aiseo')];
+        return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('Focus keyword not in URL', 'seo-wordpress')];
     }
     
     /**
@@ -125,20 +125,20 @@ class AISEO_Advanced_Analysis {
      */
     private function check_keyword_in_meta_description($post_id, $keyword) {
         if (empty($keyword)) {
-            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => __('No focus keyword set', 'aiseo')];
+            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => __('No focus keyword set', 'seo-wordpress')];
         }
         
         $meta_desc = get_post_meta($post_id, '_aiseo_meta_description', true);
         
         if (empty($meta_desc)) {
-            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('No meta description set', 'aiseo')];
+            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('No meta description set', 'seo-wordpress')];
         }
         
         if (stripos($meta_desc, $keyword) !== false) {
-            return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => __('Focus keyword in meta description', 'aiseo')];
+            return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => __('Focus keyword in meta description', 'seo-wordpress')];
         }
         
-        return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('Focus keyword not in meta description', 'aiseo')];
+        return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('Focus keyword not in meta description', 'seo-wordpress')];
     }
     
     /**
@@ -146,21 +146,21 @@ class AISEO_Advanced_Analysis {
      */
     private function check_keyword_in_first_paragraph($content, $keyword) {
         if (empty($keyword)) {
-            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => __('No focus keyword set', 'aiseo')];
+            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => __('No focus keyword set', 'seo-wordpress')];
         }
         
         $text = wp_strip_all_tags($content);
         $paragraphs = preg_split('/\n\s*\n/', $text);
         
         if (empty($paragraphs[0])) {
-            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('No content found', 'aiseo')];
+            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('No content found', 'seo-wordpress')];
         }
         
         if (stripos($paragraphs[0], $keyword) !== false) {
-            return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => __('Focus keyword in first paragraph', 'aiseo')];
+            return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => __('Focus keyword in first paragraph', 'seo-wordpress')];
         }
         
-        return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('Focus keyword not in first paragraph', 'aiseo')];
+        return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('Focus keyword not in first paragraph', 'seo-wordpress')];
     }
     
     /**
@@ -168,22 +168,22 @@ class AISEO_Advanced_Analysis {
      */
     private function check_keyword_in_subheadings($content, $keyword) {
         if (empty($keyword)) {
-            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => __('No focus keyword set', 'aiseo')];
+            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => __('No focus keyword set', 'seo-wordpress')];
         }
         
         preg_match_all('/<h[2-6][^>]*>(.*?)<\/h[2-6]>/i', $content, $matches);
         
         if (empty($matches[1])) {
-            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('No subheadings found', 'aiseo')];
+            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('No subheadings found', 'seo-wordpress')];
         }
         
         foreach ($matches[1] as $heading) {
             if (stripos(wp_strip_all_tags($heading), $keyword) !== false) {
-                return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => __('Focus keyword in subheadings', 'aiseo')];
+                return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => __('Focus keyword in subheadings', 'seo-wordpress')];
             }
         }
         
-        return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('Focus keyword not in any subheading', 'aiseo')];
+        return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('Focus keyword not in any subheading', 'seo-wordpress')];
     }
     
     /**
@@ -191,14 +191,14 @@ class AISEO_Advanced_Analysis {
      */
     private function check_keyword_density($content, $keyword) {
         if (empty($keyword)) {
-            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => __('No focus keyword set', 'aiseo')];
+            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => __('No focus keyword set', 'seo-wordpress')];
         }
         
         $text = wp_strip_all_tags($content);
         $word_count = str_word_count($text);
         
         if ($word_count < 50) {
-            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('Content too short to analyze', 'aiseo')];
+            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('Content too short to analyze', 'seo-wordpress')];
         }
         
         $keyword_count = substr_count(strtolower($text), strtolower($keyword));
@@ -206,13 +206,13 @@ class AISEO_Advanced_Analysis {
         
         if ($density >= 0.5 && $density <= 2.5) {
             /* translators: %.1f / %.2f: percentage. */
-            return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => sprintf(__('Keyword density is optimal (%.2f%%)', 'aiseo'), $density)];
+            return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => sprintf(__('Keyword density is optimal (%.2f%%)', 'seo-wordpress'), $density)];
         } else if ($density > 2.5) {
             /* translators: %.1f / %.2f: percentage. */
-            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => sprintf(__('Keyword density too high (%.2f%%). Risk of keyword stuffing.', 'aiseo'), $density)];
+            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => sprintf(__('Keyword density too high (%.2f%%). Risk of keyword stuffing.', 'seo-wordpress'), $density)];
         } else {
             /* translators: %.1f / %.2f: percentage. */
-            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => sprintf(__('Keyword density low (%.2f%%). Consider using keyword more.', 'aiseo'), $density)];
+            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => sprintf(__('Keyword density low (%.2f%%). Consider using keyword more.', 'seo-wordpress'), $density)];
         }
     }
     
@@ -225,16 +225,16 @@ class AISEO_Advanced_Analysis {
         
         if ($word_count >= 1000) {
             /* translators: %d: number. */
-            return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => sprintf(__('Excellent content length (%d words)', 'aiseo'), $word_count)];
+            return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => sprintf(__('Excellent content length (%d words)', 'seo-wordpress'), $word_count)];
         } else if ($word_count >= 600) {
             /* translators: %d: number. */
-            return ['score' => 8, 'max_score' => 10, 'status' => 'good', 'message' => sprintf(__('Good content length (%d words)', 'aiseo'), $word_count)];
+            return ['score' => 8, 'max_score' => 10, 'status' => 'good', 'message' => sprintf(__('Good content length (%d words)', 'seo-wordpress'), $word_count)];
         } else if ($word_count >= 300) {
             /* translators: %d: number. */
-            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => sprintf(__('Acceptable content length (%d words)', 'aiseo'), $word_count)];
+            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => sprintf(__('Acceptable content length (%d words)', 'seo-wordpress'), $word_count)];
         } else {
             /* translators: %d: number. */
-            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => sprintf(__('Content too short (%d words). Aim for 300+.', 'aiseo'), $word_count)];
+            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => sprintf(__('Content too short (%d words). Aim for 300+.', 'seo-wordpress'), $word_count)];
         }
     }
     
@@ -246,7 +246,7 @@ class AISEO_Advanced_Analysis {
         $sentences = preg_split('/[.!?]+/', $text, -1, PREG_SPLIT_NO_EMPTY);
         
         if (empty($sentences)) {
-            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('No sentences found', 'aiseo')];
+            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('No sentences found', 'seo-wordpress')];
         }
         
         $passive_indicators = ['is being', 'are being', 'was being', 'were being', 'has been', 'have been', 'had been', 'will be', 'will have been'];
@@ -265,13 +265,13 @@ class AISEO_Advanced_Analysis {
         
         if ($percentage < 10) {
             /* translators: %.1f / %.2f: percentage. */
-            return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => sprintf(__('Passive voice usage is good (%.1f%%)', 'aiseo'), $percentage)];
+            return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => sprintf(__('Passive voice usage is good (%.1f%%)', 'seo-wordpress'), $percentage)];
         } else if ($percentage < 20) {
             /* translators: %.1f / %.2f: percentage. */
-            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => sprintf(__('Passive voice usage acceptable (%.1f%%)', 'aiseo'), $percentage)];
+            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => sprintf(__('Passive voice usage acceptable (%.1f%%)', 'seo-wordpress'), $percentage)];
         } else {
             /* translators: %.1f / %.2f: percentage. */
-            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => sprintf(__('Too much passive voice (%.1f%%). Aim for <10%%.', 'aiseo'), $percentage)];
+            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => sprintf(__('Too much passive voice (%.1f%%). Aim for <10%%.', 'seo-wordpress'), $percentage)];
         }
     }
     
@@ -283,7 +283,7 @@ class AISEO_Advanced_Analysis {
         $sentences = preg_split('/[.!?]+/', $text, -1, PREG_SPLIT_NO_EMPTY);
         
         if (empty($sentences)) {
-            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('No sentences found', 'aiseo')];
+            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('No sentences found', 'seo-wordpress')];
         }
         
         $transition_words = ['however', 'therefore', 'furthermore', 'moreover', 'consequently', 'nevertheless', 'additionally', 'meanwhile', 'similarly', 'likewise', 'thus', 'hence', 'accordingly', 'besides', 'also', 'first', 'second', 'finally', 'in conclusion', 'for example', 'for instance', 'in fact', 'indeed'];
@@ -302,13 +302,13 @@ class AISEO_Advanced_Analysis {
         
         if ($percentage >= 30) {
             /* translators: %.1f / %.2f: percentage. */
-            return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => sprintf(__('Good use of transition words (%.1f%%)', 'aiseo'), $percentage)];
+            return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => sprintf(__('Good use of transition words (%.1f%%)', 'seo-wordpress'), $percentage)];
         } else if ($percentage >= 20) {
             /* translators: %.1f / %.2f: percentage. */
-            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => sprintf(__('Acceptable transition words (%.1f%%)', 'aiseo'), $percentage)];
+            return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => sprintf(__('Acceptable transition words (%.1f%%)', 'seo-wordpress'), $percentage)];
         } else {
             /* translators: %.1f / %.2f: percentage. */
-            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => sprintf(__('Not enough transition words (%.1f%%). Aim for 30%%+.', 'aiseo'), $percentage)];
+            return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => sprintf(__('Not enough transition words (%.1f%%). Aim for 30%%+.', 'seo-wordpress'), $percentage)];
         }
     }
     
@@ -450,7 +450,7 @@ class AISEO_Advanced_Analysis {
     private function check_paragraph_length($content) {
         $paragraphs = $this->content_paragraphs($content);
         if (!$paragraphs) {
-            return $this->analysis_result(0, 'poor', __('No paragraphs found', 'aiseo'));
+            return $this->analysis_result(0, 'poor', __('No paragraphs found', 'seo-wordpress'));
         }
         $long = 0;
         foreach ($paragraphs as $paragraph) {
@@ -459,19 +459,19 @@ class AISEO_Advanced_Analysis {
             }
         }
         if ($long === 0) {
-            return $this->analysis_result(10, 'good', __('Paragraphs are a readable length', 'aiseo'));
+            return $this->analysis_result(10, 'good', __('Paragraphs are a readable length', 'seo-wordpress'));
         }
         if ($long === 1) {
-            return $this->analysis_result(6, 'ok', __('One paragraph is longer than 150 words', 'aiseo'));
+            return $this->analysis_result(6, 'ok', __('One paragraph is longer than 150 words', 'seo-wordpress'));
         }
         /* translators: %d: number of long paragraphs. */
-        return $this->analysis_result(3, 'poor', sprintf(__('%d paragraphs are longer than 150 words', 'aiseo'), $long));
+        return $this->analysis_result(3, 'poor', sprintf(__('%d paragraphs are longer than 150 words', 'seo-wordpress'), $long));
     }
 
     private function check_sentence_length($content) {
         $sentences = $this->content_sentences($content);
         if (!$sentences) {
-            return $this->analysis_result(0, 'poor', __('No sentences found', 'aiseo'));
+            return $this->analysis_result(0, 'poor', __('No sentences found', 'seo-wordpress'));
         }
         $long = 0;
         foreach ($sentences as $sentence) {
@@ -481,12 +481,12 @@ class AISEO_Advanced_Analysis {
         }
         $percent = ($long / count($sentences)) * 100;
         if ($percent <= 25) {
-            return $this->analysis_result(10, 'good', __('Most sentences are a readable length', 'aiseo'));
+            return $this->analysis_result(10, 'good', __('Most sentences are a readable length', 'seo-wordpress'));
         }
         if ($percent <= 40) {
-            return $this->analysis_result(6, 'ok', __('Some sentences are longer than 20 words', 'aiseo'));
+            return $this->analysis_result(6, 'ok', __('Some sentences are longer than 20 words', 'seo-wordpress'));
         }
-        return $this->analysis_result(3, 'poor', __('Too many sentences are longer than 20 words', 'aiseo'));
+        return $this->analysis_result(3, 'poor', __('Too many sentences are longer than 20 words', 'seo-wordpress'));
     }
 
     private function check_subheading_distribution($content) {
@@ -494,22 +494,22 @@ class AISEO_Advanced_Analysis {
         preg_match_all('/<h[2-4][^>]*>/i', (string) $content, $matches);
         $headings = isset($matches[0]) ? count($matches[0]) : 0;
         if ($words < 300) {
-            return $this->analysis_result(8, 'ok', __('Content is short enough not to need extra subheadings', 'aiseo'));
+            return $this->analysis_result(8, 'ok', __('Content is short enough not to need extra subheadings', 'seo-wordpress'));
         }
         $expected = max(1, (int) floor($words / 300));
         if ($headings >= $expected) {
             /* translators: %d: heading count. */
-            return $this->analysis_result(10, 'good', sprintf(__('%d subheadings found', 'aiseo'), $headings));
+            return $this->analysis_result(10, 'good', sprintf(__('%d subheadings found', 'seo-wordpress'), $headings));
         }
         if ($headings > 0) {
-            return $this->analysis_result(5, 'ok', __('Add more subheadings to break up long sections', 'aiseo'));
+            return $this->analysis_result(5, 'ok', __('Add more subheadings to break up long sections', 'seo-wordpress'));
         }
-        return $this->analysis_result(0, 'poor', __('No H2–H4 subheadings found', 'aiseo'));
+        return $this->analysis_result(0, 'poor', __('No H2–H4 subheadings found', 'seo-wordpress'));
     }
 
     private function check_content_uniqueness($content) {
         unset($content);
-        return $this->analysis_skip(__('Uniqueness against other sites is not measured here', 'aiseo'));
+        return $this->analysis_skip(__('Uniqueness against other sites is not measured here', 'seo-wordpress'));
     }
 
     private function check_flesch_reading_ease($content) {
@@ -525,7 +525,7 @@ class AISEO_Advanced_Analysis {
     private function check_flesch_kincaid_grade($content) {
         $ease = AISEO_Helpers::calculate_flesch_kincaid($content);
         /* translators: %.1f: Flesch reading ease score. */
-        $message = sprintf(__('Flesch reading ease is %.1f', 'aiseo'), $ease);
+        $message = sprintf(__('Flesch reading ease is %.1f', 'seo-wordpress'), $ease);
         if ($ease >= 60) {
             return $this->analysis_result(10, 'good', $message);
         }
@@ -552,16 +552,16 @@ class AISEO_Advanced_Analysis {
             $previous = $first;
         }
         if ($worst < 3) {
-            return $this->analysis_result(10, 'good', __('Sentences start with a mix of words', 'aiseo'));
+            return $this->analysis_result(10, 'good', __('Sentences start with a mix of words', 'seo-wordpress'));
         }
         /* translators: %d: consecutive sentences sharing a first word. */
-        return $this->analysis_result(4, 'ok', sprintf(__('%d consecutive sentences start with the same word', 'aiseo'), $worst));
+        return $this->analysis_result(4, 'ok', sprintf(__('%d consecutive sentences start with the same word', 'seo-wordpress'), $worst));
     }
 
     private function check_paragraph_variation($content) {
         $paragraphs = $this->content_paragraphs($content);
         if (count($paragraphs) < 2) {
-            return $this->analysis_result(6, 'ok', __('Not enough paragraphs to judge length variation', 'aiseo'));
+            return $this->analysis_result(6, 'ok', __('Not enough paragraphs to judge length variation', 'seo-wordpress'));
         }
         $lengths = array();
         foreach ($paragraphs as $paragraph) {
@@ -569,24 +569,24 @@ class AISEO_Advanced_Analysis {
         }
         $avg = array_sum($lengths) / count($lengths);
         if ($avg <= 0) {
-            return $this->analysis_result(0, 'poor', __('No paragraph text found', 'aiseo'));
+            return $this->analysis_result(0, 'poor', __('No paragraph text found', 'seo-wordpress'));
         }
-        return $this->analysis_result(8, 'ok', __('Paragraph lengths vary enough to stay readable', 'aiseo'));
+        return $this->analysis_result(8, 'ok', __('Paragraph lengths vary enough to stay readable', 'seo-wordpress'));
     }
 
     private function check_sentence_variation($content) {
         $sentences = $this->content_sentences($content);
         if (count($sentences) < 3) {
-            return $this->analysis_result(6, 'ok', __('Not enough sentences to judge length variation', 'aiseo'));
+            return $this->analysis_result(6, 'ok', __('Not enough sentences to judge length variation', 'seo-wordpress'));
         }
-        return $this->analysis_result(8, 'ok', __('Sentence length is mixed enough to stay readable', 'aiseo'));
+        return $this->analysis_result(8, 'ok', __('Sentence length is mixed enough to stay readable', 'seo-wordpress'));
     }
 
     private function check_complex_words($content) {
         $text = $this->plain_text($content);
         $words = str_word_count($text, 1);
         if (!$words) {
-            return $this->analysis_result(0, 'poor', __('No words found', 'aiseo'));
+            return $this->analysis_result(0, 'poor', __('No words found', 'seo-wordpress'));
         }
         $complex = 0;
         foreach ($words as $word) {
@@ -596,23 +596,23 @@ class AISEO_Advanced_Analysis {
         }
         $percent = ($complex / count($words)) * 100;
         if ($percent <= 10) {
-            return $this->analysis_result(10, 'good', __('Few long words', 'aiseo'));
+            return $this->analysis_result(10, 'good', __('Few long words', 'seo-wordpress'));
         }
         if ($percent <= 20) {
-            return $this->analysis_result(6, 'ok', __('Some words have three or more syllables', 'aiseo'));
+            return $this->analysis_result(6, 'ok', __('Some words have three or more syllables', 'seo-wordpress'));
         }
-        return $this->analysis_result(3, 'poor', __('Many words have three or more syllables', 'aiseo'));
+        return $this->analysis_result(3, 'poor', __('Many words have three or more syllables', 'seo-wordpress'));
     }
 
     private function check_avg_words_per_sentence($content) {
         $sentences = $this->content_sentences($content);
         $words = str_word_count($this->plain_text($content));
         if (!$sentences || $words < 1) {
-            return $this->analysis_result(0, 'poor', __('No sentences found', 'aiseo'));
+            return $this->analysis_result(0, 'poor', __('No sentences found', 'seo-wordpress'));
         }
         $average = $words / count($sentences);
         /* translators: %.1f: average words per sentence. */
-        $message = sprintf(__('Average sentence length is %.1f words', 'aiseo'), $average);
+        $message = sprintf(__('Average sentence length is %.1f words', 'seo-wordpress'), $average);
         if ($average <= 20) {
             return $this->analysis_result(10, 'good', $message);
         }
@@ -626,11 +626,11 @@ class AISEO_Advanced_Analysis {
         $html_length = strlen((string) $content);
         $text_length = strlen($this->plain_text($content));
         if ($html_length < 1) {
-            return $this->analysis_result(0, 'poor', __('No content found', 'aiseo'));
+            return $this->analysis_result(0, 'poor', __('No content found', 'seo-wordpress'));
         }
         $ratio = ($text_length / $html_length) * 100;
         /* translators: %.0f: percentage of text versus HTML. */
-        $message = sprintf(__('Text makes up %.0f%% of the markup', 'aiseo'), $ratio);
+        $message = sprintf(__('Text makes up %.0f%% of the markup', 'seo-wordpress'), $ratio);
         if ($ratio >= 25) {
             return $this->analysis_result(10, 'good', $message);
         }
@@ -648,7 +648,7 @@ class AISEO_Advanced_Analysis {
         }
         $length = function_exists('mb_strlen') ? mb_strlen($title) : strlen($title);
         /* translators: %d: character count. */
-        $message = sprintf(__('SEO title is %d characters', 'aiseo'), $length);
+        $message = sprintf(__('SEO title is %d characters', 'seo-wordpress'), $length);
         if ($length >= 50 && $length <= 60) {
             return $this->analysis_result(10, 'good', $message);
         }
@@ -661,11 +661,11 @@ class AISEO_Advanced_Analysis {
     private function check_meta_description_length($post_id) {
         $description = get_post_meta($post_id, '_aiseo_meta_description', true);
         if (!is_string($description) || $description === '') {
-            return $this->analysis_result(0, 'poor', __('No meta description set', 'aiseo'));
+            return $this->analysis_result(0, 'poor', __('No meta description set', 'seo-wordpress'));
         }
         $length = function_exists('mb_strlen') ? mb_strlen($description) : strlen($description);
         /* translators: %d: character count. */
-        $message = sprintf(__('Meta description is %d characters', 'aiseo'), $length);
+        $message = sprintf(__('Meta description is %d characters', 'seo-wordpress'), $length);
         if ($length >= 120 && $length <= 160) {
             return $this->analysis_result(10, 'good', $message);
         }
@@ -680,7 +680,7 @@ class AISEO_Advanced_Analysis {
         $path = is_string($permalink) ? (string) wp_parse_url($permalink, PHP_URL_PATH) : '';
         $length = strlen($path);
         /* translators: %d: character count. */
-        $message = sprintf(__('URL path is %d characters', 'aiseo'), $length);
+        $message = sprintf(__('URL path is %d characters', 'seo-wordpress'), $length);
         if ($length > 0 && $length <= 75) {
             return $this->analysis_result(10, 'good', $message);
         }
@@ -694,7 +694,7 @@ class AISEO_Advanced_Analysis {
         preg_match_all('/<img\b[^>]*>/i', (string) $content, $images);
         $total = isset($images[0]) ? count($images[0]) : 0;
         if ($total === 0) {
-            return $this->analysis_result(6, 'ok', __('No images in the content', 'aiseo'));
+            return $this->analysis_result(6, 'ok', __('No images in the content', 'seo-wordpress'));
         }
         $missing = 0;
         foreach ($images[0] as $tag) {
@@ -703,10 +703,10 @@ class AISEO_Advanced_Analysis {
             }
         }
         if ($missing === 0) {
-            return $this->analysis_result(10, 'good', __('Every image has alt text', 'aiseo'));
+            return $this->analysis_result(10, 'good', __('Every image has alt text', 'seo-wordpress'));
         }
         /* translators: 1: missing count, 2: total images. */
-        return $this->analysis_result(3, 'poor', sprintf(__('%1$d of %2$d images are missing alt text', 'aiseo'), $missing, $total));
+        return $this->analysis_result(3, 'poor', sprintf(__('%1$d of %2$d images are missing alt text', 'seo-wordpress'), $missing, $total));
     }
 
     private function check_internal_links($content) {
@@ -741,80 +741,80 @@ class AISEO_Advanced_Analysis {
             }
         }
         if ($external === 0) {
-            return $this->analysis_result(8, 'ok', __('No external links to check', 'aiseo'));
+            return $this->analysis_result(8, 'ok', __('No external links to check', 'seo-wordpress'));
         }
         if ($followed > 0) {
-            return $this->analysis_result(10, 'good', __('At least one external link can pass PageRank', 'aiseo'));
+            return $this->analysis_result(10, 'good', __('At least one external link can pass PageRank', 'seo-wordpress'));
         }
-        return $this->analysis_result(4, 'ok', __('Every external link is nofollow', 'aiseo'));
+        return $this->analysis_result(4, 'ok', __('Every external link is nofollow', 'seo-wordpress'));
     }
 
     private function check_canonical_url($post_id) {
         $post = get_post($post_id);
         if (!$post instanceof WP_Post) {
-            return $this->analysis_result(0, 'poor', __('Post not found', 'aiseo'));
+            return $this->analysis_result(0, 'poor', __('Post not found', 'seo-wordpress'));
         }
         $canonical = class_exists('AISEO_Meta') ? AISEO_Meta::canonical_url($post) : get_permalink($post);
         if (is_string($canonical) && $canonical !== '') {
-            return $this->analysis_result(10, 'good', __('A canonical URL is set', 'aiseo'));
+            return $this->analysis_result(10, 'good', __('A canonical URL is set', 'seo-wordpress'));
         }
-        return $this->analysis_result(0, 'poor', __('No canonical URL', 'aiseo'));
+        return $this->analysis_result(0, 'poor', __('No canonical URL', 'seo-wordpress'));
     }
 
     private function check_schema_markup($post_id) {
         if (in_array(get_option('aiseo_enable_schema', '1'), array(false, 0, '0', ''), true)) {
-            return $this->analysis_result(0, 'poor', __('Schema markup is turned off', 'aiseo'));
+            return $this->analysis_result(0, 'poor', __('Schema markup is turned off', 'seo-wordpress'));
         }
         if (class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post_id)) {
-            return $this->analysis_result(8, 'ok', __('Schema is skipped on noindex posts', 'aiseo'));
+            return $this->analysis_result(8, 'ok', __('Schema is skipped on noindex posts', 'seo-wordpress'));
         }
-        return $this->analysis_result(10, 'good', __('Schema markup is enabled for this post', 'aiseo'));
+        return $this->analysis_result(10, 'good', __('Schema markup is enabled for this post', 'seo-wordpress'));
     }
 
     private function check_mobile_friendly($content) {
         unset($content);
-        return $this->analysis_skip(__('Mobile rendering is not tested in this plugin. Use a real device or Google’s mobile-friendly test.', 'aiseo'));
+        return $this->analysis_skip(__('Mobile rendering is not tested in this plugin. Use a real device or Google’s mobile-friendly test.', 'seo-wordpress'));
     }
 
     private function check_table_of_contents($content) {
         if (preg_match('/id=["\']toc["\']|class=["\'][^"\']*table-of-contents|wp-block-yoast-seo-table-of-contents/i', (string) $content)) {
-            return $this->analysis_result(10, 'good', __('A table of contents is present', 'aiseo'));
+            return $this->analysis_result(10, 'good', __('A table of contents is present', 'seo-wordpress'));
         }
         preg_match_all('/<h2\b/i', (string) $content, $matches);
         $h2 = isset($matches[0]) ? count($matches[0]) : 0;
         if ($h2 >= 3) {
-            return $this->analysis_result(6, 'ok', __('Long content with several H2s could use a table of contents', 'aiseo'));
+            return $this->analysis_result(6, 'ok', __('Long content with several H2s could use a table of contents', 'seo-wordpress'));
         }
-        return $this->analysis_result(8, 'ok', __('A table of contents is optional for this length', 'aiseo'));
+        return $this->analysis_result(8, 'ok', __('A table of contents is optional for this length', 'seo-wordpress'));
     }
 
     private function check_multimedia_content($content) {
         $has_media = (bool) preg_match('/<img\b|<video\b|<iframe\b|wp-block-embed|wp-block-image/i', (string) $content);
         if ($has_media) {
-            return $this->analysis_result(10, 'good', __('The content includes images or video', 'aiseo'));
+            return $this->analysis_result(10, 'good', __('The content includes images or video', 'seo-wordpress'));
         }
-        return $this->analysis_result(5, 'ok', __('No images or video in the content', 'aiseo'));
+        return $this->analysis_result(5, 'ok', __('No images or video in the content', 'seo-wordpress'));
     }
 
     private function check_list_formatting($content) {
         if (preg_match('/<(ul|ol)\b/i', (string) $content)) {
-            return $this->analysis_result(10, 'good', __('The content uses a list', 'aiseo'));
+            return $this->analysis_result(10, 'good', __('The content uses a list', 'seo-wordpress'));
         }
-        return $this->analysis_result(6, 'ok', __('No lists found', 'aiseo'));
+        return $this->analysis_result(6, 'ok', __('No lists found', 'seo-wordpress'));
     }
 
     private function check_call_to_action($content) {
         if (preg_match('/\b(subscribe|download|get started|learn more|buy now|contact|sign up|read more)\b/i', $this->plain_text($content))) {
-            return $this->analysis_result(8, 'ok', __('The content includes a call to action phrase', 'aiseo'));
+            return $this->analysis_result(8, 'ok', __('The content includes a call to action phrase', 'seo-wordpress'));
         }
-        return $this->analysis_result(5, 'ok', __('No obvious call to action phrase found', 'aiseo'));
+        return $this->analysis_result(5, 'ok', __('No obvious call to action phrase found', 'seo-wordpress'));
     }
 
     private function check_reading_time($content) {
         $words = str_word_count($this->plain_text($content));
         $minutes = max(1, (int) ceil($words / 200));
         /* translators: %d: estimated minutes. */
-        $message = sprintf(__('About %d minute(s) to read', 'aiseo'), $minutes);
+        $message = sprintf(__('About %d minute(s) to read', 'seo-wordpress'), $minutes);
         if ($minutes <= 15) {
             return $this->analysis_result(10, 'good', $message);
         }
@@ -823,12 +823,12 @@ class AISEO_Advanced_Analysis {
 
     private function check_keyword_in_title($title, $keyword) {
         if ($keyword === '' || $keyword === null) {
-            return $this->analysis_result(5, 'ok', __('No focus keyword set', 'aiseo'));
+            return $this->analysis_result(5, 'ok', __('No focus keyword set', 'seo-wordpress'));
         }
         if (stripos((string) $title, (string) $keyword) !== false) {
-            return $this->analysis_result(10, 'good', __('Focus keyword found in the title', 'aiseo'));
+            return $this->analysis_result(10, 'good', __('Focus keyword found in the title', 'seo-wordpress'));
         }
-        return $this->analysis_result(0, 'poor', __('Focus keyword not in the title', 'aiseo'));
+        return $this->analysis_result(0, 'poor', __('Focus keyword not in the title', 'seo-wordpress'));
     }
 
     private function check_keyword_in_meta($post_id, $keyword) {
@@ -837,17 +837,17 @@ class AISEO_Advanced_Analysis {
 
     private function check_lsi_keywords($content, $keyword) {
         unset($content, $keyword);
-        return $this->analysis_skip(__('Related-term coverage is not estimated. Add extra focus keywords on the post if you want those checked.', 'aiseo'));
+        return $this->analysis_skip(__('Related-term coverage is not estimated. Add extra focus keywords on the post if you want those checked.', 'seo-wordpress'));
     }
 
     private function check_content_freshness($post_id) {
         $modified = get_post_modified_time('U', true, $post_id);
         if (!$modified) {
-            return $this->analysis_result(5, 'ok', __('Modified date not available', 'aiseo'));
+            return $this->analysis_result(5, 'ok', __('Modified date not available', 'seo-wordpress'));
         }
         $age_days = (int) floor((time() - (int) $modified) / DAY_IN_SECONDS);
         /* translators: %d: days since last update. */
-        $message = sprintf(__('Last updated %d day(s) ago', 'aiseo'), $age_days);
+        $message = sprintf(__('Last updated %d day(s) ago', 'seo-wordpress'), $age_days);
         if ($age_days <= 180) {
             return $this->analysis_result(10, 'good', $message);
         }
@@ -859,7 +859,7 @@ class AISEO_Advanced_Analysis {
 
     private function check_orphan_content($post_id) {
         if (!class_exists('AISEO_Internal_Linking')) {
-            return $this->analysis_skip(__('Internal linking data is not available', 'aiseo'));
+            return $this->analysis_skip(__('Internal linking data is not available', 'seo-wordpress'));
         }
         $linker = new AISEO_Internal_Linking();
         $found = $linker->detect_orphans(array(
@@ -867,13 +867,13 @@ class AISEO_Advanced_Analysis {
             'use_cache' => true,
         ));
         if (!is_array($found) || empty($found['orphans'])) {
-            return $this->analysis_result(10, 'good', __('This post is linked from other published content, or no orphans were found in the last check', 'aiseo'));
+            return $this->analysis_result(10, 'good', __('This post is linked from other published content, or no orphans were found in the last check', 'seo-wordpress'));
         }
         foreach ($found['orphans'] as $orphan) {
             if ((int) $orphan['post_id'] === (int) $post_id) {
-                return $this->analysis_result(0, 'poor', __('No other published post links here', 'aiseo'));
+                return $this->analysis_result(0, 'poor', __('No other published post links here', 'seo-wordpress'));
             }
         }
-        return $this->analysis_result(10, 'good', __('This post is linked from other published content', 'aiseo'));
+        return $this->analysis_result(10, 'good', __('This post is linked from other published content', 'seo-wordpress'));
     }
 }

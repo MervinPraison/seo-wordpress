@@ -1,0 +1,154 @@
+name: Deploy to WordPress.org & GitHub Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (validate & build ZIP only; skip SVN commit & GitHub Release)'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wporg-svn-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Pre-Flight Validation
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      main_file: ${{ steps.meta.outputs.main_file }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - name: PHP syntax lint
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' f; do
+            php -l "$f" >/dev/null
+          done < <(find . -name '*.php' -not -path './.git/*' -not -path './vendor/*' -not -path './node_modules/*' -print0)
+
+      - name: Fail-fast version, tag & readme parity check (no mutation)
+        id: meta
+        run: |
+          set -euo pipefail
+          MAIN="seo-wordpress.php"
+          VER="$(grep -m1 -E '^[[:space:]]*\*?[[:space:]]*Version:' "$MAIN" | sed -E 's/.*Version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+).*/\1/' | tr -d '\r')"
+          STABLE="$(grep -m1 -E '^Stable tag:' readme.txt | sed -E 's/^Stable tag:[[:space:]]*//' | tr -d '\r')"
+          if [[ ! "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version '$VER' must be strict 3-segment semver (X.Y.Z)."
+            exit 1
+          fi
+          if [[ "$VER" != "$STABLE" ]]; then
+            echo "::error::Mismatch: $MAIN ($VER) != readme.txt Stable tag ($STABLE). Commit alignment before tagging."
+            exit 1
+          fi
+          if ! grep -qE "^=[[:space:]]*${VER}[[:space:]]*=" readme.txt; then
+            echo "::error::Missing '= ${VER} =' entry in readme.txt changelog."
+            exit 1
+          fi
+          if [[ "${GITHUB_EVENT_NAME}" == "push" ]]; then
+            TAG_VER="${GITHUB_REF_NAME#v}"
+            if [[ "$TAG_VER" != "$VER" ]]; then
+              echo "::error::Git tag ($TAG_VER) != plugin version ($VER)."
+              exit 1
+            fi
+          fi
+          if [[ -d ".wordpress-org" ]]; then
+            IMG_COUNT="$(find .wordpress-org -maxdepth 1 -type f \( -name '*.png' -o -name '*.jpg' -o -name '*.svg' \) | wc -l | tr -d ' ')"
+            if [[ "$IMG_COUNT" -eq 0 ]]; then
+              echo "::error::.wordpress-org/ exists with 0 image files — aborting to prevent wiping live SVN assets."
+              exit 1
+            fi
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "main_file=$MAIN" >> "$GITHUB_OUTPUT"
+
+      - name: Stage clean .distignore build & run PCP
+        run: |
+          set -euo pipefail
+          mkdir -p "./build/seo-wordpress"
+          rsync -rc --exclude-from=.distignore ./ "./build/seo-wordpress/"
+
+      - name: WordPress Plugin Check (staged build)
+        uses: WordPress/plugin-check-action@v1
+        with:
+          build-dir: ./build/seo-wordpress
+          strict: 'false'
+
+  deploy:
+    name: Deploy to WordPress.org & Publish Release
+    needs: preflight
+    runs-on: ubuntu-latest
+    environment: wporg-production
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check SVN credentials presence
+        id: svn_check
+        env:
+          SVN_USER: ${{ secrets.SVN_USERNAME }}
+          SVN_PASS: ${{ secrets.SVN_PASSWORD }}
+        run: |
+          if [[ -n "$SVN_USER" && -n "$SVN_PASS" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::SVN_USERNAME/SVN_PASSWORD not configured in wporg-production environment — skipping WordPress.org SVN push."
+          fi
+
+      - name: Dry-run staged package preview
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        run: |
+          mkdir -p /tmp/dry-run-stage
+          rsync -rc --exclude-from=.distignore ./ /tmp/dry-run-stage/
+          find /tmp/dry-run-stage -type f | sort
+
+      - name: Deploy to WordPress.org SVN
+        id: wporg
+        if: (github.event_name == 'push' || !inputs.dry_run) && steps.svn_check.outputs.configured == 'true'
+        uses: 10up/action-wordpress-plugin-deploy@stable
+        with:
+          generate-zip: true
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SLUG: seo-wordpress
+          VERSION: ${{ needs.preflight.outputs.version }}
+          ASSETS_DIR: .wordpress-org
+
+      - name: Upload ZIP artifact
+        if: steps.wporg.outputs.zip-path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: seo-wordpress-${{ needs.preflight.outputs.version }}
+          path: ${{ steps.wporg.outputs.zip-path }}
+
+      - name: Publish GitHub Release with byte-identical ZIP
+        if: github.event_name == 'push' && steps.wporg.outputs.zip-path != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          ZIP_PATH: ${{ steps.wporg.outputs.zip-path }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP_PATH" --clobber
+          else
+            gh release create "$TAG" "$ZIP_PATH" --title "Praison AI SEO $TAG" --generate-notes --latest
+          fi

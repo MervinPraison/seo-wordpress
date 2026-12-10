@@ -196,7 +196,7 @@ class AISEO_API {
         $api_key = AISEO_Helpers::get_api_key();
         
         if (empty($api_key)) {
-            return new WP_Error('no_api_key', __('OpenAI API key not configured', 'aiseo'));
+            return new WP_Error('no_api_key', __('OpenAI API key not configured', 'seo-wordpress'));
         }
         
         // Build context prompt
@@ -254,7 +254,7 @@ class AISEO_API {
         // Check API key
         if (empty($this->api_key)) {
             AISEO_Helpers::log('ERROR', 'api_request', 'API key not configured');
-            return new WP_Error('no_api_key', __('No WordPress AI connector is configured, and no OpenAI API key is saved.', 'aiseo'));
+            return new WP_Error('no_api_key', __('No WordPress AI connector is configured, and no OpenAI API key is saved.', 'seo-wordpress'));
         }
         
         // Check rate limiting
@@ -345,12 +345,12 @@ class AISEO_API {
         
         if (json_last_error() !== JSON_ERROR_NONE) {
             AISEO_Helpers::log('ERROR', 'api_request', 'Invalid JSON response');
-            return new WP_Error('invalid_response', __('Invalid API response', 'aiseo'));
+            return new WP_Error('invalid_response', __('Invalid API response', 'seo-wordpress'));
         }
         
         if (!isset($data['choices'][0]['message']['content'])) {
             AISEO_Helpers::log('ERROR', 'api_request', 'Unexpected response format', array('data' => $data));
-            return new WP_Error('invalid_response', __('Unexpected API response format', 'aiseo'));
+            return new WP_Error('invalid_response', __('Unexpected API response format', 'seo-wordpress'));
         }
         
         $content = $data['choices'][0]['message']['content'];
@@ -385,7 +385,7 @@ class AISEO_API {
         // Check API key
         if (empty($this->api_key)) {
             AISEO_Helpers::log('ERROR', 'api_request', 'API key not configured');
-            return new WP_Error('no_api_key', __('OpenAI API key not configured', 'aiseo'));
+            return new WP_Error('no_api_key', __('OpenAI API key not configured', 'seo-wordpress'));
         }
         
         // Check rate limiting
@@ -493,7 +493,7 @@ class AISEO_API {
                     continue;
                 }
                 
-                return new WP_Error('invalid_response', __('Invalid API response', 'aiseo'));
+                return new WP_Error('invalid_response', __('Invalid API response', 'seo-wordpress'));
             }
             
             if (!isset($data['choices'][0]['message']['content'])) {
@@ -503,7 +503,7 @@ class AISEO_API {
                     continue;
                 }
                 
-                return new WP_Error('invalid_response', __('Unexpected API response format', 'aiseo'));
+                return new WP_Error('invalid_response', __('Unexpected API response format', 'seo-wordpress'));
             }
             
             $content = $data['choices'][0]['message']['content'];
@@ -517,7 +517,7 @@ class AISEO_API {
                     continue;
                 }
                 
-                return new WP_Error('invalid_structure', __('API returned invalid structured data', 'aiseo'));
+                return new WP_Error('invalid_structure', __('API returned invalid structured data', 'seo-wordpress'));
             }
             
             // Validate required fields exist
@@ -531,7 +531,7 @@ class AISEO_API {
                     }
                     
                     /* translators: %s: text. */
-                    return new WP_Error('missing_field', sprintf(__('Required field "%s" is missing', 'aiseo'), $field));
+                    return new WP_Error('missing_field', sprintf(__('Required field "%s" is missing', 'seo-wordpress'), $field));
                 }
             }
             
@@ -551,7 +551,7 @@ class AISEO_API {
         }
         
         // If we get here, all retries failed
-        return new WP_Error('max_retries_exceeded', __('Failed to get valid structured response after maximum retries', 'aiseo'));
+        return new WP_Error('max_retries_exceeded', __('Failed to get valid structured response after maximum retries', 'seo-wordpress'));
     }
     
     /**
@@ -750,7 +750,7 @@ class AISEO_API {
     public function make_vision_request($image_url, $prompt) {
         // Check API key
         if (empty($this->api_key)) {
-            return new WP_Error('no_api_key', __('OpenAI API key not configured', 'aiseo'));
+            return new WP_Error('no_api_key', __('OpenAI API key not configured', 'seo-wordpress'));
         }
         
         // Use current model (gpt-4o-mini supports vision natively)
@@ -822,7 +822,7 @@ class AISEO_API {
         $data = json_decode($response_body, true);
         
         if (!isset($data['choices'][0]['message']['content'])) {
-            return new WP_Error('invalid_response', __('Invalid API response', 'aiseo'));
+            return new WP_Error('invalid_response', __('Invalid API response', 'seo-wordpress'));
         }
         
         $content = $data['choices'][0]['message']['content'];
@@ -873,20 +873,20 @@ class AISEO_API {
                     'image_url' => $image_url,
                     'file_path' => $file_path,
                 ));
-                return new WP_Error('file_not_found', __('Image file not found', 'aiseo'));
+                return new WP_Error('file_not_found', __('Image file not found', 'seo-wordpress'));
             }
             
             // Read file and encode to base64
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_get_contents -- Local media file for vision encoding.
             $image_data = file_get_contents($file_path);
             if ($image_data === false) {
-                return new WP_Error('file_read_error', __('Failed to read image file', 'aiseo'));
+                return new WP_Error('file_read_error', __('Failed to read image file', 'seo-wordpress'));
             }
             
             // Get mime type
-            $finfo = finfo_open(FILEINFO_MIME_TYPE);
-            $mime_type = finfo_file($finfo, $file_path);
-            finfo_close($finfo);
+            $finfo = new finfo(FILEINFO_MIME_TYPE);
+            $mime_type = $finfo->file($file_path);
+            unset($finfo);
             
             // Create base64 data URL
             $base64 = base64_encode($image_data);
@@ -957,7 +957,7 @@ class AISEO_API {
             return $response;
         }
         
-        return new WP_Error('max_retries', __('Maximum retry attempts exceeded', 'aiseo'));
+        return new WP_Error('max_retries', __('Maximum retry attempts exceeded', 'seo-wordpress'));
     }
     
     /**
@@ -980,7 +980,7 @@ class AISEO_API {
             $wait_seconds = 60 - (time() - (int)get_transient('aiseo_user_requests_start_' . $user_id));
             $wait_seconds = max(1, $wait_seconds);
             /* translators: %d: number. */
-            return new WP_Error('rate_limit', sprintf(__('Rate limit exceeded. Please wait %d seconds and try again.', 'aiseo'), $wait_seconds));
+            return new WP_Error('rate_limit', sprintf(__('Rate limit exceeded. Please wait %d seconds and try again.', 'seo-wordpress'), $wait_seconds));
         }
         
         // Track start time for better wait time calculation
@@ -1005,7 +1005,7 @@ class AISEO_API {
             $cooldown = get_transient('aiseo_api_cooldown');
             
             if ($cooldown) {
-                return new WP_Error('circuit_breaker', __('API temporarily unavailable. Please try again later.', 'aiseo'));
+                return new WP_Error('circuit_breaker', __('API temporarily unavailable. Please try again later.', 'seo-wordpress'));
             }
             
             // Reset after cooldown
@@ -1048,17 +1048,17 @@ class AISEO_API {
         
         switch ($status_code) {
             case 401:
-                return __('Invalid API key', 'aiseo');
+                return __('Invalid API key', 'seo-wordpress');
             case 429:
-                return __('Rate limit exceeded', 'aiseo');
+                return __('Rate limit exceeded', 'seo-wordpress');
             case 500:
             case 502:
             case 503:
             case 504:
-                return __('OpenAI service temporarily unavailable', 'aiseo');
+                return __('OpenAI service temporarily unavailable', 'seo-wordpress');
             default:
                 /* translators: %d: number. */
-                return sprintf(__('API error: %d', 'aiseo'), $status_code);
+                return sprintf(__('API error: %d', 'seo-wordpress'), $status_code);
         }
     }
     
@@ -1133,7 +1133,7 @@ class AISEO_API {
      */
     public function check_api_key() {
         if (empty($this->api_key)) {
-            return new WP_Error('no_api_key', __('API key not configured', 'aiseo'));
+            return new WP_Error('no_api_key', __('API key not configured', 'seo-wordpress'));
         }
         
         // Make a minimal request to test the key

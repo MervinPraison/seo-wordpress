@@ -28,17 +28,17 @@ $all_posts = array_values(array_filter(get_posts($bulk_args), function ($post) {
     
     <!-- Bulk Editor Section -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Bulk Editor', 'aiseo'); ?></h2>
+        <h2 class="aiseo-section-title"><?php esc_html_e('Bulk Editor', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('Select Posts for Bulk Editing', 'aiseo'); ?></h3>
+                <h3 class="aiseo-card-title"><?php esc_html_e('Select Posts for Bulk Editing', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
                 <div class="aiseo-form-group">
                     <label>
                         <input type="checkbox" id="aiseo-select-all-posts"> 
-                        <?php esc_html_e('Select All Posts', 'aiseo'); ?>
+                        <?php esc_html_e('Select All Posts', 'seo-wordpress'); ?>
                     </label>
                 </div>
                 
@@ -55,20 +55,20 @@ $all_posts = array_values(array_filter(get_posts($bulk_args), function ($post) {
                 <div class="aiseo-button-group">
                     <button type="button" class="button button-primary" id="aiseo-bulk-generate-titles">
                         <span class="dashicons dashicons-edit"></span>
-                        <?php esc_html_e('Generate Titles for Selected', 'aiseo'); ?>
+                        <?php esc_html_e('Generate Titles for Selected', 'seo-wordpress'); ?>
                     </button>
                     <button type="button" class="button button-primary" id="aiseo-bulk-generate-descriptions">
                         <span class="dashicons dashicons-edit"></span>
-                        <?php esc_html_e('Generate Descriptions for Selected', 'aiseo'); ?>
+                        <?php esc_html_e('Generate Descriptions for Selected', 'seo-wordpress'); ?>
                     </button>
                     <button type="button" class="button button-secondary" id="aiseo-bulk-analyze">
                         <span class="dashicons dashicons-chart-bar"></span>
-                        <?php esc_html_e('Analyze Selected Posts', 'aiseo'); ?>
+                        <?php esc_html_e('Analyze Selected Posts', 'seo-wordpress'); ?>
                     </button>
                 </div>
                 
                 <div id="aiseo-bulk-progress" class="aiseo-hidden-block">
-                    <h4><?php esc_html_e('Progress:', 'aiseo'); ?></h4>
+                    <h4><?php esc_html_e('Progress:', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-progress-bar">
                         <div class="aiseo-progress-fill" style="width: 0%;">0%</div>
                     </div>
@@ -76,13 +76,13 @@ $all_posts = array_values(array_filter(get_posts($bulk_args), function ($post) {
                 </div>
                 
                 <div id="aiseo-bulk-results" class="aiseo-hidden-block">
-                    <h4><?php esc_html_e('Review Generated Content:', 'aiseo'); ?></h4>
+                    <h4><?php esc_html_e('Review Generated Content:', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-button-group aiseo-mb-15">
-                        <button type="button" class="button" id="aiseo-select-all-results"><?php esc_html_e('Select All', 'aiseo'); ?></button>
-                        <button type="button" class="button" id="aiseo-clear-all-results"><?php esc_html_e('Clear All', 'aiseo'); ?></button>
+                        <button type="button" class="button" id="aiseo-select-all-results"><?php esc_html_e('Select All', 'seo-wordpress'); ?></button>
+                        <button type="button" class="button" id="aiseo-clear-all-results"><?php esc_html_e('Clear All', 'seo-wordpress'); ?></button>
                         <button type="button" class="button button-primary" id="aiseo-save-approved">
                             <span class="dashicons dashicons-yes"></span>
-                            <?php esc_html_e('Save Approved Changes', 'aiseo'); ?>
+                            <?php esc_html_e('Save Approved Changes', 'seo-wordpress'); ?>
                         </button>
                     </div>
                     <div id="aiseo-results-list" class="aiseo-results-list"></div>
@@ -93,58 +93,58 @@ $all_posts = array_values(array_filter(get_posts($bulk_args), function ($post) {
     
     <!-- Import/Export Section -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Import / Export', 'aiseo'); ?></h2>
+        <h2 class="aiseo-section-title"><?php esc_html_e('Import / Export', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('Import from Other Plugins', 'aiseo'); ?></h3>
+                <h3 class="aiseo-card-title"><?php esc_html_e('Import from Other Plugins', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p><?php esc_html_e('Import SEO data from:', 'aiseo'); ?></p>
+                <p><?php esc_html_e('Import SEO data from:', 'seo-wordpress'); ?></p>
                 <div class="aiseo-button-group">
                     <button type="button" class="button button-secondary aiseo-import-btn" data-source="yoast">
                         <span class="dashicons dashicons-download"></span>
-                        <?php esc_html_e('Import from Yoast SEO', 'aiseo'); ?>
+                        <?php esc_html_e('Import from Yoast SEO', 'seo-wordpress'); ?>
                     </button>
                     <button type="button" class="button button-secondary aiseo-import-btn" data-source="rankmath">
                         <span class="dashicons dashicons-download"></span>
-                        <?php esc_html_e('Import from Rank Math', 'aiseo'); ?>
+                        <?php esc_html_e('Import from Rank Math', 'seo-wordpress'); ?>
                     </button>
                     <button type="button" class="button button-secondary aiseo-import-btn" data-source="aioseo">
                         <span class="dashicons dashicons-download"></span>
-                        <?php esc_html_e('Import from All in One SEO', 'aiseo'); ?>
+                        <?php esc_html_e('Import from All in One SEO', 'seo-wordpress'); ?>
                     </button>
                     <button type="button" class="button button-secondary aiseo-import-btn" data-source="seopress">
                         <span class="dashicons dashicons-download"></span>
-                        <?php esc_html_e('Import from SEOPress', 'aiseo'); ?>
+                        <?php esc_html_e('Import from SEOPress', 'seo-wordpress'); ?>
                     </button>
                 </div>
                 <div id="aiseo-import-result" class="aiseo-result-box aiseo-hidden-block">
-                    <h4><?php esc_html_e('Import Results:', 'aiseo'); ?></h4>
+                    <h4><?php esc_html_e('Import Results:', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-result-content"></div>
                 </div>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Command:', 'aiseo'); ?></strong><br>
+                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Command:', 'seo-wordpress'); ?></strong><br>
                 <code>wp aiseo import --from=yoast</code></p>
             </div>
         </div>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('Export Data', 'aiseo'); ?></h3>
+                <h3 class="aiseo-card-title"><?php esc_html_e('Export Data', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p><?php esc_html_e('Export your SEO data:', 'aiseo'); ?></p>
+                <p><?php esc_html_e('Export your SEO data:', 'seo-wordpress'); ?></p>
                 <div class="aiseo-button-group">
                     <button type="button" class="button button-secondary aiseo-export-btn" data-format="json">
                         <span class="dashicons dashicons-upload"></span>
-                        <?php esc_html_e('Export to JSON', 'aiseo'); ?>
+                        <?php esc_html_e('Export to JSON', 'seo-wordpress'); ?>
                     </button>
                     <button type="button" class="button button-secondary aiseo-export-btn" data-format="csv">
                         <span class="dashicons dashicons-upload"></span>
-                        <?php esc_html_e('Export to CSV', 'aiseo'); ?>
+                        <?php esc_html_e('Export to CSV', 'seo-wordpress'); ?>
                     </button>
                 </div>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'aiseo'); ?></strong><br>
+                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'seo-wordpress'); ?></strong><br>
                 <code>wp aiseo export --format=json > export.json</code><br>
                 <code>wp aiseo export --format=csv > export.csv</code></p>
             </div>
@@ -153,25 +153,25 @@ $all_posts = array_values(array_filter(get_posts($bulk_args), function ($post) {
     
     <!-- Bulk Statistics -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Bulk Statistics', 'aiseo'); ?></h2>
+        <h2 class="aiseo-section-title"><?php esc_html_e('Bulk Statistics', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-stat-grid">
                 <div class="aiseo-stat-item">
                     <div class="aiseo-stat-value"><?php echo esc_html((string) count($all_posts)); ?></div>
-                    <div class="aiseo-stat-label"><?php esc_html_e('Total Posts', 'aiseo'); ?></div>
+                    <div class="aiseo-stat-label"><?php esc_html_e('Total Posts', 'seo-wordpress'); ?></div>
                 </div>
                 <div class="aiseo-stat-item">
                     <div class="aiseo-stat-value"><?php echo esc_html((string) count(array_filter($all_posts, function($p) { return $p->post_status === 'publish'; }))); ?></div>
-                    <div class="aiseo-stat-label"><?php esc_html_e('Published', 'aiseo'); ?></div>
+                    <div class="aiseo-stat-label"><?php esc_html_e('Published', 'seo-wordpress'); ?></div>
                 </div>
                 <div class="aiseo-stat-item">
                     <div class="aiseo-stat-value"><?php echo esc_html((string) count(array_filter($all_posts, function($p) { return $p->post_type === 'post'; }))); ?></div>
-                    <div class="aiseo-stat-label"><?php esc_html_e('Posts', 'aiseo'); ?></div>
+                    <div class="aiseo-stat-label"><?php esc_html_e('Posts', 'seo-wordpress'); ?></div>
                 </div>
                 <div class="aiseo-stat-item">
                     <div class="aiseo-stat-value"><?php echo esc_html((string) count(array_filter($all_posts, function($p) { return $p->post_type === 'page'; }))); ?></div>
-                    <div class="aiseo-stat-label"><?php esc_html_e('Pages', 'aiseo'); ?></div>
+                    <div class="aiseo-stat-label"><?php esc_html_e('Pages', 'seo-wordpress'); ?></div>
                 </div>
             </div>
         </div>

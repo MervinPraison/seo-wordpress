@@ -35,8 +35,8 @@ class AISEO_Setup {
     public function add_page() {
         add_submenu_page(
             'aiseo',
-            __('Setup wizard', 'aiseo'),
-            __('Setup wizard', 'aiseo'),
+            __('Setup wizard', 'seo-wordpress'),
+            __('Setup wizard', 'seo-wordpress'),
             'aiseo_manage_settings',
             'aiseo-setup',
             array($this, 'render')
@@ -138,7 +138,7 @@ class AISEO_Setup {
      */
     public function render() {
         if (!current_user_can('aiseo_manage_settings')) {
-            wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'aiseo'));
+            wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'seo-wordpress'));
         }
         $step = isset($_GET['step']) ? absint($_GET['step']) : 1;
         if ($step < 1 || $step > 5) {

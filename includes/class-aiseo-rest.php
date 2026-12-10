@@ -1922,7 +1922,7 @@ class AISEO_REST {
         if (!is_user_logged_in()) {
             return new WP_Error(
                 'rest_forbidden',
-                __('You must be logged in to access this endpoint.', 'aiseo'),
+                __('You must be logged in to access this endpoint.', 'seo-wordpress'),
                 array('status' => 401)
             );
         }
@@ -1930,7 +1930,7 @@ class AISEO_REST {
         if (!current_user_can('manage_options')) {
             return new WP_Error(
                 'rest_forbidden',
-                __('You do not have permission to access this endpoint.', 'aiseo'),
+                __('You do not have permission to access this endpoint.', 'seo-wordpress'),
                 array('status' => 403)
             );
         }
@@ -1952,7 +1952,7 @@ class AISEO_REST {
         if (!current_user_can('upload_files')) {
             return new WP_Error(
                 'rest_forbidden',
-                __('You do not have permission to access this endpoint.', 'aiseo'),
+                __('You do not have permission to access this endpoint.', 'seo-wordpress'),
                 array('status' => 403)
             );
         }
@@ -1975,7 +1975,7 @@ class AISEO_REST {
         if (!$post_id) {
             return new WP_Error(
                 'rest_forbidden',
-                __('A valid post ID is required.', 'aiseo'),
+                __('A valid post ID is required.', 'seo-wordpress'),
                 array('status' => 403)
             );
         }
@@ -1983,7 +1983,7 @@ class AISEO_REST {
         if (!current_user_can('edit_post', $post_id)) {
             return new WP_Error(
                 'rest_forbidden',
-                __('You do not have permission to access this post.', 'aiseo'),
+                __('You do not have permission to access this post.', 'seo-wordpress'),
                 array('status' => 403)
             );
         }
@@ -2003,7 +2003,7 @@ class AISEO_REST {
         if (!$post || $post->post_status !== 'publish' || post_password_required($post)) {
             return new WP_Error(
                 'rest_forbidden',
-                __('This post is not publicly available.', 'aiseo'),
+                __('This post is not publicly available.', 'seo-wordpress'),
                 array('status' => 404)
             );
         }
@@ -2011,7 +2011,7 @@ class AISEO_REST {
         if (in_array($noindex, array(true, 1, '1'), true)) {
             return new WP_Error(
                 'rest_forbidden',
-                __('This post is not publicly available.', 'aiseo'),
+                __('This post is not publicly available.', 'seo-wordpress'),
                 array('status' => 404)
             );
         }
@@ -2036,7 +2036,7 @@ class AISEO_REST {
         if (!$taxonomy || !$term_id) {
             return new WP_Error(
                 'rest_forbidden',
-                __('A valid taxonomy and term ID are required.', 'aiseo'),
+                __('A valid taxonomy and term ID are required.', 'seo-wordpress'),
                 array('status' => 403)
             );
         }
@@ -2044,7 +2044,7 @@ class AISEO_REST {
         if (!current_user_can('edit_term', $term_id)) {
             return new WP_Error(
                 'rest_forbidden',
-                __('You do not have permission to access this term.', 'aiseo'),
+                __('You do not have permission to access this term.', 'seo-wordpress'),
                 array('status' => 403)
             );
         }
@@ -4582,7 +4582,7 @@ class AISEO_REST {
         if (!is_user_logged_in()) {
             return new WP_Error(
                 'rest_forbidden',
-                __('You must be logged in to access this endpoint.', 'aiseo'),
+                __('You must be logged in to access this endpoint.', 'seo-wordpress'),
                 array('status' => 401)
             );
         }
@@ -4591,7 +4591,7 @@ class AISEO_REST {
         if (!current_user_can('edit_posts')) {
             return new WP_Error(
                 'rest_forbidden',
-                __('You do not have permission to access this endpoint.', 'aiseo'),
+                __('You do not have permission to access this endpoint.', 'seo-wordpress'),
                 array('status' => 403)
             );
         }

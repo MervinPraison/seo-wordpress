@@ -26,12 +26,12 @@
     }
 
     var rewriteModes = [
-        { title: __('Fix grammar', 'aiseo'), icon: 'yes', mode: 'grammar' },
-        { title: __('Improve clarity', 'aiseo'), icon: 'visibility', mode: 'clarity' },
-        { title: __('Shorten', 'aiseo'), icon: 'editor-contract', mode: 'concise' },
-        { title: __('Professional tone', 'aiseo'), icon: 'businessman', mode: 'professional' },
-        { title: __('Casual tone', 'aiseo'), icon: 'smiley', mode: 'casual' },
-        { title: __('Simplify', 'aiseo'), icon: 'lightbulb', mode: 'simplify' }
+        { title: __('Fix grammar', 'seo-wordpress'), icon: 'yes', mode: 'grammar' },
+        { title: __('Improve clarity', 'seo-wordpress'), icon: 'visibility', mode: 'clarity' },
+        { title: __('Shorten', 'seo-wordpress'), icon: 'editor-contract', mode: 'concise' },
+        { title: __('Professional tone', 'seo-wordpress'), icon: 'businessman', mode: 'professional' },
+        { title: __('Casual tone', 'seo-wordpress'), icon: 'smiley', mode: 'casual' },
+        { title: __('Simplify', 'seo-wordpress'), icon: 'lightbulb', mode: 'simplify' }
     ];
 
     var supportedBlocks = [
@@ -57,12 +57,12 @@
             textContent = String(content).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
         }
         if (!textContent) {
-            window.alert(__('This block has no text to rewrite.', 'aiseo'));
+            window.alert(__('This block has no text to rewrite.', 'seo-wordpress'));
             return;
         }
         var originalContent = content;
         dispatch('core/block-editor').updateBlockAttributes(clientId, {
-            content: '<em>' + __('Rewriting…', 'aiseo') + '</em>'
+            content: '<em>' + __('Rewriting…', 'seo-wordpress') + '</em>'
         });
         $.ajax({
             url: aiseoGutenbergData.ajaxUrl || window.ajaxurl,
@@ -80,12 +80,12 @@
                     dispatch('core/block-editor').updateBlockAttributes(clientId, { content: response.data });
                 } else {
                     dispatch('core/block-editor').updateBlockAttributes(clientId, { content: originalContent });
-                    window.alert(__('Could not rewrite this block.', 'aiseo'));
+                    window.alert(__('Could not rewrite this block.', 'seo-wordpress'));
                 }
             },
             error: function () {
                 dispatch('core/block-editor').updateBlockAttributes(clientId, { content: originalContent });
-                window.alert(__('Connection error. Please try again.', 'aiseo'));
+                window.alert(__('Connection error. Please try again.', 'seo-wordpress'));
             }
         });
     }
@@ -112,7 +112,7 @@
                     el(ToolbarGroup, null,
                         el(ToolbarDropdownMenu, {
                             icon: 'edit',
-                            label: __('AI rewrite', 'aiseo'),
+                            label: __('AI rewrite', 'seo-wordpress'),
                             controls: controls
                         })
                     )

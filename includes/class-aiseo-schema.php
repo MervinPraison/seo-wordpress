@@ -108,7 +108,7 @@ class AISEO_Schema {
         if (!$this->aggregation_is_enabled() || get_option('blog_public') === '0') {
             return new WP_Error(
                 'aiseo_schema_aggregation_off',
-                __('Schema aggregation is off.', 'aiseo'),
+                __('Schema aggregation is off.', 'seo-wordpress'),
                 array('status' => 404)
             );
         }
@@ -1260,7 +1260,7 @@ class AISEO_Schema {
                 return $settings['home_text'];
             }
         }
-        return __('Home', 'aiseo');
+        return __('Home', 'seo-wordpress');
     }
 
     private function generate_breadcrumb_schema($post) {

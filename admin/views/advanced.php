@@ -39,7 +39,7 @@ if (isset($_POST['aiseo_cpt_form']) && current_user_can('aiseo_manage_settings')
         }
     }
     update_option('aiseo_sitemap_taxonomies', $saved_taxes);
-    echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__('Sitemap inclusion settings saved.', 'aiseo') . '</p></div>';
+    echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__('Sitemap inclusion settings saved.', 'seo-wordpress') . '</p></div>';
 }
 
 $post_types = get_post_types(array('public' => true), 'objects');
@@ -60,14 +60,14 @@ if (!is_array($enabled_taxes)) {
     
     <!-- Custom Post Types -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Custom Post Types', 'aiseo'); ?></h2>
+        <h2 class="aiseo-section-title"><?php esc_html_e('Custom Post Types', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('Enable SEO for Custom Post Types', 'aiseo'); ?></h3>
+                <h3 class="aiseo-card-title"><?php esc_html_e('Enable SEO for Custom Post Types', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p><?php esc_html_e('Select which post types appear in the XML sitemap and get the SEO metabox:', 'aiseo'); ?></p>
+                <p><?php esc_html_e('Select which post types appear in the XML sitemap and get the SEO metabox:', 'seo-wordpress'); ?></p>
                 <form method="post">
                     <?php wp_nonce_field('aiseo_cpt_settings'); ?>
                     <input type="hidden" name="aiseo_cpt_form" value="1" />
@@ -80,8 +80,8 @@ if (!is_array($enabled_taxes)) {
                             </label>
                         </div>
                     <?php endforeach; ?>
-                    <h4><?php esc_html_e('Taxonomies in the XML sitemap', 'aiseo'); ?></h4>
-                    <p><?php esc_html_e('Uncheck a taxonomy to omit its archive URLs from the sitemap. Noindex settings still take priority.', 'aiseo'); ?></p>
+                    <h4><?php esc_html_e('Taxonomies in the XML sitemap', 'seo-wordpress'); ?></h4>
+                    <p><?php esc_html_e('Uncheck a taxonomy to omit its archive URLs from the sitemap. Noindex settings still take priority.', 'seo-wordpress'); ?></p>
                     <?php foreach ($taxonomy_objects as $taxonomy) : ?>
                         <div class="aiseo-form-group">
                             <label>
@@ -92,10 +92,10 @@ if (!is_array($enabled_taxes)) {
                         </div>
                     <?php endforeach; ?>
                     <button type="submit" class="button button-primary aiseo-mt-20">
-                        <?php esc_html_e('Save sitemap inclusion', 'aiseo'); ?>
+                        <?php esc_html_e('Save sitemap inclusion', 'seo-wordpress'); ?>
                     </button>
                 </form>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'aiseo'); ?></strong><br>
+                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'seo-wordpress'); ?></strong><br>
                 <code>wp aiseo cpt list</code><br>
                 <code>wp aiseo cpt generate --post-type=product --all</code></p>
             </div>
@@ -104,32 +104,32 @@ if (!is_array($enabled_taxes)) {
     
     <!-- Multilingual Support -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Multilingual SEO', 'aiseo'); ?></h2>
+        <h2 class="aiseo-section-title"><?php esc_html_e('Multilingual SEO', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('Multilingual Plugin Support', 'aiseo'); ?></h3>
+                <h3 class="aiseo-card-title"><?php esc_html_e('Multilingual Plugin Support', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p><?php esc_html_e('AISEO automatically detects and supports:', 'aiseo'); ?></p>
+                <p><?php esc_html_e('AISEO automatically detects and supports:', 'seo-wordpress'); ?></p>
                 <div class="aiseo-stat-grid">
                     <div class="aiseo-stat-item">
-                        <div class="aiseo-stat-label"><?php esc_html_e('WPML', 'aiseo'); ?></div>
+                        <div class="aiseo-stat-label"><?php esc_html_e('WPML', 'seo-wordpress'); ?></div>
                     </div>
                     <div class="aiseo-stat-item">
-                        <div class="aiseo-stat-label"><?php esc_html_e('Polylang', 'aiseo'); ?></div>
+                        <div class="aiseo-stat-label"><?php esc_html_e('Polylang', 'seo-wordpress'); ?></div>
                     </div>
                     <div class="aiseo-stat-item">
-                        <div class="aiseo-stat-label"><?php esc_html_e('TranslatePress', 'aiseo'); ?></div>
+                        <div class="aiseo-stat-label"><?php esc_html_e('TranslatePress', 'seo-wordpress'); ?></div>
                     </div>
                 </div>
                 <ul class="aiseo-list-compact aiseo-mt-20">
-                    <li><?php esc_html_e('Automatic language detection', 'aiseo'); ?></li>
-                    <li><?php esc_html_e('Per-language meta tags', 'aiseo'); ?></li>
-                    <li><?php esc_html_e('Hreflang tag generation', 'aiseo'); ?></li>
-                    <li><?php esc_html_e('Hreflang on posts, pages, and translated archives', 'aiseo'); ?></li>
+                    <li><?php esc_html_e('Automatic language detection', 'seo-wordpress'); ?></li>
+                    <li><?php esc_html_e('Per-language meta tags', 'seo-wordpress'); ?></li>
+                    <li><?php esc_html_e('Hreflang tag generation', 'seo-wordpress'); ?></li>
+                    <li><?php esc_html_e('Hreflang on posts, pages, and translated archives', 'seo-wordpress'); ?></li>
                 </ul>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'aiseo'); ?></strong><br>
+                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'seo-wordpress'); ?></strong><br>
                 <code>wp aiseo multilingual status</code><br>
                 <code>wp aiseo multilingual sync</code></p>
             </div>
@@ -138,37 +138,37 @@ if (!is_array($enabled_taxes)) {
     
     <!-- Unified Reports -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Unified Reports', 'aiseo'); ?></h2>
+        <h2 class="aiseo-section-title"><?php esc_html_e('Unified Reports', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('Generate SEO Reports', 'aiseo'); ?></h3>
+                <h3 class="aiseo-card-title"><?php esc_html_e('Generate SEO Reports', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p><?php esc_html_e('Generate comprehensive SEO reports combining:', 'aiseo'); ?></p>
+                <p><?php esc_html_e('Generate comprehensive SEO reports combining:', 'seo-wordpress'); ?></p>
                 <ul style="list-style: disc; padding-left: 20px;">
-                    <li><?php esc_html_e('Content analysis results', 'aiseo'); ?></li>
-                    <li><?php esc_html_e('Readability scores', 'aiseo'); ?></li>
-                    <li><?php esc_html_e('Advanced SEO factors', 'aiseo'); ?></li>
-                    <li><?php esc_html_e('Historical data', 'aiseo'); ?></li>
-                    <li><?php esc_html_e('Recommendations', 'aiseo'); ?></li>
+                    <li><?php esc_html_e('Content analysis results', 'seo-wordpress'); ?></li>
+                    <li><?php esc_html_e('Readability scores', 'seo-wordpress'); ?></li>
+                    <li><?php esc_html_e('Advanced SEO factors', 'seo-wordpress'); ?></li>
+                    <li><?php esc_html_e('Historical data', 'seo-wordpress'); ?></li>
+                    <li><?php esc_html_e('Recommendations', 'seo-wordpress'); ?></li>
                 </ul>
                 <div class="aiseo-button-group aiseo-mt-20">
                     <button type="button" class="button button-primary" id="aiseo-generate-report">
                         <span class="dashicons dashicons-chart-bar"></span>
-                        <?php esc_html_e('Generate Full Report', 'aiseo'); ?>
+                        <?php esc_html_e('Generate Full Report', 'seo-wordpress'); ?>
                     </button>
                     <button type="button" class="button button-secondary" id="aiseo-download-pdf">
                         <span class="dashicons dashicons-download"></span>
-                        <?php esc_html_e('Export Report (HTML)', 'aiseo'); ?>
+                        <?php esc_html_e('Export Report (HTML)', 'seo-wordpress'); ?>
                     </button>
                 </div>
                 <p style="margin-top:10px;color:#666;font-size:12px;">
                     <span class="dashicons dashicons-info" style="font-size:14px;"></span>
-                    <?php esc_html_e('Note: HTML export is available. For PDF export, use WP-CLI:', 'aiseo'); ?> <code>wp aiseo report export report.pdf</code>
+                    <?php esc_html_e('Note: HTML export is available. For PDF export, use WP-CLI:', 'seo-wordpress'); ?> <code>wp aiseo report export report.pdf</code>
                 </p>
                 <div id="aiseo-report-results" style="margin-top:20px;"></div>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'aiseo'); ?></strong><br>
+                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'seo-wordpress'); ?></strong><br>
                 <code>wp aiseo report generate --format=json</code><br>
                 <code>wp aiseo report export report.pdf</code></p>
             </div>
@@ -177,46 +177,46 @@ if (!is_array($enabled_taxes)) {
     
     <!-- Keyword Research -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Keyword Research', 'aiseo'); ?></h2>
+        <h2 class="aiseo-section-title"><?php esc_html_e('Keyword Research', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('Research Keywords', 'aiseo'); ?></h3>
+                <h3 class="aiseo-card-title"><?php esc_html_e('Research Keywords', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p><?php esc_html_e('AI-powered keyword research and suggestions:', 'aiseo'); ?></p>
+                <p><?php esc_html_e('AI-powered keyword research and suggestions:', 'seo-wordpress'); ?></p>
                 <ul style="list-style: disc; padding-left: 20px;">
-                    <li><?php esc_html_e('Keyword suggestions from your AI provider', 'aiseo'); ?></li>
-                    <li><?php esc_html_e('Search volume when a data provider is connected', 'aiseo'); ?></li>
-                    <li><?php esc_html_e('Difficulty scores', 'aiseo'); ?></li>
-                    <li><?php esc_html_e('Related keywords', 'aiseo'); ?></li>
-                    <li><?php esc_html_e('Long-tail variations', 'aiseo'); ?></li>
+                    <li><?php esc_html_e('Keyword suggestions from your AI provider', 'seo-wordpress'); ?></li>
+                    <li><?php esc_html_e('Search volume when a data provider is connected', 'seo-wordpress'); ?></li>
+                    <li><?php esc_html_e('Difficulty scores', 'seo-wordpress'); ?></li>
+                    <li><?php esc_html_e('Related keywords', 'seo-wordpress'); ?></li>
+                    <li><?php esc_html_e('Long-tail variations', 'seo-wordpress'); ?></li>
                 </ul>
                 <div class="aiseo-form-group aiseo-mt-20">
-                    <input type="text" id="aiseo-keyword-input" class="large-text" placeholder="<?php esc_attr_e('Enter a keyword...', 'aiseo'); ?>">
+                    <input type="text" id="aiseo-keyword-input" class="large-text" placeholder="<?php esc_attr_e('Enter a keyword...', 'seo-wordpress'); ?>">
                     <button type="button" class="button button-primary" id="aiseo-research-keyword" style="margin-top: 10px;">
                         <span class="dashicons dashicons-search"></span>
-                        <?php esc_html_e('Research Keyword', 'aiseo'); ?>
+                        <?php esc_html_e('Research Keyword', 'seo-wordpress'); ?>
                     </button>
                 </div>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'aiseo'); ?></strong><br>
+                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'seo-wordpress'); ?></strong><br>
                 <code>wp aiseo keyword research "wordpress seo"</code><br>
                 <code>wp aiseo keyword suggestions "content marketing"</code></p>
                 <div class="aiseo-alert aiseo-alert-info aiseo-mt-20">
-                    <?php esc_html_e('Note: Requires third-party API integration for volume/difficulty data', 'aiseo'); ?>
+                    <?php esc_html_e('Note: Requires third-party API integration for volume/difficulty data', 'seo-wordpress'); ?>
                 </div>
             </div>
         </div>
     </div>
     
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Role manager', 'aiseo'); ?></h2>
+        <h2 class="aiseo-section-title"><?php esc_html_e('Role manager', 'seo-wordpress'); ?></h2>
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('Who can change AISEO settings', 'aiseo'); ?></h3>
+                <h3 class="aiseo-card-title"><?php esc_html_e('Who can change AISEO settings', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p><?php esc_html_e('Administrators always have access. Grant other roles the same settings and redirect tools Rank Math exposes in its free role manager.', 'aiseo'); ?></p>
+                <p><?php esc_html_e('Administrators always have access. Grant other roles the same settings and redirect tools Rank Math exposes in its free role manager.', 'seo-wordpress'); ?></p>
                 <?php
                 settings_errors('aiseo_roles');
                 $aiseo_roles = class_exists('AISEO_Roles') ? new AISEO_Roles() : null;
@@ -228,7 +228,7 @@ if (!is_array($enabled_taxes)) {
                         <table class="widefat striped">
                             <thead>
                                 <tr>
-                                    <th scope="col"><?php esc_html_e('Role', 'aiseo'); ?></th>
+                                    <th scope="col"><?php esc_html_e('Role', 'seo-wordpress'); ?></th>
                                     <?php foreach ($aiseo_roles->capabilities() as $cap_label) : ?>
                                         <th scope="col"><?php echo esc_html($cap_label); ?></th>
                                     <?php endforeach; ?>
@@ -252,7 +252,7 @@ if (!is_array($enabled_taxes)) {
                             </tbody>
                         </table>
                         <p>
-                            <button type="submit" name="aiseo_roles_submit" class="button button-primary aiseo-mt-20"><?php esc_html_e('Save role access', 'aiseo'); ?></button>
+                            <button type="submit" name="aiseo_roles_submit" class="button button-primary aiseo-mt-20"><?php esc_html_e('Save role access', 'seo-wordpress'); ?></button>
                         </p>
                     </form>
                 <?php endif; ?>
@@ -262,46 +262,46 @@ if (!is_array($enabled_taxes)) {
 
     <!-- Content Briefs -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Content Briefs', 'aiseo'); ?></h2>
+        <h2 class="aiseo-section-title"><?php esc_html_e('Content Briefs', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('AI Content Briefs', 'aiseo'); ?></h3>
+                <h3 class="aiseo-card-title"><?php esc_html_e('AI Content Briefs', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p><?php esc_html_e('Generate detailed content briefs with AI including target keywords, word count, structure, and key topics.', 'aiseo'); ?></p>
+                <p><?php esc_html_e('Generate detailed content briefs with AI including target keywords, word count, structure, and key topics.', 'seo-wordpress'); ?></p>
                 
                 <form id="aiseo-brief-form" class="aiseo-form" style="margin-top:20px;">
                     <div class="aiseo-form-group">
                         <label class="aiseo-form-label">
-                            <?php esc_html_e('Topic or Subject', 'aiseo'); ?>
+                            <?php esc_html_e('Topic or Subject', 'seo-wordpress'); ?>
                             <span class="required">*</span>
                         </label>
-                        <input type="text" name="topic" class="regular-text" placeholder="<?php esc_attr_e('e.g., WordPress SEO Best Practices', 'aiseo'); ?>" required>
-                        <span class="aiseo-form-description"><?php esc_html_e('Enter the main topic for your content brief', 'aiseo'); ?></span>
+                        <input type="text" name="topic" class="regular-text" placeholder="<?php esc_attr_e('e.g., WordPress SEO Best Practices', 'seo-wordpress'); ?>" required>
+                        <span class="aiseo-form-description"><?php esc_html_e('Enter the main topic for your content brief', 'seo-wordpress'); ?></span>
                     </div>
                     
                     <div class="aiseo-form-group">
-                        <label class="aiseo-form-label"><?php esc_html_e('Target Keyword (Optional)', 'aiseo'); ?></label>
-                        <input type="text" name="keyword" class="regular-text" placeholder="<?php esc_attr_e('e.g., wordpress seo', 'aiseo'); ?>">
-                        <span class="aiseo-form-description"><?php esc_html_e('Primary keyword to optimize for', 'aiseo'); ?></span>
+                        <label class="aiseo-form-label"><?php esc_html_e('Target Keyword (Optional)', 'seo-wordpress'); ?></label>
+                        <input type="text" name="keyword" class="regular-text" placeholder="<?php esc_attr_e('e.g., wordpress seo', 'seo-wordpress'); ?>">
+                        <span class="aiseo-form-description"><?php esc_html_e('Primary keyword to optimize for', 'seo-wordpress'); ?></span>
                     </div>
                     
                     <div class="aiseo-button-group">
                         <button type="button" class="button button-primary" id="aiseo-generate-brief">
                             <span class="dashicons dashicons-edit-page"></span>
-                            <?php esc_html_e('Generate Content Brief', 'aiseo'); ?>
+                            <?php esc_html_e('Generate Content Brief', 'seo-wordpress'); ?>
                         </button>
                     </div>
                 </form>
                 
                 <div id="aiseo-brief-results" class="aiseo-result-box" style="display:none; margin-top:20px;">
-                    <h4><?php esc_html_e('Generated Content Brief:', 'aiseo'); ?></h4>
+                    <h4><?php esc_html_e('Generated Content Brief:', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-result-content" style="background:#f9f9f9;padding:20px;border-radius:5px;"></div>
                     <div class="aiseo-button-group" style="margin-top:15px;">
                         <button type="button" class="button button-secondary aiseo-create-post-from-brief" style="display:none;">
                             <span class="dashicons dashicons-plus"></span>
-                            <?php esc_html_e('Create Post from Brief', 'aiseo'); ?>
+                            <?php esc_html_e('Create Post from Brief', 'seo-wordpress'); ?>
                         </button>
                     </div>
                 </div>

@@ -44,11 +44,11 @@ class AISEO_WP_AI {
      */
     public static function generate_text($prompt, $options = array()) {
         if (!function_exists('wp_ai_client_prompt')) {
-            return new WP_Error('aiseo_no_core_ai', __('WordPress AI Client is not available.', 'aiseo'));
+            return new WP_Error('aiseo_no_core_ai', __('WordPress AI Client is not available.', 'seo-wordpress'));
         }
         $builder = wp_ai_client_prompt((string) $prompt);
         if (!is_object($builder) || !method_exists($builder, 'generate_text')) {
-            return new WP_Error('aiseo_no_core_ai', __('WordPress AI Client is not available.', 'aiseo'));
+            return new WP_Error('aiseo_no_core_ai', __('WordPress AI Client is not available.', 'seo-wordpress'));
         }
         if (method_exists($builder, 'using_system_instruction')) {
             $builder = $builder->using_system_instruction('You are an SEO expert assistant. Provide concise, accurate, and helpful SEO content.');
@@ -60,14 +60,14 @@ class AISEO_WP_AI {
             $builder = $builder->using_max_tokens((int) $options['max_tokens']);
         }
         if (method_exists($builder, 'is_supported_for_text_generation') && $builder->is_supported_for_text_generation() !== true) {
-            return new WP_Error('aiseo_no_core_ai', __('No WordPress AI connector is configured for text generation.', 'aiseo'));
+            return new WP_Error('aiseo_no_core_ai', __('No WordPress AI connector is configured for text generation.', 'seo-wordpress'));
         }
         $result = $builder->generate_text();
         if (is_wp_error($result)) {
             return $result;
         }
         if (!is_string($result) || $result === '') {
-            return new WP_Error('aiseo_core_ai_empty', __('The WordPress AI Client returned an empty response.', 'aiseo'));
+            return new WP_Error('aiseo_core_ai_empty', __('The WordPress AI Client returned an empty response.', 'seo-wordpress'));
         }
         return $result;
     }
@@ -95,7 +95,7 @@ class AISEO_WP_AI {
      * @return string
      */
     public static function plugin_file() {
-        $file = defined('AISEO_PLUGIN_FILE') ? plugin_basename(AISEO_PLUGIN_FILE) : 'aiseo/aiseo.php';
+        $file = defined('AISEO_PLUGIN_FILE') ? plugin_basename(AISEO_PLUGIN_FILE) : 'seo-wordpress/seo-wordpress.php';
         $candidates = array(
             $file,
             'seo-wordpress/seo-wordpress.php',

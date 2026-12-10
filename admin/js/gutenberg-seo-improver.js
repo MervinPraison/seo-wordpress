@@ -37,7 +37,7 @@
                     if (response && response.success) {
                         resolve(response.data);
                     } else {
-                        reject((response && response.data) || __('Request failed.', 'aiseo'));
+                        reject((response && response.data) || __('Request failed.', 'seo-wordpress'));
                     }
                 },
                 error: function (xhr, status, error) {
@@ -132,17 +132,17 @@
 
         function improveScore() {
             setIsImproving(true);
-            setMessage(__('Analysing content…', 'aiseo'));
+            setMessage(__('Analysing content…', 'seo-wordpress'));
             setMessageType('info');
             getAnalysis().then(function (analysisData) {
                 var score = (analysisData && analysisData.overall_score) ? analysisData.overall_score : 0;
                 setSeoScore(score);
                 if (score >= 80) {
-                    setMessage(__('SEO score is already 80 or above. No changes made.', 'aiseo'));
+                    setMessage(__('SEO score is already 80 or above. No changes made.', 'seo-wordpress'));
                     setMessageType('success');
                     return null;
                 }
-                setMessage(__('Improving SEO title and description…', 'aiseo'));
+                setMessage(__('Improving SEO title and description…', 'seo-wordpress'));
                 return improveMeta(analysisData).then(function () {
                     var chain = Promise.resolve();
                     post.blocks.forEach(function (block) {
@@ -158,7 +158,7 @@
                         var nextScore = (next && next.overall_score) ? next.overall_score : 0;
                         setSeoScore(nextScore);
                         setMessage(
-                            __('SEO score went from ', 'aiseo') + score + '/100 ' + __('to', 'aiseo') + ' ' + nextScore + '/100.'
+                            __('SEO score went from ', 'seo-wordpress') + score + '/100 ' + __('to', 'seo-wordpress') + ' ' + nextScore + '/100.'
                         );
                         setMessageType('success');
                     });
@@ -173,7 +173,7 @@
 
         var children = [
             seoScore !== null ? el('p', { key: 'score' },
-                el('strong', null, __('Current SEO score:', 'aiseo') + ' ' + seoScore + '/100')
+                el('strong', null, __('Current SEO score:', 'seo-wordpress') + ' ' + seoScore + '/100')
             ) : null,
             message ? el(Notice, { key: 'notice', status: messageType, isDismissible: false }, message) : null,
             el(Button, {
@@ -181,15 +181,15 @@
                 isPrimary: true,
                 disabled: isImproving,
                 onClick: improveScore
-            }, isImproving ? el(Fragment, null, el(Spinner, null), ' ', __('Improving…', 'aiseo')) : __('Improve SEO score', 'aiseo')),
+            }, isImproving ? el(Fragment, null, el(Spinner, null), ' ', __('Improving…', 'seo-wordpress')) : __('Improve SEO score', 'seo-wordpress')),
             el('p', { key: 'help', className: 'aiseo-muted' },
-                __('Uses your API key to adjust the title, description and text blocks. Review the result before publishing.', 'aiseo')
+                __('Uses your API key to adjust the title, description and text blocks. Review the result before publishing.', 'seo-wordpress')
             )
         ];
 
         return el(PluginDocumentSettingPanel, {
             name: 'aiseo-seo-improver',
-            title: __('AISEO score', 'aiseo'),
+            title: __('AISEO score', 'seo-wordpress'),
             icon: 'chart-line'
         }, children);
     }

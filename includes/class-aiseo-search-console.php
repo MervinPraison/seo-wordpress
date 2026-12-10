@@ -83,7 +83,7 @@ class AISEO_Search_Console {
      */
     public function handle_connect() {
         if (!current_user_can('manage_options')) {
-            wp_die(esc_html__('Permission denied.', 'aiseo'));
+            wp_die(esc_html__('Permission denied.', 'seo-wordpress'));
         }
         check_admin_referer('aiseo_gsc_connect');
         $client_id = $this->client_id();
@@ -114,7 +114,7 @@ class AISEO_Search_Console {
      */
     public function handle_callback() {
         if (!current_user_can('manage_options')) {
-            wp_die(esc_html__('Permission denied.', 'aiseo'));
+            wp_die(esc_html__('Permission denied.', 'seo-wordpress'));
         }
         $state = isset($_GET['state']) ? sanitize_text_field(wp_unslash($_GET['state'])) : '';
         $expected = get_transient('aiseo_gsc_oauth_state_' . get_current_user_id());
@@ -169,7 +169,7 @@ class AISEO_Search_Console {
      */
     public function handle_disconnect() {
         if (!current_user_can('manage_options')) {
-            wp_die(esc_html__('Permission denied.', 'aiseo'));
+            wp_die(esc_html__('Permission denied.', 'seo-wordpress'));
         }
         check_admin_referer('aiseo_gsc_disconnect');
         delete_option('aiseo_gsc_refresh_token');
@@ -184,7 +184,7 @@ class AISEO_Search_Console {
      */
     public function handle_refresh() {
         if (!current_user_can('manage_options')) {
-            wp_die(esc_html__('Permission denied.', 'aiseo'));
+            wp_die(esc_html__('Permission denied.', 'seo-wordpress'));
         }
         check_admin_referer('aiseo_gsc_refresh');
         delete_transient(self::TRANSIENT);
@@ -197,7 +197,7 @@ class AISEO_Search_Console {
      */
     private function fetch_summary() {
         if (!$this->is_connected()) {
-            return new WP_Error('aiseo_gsc_disconnected', __('Google Search Console is not connected.', 'aiseo'));
+            return new WP_Error('aiseo_gsc_disconnected', __('Google Search Console is not connected.', 'seo-wordpress'));
         }
         $access = $this->access_token();
         if (is_wp_error($access)) {
@@ -266,7 +266,7 @@ class AISEO_Search_Console {
         $code = wp_remote_retrieve_response_code($response);
         $decoded = json_decode(wp_remote_retrieve_body($response), true);
         if ($code < 200 || $code >= 300 || !is_array($decoded)) {
-            $message = isset($decoded['error']['message']) ? $decoded['error']['message'] : __('Google Search Console did not return analytics.', 'aiseo');
+            $message = isset($decoded['error']['message']) ? $decoded['error']['message'] : __('Google Search Console did not return analytics.', 'seo-wordpress');
             return new WP_Error('aiseo_gsc_api', sanitize_text_field($message));
         }
         return isset($decoded['rows']) && is_array($decoded['rows']) ? $decoded['rows'] : array();
@@ -329,7 +329,7 @@ class AISEO_Search_Console {
         }
         $refresh = $this->refresh_token();
         if ($refresh === '') {
-            return new WP_Error('aiseo_gsc_disconnected', __('Google Search Console is not connected.', 'aiseo'));
+            return new WP_Error('aiseo_gsc_disconnected', __('Google Search Console is not connected.', 'seo-wordpress'));
         }
         $response = wp_remote_post(
             'https://oauth2.googleapis.com/token',
@@ -348,7 +348,7 @@ class AISEO_Search_Console {
         }
         $body = json_decode(wp_remote_retrieve_body($response), true);
         if (!is_array($body) || empty($body['access_token'])) {
-            return new WP_Error('aiseo_gsc_refresh', __('Could not refresh the Search Console token.', 'aiseo'));
+            return new WP_Error('aiseo_gsc_refresh', __('Could not refresh the Search Console token.', 'seo-wordpress'));
         }
         $token = sanitize_text_field($body['access_token']);
         $expires = isset($body['expires_in']) ? absint($body['expires_in']) : 3500;

@@ -345,14 +345,14 @@ class AISEO_Title_Templates {
         
         // Archive type
         if (is_archive()) {
-            $replacements['%archive_type%'] = post_type_archive_title('', false) ?: __('Archives', 'aiseo');
+            $replacements['%archive_type%'] = post_type_archive_title('', false) ?: __('Archives', 'seo-wordpress');
         }
         
         // Page number
         $page = max((int) get_query_var('paged'), (int) get_query_var('page'));
         if ($page > 1) {
             /* translators: %d: number. */
-            $replacements['%page%'] = sprintf(__('Page %d', 'aiseo'), $page);
+            $replacements['%page%'] = sprintf(__('Page %d', 'seo-wordpress'), $page);
         } else {
             $replacements['%page%'] = '';
         }

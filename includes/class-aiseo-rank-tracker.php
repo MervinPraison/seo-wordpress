@@ -81,7 +81,7 @@ class AISEO_Rank_Tracker {
     private function check_serp_position($keyword, $site_url, $location) {
         return new WP_Error(
             'aiseo_rank_unavailable',
-            __('A search position is not available. Connect a search results provider before tracking ranks.', 'aiseo')
+            __('A search position is not available. Connect a search results provider before tracking ranks.', 'seo-wordpress')
         );
     }
     
@@ -216,7 +216,7 @@ class AISEO_Rank_Tracker {
 
         return new WP_Error(
             'aiseo_serp_unavailable',
-            __('Search result features are not available. Connect a search results provider before requesting them.', 'aiseo')
+            __('Search result features are not available. Connect a search results provider before requesting them.', 'seo-wordpress')
         );
     }
     

@@ -1,0 +1,57 @@
+name: Update WordPress.org Readme & Assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip_assets:
+        description: 'Skip syncing .wordpress-org/ assets (readme.txt only)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wporg-svn-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  asset-update:
+    name: Sync Readme / Assets to WordPress.org
+    runs-on: ubuntu-latest
+    environment: wporg-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify Stable tag already exists as Git tag
+        run: |
+          set -euo pipefail
+          STABLE="$(grep -m1 -E '^Stable tag:' readme.txt | sed -E 's/^Stable tag:[[:space:]]*//' | tr -d '\r')"
+          if [[ "$STABLE" == "trunk" || -z "$STABLE" ]]; then
+            echo "::error::Invalid Stable tag '$STABLE'."
+            exit 1
+          fi
+          if ! git rev-parse "v${STABLE}" >/dev/null 2>&1; then
+            echo "::error::Git tag v${STABLE} does not exist yet — run a full release instead of asset-update."
+            exit 1
+          fi
+          if [[ "${{ inputs.skip_assets }}" != "true" && -d ".wordpress-org" ]]; then
+            IMG_COUNT="$(find .wordpress-org -maxdepth 1 -type f \( -name '*.png' -o -name '*.jpg' -o -name '*.svg' \) | wc -l | tr -d ' ')"
+            if [[ "$IMG_COUNT" -eq 0 ]]; then
+              echo "::error::.wordpress-org/ exists with 0 images — refusing to run rsync --delete."
+              exit 1
+            fi
+          fi
+
+      - name: Update WordPress.org readme & assets
+        uses: 10up/action-wordpress-plugin-asset-update@stable
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SLUG: seo-wordpress
+          ASSETS_DIR: .wordpress-org
+          IGNORE_OTHER_FILES: true
+          SKIP_ASSETS: ${{ inputs.skip_assets }}
