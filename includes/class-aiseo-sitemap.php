@@ -24,6 +24,11 @@ class AISEO_Sitemap {
      * Cache duration (12 hours)
      */
     const CACHE_DURATION = 43200;
+
+    /**
+     * URLs in one post-type sitemap file.
+     */
+    const URLS_PER_SITEMAP = 1000;
     
     public function init() {
         if (!$this->is_enabled()) {
@@ -138,15 +143,15 @@ class AISEO_Sitemap {
             // Parse WordPress standard format: posts-{type}-{page} or taxonomies-{type}-{page} or users-{page}
             $parts = explode('-', $sitemap);
             if (count($parts) >= 3 && $parts[0] === 'posts') {
-                // posts-post-1 format
-                $post_type = $parts[1];
-                $page = isset($parts[2]) ? intval($parts[2]) : 1;
-                $this->output_sitemap($post_type, $page);
+                $page = intval(array_pop($parts));
+                array_shift($parts);
+                $post_type = implode('-', $parts);
+                $this->output_sitemap($post_type, max(1, $page));
             } elseif (count($parts) >= 3 && $parts[0] === 'taxonomies') {
-                // taxonomies-category-1 format
-                $taxonomy = $parts[1];
-                $page = isset($parts[2]) ? intval($parts[2]) : 1;
-                $this->output_taxonomy_sitemap($taxonomy, $page);
+                $page = intval(array_pop($parts));
+                array_shift($parts);
+                $taxonomy = implode('-', $parts);
+                $this->output_taxonomy_sitemap($taxonomy, max(1, $page));
             } elseif (count($parts) >= 2 && $parts[0] === 'users') {
                 // users-1 format
                 $page = isset($parts[1]) ? intval($parts[1]) : 1;
@@ -221,16 +226,16 @@ class AISEO_Sitemap {
             if (!$lastmod) {
                 continue;
             }
-            
-            // Use old-style URLs as primary (e.g., post-sitemap.xml, page-sitemap.xml)
-            $sitemap_url = home_url("/{$post_type}-sitemap.xml");
-            
-            echo "\t<sitemap>\n";
-            echo "\t\t<loc>" . esc_url($sitemap_url) . "</loc>\n";
-            if ($lastmod) {
-                echo "\t\t<lastmod>" . esc_html($lastmod) . "</lastmod>\n";
+            $pages = (int) ceil($this->count_sitemap_posts($post_type) / self::URLS_PER_SITEMAP);
+            if ($pages < 1) {
+                continue;
             }
-            echo "\t</sitemap>\n";
+            for ($page = 1; $page <= $pages; $page++) {
+                echo "\t<sitemap>\n";
+                echo "\t\t<loc>" . esc_url($this->post_sitemap_loc($post_type, $page)) . "</loc>\n";
+                echo "\t\t<lastmod>" . esc_html($lastmod) . "</lastmod>\n";
+                echo "\t</sitemap>\n";
+            }
         }
         
         // Add taxonomy sitemaps
@@ -284,7 +289,7 @@ class AISEO_Sitemap {
      * @param int|null $duration Cache lifetime in seconds.
      */
     private function cached_xml($suffix, $builder, $duration = null) {
-        $cache_key = self::CACHE_KEY . '_' . $suffix;
+        $cache_key = $this->cache_key($suffix);
         $cached = get_transient($cache_key);
         header('Content-Type: application/xml; charset=utf-8');
         header('X-Robots-Tag: noindex, follow');
@@ -597,7 +602,7 @@ class AISEO_Sitemap {
      * @param int    $page     Page number.
      */
     private function output_taxonomy_sitemap($taxonomy, $page = 1) {
-        $cache_key = self::CACHE_KEY . '_tax_' . $taxonomy . '_' . (int) $page;
+        $cache_key = $this->cache_key('tax_' . $taxonomy . '_' . (int) $page);
         $cached = get_transient($cache_key);
         if ($cached !== false) {
             $this->send_sitemap_xml($cached);
@@ -614,7 +619,7 @@ class AISEO_Sitemap {
      * @param int $page Page number.
      */
     private function output_users_sitemap($page = 1) {
-        $cache_key = self::CACHE_KEY . '_users_' . (int) $page;
+        $cache_key = $this->cache_key('users_' . (int) $page);
         $cached = get_transient($cache_key);
         if ($cached !== false) {
             $this->send_sitemap_xml($cached);
@@ -784,8 +789,8 @@ class AISEO_Sitemap {
      * @param int $page Page number (default 1)
      */
     private function output_sitemap($post_type, $page = 1) {
-        // Check cache
-        $cache_key = self::CACHE_KEY . '_' . $post_type . '_' . $page;
+        $page = max(1, (int) $page);
+        $cache_key = $this->cache_key($post_type . '_' . $page);
         $cached = get_transient($cache_key);
         
         if ($cached !== false) {
@@ -797,7 +802,7 @@ class AISEO_Sitemap {
         }
         
         // Generate sitemap
-        $sitemap = $this->generate_sitemap($post_type);
+        $sitemap = $this->generate_sitemap($post_type, $page);
         
         // Cache it
         set_transient($cache_key, $sitemap, self::CACHE_DURATION);
@@ -812,17 +817,17 @@ class AISEO_Sitemap {
     /**
      * Generate sitemap XML for post type
      *
-     * @param string $post_type Post type
+     * @param string $post_type Post type.
+     * @param int    $page      Page number. Each page holds URLS_PER_SITEMAP posts.
      * @return string Sitemap XML
      */
-    public function generate_sitemap($post_type) {
+    public function generate_sitemap($post_type, $page = 1) {
         $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         $xml .= '<?xml-stylesheet type="text/xsl" href="' . esc_url(plugins_url('assets/sitemap.xsl', dirname(__FILE__))) . '"?>' . "\n";
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
         $xml .= ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
         
-        // Get posts
-        $posts = $this->get_posts_for_sitemap($post_type);
+        $posts = $this->get_posts_for_sitemap($post_type, $page);
         
         foreach ($posts as $post) {
             $xml .= $this->generate_url_entry($post);
@@ -879,22 +884,48 @@ class AISEO_Sitemap {
     /**
      * Get posts for sitemap
      *
-     * @param string $post_type Post type
+     * @param string $post_type Post type.
+     * @param int    $page      Page number.
      * @return array Posts
      */
-    private function get_posts_for_sitemap($post_type) {
+    private function get_posts_for_sitemap($post_type, $page = 1) {
+        $args = $this->sitemap_post_args($post_type, $page);
+        $exclude = $this->sitemap_excluded_ids($post_type);
+        
+        $query = new WP_Query($args);
+        if (!empty($exclude) && !empty($query->posts)) {
+            return array_values(array_filter($query->posts, function ($item) use ($exclude) {
+                $item_id = is_object($item) ? (int) $item->ID : (int) $item;
+                return !isset($exclude[$item_id]);
+            }));
+        }
+        
+        return $query->posts;
+    }
+
+    /**
+     * Query arguments for one page of a post-type sitemap.
+     *
+     * @param string $post_type Post type.
+     * @param int    $page      Page number.
+     * @return array
+     */
+    private function sitemap_post_args($post_type, $page) {
         $args = array(
             'post_type' => $post_type,
             'post_status' => 'publish',
-            'posts_per_page' => -1,
-            'orderby' => 'modified',
-            'order' => 'DESC',
+            'posts_per_page' => self::URLS_PER_SITEMAP,
+            'paged' => max(1, (int) $page),
+            'orderby' => array(
+                'modified' => 'DESC',
+                'ID' => 'DESC',
+            ),
             'no_found_rows' => true,
             'has_password' => false,
             'update_post_meta_cache' => true,
             'update_post_term_cache' => false,
         );
-        
+
         // Exclude posts marked noindex or explicitly removed from the sitemap.
         // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Necessary for sitemap generation, results are cached
         $args['meta_query'] = array(
@@ -925,15 +956,6 @@ class AISEO_Sitemap {
             ),
         );
 
-        $exclude = array();
-        if ($post_type === 'page' && function_exists('wc_get_page_id')) {
-            foreach (array('cart', 'checkout', 'myaccount') as $wc_page) {
-                $page_id = wc_get_page_id($wc_page);
-                if ($page_id > 0) {
-                    $exclude[(int) $page_id] = true;
-                }
-            }
-        }
         if ($post_type === 'product' && taxonomy_exists('product_visibility')) {
             // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Cached WooCommerce product sitemap visibility filter.
             $args['tax_query'] = array(
@@ -945,16 +967,74 @@ class AISEO_Sitemap {
                 ),
             );
         }
-        
-        $query = new WP_Query($args);
-        if (!empty($exclude) && !empty($query->posts)) {
-            return array_values(array_filter($query->posts, function ($item) use ($exclude) {
-                $item_id = is_object($item) ? (int) $item->ID : (int) $item;
-                return !isset($exclude[$item_id]);
-            }));
+
+        return $args;
+    }
+
+    /**
+     * WooCommerce cart, checkout, and account pages are not public content.
+     *
+     * @param string $post_type Post type.
+     * @return array<int, bool>
+     */
+    private function sitemap_excluded_ids($post_type) {
+        $exclude = array();
+        if ($post_type !== 'page' || !function_exists('wc_get_page_id')) {
+            return $exclude;
         }
-        
-        return $query->posts;
+        foreach (array('cart', 'checkout', 'myaccount') as $wc_page) {
+            $page_id = wc_get_page_id($wc_page);
+            if ($page_id > 0) {
+                $exclude[(int) $page_id] = true;
+            }
+        }
+        return $exclude;
+    }
+
+    /**
+     * Published posts that belong in the sitemap.
+     *
+     * @param string $post_type Post type.
+     * @return int
+     */
+    private function count_sitemap_posts($post_type) {
+        $args = $this->sitemap_post_args($post_type, 1);
+        $args['posts_per_page'] = 1;
+        $args['fields'] = 'ids';
+        $args['no_found_rows'] = false;
+        $args['update_post_meta_cache'] = false;
+        $query = new WP_Query($args);
+        return (int) $query->found_posts;
+    }
+
+    /**
+     * Public address of one post-type sitemap page.
+     * Page 1 keeps the existing post-sitemap.xml address.
+     *
+     * @param string $post_type Post type.
+     * @param int    $page      Page number.
+     * @return string
+     */
+    private function post_sitemap_loc($post_type, $page) {
+        $page = max(1, (int) $page);
+        if ($page === 1) {
+            return home_url('/' . $post_type . '-sitemap.xml');
+        }
+        return home_url('/wp-sitemap-posts-' . $post_type . '-' . $page . '.xml');
+    }
+
+    /**
+     * Transient name. Saving a post bumps the version so every page is rebuilt.
+     *
+     * @param string $suffix Key suffix.
+     * @return string
+     */
+    private function cache_key($suffix) {
+        $version = get_option('aiseo_sitemap_cache_version', '1');
+        if (!is_string($version) || $version === '') {
+            $version = '1';
+        }
+        return self::CACHE_KEY . '_' . $version . '_' . $suffix;
     }
     
     /**
@@ -1182,20 +1262,7 @@ class AISEO_Sitemap {
      * Clear sitemap cache
      */
     public function clear_cache() {
-        $post_types = $this->get_enabled_post_types();
-        
-        foreach ($post_types as $post_type) {
-            delete_transient(self::CACHE_KEY . '_' . $post_type);
-            delete_transient(self::CACHE_KEY . '_' . $post_type . '_1');
-        }
-        foreach ($this->get_enabled_taxonomies() as $taxonomy) {
-            delete_transient(self::CACHE_KEY . '_tax_' . $taxonomy . '_1');
-        }
-        delete_transient(self::CACHE_KEY . '_users_1');
-        delete_transient(self::CACHE_KEY . '_index');
-        delete_transient(self::CACHE_KEY . '_news');
-        delete_transient(self::CACHE_KEY . '_images');
-        delete_transient(self::CACHE_KEY . '_videos');
+        update_option('aiseo_sitemap_cache_version', (string) time(), false);
     }
     
     /**
@@ -1265,16 +1332,13 @@ class AISEO_Sitemap {
         $post_types = $this->get_enabled_post_types();
         
         foreach ($post_types as $post_type) {
-            $posts = $this->get_posts_for_sitemap($post_type);
-            $count = count($posts);
-            
+            $count = $this->count_sitemap_posts($post_type);
             $stats['post_types'][$post_type] = $count;
             $stats['total_urls'] += $count;
         }
         
-        // Check if cached
-        $cache_key = self::CACHE_KEY . '_' . $post_types[0];
-        $cached = get_transient($cache_key);
+        $cache_key = $post_types ? $this->cache_key($post_types[0] . '_1') : '';
+        $cached = $cache_key !== '' ? get_transient($cache_key) : false;
         
         if ($cached !== false) {
             $stats['last_generated'] = 'Cached';
