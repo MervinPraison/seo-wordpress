@@ -982,6 +982,12 @@ class AISEO_Metabox {
         if (is_wp_error($title)) {
             wp_send_json_error($title->get_error_message());
         }
+
+        if (isset($_POST['save']) && (string) wp_unslash($_POST['save']) === '1' && is_string($title) && $title !== '') {
+            update_post_meta($post_id, '_aiseo_meta_title', sanitize_text_field($title));
+            delete_transient('aiseo_dashboard_counts');
+            delete_transient('aiseo_dashboard_audit');
+        }
         
         wp_send_json_success($title);
     }
@@ -1013,6 +1019,12 @@ class AISEO_Metabox {
         
         if (is_wp_error($description)) {
             wp_send_json_error($description->get_error_message());
+        }
+
+        if (isset($_POST['save']) && (string) wp_unslash($_POST['save']) === '1' && is_string($description) && $description !== '') {
+            update_post_meta($post_id, '_aiseo_meta_description', sanitize_textarea_field($description));
+            delete_transient('aiseo_dashboard_counts');
+            delete_transient('aiseo_dashboard_audit');
         }
         
         wp_send_json_success($description);

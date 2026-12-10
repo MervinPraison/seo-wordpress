@@ -113,7 +113,8 @@
                     data: {
                         action: 'aiseo_metabox_generate_' + field,
                         post_id: postId,
-                        nonce: $('#aiseo_metabox_nonce').val()
+                        nonce: $('#aiseo_metabox_nonce').val(),
+                        save: '1'
                     }
                 });
             }
@@ -129,7 +130,7 @@
                         $('#aiseo_meta_description').val(descResponse.data).trigger('input');
                     }
                     if ((titleResponse && titleResponse.success) || (descResponse && descResponse.success)) {
-                        showMetaboxNotice('Generated with AI. Review and save your post.', 'success');
+                        showMetaboxNotice('Saved on this post.', 'success');
                     } else {
                         showMetaboxNotice((titleResponse && titleResponse.data) || 'Failed to generate.', 'error');
                     }
