@@ -13,11 +13,34 @@ if (!defined('ABSPATH')) {
 
 function aiseo_render_seo_tools_view() {
 
-// Get recent posts for selection
+$tools_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
 $recent_posts = wp_get_recent_posts(array(
     'numberposts' => 20,
     'post_status' => 'publish,draft',
 ));
+$recent_posts = array_values(array_filter($recent_posts, function ($post) {
+    return is_array($post) && current_user_can('edit_post', (int) $post['ID']);
+}));
+$tools_post_ids = array();
+foreach ($recent_posts as $tools_post) {
+    $tools_post_ids[] = (int) $tools_post['ID'];
+}
+if ($tools_post_ids) {
+    update_meta_cache('post', $tools_post_ids);
+}
+$tools_selected = 0;
+foreach ($recent_posts as $tools_post) {
+    $tools_id = (int) $tools_post['ID'];
+    $tools_title = get_post_meta($tools_id, '_aiseo_meta_title', true);
+    $tools_description = get_post_meta($tools_id, '_aiseo_meta_description', true);
+    if (!is_string($tools_title) || $tools_title === '' || !is_string($tools_description) || $tools_description === '') {
+        $tools_selected = $tools_id;
+        break;
+    }
+}
+if (!$tools_selected && $recent_posts) {
+    $tools_selected = (int) $recent_posts[0]['ID'];
+}
 ?>
 
 <div class="aiseo-seo-tools">
@@ -30,19 +53,21 @@ $recent_posts = wp_get_recent_posts(array(
 
     <!-- Meta Generation Section -->
     <div class="aiseo-form-section aiseo-tool-panel is-active" id="aiseo-seotool-meta" role="tabpanel">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Meta Generation', 'seo-wordpress'); ?></h2>
+        <h2 class="aiseo-section-title"><?php echo $tools_easy ? esc_html__('Suggest a title and description', 'seo-wordpress') : esc_html__('Meta Generation', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('Generate SEO Metadata', 'seo-wordpress'); ?></h3>
+                <h3 class="aiseo-card-title"><?php echo $tools_easy ? esc_html__('This post', 'seo-wordpress') : esc_html__('Generate SEO Metadata', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
                 <div class="aiseo-form-group">
-                    <label class="aiseo-form-label"><?php esc_html_e('Select Post', 'seo-wordpress'); ?></label>
+                    <label class="aiseo-form-label" for="aiseo-meta-post-select"><?php echo $tools_easy ? esc_html__('Post', 'seo-wordpress') : esc_html__('Select Post', 'seo-wordpress'); ?></label>
                     <select id="aiseo-meta-post-select" class="regular-text">
-                        <option value=""><?php esc_html_e('-- Select a post --', 'seo-wordpress'); ?></option>
+                        <?php if (!$tools_easy) : ?>
+                            <option value=""><?php esc_html_e('-- Select a post --', 'seo-wordpress'); ?></option>
+                        <?php endif; ?>
                         <?php foreach ($recent_posts as $post): ?>
-                            <option value="<?php echo esc_attr($post['ID']); ?>">
+                            <option value="<?php echo esc_attr($post['ID']); ?>" <?php selected($tools_easy && $tools_selected === (int) $post['ID']); ?>>
                                 <?php echo esc_html($post['post_title']); ?> (<?php echo esc_html($post['post_status']); ?>)
                             </option>
                         <?php endforeach; ?>
