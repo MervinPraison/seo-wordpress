@@ -586,7 +586,7 @@ class AISEO_Redirects {
             return new WP_Error('db_error', 'Failed to create redirect');
         }
 
-        delete_transient('aiseo_redirect_map');
+        $this->forget_redirect_map();
         
         return $wpdb->insert_id;
     }
@@ -651,7 +651,7 @@ class AISEO_Redirects {
             ['%d']
         );
 
-        delete_transient('aiseo_redirect_map');
+        $this->forget_redirect_map();
         
         return $result > 0;
     }
@@ -780,6 +780,9 @@ class AISEO_Redirects {
      * @return bool Whether redirect was processed
      */
     public function process_redirect($requested_url) {
+        if (get_option('aiseo_redirects_empty') === '1') {
+            return false;
+        }
         global $wpdb;
 
         $table_name = $wpdb->prefix . 'aiseo_redirects';
@@ -875,7 +878,16 @@ class AISEO_Redirects {
             }
         }
         set_transient('aiseo_redirect_map', $map, HOUR_IN_SECONDS);
+        update_option('aiseo_redirects_empty', ($map['exact'] || $map['regex']) ? '0' : '1', true);
         return $map;
+    }
+
+    /**
+     * Drop the cached map after a redirect is added or removed.
+     */
+    private function forget_redirect_map() {
+        delete_transient('aiseo_redirect_map');
+        update_option('aiseo_redirects_empty', '0', true);
     }
     
     /**
