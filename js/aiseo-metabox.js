@@ -591,7 +591,7 @@
             clearTimeout(liveTimer);
             liveTimer = setTimeout(refreshLiveChecks, 300);
         }
-        $('#aiseo_meta_title, #aiseo_meta_description, #aiseo_focus_keyword, #aiseo_additional_keywords, #title, #content').on('input', queueLiveChecks);
+        $('#aiseo_meta_title, #aiseo_meta_description, #aiseo_focus_keyword, #aiseo_additional_keywords, #title, #content, #excerpt').on('input', queueLiveChecks);
         $(document).on('tinymce-editor-keyup', queueLiveChecks);
         if (window.wp && wp.data && typeof wp.data.subscribe === 'function') {
             var lastEditorContent = '';
