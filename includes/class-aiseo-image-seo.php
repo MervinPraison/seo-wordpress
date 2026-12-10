@@ -441,8 +441,10 @@ class AISEO_Image_SEO {
         $alt_text = trim($alt_text, " \t\n\r\0\x0B\"'");
         $alt_text = sanitize_text_field($alt_text);
         
-        if (strlen($alt_text) > 125) {
-            $alt_text = substr($alt_text, 0, 122) . '...';
+        $length = function_exists('mb_strlen') ? mb_strlen($alt_text) : strlen($alt_text);
+        if ($length > 125) {
+            $cut = function_exists('mb_substr') ? mb_substr($alt_text, 0, 122) : substr($alt_text, 0, 122);
+            $alt_text = $cut . '...';
         }
         
         return $alt_text;

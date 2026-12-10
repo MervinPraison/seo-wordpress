@@ -199,8 +199,10 @@ class AISEO_Post_Creator {
         $title = trim($result, " \t\n\r\0\x0B\"'");
         
         // Ensure reasonable length
-        if (strlen($title) > 100) {
-            $title = substr($title, 0, 97) . '...';
+        $length = function_exists('mb_strlen') ? mb_strlen($title) : strlen($title);
+        if ($length > 100) {
+            $cut = function_exists('mb_substr') ? mb_substr($title, 0, 97) : substr($title, 0, 97);
+            $title = $cut . '...';
         }
         
         return $title;
