@@ -17,10 +17,6 @@ class AISEO_Admin_Columns {
     public function init() {
         $types = get_post_types(array('public' => true), 'names');
         unset($types['attachment']);
-        $enabled = get_option('aiseo_sitemap_post_types', null);
-        if (is_array($enabled) && $enabled) {
-            $types = array_intersect($types, $enabled);
-        }
         foreach ($types as $type) {
             add_filter('manage_' . $type . '_posts_columns', array($this, 'columns'));
             add_action('manage_' . $type . '_posts_custom_column', array($this, 'column_content'), 10, 2);
