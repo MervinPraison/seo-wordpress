@@ -312,7 +312,7 @@ class AISEO_Social {
         echo '<meta property="og:type" content="' . esc_attr($og_type) . '">' . "\n";
         
         // og:title
-        $og_title = $this->get_og_title($post);
+        $og_title = $this->title_for_later_page($this->get_og_title($post));
         echo '<meta property="og:title" content="' . esc_attr($og_title) . '">' . "\n";
         
         // og:description
@@ -441,7 +441,7 @@ class AISEO_Social {
         echo '<meta name="twitter:card" content="' . esc_attr($card_type) . '">' . "\n";
         
         // twitter:title
-        $twitter_title = $this->get_twitter_title($post);
+        $twitter_title = $this->title_for_later_page($this->get_twitter_title($post));
         echo '<meta name="twitter:title" content="' . esc_attr($twitter_title) . '">' . "\n";
         
         // twitter:description
@@ -573,6 +573,36 @@ class AISEO_Social {
         }
         
         return $post->post_title;
+    }
+
+    /**
+     * A later page of a split post names that page, once.
+     *
+     * @param string $title Share title.
+     * @return string
+     */
+    private function title_for_later_page($title) {
+        $title = is_string($title) ? trim($title) : '';
+        $page = max((int) get_query_var('paged'), (int) get_query_var('page'));
+        if ($page < 2 || $title === '') {
+            return $title;
+        }
+        $suffix = sprintf(
+            /* translators: %d: page number. */
+            __('Page %d', 'seo-wordpress'),
+            $page
+        );
+        if (stripos($title, $suffix) !== false) {
+            return $title;
+        }
+        $separator = '|';
+        if (class_exists('AISEO_Title_Templates')) {
+            $templates = (new AISEO_Title_Templates())->get_templates();
+            if (!empty($templates['separator']) && is_string($templates['separator'])) {
+                $separator = $templates['separator'];
+            }
+        }
+        return $title . ' ' . $separator . ' ' . $suffix;
     }
     
     /**
