@@ -760,6 +760,9 @@ class AISEO_Meta {
         if ($post instanceof WP_Post && $post->post_password !== '') {
             return true;
         }
+        if (self::is_shop_utility_page($post_id)) {
+            return true;
+        }
         if (in_array(get_post_meta($post_id, '_aiseo_noindex', true), array(true, 1, '1'), true)) {
             return true;
         }
@@ -767,6 +770,24 @@ class AISEO_Meta {
             return true;
         }
         return self::product_is_out_of_stock_noindex($post_id);
+    }
+
+    /**
+     * Cart, checkout, and account pages are not public content.
+     *
+     * @param int $post_id Post ID.
+     * @return bool
+     */
+    private static function is_shop_utility_page($post_id) {
+        if (!function_exists('wc_get_page_id')) {
+            return false;
+        }
+        foreach (array('cart', 'checkout', 'myaccount') as $page) {
+            if ((int) wc_get_page_id($page) === (int) $post_id) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
