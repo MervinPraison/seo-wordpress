@@ -144,7 +144,7 @@ class AISEO_Admin_Columns {
         if ($column === 'aiseo_score') {
             $score = $this->field_score($post_id);
             $status = $score >= 70 ? 'good' : ($score >= 40 ? 'ok' : 'poor');
-            echo '<span class="aiseo-col-score aiseo-col-score-' . esc_attr($status) . '" title="' . esc_attr__('From saved title, description and keyword. This is not a search ranking.', 'seo-wordpress') . '">' . esc_html((string) $score) . '</span>';
+            echo '<span class="aiseo-col-score aiseo-col-score-' . esc_attr($status) . '" title="' . esc_attr__('From the title, description and keyword search will use. This is not a search ranking.', 'seo-wordpress') . '">' . esc_html((string) $score) . '</span>';
             return;
         }
         if ($column === 'aiseo_title') {
@@ -168,8 +168,11 @@ class AISEO_Admin_Columns {
             return;
         }
         if ($column === 'aiseo_index') {
+            $index_post = get_post($post_id);
             if (class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post_id)) {
                 echo '<span class="aiseo-col-noindex">' . esc_html__('noindex', 'seo-wordpress') . '</span>';
+            } elseif ($index_post instanceof WP_Post && class_exists('AISEO_Meta') && AISEO_Meta::canonical_points_elsewhere($index_post)) {
+                echo '<span class="aiseo-col-noindex">' . esc_html__('Points elsewhere', 'seo-wordpress') . '</span>';
             } else {
                 echo '<span class="aiseo-col-index">' . esc_html__('index', 'seo-wordpress') . '</span>';
             }
@@ -284,22 +287,33 @@ class AISEO_Admin_Columns {
      * @return int 0–100
      */
     private function field_score($post_id) {
+        $post = get_post($post_id);
         $title = get_post_meta($post_id, '_aiseo_meta_title', true);
         $description = get_post_meta($post_id, '_aiseo_meta_description', true);
+        if ($post instanceof WP_Post && class_exists('AISEO_Title_Templates')) {
+            $templates = new AISEO_Title_Templates();
+            if (!is_string($title) || trim($title) === '') {
+                $title = $templates->format_post_title($post);
+            }
+            if (!is_string($description) || trim(wp_strip_all_tags((string) $description)) === '') {
+                $description = $templates->format_post_description($post);
+            }
+        }
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
         $score = 0;
-        if (is_string($title) && $title !== '') {
-            $len = strlen($title);
+        if (is_string($title) && trim($title) !== '') {
+            $len = strlen(trim($title));
             $score += ($len >= 50 && $len <= 60) ? 30 : 20;
         }
-        if (is_string($description) && $description !== '') {
-            $len = strlen($description);
+        if (is_string($description) && trim(wp_strip_all_tags($description)) !== '') {
+            $len = strlen(trim(wp_strip_all_tags($description)));
             $score += ($len >= 120 && $len <= 160) ? 30 : 20;
         }
         if (is_string($keyword) && $keyword !== '') {
             $score += 25;
         }
-        if (!(class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post_id))) {
+        $hidden = $post instanceof WP_Post && class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($post_id) || AISEO_Meta::canonical_points_elsewhere($post));
+        if (!$hidden) {
             $score += 15;
         }
         if ($score > 100) {
