@@ -335,6 +335,7 @@ $module_cards = array(
 ?>
 
 <div class="aiseo-dashboard">
+    <?php $easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy'; ?>
     <?php if (!$site_is_public) : ?>
         <div class="aiseo-inline-callout aiseo-callout-error aiseo-mb-20">
             <div class="aiseo-callout-copy">
@@ -348,8 +349,10 @@ $module_cards = array(
     <?php endif; ?>
 
     <!-- Clean WordPress-Native Overview Banner -->
+    <?php if (!($easy && !$site_is_public)) : ?>
     <section class="aiseo-overview-card">
         <div class="aiseo-overview-main">
+            <?php if (!$easy) : ?>
             <div class="aiseo-score-ring-lg is-<?php echo esc_attr($score_tone); ?>" aria-label="<?php echo esc_attr(sprintf(/* translators: %d: percentage of setup checks that are on */ __('Setup score %d percent', 'seo-wordpress'), $setup_score)); ?>">
                 <svg viewBox="0 0 80 80" width="84" height="84" aria-hidden="true">
                     <circle cx="40" cy="40" r="34" fill="none" stroke="#e2e4e7" stroke-width="6"/>
@@ -360,6 +363,7 @@ $module_cards = array(
                     <span><?php esc_html_e('Setup', 'seo-wordpress'); ?></span>
                 </div>
             </div>
+            <?php endif; ?>
 
             <div class="aiseo-overview-copy">
                 <h2><?php esc_html_e('Site SEO Overview', 'seo-wordpress'); ?></h2>
@@ -373,6 +377,7 @@ $module_cards = array(
                     ));
                     ?>
                 </p>
+                <?php if (!$easy) : ?>
                 <ul class="aiseo-check-chips">
                     <?php foreach ($setup_checks as $setup_check) : ?>
                         <li class="<?php echo esc_attr(!empty($setup_check['pass']) ? 'is-pass' : 'is-pending'); ?>">
@@ -381,6 +386,7 @@ $module_cards = array(
                         </li>
                     <?php endforeach; ?>
                 </ul>
+                <?php endif; ?>
                 <?php
                 $setup_next = null;
                 foreach ($setup_checks as $setup_check) {
@@ -427,6 +433,7 @@ $module_cards = array(
         </div>
         <?php endif; ?>
     </section>
+    <?php endif; ?>
 
     <?php if (!class_exists('AISEO_Admin') || AISEO_Admin::get_ui_mode() !== 'easy') : ?>
     <!-- Interactive Core Modules Grid -->
