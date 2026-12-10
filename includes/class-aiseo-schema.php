@@ -2957,18 +2957,18 @@ class AISEO_Schema {
         $seo_title = get_post_meta($post->ID, '_aiseo_meta_title', true);
         
         if (!empty($seo_title)) {
-            return $seo_title;
+            return $this->later_page_label($seo_title, true);
         }
 
         if (class_exists('AISEO_Homepage_SEO')) {
             $home_title = AISEO_Homepage_SEO::saved_front_title($post);
             if ($home_title !== '') {
-                return $home_title;
+                return $this->later_page_label($home_title, true);
             }
         }
         
         // Fallback to post title
-        return $post->post_title;
+        return $this->later_page_label($post->post_title, true);
     }
     
     /**
@@ -2982,29 +2982,63 @@ class AISEO_Schema {
         $seo_description = get_post_meta($post->ID, '_aiseo_meta_description', true);
         
         if (!empty($seo_description)) {
-            return $seo_description;
+            return $this->later_page_label($seo_description, false);
         }
 
         if (class_exists('AISEO_Homepage_SEO')) {
             $home_description = AISEO_Homepage_SEO::saved_front_description($post);
             if ($home_description !== '') {
-                return $home_description;
+                return $this->later_page_label($home_description, false);
             }
         }
 
         if (class_exists('AISEO_Title_Templates')) {
             $formatted = (new AISEO_Title_Templates())->format_post_description($post);
             if ($formatted !== '') {
-                return $formatted;
+                return $this->later_page_label($formatted, false);
             }
         }
         
         // Fallback to excerpt or content
         if (!empty($post->post_excerpt)) {
-            return $post->post_excerpt;
+            return $this->later_page_label($post->post_excerpt, false);
         }
         
-        return AISEO_Helpers::truncate_text(AISEO_Helpers::post_plain_text($post), 160);
+        return $this->later_page_label(AISEO_Helpers::truncate_text(AISEO_Helpers::post_plain_text($post), 160), false);
+    }
+
+    /**
+     * A later page names itself once. A title uses the title separator.
+     *
+     * @param string $text           Title or description.
+     * @param bool   $with_separator Whether to insert the title separator.
+     * @return string
+     */
+    private function later_page_label($text, $with_separator) {
+        $text = is_string($text) ? trim(wp_strip_all_tags($text)) : '';
+        $page = max((int) get_query_var('paged'), (int) get_query_var('page'));
+        if ($page < 2 || $text === '') {
+            return $text;
+        }
+        $suffix = sprintf(
+            /* translators: %d: page number. */
+            __('Page %d', 'seo-wordpress'),
+            $page
+        );
+        if (stripos($text, $suffix) !== false) {
+            return $text;
+        }
+        if (!$with_separator) {
+            return $text . ' ' . $suffix;
+        }
+        $separator = '|';
+        if (class_exists('AISEO_Title_Templates')) {
+            $templates = (new AISEO_Title_Templates())->get_templates();
+            if (!empty($templates['separator']) && is_string($templates['separator'])) {
+                $separator = $templates['separator'];
+            }
+        }
+        return $text . ' ' . $separator . ' ' . $suffix;
     }
     
     /**
