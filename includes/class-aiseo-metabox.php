@@ -605,18 +605,18 @@ class AISEO_Metabox {
      * @param WP_Post $post Post object
      */
     public function save_metabox($post_id, $post) {
-        // Verify nonce
-        if (!isset($_POST['aiseo_metabox_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['aiseo_metabox_nonce'])), 'aiseo_metabox_nonce')) {
-            return;
-        }
-        
-        // Check autosave
         if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
             return;
         }
-        
-        // Check permissions
+        if (wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) {
+            return;
+        }
         if (!current_user_can('edit_post', $post_id)) {
+            return;
+        }
+        $has_metabox_nonce = isset($_POST['aiseo_metabox_nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['aiseo_metabox_nonce'])), 'aiseo_metabox_nonce');
+        if (!$has_metabox_nonce) {
+            $this->fill_empty_seo_fields($post_id, $post);
             return;
         }
         
@@ -655,23 +655,7 @@ class AISEO_Metabox {
             update_post_meta($post_id, '_aiseo_meta_description', sanitize_textarea_field(wp_unslash($_POST['aiseo_meta_description'])));
         }
 
-        if (class_exists('AISEO_Title_Templates') && $post instanceof WP_Post) {
-            $templates = new AISEO_Title_Templates();
-            $saved_title = get_post_meta($post_id, '_aiseo_meta_title', true);
-            if ((string) $saved_title === '' && get_option('aiseo_auto_generate_title') === '1') {
-                $generated_title = $templates->format_post_title($post);
-                if ($generated_title !== '') {
-                    update_post_meta($post_id, '_aiseo_meta_title', $generated_title);
-                }
-            }
-            $saved_description = get_post_meta($post_id, '_aiseo_meta_description', true);
-            if ((string) $saved_description === '' && get_option('aiseo_auto_generate_description') === '1') {
-                $generated_description = $templates->format_post_description($post);
-                if ($generated_description !== '') {
-                    update_post_meta($post_id, '_aiseo_meta_description', $generated_description);
-                }
-            }
-        }
+        $this->fill_empty_seo_fields($post_id, $post);
         
         // Save canonical URL
         if (isset($_POST['aiseo_canonical_url'])) {
@@ -828,6 +812,60 @@ class AISEO_Metabox {
         }
         delete_transient('aiseo_dashboard_counts');
         delete_transient('aiseo_dashboard_audit');
+    }
+
+    /**
+     * Fill an empty title or description from the title format.
+     *
+     * Easy mode does this on save. Advanced mode does it when the matching setting is on.
+     * A value that is already saved is left as it is.
+     *
+     * @param int          $post_id Post ID.
+     * @param WP_Post|null $post    Post.
+     */
+    private function fill_empty_seo_fields($post_id, $post) {
+        if (!$post instanceof WP_Post || !class_exists('AISEO_Title_Templates')) {
+            return;
+        }
+        if ($post->post_status === 'auto-draft' || $post->post_type === 'attachment') {
+            return;
+        }
+        $public_types = get_post_types(array('public' => true), 'names');
+        unset($public_types['attachment']);
+        $enabled = get_option('aiseo_sitemap_post_types', null);
+        if (is_array($enabled) && $enabled) {
+            $public_types = array_intersect($public_types, $enabled);
+        }
+        if (!isset($public_types[$post->post_type])) {
+            return;
+        }
+        $easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
+        $templates = new AISEO_Title_Templates();
+        $wrote = false;
+        if ($easy || get_option('aiseo_auto_generate_title') === '1') {
+            $saved_title = get_post_meta($post_id, '_aiseo_meta_title', true);
+            if (!is_string($saved_title) || trim($saved_title) === '') {
+                $generated_title = $templates->format_post_title($post);
+                if ($generated_title !== '') {
+                    update_post_meta($post_id, '_aiseo_meta_title', $generated_title);
+                    $wrote = true;
+                }
+            }
+        }
+        if ($easy || get_option('aiseo_auto_generate_description') === '1') {
+            $saved_description = get_post_meta($post_id, '_aiseo_meta_description', true);
+            if (!is_string($saved_description) || trim($saved_description) === '') {
+                $generated_description = $templates->format_post_description($post);
+                if ($generated_description !== '') {
+                    update_post_meta($post_id, '_aiseo_meta_description', $generated_description);
+                    $wrote = true;
+                }
+            }
+        }
+        if ($wrote) {
+            delete_transient('aiseo_dashboard_counts');
+            delete_transient('aiseo_dashboard_audit');
+        }
     }
     
     /**
