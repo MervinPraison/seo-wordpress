@@ -436,7 +436,28 @@ $module_cards = array(
                 $wizard_done = class_exists('AISEO_Setup') ? (new AISEO_Setup())->is_complete() : true;
                 $missing_meta = !empty($counts['missing_title']) || $missing_description_count > 0;
                 $home_needs_description = $easy && $can_manage && get_option('show_on_front') !== 'page' && trim((string) get_option('aiseo_home_description', '')) === '';
+                $easy_lead = '';
+                if ($easy) {
+                    if (!$wizard_done && $can_manage) {
+                        $easy_lead = __('Finish setup. It takes about a minute.', 'seo-wordpress');
+                    } elseif (!$ai_ready && $can_manage && $missing_meta) {
+                        $easy_lead = __('Connect AI, then the missing titles and descriptions can be filled in.', 'seo-wordpress');
+                    } elseif ($missing_meta) {
+                        $easy_lead = __('Some posts are missing a title or description.', 'seo-wordpress');
+                    } elseif ($setup_next) {
+                        $easy_lead = $setup_next['label'];
+                    } elseif ($home_needs_description) {
+                        $easy_lead = __('The homepage has no description.', 'seo-wordpress');
+                    } elseif (!$ai_ready && $can_manage) {
+                        $easy_lead = __('Connect AI when you want generated titles and descriptions. Core SEO already works.', 'seo-wordpress');
+                    } else {
+                        $easy_lead = __('Titles and descriptions are filled in.', 'seo-wordpress');
+                    }
+                }
                 ?>
+                <?php if ($easy_lead !== '') : ?>
+                    <h2><?php echo esc_html($easy_lead); ?></h2>
+                <?php endif; ?>
                 <div class="aiseo-overview-actions">
                     <?php if (!$wizard_done && $can_manage) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup')); ?>"><?php esc_html_e('Start 60-Second Setup Wizard', 'seo-wordpress'); ?></a>
@@ -450,6 +471,8 @@ $module_cards = array(
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-homepage')); ?>"><?php esc_html_e('Add a homepage description', 'seo-wordpress'); ?></a>
                     <?php elseif ($easy && !$ai_ready && $can_manage) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
+                    <?php elseif ($easy) : ?>
+                        <a class="button button-primary" href="<?php echo esc_url(admin_url('edit.php')); ?>"><?php esc_html_e('Edit posts', 'seo-wordpress'); ?></a>
                     <?php else : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=seo-tools')); ?>"><?php esc_html_e('Optimize Content', 'seo-wordpress'); ?></a>
                     <?php endif; ?>
