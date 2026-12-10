@@ -74,7 +74,7 @@ class AISEO_Advanced_Analysis {
         $analyses['image_alt_text'] = $this->check_image_alt_text($content, $post->ID);
         $analyses['internal_links'] = $this->check_internal_links($content, $post->ID);
         $analyses['external_links'] = $this->check_external_links($content, $post->ID);
-        $analyses['nofollow_external'] = $this->check_nofollow_external($content);
+        $analyses['nofollow_external'] = $this->check_nofollow_external($content, $post->ID);
         $analyses['canonical_url'] = $this->check_canonical_url($post_id);
         $analyses['schema_markup'] = $this->check_schema_markup($post_id);
         $analyses['mobile_friendly'] = $this->check_mobile_friendly($content);
@@ -775,17 +775,36 @@ class AISEO_Advanced_Analysis {
         return $this->analysis_result($score, $status, $message);
     }
 
-    private function check_nofollow_external($content) {
+    private function check_nofollow_external($content, $post_id = 0) {
+        $analysis = new AISEO_Analysis();
         preg_match_all('/<a\b[^>]*href=(["\'])([^"\']+)\1[^>]*>/i', (string) $content, $matches, PREG_SET_ORDER);
         $external = 0;
         $followed = 0;
+        $html_urls = array();
         foreach ($matches as $match) {
-            $href = html_entity_decode((string) $match[2]);
-            if (strpos($href, 'http') !== 0 || (new AISEO_Analysis())->link_is_internal($href)) {
+            $href = $this->plain_builder_url($match[2]);
+            if ($href !== '') {
+                $html_urls[$href] = true;
+            }
+            if (strpos($href, 'http') !== 0 || $analysis->link_is_internal($href)) {
                 continue;
             }
             $external++;
             if (stripos($match[0], 'nofollow') === false) {
+                $followed++;
+            }
+        }
+        $haystack = html_entity_decode(str_replace('\\/', '/', (string) $content));
+        foreach ($this->builder_nofollow_links($post_id) as $link) {
+            $href = $link['url'];
+            if ($href === '' || isset($html_urls[$href]) || strpos($haystack, $href) !== false) {
+                continue;
+            }
+            if (strpos($href, 'http') !== 0 || $analysis->link_is_internal($href)) {
+                continue;
+            }
+            $external++;
+            if (empty($link['nofollow'])) {
                 $followed++;
             }
         }
@@ -796,6 +815,178 @@ class AISEO_Advanced_Analysis {
             return $this->analysis_result(10, 'good', __('At least one external link can pass PageRank', 'seo-wordpress'));
         }
         return $this->analysis_result(4, 'ok', __('Every external link is nofollow', 'seo-wordpress'));
+    }
+
+    /**
+     * External addresses stored by Elementor or Bricks, with a nofollow flag.
+     *
+     * @param int $post_id Post ID.
+     * @return array<int,array{url:string,nofollow:bool}>
+     */
+    private function builder_nofollow_links($post_id) {
+        $post_id = (int) $post_id;
+        if ($post_id < 1) {
+            return array();
+        }
+        $links = array();
+        foreach (array('_elementor_data', '_bricks_page_content_2') as $key) {
+            $this->collect_builder_nofollow_links(get_post_meta($post_id, $key, true), $links);
+        }
+        return $links;
+    }
+
+    /**
+     * @param mixed $raw   Meta value.
+     * @param array $links Collected addresses.
+     */
+    private function collect_builder_nofollow_links($raw, &$links) {
+        if (is_array($raw)) {
+            $this->walk_builder_nofollow_links($raw, $links);
+            return;
+        }
+        if (!is_string($raw) || $raw === '') {
+            return;
+        }
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            $decoded = json_decode(str_replace('\\/', '/', $raw), true);
+        }
+        if (is_array($decoded)) {
+            $this->walk_builder_nofollow_links($decoded, $links);
+            return;
+        }
+        $this->walk_builder_nofollow_links(str_replace('\\/', '/', $raw), $links);
+    }
+
+    /**
+     * @param mixed $value Builder value.
+     * @param array $links Collected addresses.
+     */
+    private function walk_builder_nofollow_links($value, &$links) {
+        if (is_string($value)) {
+            $value = str_replace('\\/', '/', $value);
+            if (!preg_match_all('/<a\b[^>]*href=(["\'])([^"\']+)\1[^>]*>/i', $value, $found, PREG_SET_ORDER)) {
+                return;
+            }
+            foreach ($found as $match) {
+                $url = $this->plain_builder_url($match[2]);
+                if ($url === '') {
+                    continue;
+                }
+                $links[] = array(
+                    'url' => $url,
+                    'nofollow' => stripos($match[0], 'nofollow') !== false,
+                );
+            }
+            return;
+        }
+        if (!is_array($value)) {
+            return;
+        }
+        if (array_key_exists('link', $value)) {
+            $this->remember_builder_link($value['link'], $value, $links);
+        }
+        foreach ($value as $child) {
+            $this->walk_builder_nofollow_links($child, $links);
+        }
+    }
+
+    /**
+     * @param mixed $link   Link field.
+     * @param array $parent Element that stores the link.
+     * @param array $links  Collected addresses.
+     */
+    private function remember_builder_link($link, $parent, &$links) {
+        $url = '';
+        if (is_string($link)) {
+            $url = $link;
+        } elseif (is_array($link)) {
+            if (isset($link['url']) && is_string($link['url'])) {
+                $url = $link['url'];
+            } elseif (isset($link['href']) && is_string($link['href'])) {
+                $url = $link['href'];
+            }
+        }
+        $url = $this->plain_builder_url($url);
+        if (!$this->builder_address_is_link($url)) {
+            return;
+        }
+        $links[] = array(
+            'url' => $url,
+            'nofollow' => $this->builder_value_is_nofollow($link) || $this->builder_value_is_nofollow($parent),
+        );
+    }
+
+    /**
+     * @param mixed $value Link field or its parent.
+     * @return bool
+     */
+    private function builder_value_is_nofollow($value) {
+        if (!is_array($value)) {
+            return false;
+        }
+        if (isset($value['nofollow']) && $this->builder_flag_is_on($value['nofollow'])) {
+            return true;
+        }
+        foreach (array('rel', 'custom_attributes', 'link_rel') as $key) {
+            if (isset($value[$key]) && $this->builder_text_has_nofollow($value[$key])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @param mixed $value Stored flag.
+     * @return bool
+     */
+    private function builder_flag_is_on($value) {
+        if ($value === true || $value === 1) {
+            return true;
+        }
+        if (!is_string($value)) {
+            return false;
+        }
+        $value = strtolower(trim($value));
+        return in_array($value, array('on', 'yes', 'true', '1'), true) || strpos($value, 'nofollow') !== false;
+    }
+
+    /**
+     * @param mixed $value Attribute text.
+     * @return bool
+     */
+    private function builder_text_has_nofollow($value) {
+        if (is_array($value)) {
+            foreach ($value as $item) {
+                if ($this->builder_text_has_nofollow($item)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        return is_string($value) && stripos($value, 'nofollow') !== false;
+    }
+
+    /**
+     * @param string $link Address.
+     * @return string
+     */
+    private function plain_builder_url($link) {
+        return trim(html_entity_decode(str_replace('\\/', '/', (string) $link)));
+    }
+
+    /**
+     * @param string $link Address.
+     * @return bool
+     */
+    private function builder_address_is_link($link) {
+        if ($link === '' || $link === '#') {
+            return false;
+        }
+        if (stripos($link, 'http://') === 0 || stripos($link, 'https://') === 0) {
+            return true;
+        }
+        return $link[0] === '/';
     }
 
     private function check_canonical_url($post_id) {
