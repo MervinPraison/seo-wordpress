@@ -651,7 +651,20 @@ class AISEO_Meta {
         if (!is_string($permalink) || $permalink === '') {
             return true;
         }
-        return self::url_identity($custom) !== self::url_identity($permalink);
+        return !self::urls_are_same($custom, $permalink);
+    }
+
+    /**
+     * Whether two addresses are the same page, ignoring a trailing slash and the query string.
+     *
+     * @param string $left  First URL.
+     * @param string $right Second URL.
+     * @return bool
+     */
+    public static function urls_are_same($left, $right) {
+        $left_id = self::url_identity($left);
+        $right_id = self::url_identity($right);
+        return $left_id !== '' && $left_id === $right_id;
     }
 
     /**

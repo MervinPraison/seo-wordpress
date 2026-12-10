@@ -846,7 +846,7 @@ class AISEO_Sitemap {
         $lastmods = $this->term_lastmod_map($taxonomy, $term_ids);
         update_termmeta_cache($term_ids);
         foreach ($terms as $term) {
-            if ($this->term_is_noindex($term)) {
+            if ($this->term_is_noindex($term) || $this->term_canonical_points_elsewhere($term)) {
                 continue;
             }
             $link = get_term_link($term);
@@ -1053,6 +1053,28 @@ class AISEO_Sitemap {
         }
         $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $term->taxonomy);
         return !empty($meta['noindex']);
+    }
+
+    /**
+     * A term whose canonical names a different address does not belong in the sitemap.
+     *
+     * @param WP_Term $term Term.
+     * @return bool
+     */
+    private function term_canonical_points_elsewhere($term) {
+        if (!$term instanceof WP_Term || !class_exists('AISEO_Taxonomy_SEO') || !class_exists('AISEO_Meta')) {
+            return false;
+        }
+        $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $term->taxonomy);
+        $custom = isset($meta['canonical']) && is_string($meta['canonical']) ? trim($meta['canonical']) : '';
+        if ($custom === '') {
+            return false;
+        }
+        $link = get_term_link($term);
+        if (is_wp_error($link) || !is_string($link) || $link === '') {
+            return true;
+        }
+        return !AISEO_Meta::urls_are_same($custom, $link);
     }
 
     /**
