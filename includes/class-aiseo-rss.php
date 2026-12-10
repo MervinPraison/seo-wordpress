@@ -198,12 +198,12 @@ class AISEO_RSS {
         }
         $saved = get_post_meta($post->ID, '_aiseo_meta_description', true);
         if (is_string($saved) && trim(wp_strip_all_tags($saved)) !== '') {
-            return esc_html(trim(wp_strip_all_tags($saved)));
+            return trim(wp_strip_all_tags($saved));
         }
         if (class_exists('AISEO_Title_Templates')) {
             $formatted = (new AISEO_Title_Templates())->format_post_description($post);
             if ($formatted !== '') {
-                return esc_html($formatted);
+                return $formatted;
             }
         }
         return $excerpt;
