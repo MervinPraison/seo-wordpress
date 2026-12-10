@@ -49,19 +49,70 @@ $monitor_messages = array(
         </div>
     <?php endif; ?>
     
-    <!-- Rank Tracking -->
+    <!-- 404 Monitor -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Rank Tracking', 'seo-wordpress'); ?></h2>
+        <h2 class="aiseo-section-title"><?php esc_html_e('404 Error Monitor', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('Track Keyword Rankings', 'seo-wordpress'); ?></h3>
+                <h3 class="aiseo-card-title"><?php esc_html_e('404 Error Log', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p><?php esc_html_e('Search positions are not guessed. Connect a search results provider before tracking ranks. Stored history is only shown when a provider has written real checks.', 'seo-wordpress'); ?></p>
-                <div class="aiseo-alert aiseo-alert-info aiseo-mt-20">
-                    <?php esc_html_e('No Google Search Console, Bing, or commercial rank API is connected in this plugin yet. CLI rank commands return an error until that exists.', 'seo-wordpress'); ?>
-                </div>
+                <p><?php esc_html_e('When a missing address is listed, type where it should go and choose Add 301.', 'seo-wordpress'); ?></p>
+                <?php if ($can_monitor) : ?>
+                    <details class="aiseo-cli-hint">
+                        <summary><?php esc_html_e('Email me when a new 404 appears', 'seo-wordpress'); ?></summary>
+                        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="aiseo-mt-20">
+                            <?php wp_nonce_field('aiseo_404_notify'); ?>
+                            <input type="hidden" name="action" value="aiseo_404_notify" />
+                            <p>
+                                <label for="aiseo-404-notify-email"><?php esc_html_e('Email address', 'seo-wordpress'); ?></label><br>
+                                <input type="email" class="regular-text" id="aiseo-404-notify-email" name="aiseo_404_notify_email" value="<?php echo esc_attr($notify_email); ?>" placeholder="<?php esc_attr_e('name@example.com', 'seo-wordpress'); ?>" />
+                            </p>
+                            <p><button type="submit" class="button"><?php esc_html_e('Save 404 email', 'seo-wordpress'); ?></button></p>
+                        </form>
+                    </details>
+                <?php endif; ?>
+                <details class="aiseo-cli-hint">
+                    <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
+                    <code>wp aiseo 404 list</code><br>
+                    <code>wp aiseo 404 suggest-redirects</code>
+                </details>
+                <?php if (!empty($monitoring['top_404s'])) : ?>
+                    <table class="aiseo-table">
+                        <thead>
+                            <tr>
+                                <th scope="col"><?php esc_html_e('URL', 'seo-wordpress'); ?></th>
+                                <th scope="col"><?php esc_html_e('Hits', 'seo-wordpress'); ?></th>
+                                <th scope="col"><?php esc_html_e('Last seen', 'seo-wordpress'); ?></th>
+                                <?php if (current_user_can('aiseo_manage_redirects')) : ?>
+                                    <th scope="col"><?php esc_html_e('Redirect to', 'seo-wordpress'); ?></th>
+                                <?php endif; ?>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($monitoring['top_404s'] as $error) :
+                                $error_url = isset($error['url']) ? (string) $error['url'] : '';
+                                $last_hit = isset($error['last_hit']) ? (string) $error['last_hit'] : '';
+                                ?>
+                                <tr>
+                                    <td><code><?php echo esc_html($error_url); ?></code></td>
+                                    <td><?php echo esc_html(number_format_i18n((int) $error['hits'])); ?></td>
+                                    <td><?php echo $last_hit !== '' ? esc_html($last_hit) : '—'; ?></td>
+                                    <?php if (current_user_can('aiseo_manage_redirects')) : ?>
+                                        <td>
+                                            <label class="screen-reader-text" for="<?php echo esc_attr('aiseo-404-to-' . md5($error_url)); ?>"><?php esc_html_e('Redirect target', 'seo-wordpress'); ?></label>
+                                            <input type="text" class="regular-text aiseo-404-target" id="<?php echo esc_attr('aiseo-404-to-' . md5($error_url)); ?>" placeholder="<?php esc_attr_e('/new-page', 'seo-wordpress'); ?>" />
+                                            <button type="button" class="button button-small aiseo-404-add-redirect" data-from="<?php echo esc_attr($error_url); ?>"><?php esc_html_e('Add 301', 'seo-wordpress'); ?></button>
+                                        </td>
+                                    <?php endif; ?>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                <?php else : ?>
+                    <p><?php esc_html_e('No 404s have been recorded yet.', 'seo-wordpress'); ?></p>
+                <?php endif; ?>
             </div>
         </div>
     </div>
@@ -132,71 +183,6 @@ $monitor_messages = array(
                     <code>wp aiseo backlink add --source="https://example.com" --target="<?php echo esc_html(home_url('/')); ?>"</code><br>
                     <code>wp aiseo backlink check --id=ID</code>
                 </details>
-            </div>
-        </div>
-    </div>
-    
-    <!-- 404 Monitor -->
-    <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('404 Error Monitor', 'seo-wordpress'); ?></h2>
-        
-        <div class="aiseo-card">
-            <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('404 Error Log', 'seo-wordpress'); ?></h3>
-            </div>
-            <div class="aiseo-card-body">
-                <p><?php esc_html_e('404s recorded on the site are listed below. Add a 301 redirect here, or manage the full list on Technical SEO.', 'seo-wordpress'); ?></p>
-                <?php if ($can_monitor) : ?>
-                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="aiseo-mt-20">
-                        <?php wp_nonce_field('aiseo_404_notify'); ?>
-                        <input type="hidden" name="action" value="aiseo_404_notify" />
-                        <p>
-                            <label for="aiseo-404-notify-email"><?php esc_html_e('Email me the first time a missing URL is seen', 'seo-wordpress'); ?></label><br>
-                            <input type="email" class="regular-text" id="aiseo-404-notify-email" name="aiseo_404_notify_email" value="<?php echo esc_attr($notify_email); ?>" placeholder="<?php esc_attr_e('name@example.com', 'seo-wordpress'); ?>" />
-                        </p>
-                        <p><button type="submit" class="button"><?php esc_html_e('Save 404 email', 'seo-wordpress'); ?></button></p>
-                    </form>
-                <?php endif; ?>
-                <details class="aiseo-cli-hint">
-                    <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
-                    <code>wp aiseo 404 list</code><br>
-                    <code>wp aiseo 404 suggest-redirects</code>
-                </details>
-                <?php if (!empty($monitoring['top_404s'])) : ?>
-                    <table class="aiseo-table">
-                        <thead>
-                            <tr>
-                                <th scope="col"><?php esc_html_e('URL', 'seo-wordpress'); ?></th>
-                                <th scope="col"><?php esc_html_e('Hits', 'seo-wordpress'); ?></th>
-                                <th scope="col"><?php esc_html_e('Last seen', 'seo-wordpress'); ?></th>
-                                <?php if (current_user_can('aiseo_manage_redirects')) : ?>
-                                    <th scope="col"><?php esc_html_e('Redirect to', 'seo-wordpress'); ?></th>
-                                <?php endif; ?>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($monitoring['top_404s'] as $error) :
-                                $error_url = isset($error['url']) ? (string) $error['url'] : '';
-                                $last_hit = isset($error['last_hit']) ? (string) $error['last_hit'] : '';
-                                ?>
-                                <tr>
-                                    <td><code><?php echo esc_html($error_url); ?></code></td>
-                                    <td><?php echo esc_html(number_format_i18n((int) $error['hits'])); ?></td>
-                                    <td><?php echo $last_hit !== '' ? esc_html($last_hit) : '—'; ?></td>
-                                    <?php if (current_user_can('aiseo_manage_redirects')) : ?>
-                                        <td>
-                                            <label class="screen-reader-text" for="<?php echo esc_attr('aiseo-404-to-' . md5($error_url)); ?>"><?php esc_html_e('Redirect target', 'seo-wordpress'); ?></label>
-                                            <input type="text" class="regular-text aiseo-404-target" id="<?php echo esc_attr('aiseo-404-to-' . md5($error_url)); ?>" placeholder="<?php esc_attr_e('/new-page', 'seo-wordpress'); ?>" />
-                                            <button type="button" class="button button-small aiseo-404-add-redirect" data-from="<?php echo esc_attr($error_url); ?>"><?php esc_html_e('Add 301', 'seo-wordpress'); ?></button>
-                                        </td>
-                                    <?php endif; ?>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                <?php else : ?>
-                    <p><?php esc_html_e('No 404s have been recorded yet.', 'seo-wordpress'); ?></p>
-                <?php endif; ?>
             </div>
         </div>
     </div>
@@ -288,6 +274,15 @@ $monitor_messages = array(
                     <div class="aiseo-stat-value"><?php echo esc_html(number_format_i18n($monitoring['errors'])); ?></div>
                     <div class="aiseo-stat-label"><?php esc_html_e('404 errors', 'seo-wordpress'); ?></div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="aiseo-form-section">
+        <h2 class="aiseo-section-title"><?php esc_html_e('Rank Tracking', 'seo-wordpress'); ?></h2>
+        <div class="aiseo-card">
+            <div class="aiseo-card-body">
+                <p><?php esc_html_e('Search positions are not guessed. They appear here only after a real search-results provider has recorded them.', 'seo-wordpress'); ?></p>
             </div>
         </div>
     </div>
