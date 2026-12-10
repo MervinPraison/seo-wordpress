@@ -47,12 +47,12 @@ class AISEO_Advanced_Analysis {
         $analyses['keyword_in_url'] = $this->check_keyword_in_url($post_id, $focus_keyword);
         $analyses['keyword_in_meta_description'] = $this->check_keyword_in_meta_description($post_id, $focus_keyword);
         $analyses['keyword_in_first_paragraph'] = $this->check_keyword_in_first_paragraph($content, $focus_keyword);
-        $analyses['keyword_in_subheadings'] = $this->check_keyword_in_subheadings($content, $focus_keyword);
+        $analyses['keyword_in_subheadings'] = $this->check_keyword_in_subheadings($content, $focus_keyword, $post->ID);
         $analyses['keyword_density'] = $this->check_keyword_density($content, $focus_keyword);
         $analyses['content_length'] = $this->check_content_length($content);
         $analyses['paragraph_length'] = $this->check_paragraph_length($content);
         $analyses['sentence_length'] = $this->check_sentence_length($content);
-        $analyses['subheading_distribution'] = $this->check_subheading_distribution($content);
+        $analyses['subheading_distribution'] = $this->check_subheading_distribution($content, $post->ID);
         $analyses['content_uniqueness'] = $this->check_content_uniqueness($content);
         
         // Readability (10 factors)
@@ -80,9 +80,9 @@ class AISEO_Advanced_Analysis {
         $analyses['mobile_friendly'] = $this->check_mobile_friendly($content);
         
         // User Experience (5 factors)
-        $analyses['table_of_contents'] = $this->check_table_of_contents($content);
+        $analyses['table_of_contents'] = $this->check_table_of_contents($content, $post->ID);
         $analyses['multimedia_content'] = $this->check_multimedia_content($content, $post->ID);
-        $analyses['list_formatting'] = $this->check_list_formatting($content);
+        $analyses['list_formatting'] = $this->check_list_formatting($content, $post->ID);
         $analyses['call_to_action'] = $this->check_call_to_action($content);
         $analyses['reading_time'] = $this->check_reading_time($content);
         
@@ -179,18 +179,24 @@ class AISEO_Advanced_Analysis {
     /**
      * Check keyword in subheadings
      */
-    private function check_keyword_in_subheadings($content, $keyword) {
+    private function check_keyword_in_subheadings($content, $keyword, $post_id = 0) {
         if (empty($keyword)) {
             return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => __('No focus keyword set', 'seo-wordpress')];
         }
         
         preg_match_all('/<h[2-6][^>]*>(.*?)<\/h[2-6]>/i', $content, $matches);
+        $heading_texts = isset($matches[1]) ? $matches[1] : array();
+        if ($heading_texts === array()) {
+            foreach ($this->builder_subheadings($content, $post_id) as $heading) {
+                $heading_texts[] = $heading['text'];
+            }
+        }
         
-        if (empty($matches[1])) {
+        if ($heading_texts === array()) {
             return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('No subheadings found', 'seo-wordpress')];
         }
         
-        foreach ($matches[1] as $heading) {
+        foreach ($heading_texts as $heading) {
             if (stripos(wp_strip_all_tags($heading), $keyword) !== false) {
                 return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => __('Focus keyword in subheadings', 'seo-wordpress')];
             }
@@ -502,10 +508,13 @@ class AISEO_Advanced_Analysis {
         return $this->analysis_result(3, 'poor', __('Too many sentences are longer than 20 words', 'seo-wordpress'));
     }
 
-    private function check_subheading_distribution($content) {
+    private function check_subheading_distribution($content, $post_id = 0) {
         $words = str_word_count($this->plain_text($content));
         preg_match_all('/<h[2-4][^>]*>/i', (string) $content, $matches);
         $headings = isset($matches[0]) ? count($matches[0]) : 0;
+        if ($headings === 0) {
+            $headings = count($this->builder_subheadings($content, $post_id));
+        }
         if ($words < 300) {
             return $this->analysis_result(8, 'ok', __('Content is short enough not to need extra subheadings', 'seo-wordpress'));
         }
@@ -817,12 +826,19 @@ class AISEO_Advanced_Analysis {
         return $this->analysis_skip(__('Mobile rendering is not tested in this plugin. Use a real device or Google’s mobile-friendly test.', 'seo-wordpress'));
     }
 
-    private function check_table_of_contents($content) {
+    private function check_table_of_contents($content, $post_id = 0) {
         if (preg_match('/id=["\']toc["\']|class=["\'][^"\']*table-of-contents|wp-block-yoast-seo-table-of-contents|wp:aiseo\/toc|aiseo-table-of-contents/i', (string) $content)) {
             return $this->analysis_result(10, 'good', __('A table of contents is present', 'seo-wordpress'));
         }
         preg_match_all('/<h2\b/i', (string) $content, $matches);
         $h2 = isset($matches[0]) ? count($matches[0]) : 0;
+        if ($h2 === 0) {
+            foreach ($this->builder_subheadings($content, $post_id) as $heading) {
+                if ($heading['tag'] === 'h2') {
+                    $h2++;
+                }
+            }
+        }
         if ($h2 >= 3) {
             return $this->analysis_result(6, 'ok', __('This page has several headings. Insert the Table of contents block near the top.', 'seo-wordpress'));
         }
@@ -844,8 +860,39 @@ class AISEO_Advanced_Analysis {
         return $this->analysis_result(5, 'ok', __('No images or video in the content', 'seo-wordpress'));
     }
 
-    private function check_list_formatting($content) {
-        if (preg_match('/<(ul|ol)\b/i', (string) $content)) {
+    /**
+     * Headings stored by a page builder, used when the post HTML has none.
+     *
+     * @param string $content Post content.
+     * @param int    $post_id Post ID.
+     * @return array<int,array{tag:string,text:string}>
+     */
+    private function builder_subheadings($content, $post_id) {
+        $headings = ($post_id && class_exists('AISEO_Helpers')) ? AISEO_Helpers::builder_headings($post_id) : array();
+        if (preg_match_all('/\[et_pb_heading\b([^\]]*)\]/i', (string) $content, $matches)) {
+            foreach ($matches[1] as $attrs) {
+                if (!preg_match('/header_level=["\'](h[2-4])["\']/i', $attrs, $level)) {
+                    continue;
+                }
+                $text = '';
+                if (preg_match('/title=["\']([^"\']*)["\']/i', $attrs, $title)) {
+                    $text = html_entity_decode($title[1]);
+                }
+                $headings[] = array(
+                    'tag' => strtolower($level[1]),
+                    'text' => trim(wp_strip_all_tags($text)),
+                );
+            }
+        }
+        return is_array($headings) ? $headings : array();
+    }
+
+    private function check_list_formatting($content, $post_id = 0) {
+        $has_list = (bool) preg_match('/<(ul|ol)\b/i', (string) $content);
+        if (!$has_list && $post_id && class_exists('AISEO_Helpers')) {
+            $has_list = AISEO_Helpers::builder_list_markup($post_id) !== '';
+        }
+        if ($has_list) {
             return $this->analysis_result(10, 'good', __('The content uses a list', 'seo-wordpress'));
         }
         return $this->analysis_result(6, 'ok', __('No lists found', 'seo-wordpress'));

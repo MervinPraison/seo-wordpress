@@ -397,6 +397,81 @@ class AISEO_Helpers {
     }
 
     /**
+     * H2–H4 headings stored in Elementor or Bricks.
+     *
+     * @param int $post_id Post ID.
+     * @return array<int,array{tag:string,text:string}>
+     */
+    public static function builder_headings($post_id) {
+        $post_id = (int) $post_id;
+        $headings = array();
+        $sources = array(
+            get_post_meta($post_id, '_elementor_data', true),
+            get_post_meta($post_id, '_bricks_page_content_2', true),
+        );
+        foreach ($sources as $raw) {
+            $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+            if (is_array($decoded)) {
+                self::collect_builder_headings($decoded, $headings);
+            }
+        }
+        return $headings;
+    }
+
+    /**
+     * @param mixed $value    Builder JSON.
+     * @param array $headings Heading tag and text pairs.
+     */
+    private static function collect_builder_headings($value, &$headings) {
+        if (is_string($value)) {
+            if (preg_match_all('/<h([2-4])\b[^>]*>(.*?)<\/h\1>/is', $value, $matches, PREG_SET_ORDER)) {
+                foreach ($matches as $match) {
+                    $headings[] = array(
+                        'tag' => 'h' . $match[1],
+                        'text' => trim(wp_strip_all_tags($match[2])),
+                    );
+                }
+            }
+            return;
+        }
+        if (!is_array($value)) {
+            return;
+        }
+        $type = '';
+        if (isset($value['widgetType']) && is_string($value['widgetType'])) {
+            $type = $value['widgetType'];
+        } elseif (isset($value['name']) && is_string($value['name'])) {
+            $type = $value['name'];
+        }
+        if ($type === 'heading') {
+            $settings = (isset($value['settings']) && is_array($value['settings'])) ? $value['settings'] : array();
+            $tag = 'h2';
+            foreach (array('header_size', 'tag', 'html_tag') as $key) {
+                if (isset($settings[$key]) && is_string($settings[$key]) && preg_match('/^h[1-6]$/i', $settings[$key])) {
+                    $tag = strtolower($settings[$key]);
+                    break;
+                }
+            }
+            if (in_array($tag, array('h2', 'h3', 'h4'), true)) {
+                $text = '';
+                foreach (array('title', 'text', 'heading') as $key) {
+                    if (isset($settings[$key]) && is_string($settings[$key]) && trim(wp_strip_all_tags($settings[$key])) !== '') {
+                        $text = trim(wp_strip_all_tags($settings[$key]));
+                        break;
+                    }
+                }
+                $headings[] = array(
+                    'tag' => $tag,
+                    'text' => $text,
+                );
+            }
+        }
+        foreach ($value as $child) {
+            self::collect_builder_headings($child, $headings);
+        }
+    }
+
+    /**
      * @param mixed $value  Builder JSON.
      * @param array $chunks HTML fragments that contain a list.
      */
