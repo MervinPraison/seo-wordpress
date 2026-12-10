@@ -291,7 +291,7 @@ class AISEO_Breadcrumbs {
         $wrapper_class = isset($args['wrapper_class']) && $args['wrapper_class'] !== null ? $args['wrapper_class'] : $settings['wrapper_class'];
         
         // Build breadcrumbs
-        $breadcrumbs = $this->build_breadcrumbs($home_text);
+        $breadcrumbs = $this->add_page_crumb($this->build_breadcrumbs($home_text));
         
         if (empty($breadcrumbs)) {
             return '';
@@ -809,7 +809,40 @@ class AISEO_Breadcrumbs {
      */
     public function get_breadcrumbs_array() {
         $settings = $this->get_settings();
-        return $this->build_breadcrumbs($settings['home_text']);
+        return $this->add_page_crumb($this->build_breadcrumbs($settings['home_text']));
+    }
+
+    /**
+     * Later pages add a current "Page N" crumb and link the archive back to page 1.
+     *
+     * @param array $breadcrumbs Crumbs.
+     * @return array
+     */
+    private function add_page_crumb($breadcrumbs) {
+        $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
+        if ($paged < 2 || !is_array($breadcrumbs) || !$breadcrumbs) {
+            return $breadcrumbs;
+        }
+        $last = count($breadcrumbs) - 1;
+        if (!empty($breadcrumbs[$last]['current'])) {
+            $breadcrumbs[$last]['current'] = false;
+            if (empty($breadcrumbs[$last]['url'])) {
+                $first = get_pagenum_link(1);
+                if (is_string($first) && $first !== '') {
+                    $breadcrumbs[$last]['url'] = $first;
+                }
+            }
+        }
+        $breadcrumbs[] = array(
+            'title' => sprintf(
+                /* translators: %d: page number. */
+                __('Page %d', 'seo-wordpress'),
+                $paged
+            ),
+            'url' => '',
+            'current' => true,
+        );
+        return $breadcrumbs;
     }
 }
 
