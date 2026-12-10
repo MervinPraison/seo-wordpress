@@ -375,6 +375,42 @@
             saveNext(0);
         });
 
+        $('#aiseo-fill-from-format').on('click', function () {
+            var btn = $(this);
+            btn.prop('disabled', true).text(text('saving', 'Saving...'));
+            function run() {
+                $.ajax({
+                    url: aiseoAdmin.ajaxUrl,
+                    type: 'POST',
+                    data: {
+                        action: 'aiseo_fill_missing_format',
+                        nonce: aiseoAdmin.nonce
+                    },
+                    success: function (response) {
+                        if (!response.success || !response.data) {
+                            btn.prop('disabled', false);
+                            if (typeof window.aiseoNotify === 'function') {
+                                window.aiseoNotify(text('error', 'Error'), 'error');
+                            }
+                            return;
+                        }
+                        if (response.data.filled > 0 && response.data.batch >= 50) {
+                            run();
+                            return;
+                        }
+                        window.location.reload();
+                    },
+                    error: function () {
+                        btn.prop('disabled', false);
+                        if (typeof window.aiseoNotify === 'function') {
+                            window.aiseoNotify(text('connectionError', 'Connection error'), 'error');
+                        }
+                    }
+                });
+            }
+            run();
+        });
+
         $('.aiseo-import-btn').on('click', function () {
             var btn = $(this);
             var source = btn.data('source');

@@ -158,8 +158,11 @@ if ($bulk_first && !empty($bulk_imported[$bulk_first['slug']])) {
                         <?php if (!$bulk_first) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('edit.php')); ?>"><?php esc_html_e('Edit posts', 'seo-wordpress'); ?></a>
                         <?php endif; ?>
-                    <?php elseif ($bulk_easy && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
-                        <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
+                    <?php elseif ($bulk_easy && $all_posts && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
+                        <p><?php esc_html_e('This writes a title and description from each post.', 'seo-wordpress'); ?></p>
+                        <button type="button" class="button button-primary" id="aiseo-fill-from-format">
+                            <?php esc_html_e('Fill missing titles and descriptions', 'seo-wordpress'); ?>
+                        </button>
                     <?php else : ?>
                     <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-bulk-fix-missing">
                         <?php esc_html_e('Fix missing titles and descriptions', 'seo-wordpress'); ?>

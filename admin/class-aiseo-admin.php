@@ -85,6 +85,7 @@ class AISEO_Admin {
         
         // Bulk Operations
         add_action('wp_ajax_aiseo_import_seo', array($this, 'ajax_import_seo'));
+        add_action('wp_ajax_aiseo_fill_missing_format', array($this, 'ajax_fill_missing_format'));
         add_action('wp_ajax_aiseo_export_seo', array($this, 'ajax_export_seo'));
         add_action('wp_ajax_aiseo_save_title', array($this, 'ajax_save_title'));
         add_action('wp_ajax_aiseo_save_description', array($this, 'ajax_save_description'));
@@ -2325,6 +2326,74 @@ class AISEO_Admin {
         }
         
         wp_send_json_success($result);
+    }
+
+    /**
+     * Fill empty titles and descriptions from the title format. No AI call.
+     */
+    public function ajax_fill_missing_format() {
+        check_ajax_referer('aiseo_admin_nonce', 'nonce');
+        if (!current_user_can('edit_posts') || self::get_ui_mode() !== 'easy' || !class_exists('AISEO_Metabox')) {
+            wp_send_json_error(__('Permission denied', 'seo-wordpress'));
+        }
+        $types = get_post_types(array('public' => true), 'names');
+        unset($types['attachment']);
+        $args = array(
+            'numberposts' => 50,
+            'post_type' => array_values($types),
+            'post_status' => array('publish', 'draft', 'pending', 'future', 'private'),
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Easy mode fills posts that still need a title or description.
+            'meta_query' => array(
+                'relation' => 'OR',
+                array(
+                    'relation' => 'OR',
+                    array(
+                        'key' => '_aiseo_meta_title',
+                        'compare' => 'NOT EXISTS',
+                    ),
+                    array(
+                        'key' => '_aiseo_meta_title',
+                        'value' => '',
+                        'compare' => '=',
+                    ),
+                ),
+                array(
+                    'relation' => 'OR',
+                    array(
+                        'key' => '_aiseo_meta_description',
+                        'compare' => 'NOT EXISTS',
+                    ),
+                    array(
+                        'key' => '_aiseo_meta_description',
+                        'value' => '',
+                        'compare' => '=',
+                    ),
+                ),
+            ),
+        );
+        if (!current_user_can('edit_others_posts')) {
+            $args['author'] = get_current_user_id();
+        }
+        $posts = get_posts($args);
+        $metabox = new AISEO_Metabox();
+        $filled = 0;
+        foreach ($posts as $post) {
+            if (!$post instanceof WP_Post || !current_user_can('edit_post', $post->ID)) {
+                continue;
+            }
+            $before_title = (string) get_post_meta($post->ID, '_aiseo_meta_title', true);
+            $before_description = (string) get_post_meta($post->ID, '_aiseo_meta_description', true);
+            $metabox->fill_empty_seo_fields($post->ID, $post);
+            $after_title = (string) get_post_meta($post->ID, '_aiseo_meta_title', true);
+            $after_description = (string) get_post_meta($post->ID, '_aiseo_meta_description', true);
+            if ($after_title !== $before_title || $after_description !== $before_description) {
+                $filled++;
+            }
+        }
+        wp_send_json_success(array(
+            'filled' => $filled,
+            'batch' => count($posts),
+        ));
     }
     
     /**

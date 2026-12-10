@@ -440,8 +440,6 @@ $module_cards = array(
                 if ($easy) {
                     if (!$wizard_done && $can_manage) {
                         $easy_lead = __('Finish setup. It takes about a minute.', 'seo-wordpress');
-                    } elseif (!$ai_ready && $can_manage && $missing_meta) {
-                        $easy_lead = __('Connect AI, then the missing titles and descriptions can be filled in.', 'seo-wordpress');
                     } elseif ($missing_meta) {
                         $easy_lead = __('Some posts are missing a title or description.', 'seo-wordpress');
                     } elseif ($setup_next) {
@@ -461,10 +459,8 @@ $module_cards = array(
                 <div class="aiseo-overview-actions">
                     <?php if (!$wizard_done && $can_manage) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup')); ?>"><?php esc_html_e('Start 60-Second Setup Wizard', 'seo-wordpress'); ?></a>
-                    <?php elseif ($easy && !$ai_ready && $can_manage && $missing_meta) : ?>
-                        <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
                     <?php elseif ($missing_meta) : ?>
-                        <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>"><?php esc_html_e('Fix Missing Metadata', 'seo-wordpress'); ?></a>
+                        <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>"><?php echo $easy ? esc_html__('Fill missing titles and descriptions', 'seo-wordpress') : esc_html__('Fix Missing Metadata', 'seo-wordpress'); ?></a>
                     <?php elseif ($setup_next) : ?>
                         <a class="button button-primary" href="<?php echo esc_url($setup_next['href']); ?>"><?php echo esc_html($setup_next['cta']); ?></a>
                     <?php elseif ($home_needs_description) : ?>
