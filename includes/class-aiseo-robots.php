@@ -110,6 +110,14 @@ class AISEO_Robots {
         if (is_singular() && !is_attachment()) {
             return $robots;
         }
+        if (function_exists('is_shop') && is_shop() && function_exists('wc_get_page_id') && class_exists('AISEO_Meta')) {
+            $shop_id = (int) wc_get_page_id('shop');
+            if ($shop_id > 0 && AISEO_Meta::post_is_noindex($shop_id)) {
+                $robots['noindex'] = true;
+                unset($robots['index']);
+                return $robots;
+            }
+        }
         
         $settings = $this->get_settings();
         $directives = array();

@@ -593,6 +593,15 @@ class AISEO_Meta {
         } elseif (is_home()) {
             $posts_page = (int) get_option('page_for_posts');
             $url = $paged > 1 ? get_pagenum_link($paged) : ($posts_page ? get_permalink($posts_page) : home_url('/'));
+        } elseif (function_exists('is_shop') && is_shop() && function_exists('wc_get_page_id')) {
+            $shop_id = (int) wc_get_page_id('shop');
+            $custom = $shop_id ? get_post_meta($shop_id, '_aiseo_canonical_url', true) : '';
+            if (is_string($custom) && trim($custom) !== '') {
+                $url = $custom;
+            } else {
+                $shop_link = $shop_id ? get_permalink($shop_id) : '';
+                $url = ($paged > 1 || !is_string($shop_link) || $shop_link === '') ? get_pagenum_link($paged) : $shop_link;
+            }
         } else {
             $url = get_pagenum_link($paged);
         }
