@@ -58,6 +58,7 @@ class AISEO_Robots {
         add_filter('robots_txt', array($this, 'append_extra_rules'), 30, 2);
         add_action('template_redirect', array($this, 'redirect_attachment_page'), 1);
         add_action('pre_get_posts', array($this, 'exclude_noindex_from_feed'));
+        add_filter('posts_results', array($this, 'drop_hidden_feed_posts'), 10, 2);
         
         // Filter external links
         add_filter('the_content', array($this, 'filter_external_links'), 99);
@@ -438,6 +439,29 @@ class AISEO_Robots {
         );
         $query->set('meta_query', $meta_query);
         $query->set('has_password', false);
+    }
+
+    /**
+     * Drop feed items that are hidden, or that point their canonical at another address.
+     * The query cannot see a stored canonical or an out-of-stock rule.
+     *
+     * @param array    $posts Posts.
+     * @param WP_Query $query Query.
+     * @return array
+     */
+    public function drop_hidden_feed_posts($posts, $query) {
+        if (!is_array($posts) || !$query instanceof WP_Query || is_admin() || !$query->is_main_query() || !$query->is_feed() || $query->is_comment_feed()) {
+            return $posts;
+        }
+        if (!class_exists('AISEO_Meta')) {
+            return $posts;
+        }
+        return array_values(array_filter($posts, function ($post) {
+            if (!$post instanceof WP_Post) {
+                return false;
+            }
+            return !AISEO_Meta::post_is_noindex($post->ID) && !AISEO_Meta::canonical_points_elsewhere($post);
+        }));
     }
 
     /**
