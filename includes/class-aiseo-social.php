@@ -68,7 +68,11 @@ class AISEO_Social {
                 $url = is_string($posts_url) ? $posts_url : '';
             }
             if (!is_string($description) || trim(wp_strip_all_tags($description)) === '') {
-                $description = get_bloginfo('description');
+                if (!is_front_page() && class_exists('AISEO_Homepage_SEO')) {
+                    $description = AISEO_Homepage_SEO::posts_page_description((int) get_option('page_for_posts'));
+                } else {
+                    $description = get_bloginfo('description');
+                }
             }
             $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
             if ($paged > 1) {

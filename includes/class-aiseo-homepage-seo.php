@@ -124,19 +124,39 @@ class AISEO_Homepage_SEO {
             // A static front page is a singular page. AISEO_Meta already prints its description.
             return;
         } elseif (is_home()) {
-            // Blog page (static page for posts)
-            $blog_page_id = get_option('page_for_posts');
-            $page_desc = get_post_meta($blog_page_id, '_aiseo_meta_description', true);
-            $page_keywords = get_post_meta($blog_page_id, '_aiseo_meta_keywords', true);
-            
-            // Use global settings as fallback
-            $description = !empty($page_desc) ? $page_desc : $settings['blog_description'];
+            $blog_page_id = (int) get_option('page_for_posts');
+            $page_desc = $blog_page_id ? get_post_meta($blog_page_id, '_aiseo_meta_description', true) : '';
+            $page_keywords = $blog_page_id ? get_post_meta($blog_page_id, '_aiseo_meta_keywords', true) : '';
+            $description = (is_string($page_desc) && trim($page_desc) !== '') ? $page_desc : $settings['blog_description'];
+            if (!is_string($description) || trim($description) === '') {
+                $description = self::posts_page_description($blog_page_id);
+            }
             $keywords = !empty($page_keywords) ? $page_keywords : $settings['blog_keywords'];
-            
             $this->output_meta_tags('', $description, $keywords);
         }
     }
     
+    /**
+     * Description for the posts page from its text, then the site tagline.
+     *
+     * @param int $page_id Posts page ID.
+     * @return string
+     */
+    public static function posts_page_description($page_id) {
+        $text = '';
+        $post = $page_id ? get_post($page_id) : null;
+        if ($post instanceof WP_Post && class_exists('AISEO_Helpers')) {
+            $plain = AISEO_Helpers::post_plain_text($post);
+            $excerpt = (is_string($post->post_excerpt) && trim($post->post_excerpt) !== '') ? $post->post_excerpt : $plain;
+            $text = AISEO_Helpers::truncate_text(wp_strip_all_tags($excerpt), 160);
+        }
+        if ($text === '') {
+            $tagline = wp_strip_all_tags((string) get_bloginfo('description'));
+            $text = class_exists('AISEO_Helpers') ? AISEO_Helpers::truncate_text($tagline, 160) : trim($tagline);
+        }
+        return $text;
+    }
+
     /**
      * Output meta tags
      *

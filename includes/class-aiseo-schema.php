@@ -629,6 +629,9 @@ class AISEO_Schema {
             } else {
                 $description = (string) get_option($posts_page ? 'aiseo_blog_description' : 'aiseo_home_description', '');
             }
+            if (trim($description) === '' && class_exists('AISEO_Homepage_SEO')) {
+                $description = AISEO_Homepage_SEO::posts_page_description($posts_page);
+            }
             $posts_url = $posts_page ? get_permalink($posts_page) : home_url('/');
             $url = is_string($posts_url) ? $posts_url : '';
         } elseif (is_post_type_archive()) {
