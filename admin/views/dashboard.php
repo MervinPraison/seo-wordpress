@@ -238,6 +238,7 @@ $setup_checks = array(
         'pass' => $site_is_public,
         'href' => admin_url('options-reading.php'),
         'cta' => __('Allow search engines in Reading settings', 'seo-wordpress'),
+        'easy' => true,
     ),
     array(
         'label' => __('Schema markup', 'seo-wordpress'),
@@ -248,8 +249,9 @@ $setup_checks = array(
     array(
         'label' => __('XML sitemap', 'seo-wordpress'),
         'pass' => $feature_on('aiseo_enable_sitemap'),
-        'href' => admin_url('admin.php?page=aiseo&tab=settings'),
+        'href' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-features'),
         'cta' => __('Turn on the XML sitemap', 'seo-wordpress'),
+        'easy' => true,
     ),
     array(
         'label' => __('llms.txt', 'seo-wordpress'),
@@ -422,10 +424,14 @@ $module_cards = array(
                 <?php
                 $setup_next = null;
                 foreach ($setup_checks as $setup_check) {
-                    if (empty($setup_check['pass'])) {
-                        $setup_next = $setup_check;
-                        break;
+                    if (!empty($setup_check['pass'])) {
+                        continue;
                     }
+                    if ($easy && empty($setup_check['easy'])) {
+                        continue;
+                    }
+                    $setup_next = $setup_check;
+                    break;
                 }
                 $wizard_done = class_exists('AISEO_Setup') ? (new AISEO_Setup())->is_complete() : true;
                 $missing_meta = !empty($counts['missing_title']) || $missing_description_count > 0;
