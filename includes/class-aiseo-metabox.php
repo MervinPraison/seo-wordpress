@@ -107,6 +107,22 @@ class AISEO_Metabox {
         if (empty($meta_title)) {
             $meta_title = get_the_title($post->ID);
         }
+        $snippet_title = $stored_title;
+        $snippet_separator = '|';
+        $snippet_site_name = get_bloginfo('name');
+        if (class_exists('AISEO_Title_Templates')) {
+            $snippet_templates = new AISEO_Title_Templates();
+            $snippet_settings = $snippet_templates->get_templates();
+            if (!empty($snippet_settings['separator']) && is_string($snippet_settings['separator'])) {
+                $snippet_separator = $snippet_settings['separator'];
+            }
+            if (trim($snippet_title) === '') {
+                $snippet_title = $snippet_templates->format_post_title($post);
+            }
+        }
+        if (!is_string($snippet_title) || trim($snippet_title) === '') {
+            $snippet_title = $meta_title;
+        }
         
         // Use post excerpt as default if meta description is empty
         if (empty($meta_description)) {
@@ -173,9 +189,9 @@ class AISEO_Metabox {
                             <button type="button" class="aiseo-device-btn" data-device="mobile" aria-pressed="false"><?php esc_html_e('Mobile', 'seo-wordpress'); ?></button>
                         </div>
                     </div>
-                    <div class="aiseo-preview-content" data-device="desktop">
+                    <div class="aiseo-preview-content" data-device="desktop" data-separator="<?php echo esc_attr($snippet_separator); ?>" data-site-name="<?php echo esc_attr($snippet_site_name); ?>">
                         <div class="aiseo-snippet-url"><?php echo esc_html((string) wp_parse_url(get_permalink($post), PHP_URL_HOST) . (string) wp_parse_url(get_permalink($post), PHP_URL_PATH)); ?></div>
-                        <div class="aiseo-snippet-title"><?php echo esc_html($meta_title); ?></div>
+                        <div class="aiseo-snippet-title"><?php echo esc_html($snippet_title); ?></div>
                         <div class="aiseo-snippet-description"><?php echo esc_html($meta_description); ?></div>
                     </div>
                 </div>

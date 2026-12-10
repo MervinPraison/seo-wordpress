@@ -326,13 +326,32 @@
             });
         });
         
+        function searchSnippetTitle(seoTitle, postTitle) {
+            if (String(seoTitle || '').trim() !== '') {
+                return seoTitle;
+            }
+            var box = document.querySelector('.aiseo-preview-content');
+            var separator = box ? String(box.getAttribute('data-separator') || '').trim() : '';
+            var siteName = box ? String(box.getAttribute('data-site-name') || '').replace(/\s+/g, ' ').trim() : '';
+            postTitle = String(postTitle || '').replace(/\s+/g, ' ').trim();
+            if (!postTitle) {
+                return siteName;
+            }
+            if (!separator || !siteName) {
+                return postTitle;
+            }
+            return (postTitle + ' ' + separator + ' ' + siteName).replace(/\s+/g, ' ').trim();
+        }
+
         function refreshSnippet() {
-            var title = $('#aiseo_meta_title').val() || $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || '';
+            var seoTitle = $('#aiseo_meta_title').val() || '';
+            var postTitle = $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || '';
+            var title = seoTitle || postTitle;
             var description = $('#aiseo_meta_description').val() || '';
             var canonical = $('#aiseo_canonical_url').val();
             var shareTitle = $('#aiseo_og_title').val() || title;
             var shareDescription = $('#aiseo_og_description').val() || description;
-            $('.aiseo-snippet-title').text(title);
+            $('.aiseo-snippet-title').text(searchSnippetTitle(seoTitle, postTitle));
             $('.aiseo-snippet-description').text(description);
             $('.aiseo-share-title').text(shareTitle);
             $('.aiseo-share-description').text(shareDescription);

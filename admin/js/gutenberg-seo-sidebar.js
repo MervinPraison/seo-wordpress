@@ -34,6 +34,20 @@
         return value === true || value === 1 || value === '1';
     }
 
+    function formatSearchTitle(postTitle) {
+        var settings = window.aiseoSidebar || {};
+        var siteName = typeof settings.siteName === 'string' ? settings.siteName.replace(/\s+/g, ' ').trim() : '';
+        var separator = typeof settings.separator === 'string' ? settings.separator.trim() : '';
+        postTitle = String(postTitle || '').replace(/\s+/g, ' ').trim();
+        if (!postTitle) {
+            return siteName;
+        }
+        if (!separator || !siteName) {
+            return postTitle;
+        }
+        return (postTitle + ' ' + separator + ' ' + siteName).replace(/\s+/g, ' ').trim();
+    }
+
     if (!PluginDocumentSettingPanel) {
         return;
     }
@@ -221,7 +235,8 @@
         }
 
         var title = typeof meta._aiseo_meta_title === 'string' ? meta._aiseo_meta_title : '';
-        var snippetTitle = title || editorState.postTitle || '';
+        var postTitle = editorState.postTitle || '';
+        var snippetTitle = String(title).trim() ? title : formatSearchTitle(postTitle);
         var description = typeof meta._aiseo_meta_description === 'string' ? meta._aiseo_meta_description : '';
         var keyword = typeof meta._aiseo_focus_keyword === 'string' ? meta._aiseo_focus_keyword : '';
         var extra = typeof meta._aiseo_additional_keywords === 'string' ? meta._aiseo_additional_keywords : '';
@@ -258,12 +273,12 @@
             var fallbackText = excerptText || plain;
             previewDescription = fallbackText.length > 160 ? fallbackText.slice(0, 157).trim() + '...' : fallbackText;
         }
-        var haystack = (snippetTitle + ' ' + plain).toLowerCase();
+        var haystack = ((String(title).trim() ? title : postTitle) + ' ' + plain).toLowerCase();
         var extraPhrases = extra.split(/[\n,]+/).map(function (item) {
             return item.trim();
         }).filter(Boolean).slice(0, 4);
         var checks = [];
-        var titleLen = snippetTitle.length;
+        var titleLen = (String(title).trim() ? title : postTitle).length;
         checks.push({
             status: (titleLen >= 50 && titleLen <= 60) ? 'good' : 'warning',
             message: __('SEO title length is', 'seo-wordpress') + ' ' + titleLen + ' ' + __('characters. Aim for 50 to 60.', 'seo-wordpress')
