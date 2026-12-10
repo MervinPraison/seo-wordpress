@@ -84,7 +84,7 @@ function aiseo_render_image_seo_page_view($images, $total_images, $missing_total
                         <?php if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy' && !AISEO_Admin::ai_is_ready()) : ?>
                             <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
                         <?php else : ?>
-                        <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-fill-missing-alt">
+                        <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-fill-missing-alt" data-missing="<?php echo esc_attr((string) (int) $missing_count); ?>">
                             <?php esc_html_e('Fill missing alt text', 'seo-wordpress'); ?>
                         </button>
                         <?php endif; ?>

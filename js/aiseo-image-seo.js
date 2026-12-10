@@ -97,6 +97,8 @@
             cancelBulk = false;
             var grandSuccess = 0;
             var grandErrors = 0;
+            var seen = 0;
+            var overall = parseInt($button.attr('data-missing'), 10) || 0;
 
             function nextBatch() {
                 $.ajax({
@@ -125,12 +127,13 @@
                         processBulkGeneration(ids, function (success, errors) {
                             grandSuccess += success;
                             grandErrors += errors;
+                            seen += ids.length;
                             if (cancelBulk || success === 0 || ids.length < 20) {
                                 finishBulk(grandSuccess, grandErrors, grandSuccess + grandErrors);
                                 return;
                             }
                             nextBatch();
-                        });
+                        }, seen, overall);
                     },
                     error: function () {
                         finishBulk(grandSuccess, grandErrors, grandSuccess + grandErrors);
@@ -176,17 +179,21 @@
     /**
      * Process bulk alt text generation
      */
-    function processBulkGeneration(imageIds, done) {
-        const total = imageIds.length;
+    function processBulkGeneration(imageIds, done, already, overall) {
+        const batch = imageIds.length;
+        const start = already || 0;
+        const total = overall || batch;
         let processed = 0;
         let success = 0;
         let errors = 0;
         
-        // Show progress bar
+        // Show progress bar. Later batches keep the count already on screen.
         $('.aiseo-progress').removeAttr('hidden').show();
-        $('.progress-text .total').text(total);
-        $('.progress-text .current').text(0);
-        $('.progress-fill').css('width', '0%');
+        if (!start) {
+            $('.progress-text .total').text(total);
+            $('.progress-text .current').text(0);
+            $('.progress-fill').css('width', '0%');
+        }
         $('#cancel-bulk').prop('disabled', false).text('Cancel');
         
         // Hide table
@@ -194,7 +201,7 @@
         $('.bulk-actions-bar').fadeTo(300, 0.3);
         
         function processNext() {
-            if (cancelBulk || processed >= total) {
+            if (cancelBulk || processed >= batch) {
                 if (typeof done === 'function') {
                     done(success, errors, total);
                 } else {
@@ -230,9 +237,10 @@
                     processed++;
                     
                     // Update progress
-                    const percentage = (processed / total) * 100;
+                    const soFar = start + processed;
+                    const percentage = total ? (soFar / total) * 100 : 0;
                     $('.progress-fill').css('width', percentage + '%');
-                    $('.progress-text .current').text(processed);
+                    $('.progress-text .current').text(soFar);
                     
                     processNext();
                 }
