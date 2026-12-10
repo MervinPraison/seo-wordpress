@@ -51,13 +51,21 @@ class AISEO_Social {
     private function output_archive_social_tags() {
         if ((is_front_page() && !is_singular()) || (is_home() && !is_front_page())) {
             $title = wp_get_document_title();
+            $image_post = null;
             if (is_front_page()) {
                 $description = get_option('aiseo_home_description', '');
                 $url = home_url('/');
             } else {
-                $description = get_option('aiseo_blog_description', '');
                 $posts_page = (int) get_option('page_for_posts');
-                $url = $posts_page ? get_permalink($posts_page) : '';
+                $image_post = $posts_page ? get_post($posts_page) : null;
+                $page_description = ($image_post instanceof WP_Post) ? get_post_meta($image_post->ID, '_aiseo_meta_description', true) : '';
+                if (is_string($page_description) && trim(wp_strip_all_tags($page_description)) !== '') {
+                    $description = $page_description;
+                } else {
+                    $description = get_option('aiseo_blog_description', '');
+                }
+                $posts_url = ($image_post instanceof WP_Post) ? get_permalink($image_post) : '';
+                $url = is_string($posts_url) ? $posts_url : '';
             }
             if (!is_string($description) || trim(wp_strip_all_tags($description)) === '') {
                 $description = get_bloginfo('description');
@@ -66,7 +74,7 @@ class AISEO_Social {
             if ($paged > 1) {
                 $url = get_pagenum_link($paged);
             }
-            $this->output_website_social_tags($title, $description, $url);
+            $this->output_website_social_tags($title, $description, $url, $image_post);
             return;
         }
 
@@ -114,11 +122,12 @@ class AISEO_Social {
     /**
      * Open Graph and Twitter tags for a website-type URL.
      *
-     * @param string $title       Share title.
-     * @param string $description Share description.
-     * @param string $url         Canonical URL.
+     * @param string       $title       Share title.
+     * @param string       $description Share description.
+     * @param string       $url         Canonical URL.
+     * @param WP_Post|null $image_post  Post whose image should be shared.
      */
-    private function output_website_social_tags($title, $description, $url) {
+    private function output_website_social_tags($title, $description, $url, $image_post = null) {
         $description = is_string($description) ? AISEO_Helpers::truncate_text(wp_strip_all_tags($description), 160) : '';
         $url = esc_url($url);
         if ($title === '' || $url === '') {
@@ -133,7 +142,7 @@ class AISEO_Social {
         }
         echo '<meta property="og:url" content="' . esc_url($url) . '">' . "\n";
         echo '<meta property="og:site_name" content="' . esc_attr(get_bloginfo('name')) . '">' . "\n";
-        $image = $this->get_site_logo_image();
+        $image = ($image_post instanceof WP_Post) ? $this->get_og_image($image_post) : $this->get_site_logo_image();
         if ($image) {
             echo '<meta property="og:image" content="' . esc_url($image['url']) . '">' . "\n";
             if (!empty($image['width'])) {
