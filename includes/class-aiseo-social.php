@@ -95,6 +95,7 @@ class AISEO_Social {
         $title = wp_get_document_title();
         $description = '';
         $url = '';
+        $points_elsewhere = false;
 
         if (is_post_type_archive()) {
             $post_type = get_queried_object();
@@ -131,11 +132,16 @@ class AISEO_Social {
                 }
                 $term_link = get_term_link($term);
                 $url = is_wp_error($term_link) ? '' : $term_link;
+                $custom = isset($meta['canonical']) && is_string($meta['canonical']) ? trim($meta['canonical']) : '';
+                $points_elsewhere = $custom !== '' && is_string($url) && $url !== '' && class_exists('AISEO_Meta') && !AISEO_Meta::urls_are_same($custom, $url);
+                if ($points_elsewhere) {
+                    $url = $custom;
+                }
             }
         }
 
         $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
-        if ($paged > 1 && $url !== '') {
+        if ($paged > 1 && $url !== '' && empty($points_elsewhere)) {
             $url = get_pagenum_link($paged);
         }
         if (class_exists('AISEO_Meta')) {
@@ -262,8 +268,16 @@ class AISEO_Social {
             // article:author
             $author_id = $post->post_author;
             $author = get_userdata($author_id);
-            if ($author) {
-                echo '<meta property="article:author" content="' . esc_attr($author->display_name) . '">' . "\n";
+            $author_hidden = false;
+            if (class_exists('AISEO_Robots')) {
+                $robots = (new AISEO_Robots())->get_settings();
+                $author_hidden = !empty($robots['noindex_author_archives']);
+            }
+            if ($author && !$author_hidden) {
+                $author_url = get_author_posts_url($author->ID);
+                if (is_string($author_url) && $author_url !== '') {
+                    echo '<meta property="article:author" content="' . esc_url($author_url) . '">' . "\n";
+                }
             }
             
             $category = class_exists('AISEO_Breadcrumbs') ? AISEO_Breadcrumbs::primary_category($post->ID) : null;
