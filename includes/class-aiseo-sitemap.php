@@ -207,9 +207,7 @@ class AISEO_Sitemap {
      * Output sitemap index
      */
     private function output_sitemap_index() {
-        header('Content-Type: application/xml; charset=utf-8');
-        header('X-Robots-Tag: noindex, follow');
-        
+        $this->cached_xml('index', function () {
         echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         echo '<?xml-stylesheet type="text/xsl" href="' . esc_url(plugins_url('assets/sitemap.xsl', dirname(__FILE__))) . '"?>' . "\n";
         echo '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
@@ -274,6 +272,7 @@ class AISEO_Sitemap {
         echo "\t</sitemap>\n";
         
         echo '</sitemapindex>';
+        });
     }
 
     /**
@@ -1185,6 +1184,7 @@ class AISEO_Sitemap {
             delete_transient(self::CACHE_KEY . '_tax_' . $taxonomy . '_1');
         }
         delete_transient(self::CACHE_KEY . '_users_1');
+        delete_transient(self::CACHE_KEY . '_index');
         delete_transient(self::CACHE_KEY . '_news');
         delete_transient(self::CACHE_KEY . '_images');
         delete_transient(self::CACHE_KEY . '_videos');
