@@ -277,18 +277,18 @@ class AISEO_Sitemap {
             }
         }
 
-        if ($this->news_post_type() !== '') {
+        if ($this->news_sitemap_count() > 0) {
             echo "\t<sitemap>\n";
             echo "\t\t<loc>" . esc_url(home_url('/google-news-sitemap.xml')) . "</loc>\n";
             echo "\t</sitemap>\n";
         }
-        $video_pages = max(1, (int) ceil($this->video_post_count() / self::URLS_PER_SITEMAP));
+        $video_pages = (int) ceil($this->video_post_count() / self::URLS_PER_SITEMAP);
         for ($page = 1; $page <= $video_pages; $page++) {
             echo "\t<sitemap>\n";
             echo "\t\t<loc>" . esc_url($this->video_sitemap_loc($page)) . "</loc>\n";
             echo "\t</sitemap>\n";
         }
-        $image_pages = max(1, (int) ceil($this->image_sitemap_count() / self::URLS_PER_SITEMAP));
+        $image_pages = (int) ceil($this->image_sitemap_count() / self::URLS_PER_SITEMAP);
         for ($page = 1; $page <= $image_pages; $page++) {
             echo "\t<sitemap>\n";
             echo "\t\t<loc>" . esc_url($this->image_sitemap_loc($page)) . "</loc>\n";
@@ -381,6 +381,22 @@ class AISEO_Sitemap {
      */
     public function news_post_type() {
         return post_type_exists('news') ? 'news' : 'post';
+    }
+
+    /**
+     * News URLs the news sitemap file would list.
+     *
+     * @return int
+     */
+    private function news_sitemap_count() {
+        $count = 0;
+        foreach ($this->get_news_posts() as $post) {
+            $loc = get_permalink($post);
+            if (is_string($loc) && $loc !== '') {
+                $count++;
+            }
+        }
+        return $count;
     }
 
     /**
@@ -564,31 +580,61 @@ class AISEO_Sitemap {
      * @return WP_Post[]
      */
     private function image_sitemap_posts($page) {
-        $args = $this->image_sitemap_args($page);
-        if (!$args) {
-            return array();
+        $ids = $this->image_sitemap_ids();
+        $page = max(1, (int) $page);
+        $slice = array_slice($ids, ($page - 1) * self::URLS_PER_SITEMAP, self::URLS_PER_SITEMAP);
+        $posts = array();
+        foreach ($slice as $id) {
+            $post = get_post($id);
+            if ($post instanceof WP_Post) {
+                $posts[] = $post;
+            }
         }
-        $query = new WP_Query($args);
-        $posts = is_array($query->posts) ? $query->posts : array();
-        return array_values(array_filter($posts, function ($item) {
-            return $this->keep_sitemap_post($item);
-        }));
+        return $posts;
     }
 
     /**
+     * Posts the image sitemap lists. A post with no images is not a URL.
+     *
      * @return int
      */
     private function image_sitemap_count() {
+        return count($this->image_sitemap_ids());
+    }
+
+    /**
+     * Published posts that have at least one image the sitemap can list.
+     *
+     * @return int[]
+     */
+    private function image_sitemap_ids() {
         $args = $this->image_sitemap_args(1);
         if (!$args) {
-            return 0;
+            return array();
         }
-        $args['posts_per_page'] = 1;
+        $args['posts_per_page'] = -1;
+        $args['paged'] = 1;
         $args['fields'] = 'ids';
-        $args['no_found_rows'] = false;
-        $args['update_post_meta_cache'] = false;
+        $args['no_found_rows'] = true;
         $query = new WP_Query($args);
-        return (int) $query->found_posts;
+        $ids = is_array($query->posts) ? $query->posts : array();
+        $exclude = $this->sitemap_excluded_ids('page');
+        $listed = array();
+        foreach ($ids as $id) {
+            $post = get_post((int) $id);
+            if (!$post instanceof WP_Post || isset($exclude[(int) $post->ID]) || !$this->keep_sitemap_post($post)) {
+                continue;
+            }
+            if (!$this->get_post_images($post)) {
+                continue;
+            }
+            $loc = get_permalink($post);
+            if (!is_string($loc) || $loc === '') {
+                continue;
+            }
+            $listed[] = (int) $post->ID;
+        }
+        return $listed;
     }
 
     /**
@@ -624,23 +670,39 @@ class AISEO_Sitemap {
      * @return WP_Post[]
      */
     private function get_video_posts($page = 1) {
+        $page = max(1, (int) $page);
+        return array_slice($this->video_sitemap_posts(), ($page - 1) * self::URLS_PER_SITEMAP, self::URLS_PER_SITEMAP);
+    }
+
+    /**
+     * Posts the video sitemap file would list.
+     *
+     * @return int
+     */
+    private function video_post_count() {
+        return count($this->video_sitemap_posts());
+    }
+
+    /**
+     * Published posts that produce a video sitemap URL.
+     *
+     * @return WP_Post[]
+     */
+    private function video_sitemap_posts() {
         global $wpdb;
         $types = array_values($this->get_enabled_post_types());
         if (!$types) {
             return array();
         }
-        $page = max(1, (int) $page);
         list($where, $args) = $this->video_match_clause($types);
-        $args[] = self::URLS_PER_SITEMAP;
-        $args[] = ($page - 1) * self::URLS_PER_SITEMAP;
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Cached video sitemap lookup. Placeholders are built to match the arguments.
         $ids = $wpdb->get_col($wpdb->prepare(
-            "SELECT p.ID FROM {$wpdb->posts} p WHERE {$where} ORDER BY p.post_modified_gmt DESC LIMIT %d OFFSET %d",
+            "SELECT p.ID FROM {$wpdb->posts} p WHERE {$where} ORDER BY p.post_modified_gmt DESC",
             ...$args
         ));
         $schema = class_exists('AISEO_Schema') ? new AISEO_Schema() : null;
         $kept = array();
-        if (!is_array($ids)) {
+        if (!is_array($ids) || !$schema) {
             return $kept;
         }
         foreach ($ids as $id) {
@@ -652,30 +714,18 @@ class AISEO_Sitemap {
             if ($this->post_is_noindex($post->ID) || (class_exists('AISEO_Meta') && AISEO_Meta::canonical_points_elsewhere($post)) || in_array($exclude_sitemap, array(true, 1, '1'), true)) {
                 continue;
             }
-            if (!$schema || $schema->video_url_for_post($post) === '') {
+            $loc = get_permalink($post);
+            $video_url = $schema->video_url_for_post($post);
+            if (!is_string($loc) || $loc === '' || !is_string($video_url) || $video_url === '') {
+                continue;
+            }
+            $title = wp_strip_all_tags(get_the_title($post));
+            if ($title === '' || $this->video_thumbnail($post, $video_url) === '' || $this->video_description($post, $title) === '') {
                 continue;
             }
             $kept[] = $post;
         }
         return $kept;
-    }
-
-    /**
-     * @return int
-     */
-    private function video_post_count() {
-        global $wpdb;
-        $types = array_values($this->get_enabled_post_types());
-        if (!$types) {
-            return 0;
-        }
-        list($where, $args) = $this->video_match_clause($types);
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Cached video sitemap count. Placeholders are built to match the arguments.
-        $count = $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(p.ID) FROM {$wpdb->posts} p WHERE {$where}",
-            ...$args
-        ));
-        return (int) $count;
     }
 
     /**
