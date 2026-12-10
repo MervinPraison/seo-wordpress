@@ -181,6 +181,15 @@ class AISEO_Redirects {
         
         $table_name = $wpdb->prefix . 'aiseo_404_log';
         $logged_url = esc_url_raw($url);
+        $recent_key = 'aiseo_404_recent';
+        $recent = get_transient($recent_key);
+        if (!is_array($recent)) {
+            $recent = array();
+        }
+        $url_hash = md5($logged_url);
+        if (isset($recent[$url_hash])) {
+            return true;
+        }
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name, checked before the first notice for this URL.
         $seen_before = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table_name} WHERE url = %s", $logged_url));
         
@@ -202,8 +211,15 @@ class AISEO_Redirects {
             ],
             ['%s', '%s', '%s', '%s', '%s']
         );
-        if ($result !== false && $seen_before === 0) {
-            $this->maybe_email_new_404($logged_url);
+        if ($result !== false) {
+            $recent[$url_hash] = 1;
+            if (count($recent) > 100) {
+                $recent = array_slice($recent, -100, null, true);
+            }
+            set_transient($recent_key, $recent, HOUR_IN_SECONDS);
+            if ($seen_before === 0) {
+                $this->maybe_email_new_404($logged_url);
+            }
         }
         
         return $result !== false;
