@@ -608,7 +608,10 @@ class AISEO_Schema {
         if (is_admin() || is_feed() || is_singular() || ! $this->schema_is_enabled()) {
             return;
         }
-        if (! is_category() && ! is_tag() && ! is_tax() && ! is_author() && ! is_post_type_archive()) {
+        if (! is_category() && ! is_tag() && ! is_tax() && ! is_author() && ! is_post_type_archive() && ! is_home()) {
+            return;
+        }
+        if (is_home() && is_front_page()) {
             return;
         }
 
@@ -617,7 +620,18 @@ class AISEO_Schema {
         $url = '';
         $type = 'CollectionPage';
 
-        if (is_post_type_archive()) {
+        if (is_home()) {
+            $posts_page = (int) get_option('page_for_posts');
+            $name = $posts_page ? get_the_title($posts_page) : get_bloginfo('name');
+            $saved = $posts_page ? get_post_meta($posts_page, '_aiseo_meta_description', true) : '';
+            if (is_string($saved) && $saved !== '') {
+                $description = $saved;
+            } else {
+                $description = (string) get_option($posts_page ? 'aiseo_blog_description' : 'aiseo_home_description', '');
+            }
+            $posts_url = $posts_page ? get_permalink($posts_page) : home_url('/');
+            $url = is_string($posts_url) ? $posts_url : '';
+        } elseif (is_post_type_archive()) {
             $post_type = get_queried_object();
             if (! $post_type instanceof WP_Post_Type) {
                 return;
