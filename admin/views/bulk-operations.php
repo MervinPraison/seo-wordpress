@@ -22,6 +22,9 @@ if (!current_user_can('edit_others_posts')) {
 $all_posts = array_values(array_filter(get_posts($bulk_args), function ($post) {
     return current_user_can('edit_post', $post->ID);
 }));
+if ($all_posts) {
+    update_meta_cache('post', wp_list_pluck($all_posts, 'ID'));
+}
 $bulk_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
 $bulk_detected = class_exists('AISEO_Setup') ? AISEO_Setup::detect_other_seo_plugins() : array();
 $bulk_detected_slugs = array();
@@ -36,7 +39,7 @@ foreach ($bulk_detected as $bulk_source) {
     
     <!-- Bulk Editor Section -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Bulk Editor', 'seo-wordpress'); ?></h2>
+        <h2 class="aiseo-section-title"><?php echo $bulk_easy ? esc_html__('Fix missing titles and descriptions', 'seo-wordpress') : esc_html__('Bulk Editor', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
@@ -52,7 +55,7 @@ foreach ($bulk_detected as $bulk_source) {
             </div>
             <div class="aiseo-card-body">
                 <?php if ($bulk_easy) : ?>
-                    <p><?php esc_html_e('This fills empty SEO titles and descriptions. Review the suggestions, then save.', 'seo-wordpress'); ?></p>
+                    <p><?php esc_html_e('This writes the missing titles and descriptions.', 'seo-wordpress'); ?></p>
                 <?php endif; ?>
                 <div class="aiseo-bulk-toolbar aiseo-easy-hide">
                     <label class="aiseo-inline-check">
