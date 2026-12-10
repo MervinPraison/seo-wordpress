@@ -181,7 +181,7 @@ class AISEO_Blocks {
         if (!$post instanceof WP_Post) {
             return '';
         }
-        $headings = array_merge($this->extract_headings($post->post_content), $this->builder_toc_headings($post->ID));
+        $headings = $this->merge_toc_headings($this->extract_headings($post->post_content), $this->builder_toc_headings($post->ID));
         if (!$headings) {
             return '';
         }
@@ -225,6 +225,47 @@ class AISEO_Blocks {
         }
         $anchored = preg_replace('/<h([1-6])\b/', '<h$1 id="' . esc_attr($id) . '"', $html, 1);
         return is_string($anchored) ? $anchored : $html;
+    }
+
+    /**
+     * One entry per heading. A builder heading keeps its existing HTML id.
+     *
+     * @param array $html    Headings from the post HTML.
+     * @param array $builder Headings from Elementor or Bricks.
+     * @return array<int,array{level:int,text:string,id:string}>
+     */
+    private function merge_toc_headings($html, $builder) {
+        $used = array();
+        $merged = array();
+        foreach ($html as $heading) {
+            if (!is_array($heading)) {
+                continue;
+            }
+            $key = strtolower(trim(wp_strip_all_tags(isset($heading['text']) ? (string) $heading['text'] : '')));
+            if ($key !== '') {
+                foreach ($builder as $index => $builder_heading) {
+                    if (isset($used[$index]) || !is_array($builder_heading)) {
+                        continue;
+                    }
+                    $builder_key = strtolower(trim(wp_strip_all_tags(isset($builder_heading['text']) ? (string) $builder_heading['text'] : '')));
+                    if ($builder_key !== $key) {
+                        continue;
+                    }
+                    if (!empty($builder_heading['id']) && is_string($builder_heading['id'])) {
+                        $heading['id'] = $builder_heading['id'];
+                    }
+                    $used[$index] = true;
+                    break;
+                }
+            }
+            $merged[] = $heading;
+        }
+        foreach ($builder as $index => $builder_heading) {
+            if (!isset($used[$index]) && is_array($builder_heading)) {
+                $merged[] = $builder_heading;
+            }
+        }
+        return $merged;
     }
 
     /**
