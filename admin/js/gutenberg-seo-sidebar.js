@@ -103,6 +103,9 @@
         var syncPair = useState({ busy: false, message: '' });
         var syncState = syncPair[0];
         var setSyncState = syncPair[1];
+        var suggestPair = useState({ busy: false, message: '' });
+        var suggestState = suggestPair[0];
+        var setSuggestState = suggestPair[1];
         useEffect(function () {
             if (!editorState.postId || !apiFetch) {
                 return;
@@ -147,6 +150,59 @@
             var next = {};
             next[key] = value;
             editPost({ meta: Object.assign({}, meta, next) });
+        }
+
+        function suggestSeoFields() {
+            if (!editorState.postId || suggestState.busy) {
+                return;
+            }
+            setSuggestState({ busy: true, message: '' });
+            var run = wp.abilities && typeof wp.abilities.runAbility === 'function' ? wp.abilities.runAbility : null;
+            if (!run && !apiFetch) {
+                setSuggestState({ busy: false, message: __('Could not suggest SEO fields.', 'seo-wordpress') });
+                return;
+            }
+            var request = run
+                ? Promise.resolve(run('aiseo/generate-post-seo', {
+                    post_id: editorState.postId,
+                    fields: ['title', 'description']
+                }))
+                : apiFetch({
+                    path: '/aiseo/v1/generate/post/' + editorState.postId,
+                    method: 'POST',
+                    data: { meta_types: ['title', 'description'] }
+                }).then(function (response) {
+                    var generated = response && response.generated ? response.generated : {};
+                    return {
+                        title: generated.title || '',
+                        description: generated.description || ''
+                    };
+                });
+            request.then(function (result) {
+                var next = Object.assign({}, meta);
+                var wrote = false;
+                if (result && typeof result.title === 'string' && result.title !== '') {
+                    next._aiseo_meta_title = result.title;
+                    wrote = true;
+                }
+                if (result && typeof result.description === 'string' && result.description !== '') {
+                    next._aiseo_meta_description = result.description;
+                    wrote = true;
+                }
+                if (!wrote) {
+                    throw new Error('empty');
+                }
+                editPost({ meta: next });
+                setSuggestState({
+                    busy: false,
+                    message: __('Suggested title and description. Review them, then save.', 'seo-wordpress')
+                });
+            }).catch(function () {
+                setSuggestState({
+                    busy: false,
+                    message: __('Could not suggest SEO fields.', 'seo-wordpress')
+                });
+            });
         }
 
         var title = typeof meta._aiseo_meta_title === 'string' ? meta._aiseo_meta_title : '';
@@ -282,6 +338,12 @@
                     help: description.length + ' / 160 ' + __('(recommended 120–160)', 'seo-wordpress')
                 }),
                 renderMeter(description.length, 120, 160, 170),
+                el(Button, {
+                    variant: 'secondary',
+                    disabled: suggestState.busy || !editorState.postId,
+                    onClick: suggestSeoFields
+                }, suggestState.busy ? __('Suggesting…', 'seo-wordpress') : __('Suggest title and description', 'seo-wordpress')),
+                suggestState.message ? el('p', { className: 'description' }, suggestState.message) : null,
                 el(TextControl, {
                     label: __('Focus keyword', 'seo-wordpress'),
                     value: keyword,

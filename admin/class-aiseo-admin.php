@@ -681,10 +681,14 @@ class AISEO_Admin {
             'ajaxUrl' => admin_url('admin-ajax.php')
         ));
 
+        $sidebar_deps = array('wp-plugins', 'wp-edit-post', 'wp-editor', 'wp-block-editor', 'wp-element', 'wp-components', 'wp-data', 'wp-core-data', 'wp-i18n', 'wp-api-fetch');
+        if (wp_script_is('wp-abilities', 'registered')) {
+            $sidebar_deps[] = 'wp-abilities';
+        }
         wp_enqueue_script(
             'aiseo-gutenberg-sidebar',
             AISEO_PLUGIN_URL . 'admin/js/gutenberg-seo-sidebar.js',
-            array('wp-plugins', 'wp-edit-post', 'wp-editor', 'wp-block-editor', 'wp-element', 'wp-components', 'wp-data', 'wp-core-data', 'wp-i18n', 'wp-api-fetch'),
+            $sidebar_deps,
             AISEO_VERSION,
             true
         );
