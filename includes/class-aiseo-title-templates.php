@@ -195,7 +195,36 @@ class AISEO_Title_Templates {
         );
         $parsed = AISEO_Helpers::truncate_text($parsed, 160);
         if ($parsed === '') {
-            $parsed = AISEO_Helpers::truncate_text($term_desc !== '' ? $term_desc : $term->name, 160);
+            $name = trim(wp_strip_all_tags((string) $term->name));
+            if ($term_desc !== '') {
+                $parsed = AISEO_Helpers::truncate_text($term_desc, 160);
+            } elseif ($name !== '') {
+                if ($term->taxonomy === 'product_tag') {
+                    $parsed = sprintf(
+                        /* translators: %s: product tag name. */
+                        __('Products tagged %s.', 'seo-wordpress'),
+                        $name
+                    );
+                } elseif ($term->taxonomy === 'product_cat') {
+                    $parsed = sprintf(
+                        /* translators: %s: product category name. */
+                        __('Products in %s.', 'seo-wordpress'),
+                        $name
+                    );
+                } elseif ($term->taxonomy === 'post_tag') {
+                    $parsed = sprintf(
+                        /* translators: %s: tag name. */
+                        __('Posts tagged %s.', 'seo-wordpress'),
+                        $name
+                    );
+                } else {
+                    $parsed = sprintf(
+                        /* translators: %s: category or archive name. */
+                        __('Posts in %s.', 'seo-wordpress'),
+                        $name
+                    );
+                }
+            }
         }
         return $parsed;
     }
