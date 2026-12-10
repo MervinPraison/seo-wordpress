@@ -53,6 +53,9 @@ class AISEO_IndexNow {
         }
         $requested = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
         $path = untrailingslashit((string) wp_parse_url($requested, PHP_URL_PATH));
+        if (!preg_match('#^/[a-f0-9]{32}\.txt$#', $path)) {
+            return;
+        }
         if ($path !== '/' . $this->key() . '.txt') {
             return;
         }
