@@ -278,7 +278,7 @@
             return item.trim();
         }).filter(Boolean).slice(0, 4);
         var checks = [];
-        var titleLen = (String(title).trim() ? title : postTitle).length;
+        var titleLen = snippetTitle.length;
         checks.push({
             status: (titleLen >= 50 && titleLen <= 60) ? 'good' : 'warning',
             message: __('SEO title length is', 'seo-wordpress') + ' ' + titleLen + ' ' + __('characters. Aim for 50 to 60.', 'seo-wordpress')
