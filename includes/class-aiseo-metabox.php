@@ -89,9 +89,13 @@ class AISEO_Metabox {
         // Add nonce for security
         wp_nonce_field('aiseo_metabox_nonce', 'aiseo_metabox_nonce');
         
-        // Get current values
-        $meta_title = get_post_meta($post->ID, '_aiseo_meta_title', true);
-        $meta_description = get_post_meta($post->ID, '_aiseo_meta_description', true);
+        // Get current values. Preview text is separate so an empty field is not saved as the post title.
+        $stored_title = get_post_meta($post->ID, '_aiseo_meta_title', true);
+        $stored_description = get_post_meta($post->ID, '_aiseo_meta_description', true);
+        $stored_title = is_string($stored_title) ? $stored_title : '';
+        $stored_description = is_string($stored_description) ? $stored_description : '';
+        $meta_title = $stored_title;
+        $meta_description = $stored_description;
         $focus_keyword = get_post_meta($post->ID, '_aiseo_focus_keyword', true);
         $canonical_url = get_post_meta($post->ID, '_aiseo_canonical_url', true);
         $noindex = get_post_meta($post->ID, '_aiseo_noindex', true);
@@ -252,8 +256,8 @@ class AISEO_Metabox {
                     </div>
                 <?php endif; ?>
                 <?php
-                $title_ready = is_string($meta_title) && trim($meta_title) !== '';
-                $description_ready = is_string($meta_description) && trim(wp_strip_all_tags($meta_description)) !== '';
+                $title_ready = trim($stored_title) !== '';
+                $description_ready = trim(wp_strip_all_tags($stored_description)) !== '';
                 $generated_title = '';
                 $generated_description = '';
                 if ($metabox_easy && class_exists('AISEO_Title_Templates') && $post instanceof WP_Post) {
@@ -267,7 +271,7 @@ class AISEO_Metabox {
                 }
                 ?>
                 <?php if ($metabox_easy) : ?>
-                    <input type="hidden" id="aiseo_meta_title" name="aiseo_meta_title" value="<?php echo esc_attr($meta_title); ?>" class="aiseo-title-input" />
+                    <input type="hidden" id="aiseo_meta_title" name="aiseo_meta_title" value="<?php echo esc_attr($stored_title); ?>" class="aiseo-title-input" />
                 <?php else : ?>
                 <div class="aiseo-metabox-field">
                     <div class="aiseo-metabox-label-row">
@@ -275,7 +279,7 @@ class AISEO_Metabox {
                         <span class="aiseo-char-count aiseo-easy-hide" data-ideal-min="50" data-ideal-max="60"><span class="aiseo-current-count">0</span> / 60</span>
                     </div>
                     <div class="aiseo-metabox-field-row">
-                        <input type="text" id="aiseo_meta_title" name="aiseo_meta_title" value="<?php echo esc_attr($meta_title); ?>" class="aiseo-title-input" placeholder="<?php esc_attr_e('Auto-generated if empty', 'seo-wordpress'); ?>" maxlength="70" />
+                        <input type="text" id="aiseo_meta_title" name="aiseo_meta_title" value="<?php echo esc_attr($stored_title); ?>" class="aiseo-title-input" placeholder="<?php esc_attr_e('Auto-generated if empty', 'seo-wordpress'); ?>" maxlength="70" />
                         <button type="button" class="button button-secondary aiseo-generate-btn aiseo-easy-hide" data-field="title">
                             <span class="dashicons dashicons-superhero-alt" aria-hidden="true"></span>
                             <?php esc_html_e('Generate with AI', 'seo-wordpress'); ?>
@@ -286,14 +290,14 @@ class AISEO_Metabox {
                 </div>
                 <?php endif; ?>
                 <?php if ($metabox_easy) : ?>
-                    <input type="hidden" id="aiseo_meta_description" name="aiseo_meta_description" value="<?php echo esc_attr($meta_description); ?>" class="aiseo-description-input" />
+                    <input type="hidden" id="aiseo_meta_description" name="aiseo_meta_description" value="<?php echo esc_attr($stored_description); ?>" class="aiseo-description-input" />
                 <?php else : ?>
                 <div class="aiseo-metabox-field">
                     <div class="aiseo-metabox-label-row">
                         <label for="aiseo_meta_description"><?php echo $metabox_easy ? esc_html__('Description', 'seo-wordpress') : esc_html__('Meta description', 'seo-wordpress'); ?></label>
                         <span class="aiseo-char-count aiseo-easy-hide" data-ideal-min="120" data-ideal-max="160"><span class="aiseo-current-count">0</span> / 160</span>
                     </div>
-                    <textarea id="aiseo_meta_description" name="aiseo_meta_description" class="aiseo-description-input large-text" rows="3" placeholder="<?php esc_attr_e('Auto-generated if empty', 'seo-wordpress'); ?>" maxlength="200"><?php echo esc_textarea($meta_description); ?></textarea>
+                    <textarea id="aiseo_meta_description" name="aiseo_meta_description" class="aiseo-description-input large-text" rows="3" placeholder="<?php esc_attr_e('Auto-generated if empty', 'seo-wordpress'); ?>" maxlength="200"><?php echo esc_textarea($stored_description); ?></textarea>
                     <div class="aiseo-meter-track aiseo-easy-hide"><div class="aiseo-meter-fill aiseo-desc-meter"></div></div>
                     <div class="aiseo-metabox-desc-footer">
                         <p class="description aiseo-easy-hide"><?php esc_html_e('Recommended: 120–160 characters', 'seo-wordpress'); ?></p>
