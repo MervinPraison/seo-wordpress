@@ -37,6 +37,7 @@ class AISEO_Metabox {
         add_action('wp_ajax_aiseo_metabox_generate_title', array($this, 'ajax_generate_title'));
         add_action('wp_ajax_aiseo_metabox_generate_description', array($this, 'ajax_generate_description'));
         add_action('wp_ajax_aiseo_metabox_analyze_content', array($this, 'ajax_analyze_content'));
+        add_action('wp_ajax_aiseo_metabox_sync_translations', array($this, 'ajax_sync_translations'));
     }
     
     /**
@@ -185,6 +186,41 @@ class AISEO_Metabox {
                     <textarea id="aiseo_additional_keywords" name="aiseo_additional_keywords" class="large-text" rows="2"><?php echo esc_textarea(implode(', ', AISEO_Helpers::get_additional_keywords($post->ID))); ?></textarea>
                     <p class="description"><?php esc_html_e('Add up to four secondary phrases, separated by commas. The focus keyword above stays primary.', 'seo-wordpress'); ?></p>
                 </div>
+                <?php
+                $translation_targets = array();
+                if (class_exists('AISEO_Multilingual')) {
+                    foreach ((new AISEO_Multilingual())->get_post_translations($post->ID) as $translation) {
+                        if (!is_array($translation)) {
+                            continue;
+                        }
+                        $translation_id = isset($translation['post_id']) ? absint($translation['post_id']) : 0;
+                        if ($translation_id && $translation_id !== (int) $post->ID && current_user_can('edit_post', $translation_id)) {
+                            $translation_targets[] = $translation;
+                        }
+                    }
+                }
+                if ($translation_targets) :
+                    ?>
+                    <div class="aiseo-metabox-field">
+                        <button type="button" class="button button-secondary" id="aiseo-copy-translations">
+                            <?php esc_html_e('Copy SEO fields to translations', 'seo-wordpress'); ?>
+                        </button>
+                        <p class="description">
+                            <?php
+                            echo esc_html(sprintf(
+                                /* translators: %d: number of translations. */
+                                _n(
+                                    'Copies the saved SEO title, description, and related fields onto %d translation. Fields that already have a value are left as they are. Save this post first.',
+                                    'Copies the saved SEO title, description, and related fields onto %d translations. Fields that already have a value are left as they are. Save this post first.',
+                                    count($translation_targets),
+                                    'seo-wordpress'
+                                ),
+                                count($translation_targets)
+                            ));
+                            ?>
+                        </p>
+                    </div>
+                <?php endif; ?>
                 <?php if (is_object_in_taxonomy($post->post_type, 'category')) : ?>
                     <?php
                     $primary_category = (int) get_post_meta($post->ID, '_aiseo_primary_category', true);
@@ -1003,5 +1039,40 @@ class AISEO_Metabox {
         }
         
         wp_send_json_success($results);
+    }
+
+    /**
+     * Copy saved SEO fields onto this post's translations.
+     */
+    public function ajax_sync_translations() {
+        check_ajax_referer('aiseo_metabox_nonce', 'nonce');
+
+        $post_id = isset($_POST['post_id']) ? absint(wp_unslash($_POST['post_id'])) : 0;
+        if (!$post_id || !current_user_can('edit_post', $post_id)) {
+            wp_send_json_error(__('Permission denied.', 'seo-wordpress'), 403);
+        }
+        if (!class_exists('AISEO_Multilingual')) {
+            wp_send_json_error(__('Translations are not available.', 'seo-wordpress'));
+        }
+
+        $result = (new AISEO_Multilingual())->sync_metadata_across_translations($post_id, false);
+        $count = isset($result['synced_languages']) ? (int) $result['synced_languages'] : 0;
+        $message = $count
+            ? sprintf(
+                /* translators: %d: number of translations. */
+                _n(
+                    'Copied SEO fields to %d translation. Existing values were kept.',
+                    'Copied SEO fields to %d translations. Existing values were kept.',
+                    $count,
+                    'seo-wordpress'
+                ),
+                $count
+            )
+            : __('No translations were updated.', 'seo-wordpress');
+
+        wp_send_json_success(array(
+            'synced_languages' => $count,
+            'message' => $message,
+        ));
     }
 }

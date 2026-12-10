@@ -148,6 +148,43 @@
             });
         });
 
+        $('#aiseo-copy-translations').on('click', function (e) {
+            e.preventDefault();
+
+            var btn = $(this);
+            var postId = $('#post_ID').val();
+
+            if (!postId) {
+                showMetaboxNotice('Save a draft first.', 'info');
+                return;
+            }
+
+            btn.prop('disabled', true);
+
+            $.ajax({
+                url: ajaxurl,
+                type: 'POST',
+                data: {
+                    action: 'aiseo_metabox_sync_translations',
+                    post_id: postId,
+                    nonce: $('#aiseo_metabox_nonce').val()
+                },
+                success: function (response) {
+                    if (response.success && response.data && response.data.message) {
+                        showMetaboxNotice(response.data.message, 'success');
+                    } else {
+                        showMetaboxNotice((response && response.data) || 'Could not copy SEO fields.', 'error');
+                    }
+                },
+                error: function () {
+                    showMetaboxNotice('Could not copy SEO fields.', 'error');
+                },
+                complete: function () {
+                    btn.prop('disabled', false);
+                }
+            });
+        });
+
         // Analyze content button
         $('.aiseo-analyze-btn').on('click', function(e) {
             e.preventDefault();

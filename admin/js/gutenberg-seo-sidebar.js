@@ -25,6 +25,8 @@
     var useEffect = wp.element.useEffect;
     var Fragment = wp.element.Fragment;
     var __ = wp.i18n.__;
+    var sprintf = wp.i18n.sprintf;
+    var _n = wp.i18n._n;
     var apiFetch = wp.apiFetch;
     var MediaUpload = (wp.blockEditor && wp.blockEditor.MediaUpload) || (wp.editor && wp.editor.MediaUpload);
 
@@ -95,6 +97,12 @@
         var related = useState([]);
         var relatedList = related[0];
         var setRelated = related[1];
+        var translationState = useState([]);
+        var translations = translationState[0];
+        var setTranslations = translationState[1];
+        var syncPair = useState({ busy: false, message: '' });
+        var syncState = syncPair[0];
+        var setSyncState = syncPair[1];
         useEffect(function () {
             if (!editorState.postId || !apiFetch) {
                 return;
@@ -105,7 +113,35 @@
             }).catch(function () {
                 setRelated([]);
             });
+            apiFetch({ path: '/aiseo/v1/multilingual/translations/' + editorState.postId }).then(function (response) {
+                var items = response && response.translations ? response.translations : [];
+                setTranslations(items.filter(function (item) {
+                    return item && parseInt(item.post_id, 10) && parseInt(item.post_id, 10) !== parseInt(editorState.postId, 10);
+                }));
+            }).catch(function () {
+                setTranslations([]);
+            });
         }, [editorState.postId]);
+
+        function copyToTranslations() {
+            if (!editorState.postId || !apiFetch || syncState.busy) {
+                return;
+            }
+            setSyncState({ busy: true, message: '' });
+            apiFetch({
+                path: '/aiseo/v1/multilingual/sync/' + editorState.postId,
+                method: 'POST',
+                data: { overwrite: false }
+            }).then(function (response) {
+                var count = response && response.data && response.data.synced_languages ? response.data.synced_languages : 0;
+                var message = count
+                    ? sprintf(_n('Copied SEO fields to %d translation. Existing values were kept.', 'Copied SEO fields to %d translations. Existing values were kept.', count, 'seo-wordpress'), count)
+                    : __('No translations were updated.', 'seo-wordpress');
+                setSyncState({ busy: false, message: message });
+            }).catch(function () {
+                setSyncState({ busy: false, message: __('Could not copy SEO fields.', 'seo-wordpress') });
+            });
+        }
 
         function updateMeta(key, value) {
             var next = {};
@@ -276,6 +312,23 @@
                         updateMeta('_aiseo_exclude_sitemap', checked ? '1' : '0');
                     }
                 }),
+                translations.length ? el('div', { className: 'aiseo-translation-copy' },
+                    el(Button, {
+                        variant: 'secondary',
+                        disabled: syncState.busy,
+                        onClick: copyToTranslations
+                    }, syncState.busy ? __('Copying…', 'seo-wordpress') : __('Copy SEO fields to translations', 'seo-wordpress')),
+                    el('p', { className: 'description' }, sprintf(
+                        _n(
+                            'Copies the saved SEO fields onto %d translation. Save this post first. Existing values are kept.',
+                            'Copies the saved SEO fields onto %d translations. Save this post first. Existing values are kept.',
+                            translations.length,
+                            'seo-wordpress'
+                        ),
+                        translations.length
+                    )),
+                    syncState.message ? el('p', { className: 'aiseo-muted' }, syncState.message) : null
+                ) : null,
                 relatedList.length ? el('div', { className: 'aiseo-related-links' },
                     el('p', { className: 'aiseo-muted' }, __('Related posts to link', 'seo-wordpress')),
                     relatedList.map(function (item) {
