@@ -190,7 +190,29 @@ class AISEO_Advanced_Analysis {
         $heading_texts = isset($matches[1]) ? $matches[1] : array();
         if ($heading_texts === array()) {
             foreach ($this->builder_subheadings($content, $post_id) as $heading) {
-                $heading_texts[] = $heading['text'];
+                if (is_array($heading)) {
+                    $heading_texts[] = isset($heading['text']) ? $heading['text'] : '';
+                }
+            }
+        } else {
+            $seen = array();
+            foreach ($heading_texts as $heading) {
+                $key = $this->subheading_text_key($heading);
+                if ($key !== '') {
+                    $seen[$key] = true;
+                }
+            }
+            foreach ($this->builder_subheadings($content, $post_id) as $heading) {
+                if (!is_array($heading)) {
+                    continue;
+                }
+                $text = isset($heading['text']) ? (string) $heading['text'] : '';
+                $key = $this->subheading_text_key($text);
+                if ($key === '' || isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $heading_texts[] = $text;
             }
         }
         
@@ -518,10 +540,31 @@ class AISEO_Advanced_Analysis {
                 $words = str_word_count($body);
             }
         }
-        preg_match_all('/<h[2-4][^>]*>/i', (string) $content, $matches);
-        $headings = isset($matches[0]) ? count($matches[0]) : 0;
+        preg_match_all('/<h[2-4][^>]*>/i', (string) $content, $opens);
+        $headings = isset($opens[0]) ? count($opens[0]) : 0;
         if ($headings === 0) {
             $headings = count($this->builder_subheadings($content, $post_id));
+        } else {
+            preg_match_all('/<h[2-4][^>]*>(.*?)<\/h[2-4]>/is', (string) $content, $matches);
+            $seen = array();
+            foreach ((isset($matches[1]) ? $matches[1] : array()) as $heading) {
+                $key = $this->subheading_text_key($heading);
+                if ($key !== '') {
+                    $seen[$key] = true;
+                }
+            }
+            foreach ($this->builder_subheadings($content, $post_id) as $heading) {
+                if (!is_array($heading)) {
+                    continue;
+                }
+                $text = isset($heading['text']) ? (string) $heading['text'] : '';
+                $key = $this->subheading_text_key($text);
+                if ($key === '' || isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $headings++;
+            }
         }
         if ($words < 300) {
             return $this->analysis_result(8, 'ok', __('Content is short enough not to need extra subheadings', 'seo-wordpress'));
@@ -1127,6 +1170,15 @@ class AISEO_Advanced_Analysis {
             }
         }
         return is_array($headings) ? $headings : array();
+    }
+
+    /**
+     * @param string $text Heading text.
+     * @return string
+     */
+    private function subheading_text_key($text) {
+        $plain = preg_replace('/\s+/', ' ', wp_strip_all_tags((string) $text));
+        return strtolower(trim(is_string($plain) ? $plain : ''));
     }
 
     private function check_list_formatting($content, $post_id = 0) {
