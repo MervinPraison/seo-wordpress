@@ -823,7 +823,7 @@ class AISEO_Metabox {
      * @param int          $post_id Post ID.
      * @param WP_Post|null $post    Post.
      */
-    private function fill_empty_seo_fields($post_id, $post) {
+    public function fill_empty_seo_fields($post_id, $post) {
         if (!$post instanceof WP_Post || !class_exists('AISEO_Title_Templates')) {
             return;
         }

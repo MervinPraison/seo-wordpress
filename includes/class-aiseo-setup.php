@@ -175,6 +175,14 @@ class AISEO_Setup {
                 'home_description' => isset($_POST['aiseo_home_description']) ? sanitize_textarea_field(wp_unslash($_POST['aiseo_home_description'])) : '',
             ));
             if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') {
+                if (get_option('show_on_front') === 'page' && class_exists('AISEO_Metabox')) {
+                    $front_id = (int) get_option('page_on_front');
+                    $front_post = $front_id ? get_post($front_id) : null;
+                    if ($front_post instanceof WP_Post && current_user_can('edit_post', $front_id)) {
+                        $metabox = new AISEO_Metabox();
+                        $metabox->fill_empty_seo_fields($front_id, $front_post);
+                    }
+                }
                 update_option('aiseo_setup_complete', '1');
                 wp_safe_redirect(admin_url('admin.php?page=aiseo'));
                 exit;

@@ -281,8 +281,19 @@ function aiseo_render_setup_view($step) {
                         || ($setup_front !== 'page' && (trim($home_desc) !== '' || trim((string) $site_tagline) !== ''))
                     );
                     $setup_home_page = $ui_mode === 'easy' && $setup_front === 'page' && $setup_front_id && !$setup_home_ready;
+                    $setup_page_fill = '';
+                    if ($setup_home_page && class_exists('AISEO_Title_Templates')) {
+                        $setup_front_post = get_post($setup_front_id);
+                        if ($setup_front_post instanceof WP_Post) {
+                            $setup_templates = new AISEO_Title_Templates();
+                            $setup_page_fill = $setup_templates->format_post_description($setup_front_post);
+                        }
+                    }
+                    $setup_home_will_fill = $setup_home_page && is_string($setup_page_fill) && trim($setup_page_fill) !== '';
                     ?>
-                    <?php if ($setup_home_ready && $setup_front === 'page') : ?>
+                    <?php if ($setup_home_will_fill) : ?>
+                        <h2><?php esc_html_e('The homepage description comes from the page.', 'seo-wordpress'); ?></h2>
+                    <?php elseif ($setup_home_ready && $setup_front === 'page') : ?>
                         <h2><?php esc_html_e('The homepage description is filled in.', 'seo-wordpress'); ?></h2>
                     <?php elseif ($setup_home_ready) : ?>
                         <h2><?php esc_html_e('The homepage uses your site title and tagline.', 'seo-wordpress'); ?></h2>
@@ -308,7 +319,7 @@ function aiseo_render_setup_view($step) {
                     </div>
 
                     <?php endif; ?>
-                    <?php if ($ui_mode === 'easy' && ($setup_home_ready || $setup_home_page)) : ?>
+                    <?php if ($ui_mode === 'easy' && ($setup_home_ready || $setup_home_page || $setup_home_will_fill)) : ?>
                         <input type="hidden" name="aiseo_home_title" value="<?php echo esc_attr($home_title); ?>" />
                         <input type="hidden" name="aiseo_home_description" value="<?php echo esc_attr($home_desc); ?>" />
                     <?php else : ?>
@@ -333,7 +344,7 @@ function aiseo_render_setup_view($step) {
 
                     <div class="aiseo-setup-footer">
                         <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup&step=' . ($ui_mode === 'easy' ? '2' : '3'))); ?>" class="button button-secondary">&larr; <?php esc_html_e('Back', 'seo-wordpress'); ?></a>
-                        <button type="submit" name="aiseo_setup_action" value="save_homepage" class="button button-primary button-large">
+                        <button type="submit" name="aiseo_setup_action" value="save_homepage" class="button <?php echo ($ui_mode === 'easy' && $setup_home_page && !$setup_home_will_fill) ? 'button-secondary' : 'button-primary'; ?> button-large">
                             <?php echo $ui_mode === 'easy' ? esc_html__('Finish', 'seo-wordpress') : esc_html__('Save & Continue', 'seo-wordpress') . ' →'; ?>
                         </button>
                     </div>
