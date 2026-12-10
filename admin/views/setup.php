@@ -198,11 +198,13 @@ function aiseo_render_setup_view($step) {
                         </label>
                     </div>
 
-                    <div class="aiseo-form-group aiseo-mt-20<?php echo $setup_name_ready ? ' aiseo-easy-hide' : ''; ?>">
+                    <?php if (!$setup_name_ready) : ?>
+                    <div class="aiseo-form-group aiseo-mt-20">
                         <label class="aiseo-form-label" for="aiseo_org_name"><?php echo $ui_mode === 'easy' ? esc_html__('Site name', 'seo-wordpress') : esc_html__('Organization or Person Name', 'seo-wordpress'); ?></label>
                         <input type="text" class="large-text" id="aiseo_org_name" name="aiseo_org_name" value="<?php echo esc_attr(is_string($org_name) ? $org_name : ''); ?>" placeholder="<?php echo esc_attr($site_name); ?>" />
                         <span class="aiseo-form-description<?php echo $ui_mode === 'easy' ? ' aiseo-easy-hide' : ''; ?>"><?php esc_html_e('Shown in structured data and social metadata. You can add a logo and social links in Settings later.', 'seo-wordpress'); ?></span>
                     </div>
+                    <?php endif; ?>
 
                     <div class="aiseo-setup-footer">
                         <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup&step=1')); ?>" class="button button-secondary">&larr; <?php esc_html_e('Back', 'seo-wordpress'); ?></a>
@@ -290,6 +292,12 @@ function aiseo_render_setup_view($step) {
                         }
                     }
                     $setup_home_will_fill = $setup_home_page && is_string($setup_page_fill) && trim($setup_page_fill) !== '';
+                    $setup_edit = '';
+                    if ($setup_home_page) {
+                        $setup_edit_link = get_edit_post_link($setup_front_id);
+                        $setup_edit = is_string($setup_edit_link) ? $setup_edit_link : '';
+                    }
+                    $setup_home_edit_only = $ui_mode === 'easy' && $setup_home_page && !$setup_home_will_fill && $setup_edit !== '';
                     ?>
                     <?php if ($setup_home_will_fill) : ?>
                         <h2><?php esc_html_e('The homepage description comes from the page.', 'seo-wordpress'); ?></h2>
@@ -299,8 +307,7 @@ function aiseo_render_setup_view($step) {
                         <h2><?php esc_html_e('The homepage uses your site title and tagline.', 'seo-wordpress'); ?></h2>
                     <?php elseif ($setup_home_page) : ?>
                         <h2><?php esc_html_e('Add a description on the homepage.', 'seo-wordpress'); ?></h2>
-                        <?php $setup_edit = get_edit_post_link($setup_front_id); ?>
-                        <?php if (is_string($setup_edit) && $setup_edit !== '') : ?>
+                        <?php if ($setup_edit !== '') : ?>
                         <p><a class="button button-primary" href="<?php echo esc_url($setup_edit); ?>"><?php esc_html_e('Edit the homepage', 'seo-wordpress'); ?></a></p>
                         <?php endif; ?>
                     <?php else : ?>
@@ -344,9 +351,11 @@ function aiseo_render_setup_view($step) {
 
                     <div class="aiseo-setup-footer">
                         <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup&step=' . ($ui_mode === 'easy' ? '2' : '3'))); ?>" class="button button-secondary">&larr; <?php esc_html_e('Back', 'seo-wordpress'); ?></a>
-                        <button type="submit" name="aiseo_setup_action" value="save_homepage" class="button <?php echo ($ui_mode === 'easy' && $setup_home_page && !$setup_home_will_fill) ? 'button-secondary' : 'button-primary'; ?> button-large">
+                        <?php if (!$setup_home_edit_only) : ?>
+                        <button type="submit" name="aiseo_setup_action" value="save_homepage" class="button button-primary button-large">
                             <?php echo $ui_mode === 'easy' ? esc_html__('Finish', 'seo-wordpress') : esc_html__('Save & Continue', 'seo-wordpress') . ' →'; ?>
                         </button>
+                        <?php endif; ?>
                     </div>
 
                 <?php else : ?>
