@@ -1552,7 +1552,11 @@ fieldset.aiseo-metabox-field > label {
 
 /* Mode visibility (instant Easy / Advanced switching) */
 .aiseo-mode-easy .aiseo-nav-advanced-direct,
-.aiseo-mode-easy .aiseo-advanced-only {
+.aiseo-mode-easy .aiseo-advanced-only,
+.aiseo-mode-easy .aiseo-easy-hide,
+.aiseo-mode-easy .aiseo-settings-search-wrap,
+.aiseo-mode-easy .aiseo-settings-show-all,
+.aiseo-mode-easy #aiseo-settings-features .aiseo-form-group:not(.aiseo-easy-keep) {
     display: none !important;
 }
 
