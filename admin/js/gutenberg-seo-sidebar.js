@@ -63,6 +63,19 @@
         return String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     }
 
+    function truncatePreview(text) {
+        text = String(text || '').replace(/\s+/g, ' ').trim();
+        if (text.length <= 160) {
+            return text;
+        }
+        var cut = text.slice(0, 160);
+        var space = cut.lastIndexOf(' ');
+        if (space !== -1) {
+            cut = cut.slice(0, space);
+        }
+        return cut + '...';
+    }
+
     function mergePlainText(plain, builder) {
         plain = String(plain || '').replace(/\s+/g, ' ').trim();
         builder = String(builder || '').replace(/\s+/g, ' ').trim();
@@ -314,7 +327,7 @@
         var previewDescription = String(description || '').replace(/\s+/g, ' ').trim();
         if (!previewDescription) {
             var fallbackText = excerptText || readable;
-            previewDescription = fallbackText.length > 160 ? fallbackText.slice(0, 157).trim() + '...' : fallbackText;
+            previewDescription = truncatePreview(fallbackText);
         }
         var haystack = ((String(title).trim() ? title : postTitle) + ' ' + readable).toLowerCase();
         var extraPhrases = extra.split(/[\n,]+/).map(function (item) {
