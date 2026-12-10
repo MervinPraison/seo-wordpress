@@ -165,7 +165,7 @@ class AISEO_Metabox {
             </div>
 
             <div class="aiseo-easy-hide">
-                <?php $this->render_checklist($score_data, $meta_title, $meta_description, $focus_keyword); ?>
+                <?php $this->render_checklist($score_data, $snippet_title, $meta_description, $focus_keyword, $meta_title); ?>
             </div>
 
             <div class="aiseo-metabox-tabs aiseo-easy-hide" role="tablist">
@@ -949,10 +949,14 @@ class AISEO_Metabox {
      * @param string $meta_title       SEO title field.
      * @param string $meta_description Meta description field.
      * @param string $focus_keyword    Focus keyword field.
+     * @param string $keyword_title    Title used for the keyword check.
      */
-    private function render_checklist($score_data, $meta_title, $meta_description, $focus_keyword) {
+    private function render_checklist($score_data, $meta_title, $meta_description, $focus_keyword, $keyword_title = '') {
         $checks = array();
         $title_length = strlen($meta_title);
+        if ($keyword_title === '') {
+            $keyword_title = $meta_title;
+        }
         $description_length = strlen($meta_description);
 
         $checks[] = array(
@@ -972,7 +976,7 @@ class AISEO_Metabox {
             ),
         );
         if ($focus_keyword !== '') {
-            $in_title = stripos($meta_title, $focus_keyword) !== false;
+            $in_title = stripos($keyword_title, $focus_keyword) !== false;
             $checks[] = array(
                 'status' => $in_title ? 'good' : 'poor',
                 'message' => $in_title

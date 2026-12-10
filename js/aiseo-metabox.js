@@ -13,6 +13,7 @@
         if (!$('.aiseo-metabox').length) {
             return;
         }
+        var fallbackDescription = ($('.aiseo-snippet-description').text() || '').replace(/\s+/g, ' ').trim();
 
         $('.aiseo-metabox-tab').on('click', function() {
             var tab = $(this);
@@ -352,7 +353,7 @@
             var shareTitle = $('#aiseo_og_title').val() || title;
             var shareDescription = $('#aiseo_og_description').val() || description;
             $('.aiseo-snippet-title').text(searchSnippetTitle(seoTitle, postTitle));
-            $('.aiseo-snippet-description').text(description);
+            $('.aiseo-snippet-description').text(String(description).trim() !== '' ? description : fallbackDescription);
             $('.aiseo-share-title').text(shareTitle);
             $('.aiseo-share-description').text(shareDescription);
             if (canonical) {
@@ -426,12 +427,12 @@
             var content = editorPlainText();
             var haystack = (title + ' ' + content).toLowerCase();
             var items = [];
-            var titleLen = title.length;
+            var titleLen = searchSnippetTitle(title, $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || '').length;
             items.push(liveCheckItem(
                 (titleLen >= 50 && titleLen <= 60) ? 'good' : 'warning',
                 'SEO title length is ' + titleLen + ' characters. Aim for 50 to 60.'
             ));
-            var descLen = description.length;
+            var descLen = (String(description).trim() !== '' ? description : fallbackDescription).length;
             items.push(liveCheckItem(
                 (descLen >= 120 && descLen <= 160) ? 'good' : 'warning',
                 'Meta description length is ' + descLen + ' characters. Aim for 120 to 160.'
