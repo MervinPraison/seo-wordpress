@@ -431,6 +431,41 @@ class AISEO_Helpers {
     }
 
     /**
+     * Alt text for WooCommerce gallery images that are not the featured image
+     * and are not already in the content. An empty string means no alt.
+     *
+     * @param int    $post_id Post ID.
+     * @param string $content Post content.
+     * @return array<int,string>
+     */
+    public static function product_gallery_alts($post_id, $content = '') {
+        $post_id = (int) $post_id;
+        if ($post_id < 1 || !function_exists('wc_get_product')) {
+            return array();
+        }
+        $product = wc_get_product($post_id);
+        if (!$product || !method_exists($product, 'get_gallery_image_ids')) {
+            return array();
+        }
+        $content = (string) $content;
+        $thumb = (int) get_post_thumbnail_id($post_id);
+        $alts = array();
+        foreach ($product->get_gallery_image_ids() as $id) {
+            $id = (int) $id;
+            if ($id < 1 || $id === $thumb) {
+                continue;
+            }
+            $url = wp_get_attachment_url($id);
+            if (is_string($url) && $url !== '' && $content !== '' && strpos($content, $url) !== false) {
+                continue;
+            }
+            $stored = get_post_meta($id, '_wp_attachment_image_alt', true);
+            $alts[] = is_string($stored) ? trim(wp_strip_all_tags($stored)) : '';
+        }
+        return $alts;
+    }
+
+    /**
      * @param mixed  $value      Builder JSON.
      * @param array  $alts       Alt text for each image found.
      * @param string $parent_alt Alt stored beside this value.

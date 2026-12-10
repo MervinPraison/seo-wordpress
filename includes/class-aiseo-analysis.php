@@ -885,6 +885,12 @@ class AISEO_Analysis {
                     $images_with_alt++;
                 }
             }
+            foreach (AISEO_Helpers::product_gallery_alts($post_id, $content) as $product_alt) {
+                $image_count++;
+                if (is_string($product_alt) && trim($product_alt) !== '') {
+                    $images_with_alt++;
+                }
+            }
         }
         if ($post_id) {
             $thumbnail_id = (int) get_post_thumbnail_id($post_id);
