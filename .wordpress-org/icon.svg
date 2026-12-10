@@ -1,1 +1,42 @@
-<svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200.04 199.88"><defs><style>.cls-1{fill:#231f20;}</style></defs><title>icon</title><rect width="80" height="199.88"/><path class="cls-1" d="M160.06,51V169.62s90,11.79,90-59.3C250.06,39.66,160.06,51,160.06,51Z" transform="translate(-50.02 -50.06)"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Praison AI SEO Icon">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E1B4B"/>
+      <stop offset="52%" stop-color="#4338CA"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="76%" cy="22%" r="58%">
+      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#4338CA" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#A7F3D0"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <rect width="256" height="256" fill="url(#glow)"/>
+  <!-- Subtle architectural grid lines -->
+  <g stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1">
+    <line x1="64" y1="0" x2="64" y2="256"/>
+    <line x1="128" y1="0" x2="128" y2="256"/>
+    <line x1="192" y1="0" x2="192" y2="256"/>
+    <line x1="0" y1="64" x2="256" y2="64"/>
+    <line x1="0" y1="128" x2="256" y2="128"/>
+    <line x1="0" y1="192" x2="256" y2="192"/>
+  </g>
+  <!-- Search lens outer ring -->
+  <circle cx="114" cy="116" r="64" fill="#0F172A" fill-opacity="0.28" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="6"/>
+  <!-- High-score emerald progress arc (SEO 95/100 motif) -->
+  <circle cx="114" cy="116" r="64" fill="none" stroke="url(#ring)" stroke-width="9" stroke-linecap="round"
+          stroke-dasharray="330 75" transform="rotate(-118 114 116)"/>
+  <!-- Magnifying handle -->
+  <line x1="162" y1="164" x2="206" y2="208" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round"/>
+  <line x1="162" y1="164" x2="206" y2="208" stroke="#E0E7FF" stroke-width="10" stroke-linecap="round" stroke-opacity="0.35"/>
+  <!-- Rising SEO trend chart inside lens -->
+  <polyline points="74,136 98,112 116,124 146,88" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="127,88 146,88 146,107" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Crisp 4-point AI sparkle top-right -->
+  <path d="M196 36 C198 54 202 58 220 60 C202 62 198 66 196 84 C194 66 190 62 172 60 C190 58 194 54 196 36 Z" fill="#FFFFFF"/>
+  <path d="M168 30 C169 37 171 39 178 40 C171 41 169 43 168 50 C167 43 165 41 158 40 C165 39 167 37 168 30 Z" fill="#A7F3D0"/>
+</svg>

@@ -153,14 +153,14 @@ Yes! AISEO is compatible with WPML, Polylang, and TranslatePress. It can sync me
 
 == Screenshots ==
 
-1. SEO Optimization metabox in post editor with real-time scoring
-2. AI-powered meta title and description generation
-3. Content analysis with 11 SEO metrics
-4. Settings page with OpenAI API configuration
-5. Bulk editing interface for multiple posts
-6. Image SEO dashboard with alt text generation
-7. Advanced SEO analysis with 40+ factors
-8. Import/Export functionality
+1. Praison AI SEO dashboard with site setup score, active features (Schema, XML sitemaps, llms.txt, IndexNow, MCP abilities), and metadata overview
+2. Gutenberg SEO sidebar with live title and description counters, focus keywords, and real-time Google search snippet preview
+3. Post editor SEO metabox with 0-100 real-time score, AI generation buttons, and SEO, Readability, Social, Schema, and Advanced tabs
+4. Content Analysis tool evaluating SEO score, keyword density, readability, and 40+ on-page SEO factors
+5. Settings screen with WordPress 7.0 AI Connectors support, OpenAI model configuration, Search appearance, Social & schema, Connections, and Security
+6. Image SEO & Alt Text Optimization dashboard tracking missing alt text with one-click AI generation
+7. Technical SEO Redirects Manager supporting 301/302/307/308/410 redirects, regular expressions, CSV import/export, and WP-CLI commands
+8. Import/Export & Bulk Statistics with one-click migration from Yoast SEO, Rank Math, All in One SEO, and SEOPress plus JSON/CSV export
 
 == Changelog ==
 
