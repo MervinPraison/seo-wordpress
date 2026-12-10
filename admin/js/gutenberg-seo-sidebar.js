@@ -338,7 +338,7 @@
                     el('div', { className: 'aiseo-snippet-title' }, snippetTitle || __('Untitled', 'seo-wordpress')),
                     el('div', { className: 'aiseo-snippet-description' }, description || __('Add a meta description to preview your search snippet.', 'seo-wordpress'))
                 ),
-                el(TextControl, {
+                (easyMode && title.trim() !== '') ? null : el(TextControl, {
                     id: 'aiseo_meta_title',
                     label: easyMode ? __('Title', 'seo-wordpress') : __('SEO title', 'seo-wordpress'),
                     value: title,
@@ -348,7 +348,7 @@
                     help: easyMode ? '' : title.length + ' / 60 ' + __('(recommended 50–60)', 'seo-wordpress')
                 }),
                 easyMode ? null : renderMeter(title.length, 50, 60, 65),
-                el(TextareaControl, {
+                (easyMode && description.trim() !== '') ? null : el(TextareaControl, {
                     label: easyMode ? __('Description', 'seo-wordpress') : __('Meta description', 'seo-wordpress'),
                     value: description,
                     onChange: function (value) {
