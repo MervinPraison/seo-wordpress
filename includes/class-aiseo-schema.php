@@ -815,6 +815,7 @@ class AISEO_Schema {
         $position = 1;
         global $wp_query;
         $archive_posts = ($wp_query instanceof WP_Query) ? $wp_query->posts : array();
+        $title_templates = class_exists('AISEO_Title_Templates') ? new AISEO_Title_Templates() : null;
         foreach ($archive_posts as $archive_post) {
             if (! $archive_post instanceof WP_Post) {
                 continue;
@@ -826,10 +827,17 @@ class AISEO_Schema {
             if (! $permalink) {
                 continue;
             }
+            $item_name = get_post_meta($archive_post->ID, '_aiseo_meta_title', true);
+            if (! is_string($item_name) || trim($item_name) === '') {
+                $item_name = $title_templates ? $title_templates->format_post_title($archive_post) : '';
+                if (! is_string($item_name) || $item_name === '') {
+                    $item_name = $archive_post->post_title;
+                }
+            }
             $items[] = array(
                 '@type' => 'ListItem',
                 'position' => $position,
-                'name' => get_the_title($archive_post),
+                'name' => $item_name,
                 'url' => $permalink,
             );
             $position++;
