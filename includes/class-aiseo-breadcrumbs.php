@@ -328,6 +328,9 @@ class AISEO_Breadcrumbs {
                 
                 foreach ($parents as $parent_id) {
                     $parent = get_term($parent_id, 'category');
+                    if (!$parent instanceof WP_Term || is_wp_error($parent) || $this->hidden_term($parent)) {
+                        continue;
+                    }
                     $breadcrumbs[] = array(
                         'title' => $parent->name,
                         'url' => get_term_link($parent),
@@ -335,11 +338,13 @@ class AISEO_Breadcrumbs {
                     );
                 }
                 
-                $breadcrumbs[] = array(
-                    'title' => $category->name,
-                    'url' => get_term_link($category),
-                    'current' => false,
-                );
+                if (!$this->hidden_term($category)) {
+                    $breadcrumbs[] = array(
+                        'title' => $category->name,
+                        'url' => get_term_link($category),
+                        'current' => false,
+                    );
+                }
             }
             
             // Current post
@@ -362,6 +367,9 @@ class AISEO_Breadcrumbs {
                 $parents = array_reverse($parents);
                 
                 foreach ($parents as $parent_id) {
+                    if ($this->hidden_post($parent_id)) {
+                        continue;
+                    }
                     $breadcrumbs[] = array(
                         'title' => self::post_title($parent_id),
                         'url' => get_permalink($parent_id),
@@ -383,9 +391,9 @@ class AISEO_Breadcrumbs {
         if (function_exists('is_product') && is_product()) {
             if (function_exists('wc_get_page_id')) {
                 $shop_id = wc_get_page_id('shop');
-                if ($shop_id > 0) {
+                if ($shop_id > 0 && !$this->hidden_post($shop_id)) {
                     $breadcrumbs[] = array(
-                        'title' => get_the_title($shop_id),
+                        'title' => self::post_title($shop_id),
                         'url' => get_permalink($shop_id),
                         'current' => false,
                     );
@@ -407,7 +415,7 @@ class AISEO_Breadcrumbs {
                 $parents = array_reverse(get_ancestors($term->term_id, 'product_cat'));
                 foreach ($parents as $parent_id) {
                     $parent = get_term($parent_id, 'product_cat');
-                    if ($parent instanceof WP_Term && !is_wp_error($parent)) {
+                    if ($parent instanceof WP_Term && !is_wp_error($parent) && !$this->hidden_term($parent)) {
                         $breadcrumbs[] = array(
                             'title' => $parent->name,
                             'url' => get_term_link($parent),
@@ -415,11 +423,13 @@ class AISEO_Breadcrumbs {
                         );
                     }
                 }
-                $breadcrumbs[] = array(
-                    'title' => $term->name,
-                    'url' => get_term_link($term),
-                    'current' => false,
-                );
+                if (!$this->hidden_term($term)) {
+                    $breadcrumbs[] = array(
+                        'title' => $term->name,
+                        'url' => get_term_link($term),
+                        'current' => false,
+                    );
+                }
             }
             $breadcrumbs[] = array(
                 'title' => self::post_title(),
@@ -442,9 +452,9 @@ class AISEO_Breadcrumbs {
         if (function_exists('is_product_category') && is_product_category()) {
             if (function_exists('wc_get_page_id')) {
                 $shop_id = wc_get_page_id('shop');
-                if ($shop_id > 0) {
+                if ($shop_id > 0 && !$this->hidden_post($shop_id)) {
                     $breadcrumbs[] = array(
-                        'title' => get_the_title($shop_id),
+                        'title' => self::post_title($shop_id),
                         'url' => get_permalink($shop_id),
                         'current' => false,
                     );
@@ -455,7 +465,7 @@ class AISEO_Breadcrumbs {
                 $parents = array_reverse(get_ancestors($category->term_id, 'product_cat'));
                 foreach ($parents as $parent_id) {
                     $parent = get_term($parent_id, 'product_cat');
-                    if ($parent instanceof WP_Term && !is_wp_error($parent)) {
+                    if ($parent instanceof WP_Term && !is_wp_error($parent) && !$this->hidden_term($parent)) {
                         $breadcrumbs[] = array(
                             'title' => $parent->name,
                             'url' => get_term_link($parent),
@@ -506,6 +516,9 @@ class AISEO_Breadcrumbs {
             
             foreach ($parents as $parent_id) {
                 $parent = get_term($parent_id, 'category');
+                if (!$parent instanceof WP_Term || is_wp_error($parent) || $this->hidden_term($parent)) {
+                    continue;
+                }
                 $breadcrumbs[] = array(
                     'title' => $parent->name,
                     'url' => get_term_link($parent),
@@ -711,6 +724,60 @@ class AISEO_Breadcrumbs {
 
         $html .= '</ol></nav>';
         return $html;
+    }
+
+    /**
+     * A parent page that search is told to ignore, or that points at another address.
+     *
+     * @param int $post_id Post ID.
+     * @return bool
+     */
+    private function hidden_post($post_id) {
+        $post = get_post($post_id);
+        if (!$post instanceof WP_Post) {
+            return true;
+        }
+        if (!class_exists('AISEO_Meta')) {
+            return false;
+        }
+        return AISEO_Meta::post_is_noindex($post->ID) || AISEO_Meta::canonical_points_elsewhere($post);
+    }
+
+    /**
+     * A category that search is told to ignore, or that points at another address.
+     *
+     * @param WP_Term $term Term.
+     * @return bool
+     */
+    private function hidden_term($term) {
+        if (!$term instanceof WP_Term) {
+            return true;
+        }
+        if (class_exists('AISEO_Robots')) {
+            $settings = (new AISEO_Robots())->get_settings();
+            if ($term->taxonomy === 'category' && !empty($settings['noindex_categories'])) {
+                return true;
+            }
+            if ($term->taxonomy === 'post_tag' && !empty($settings['noindex_tags'])) {
+                return true;
+            }
+        }
+        if (!class_exists('AISEO_Taxonomy_SEO')) {
+            return false;
+        }
+        $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $term->taxonomy);
+        if (!empty($meta['noindex'])) {
+            return true;
+        }
+        $custom = isset($meta['canonical']) && is_string($meta['canonical']) ? trim($meta['canonical']) : '';
+        if ($custom === '') {
+            return false;
+        }
+        $link = get_term_link($term);
+        if (is_wp_error($link) || !is_string($link) || $link === '') {
+            return true;
+        }
+        return class_exists('AISEO_Meta') && !AISEO_Meta::urls_are_same($custom, $link);
     }
     
     /**
