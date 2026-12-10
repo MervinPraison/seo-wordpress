@@ -382,7 +382,8 @@ $analytics_settings = $analytics->get_settings();
             $settings_page_needs = trim((string) $settings_page_fill) === '';
         }
         $settings_tagline = trim(wp_strip_all_tags((string) get_bloginfo('description')));
-        if (get_option('show_on_front') !== 'page' && trim($settings_home_description) === '' && $settings_tagline === '') {
+        $settings_latest = (get_option('show_on_front') !== 'page' && class_exists('AISEO_Homepage_SEO')) ? AISEO_Homepage_SEO::latest_posts_description() : '';
+        if (get_option('show_on_front') !== 'page' && trim($settings_home_description) === '' && $settings_tagline === '' && $settings_latest === '') {
             $settings_focus = 'home';
         } elseif ($settings_page_needs) {
             $settings_focus = 'home';
@@ -861,7 +862,26 @@ $analytics_settings = $analytics->get_settings();
                           rows="3"
                           placeholder="<?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? esc_attr__('What this site is about', 'seo-wordpress') : esc_attr__('Enter a compelling description for your homepage (155-160 characters recommended)', 'seo-wordpress'); ?>"><?php echo esc_textarea($homepage_settings['home_description']); ?></textarea>
                 <span class="aiseo-form-description aiseo-easy-hide">
-                    <?php esc_html_e('Meta description for your homepage. Recommended: 155-160 characters.', 'seo-wordpress'); ?>
+                    <?php
+                    $home_preview = '';
+                    if (trim((string) $homepage_settings['home_description']) === '') {
+                        $home_tagline = trim(wp_strip_all_tags((string) get_bloginfo('description')));
+                        if ($home_tagline !== '') {
+                            $home_preview = $home_tagline;
+                        } elseif (get_option('show_on_front') !== 'page' && class_exists('AISEO_Homepage_SEO')) {
+                            $home_preview = AISEO_Homepage_SEO::latest_posts_description();
+                        }
+                    }
+                    if ($home_preview !== '') {
+                        echo esc_html(sprintf(
+                            /* translators: %s: description search will use. */
+                            __('Leave empty to use “%s”.', 'seo-wordpress'),
+                            $home_preview
+                        ));
+                    } else {
+                        esc_html_e('Meta description for your homepage. Recommended: 155-160 characters.', 'seo-wordpress');
+                    }
+                    ?>
                     <span class="aiseo-char-count" data-target="aiseo_home_description"><?php echo esc_html((string) strlen($homepage_settings['home_description'])); ?>/160</span>
                 </span>
             </div>
