@@ -162,15 +162,28 @@
                 setSuggestState({ busy: false, message: __('Could not suggest SEO fields.', 'seo-wordpress') });
                 return;
             }
+            var needTitle = !easyMode || title.trim() === '';
+            var needDescription = !easyMode || description.trim() === '';
+            var fields = [];
+            if (needTitle) {
+                fields.push('title');
+            }
+            if (needDescription) {
+                fields.push('description');
+            }
+            if (!fields.length) {
+                setSuggestState({ busy: false, message: '' });
+                return;
+            }
             var request = run
                 ? Promise.resolve(run('aiseo/generate-post-seo', {
                     post_id: editorState.postId,
-                    fields: ['title', 'description']
+                    fields: fields
                 }))
                 : apiFetch({
                     path: '/aiseo/v1/generate/post/' + editorState.postId,
                     method: 'POST',
-                    data: { meta_types: ['title', 'description'] }
+                    data: { meta_types: fields }
                 }).then(function (response) {
                     var generated = response && response.generated ? response.generated : {};
                     return {
@@ -181,11 +194,11 @@
             request.then(function (result) {
                 var next = Object.assign({}, meta);
                 var wrote = false;
-                if (result && typeof result.title === 'string' && result.title !== '') {
+                if (needTitle && result && typeof result.title === 'string' && result.title !== '') {
                     next._aiseo_meta_title = result.title;
                     wrote = true;
                 }
-                if (result && typeof result.description === 'string' && result.description !== '') {
+                if (needDescription && result && typeof result.description === 'string' && result.description !== '') {
                     next._aiseo_meta_description = result.description;
                     wrote = true;
                 }
@@ -344,14 +357,14 @@
                     help: easyMode ? '' : description.length + ' / 160 ' + __('(recommended 120–160)', 'seo-wordpress')
                 }),
                 easyMode ? null : renderMeter(description.length, 120, 160, 170),
-                (easyMode && !aiReady && connectUrl) ? el(Button, {
+                (easyMode && title.trim() !== '' && description.trim() !== '') ? el('p', { className: 'description' }, __('The title and description are filled in.', 'seo-wordpress')) : ((easyMode && !aiReady && connectUrl) ? el(Button, {
                     variant: 'primary',
                     href: connectUrl
                 }, connectLabel) : el(Button, {
-                    variant: 'secondary',
+                    variant: easyMode ? 'primary' : 'secondary',
                     disabled: suggestState.busy || !editorState.postId,
                     onClick: suggestSeoFields
-                }, suggestState.busy ? __('Suggesting…', 'seo-wordpress') : __('Suggest title and description', 'seo-wordpress')),
+                }, suggestState.busy ? __('Suggesting…', 'seo-wordpress') : (easyMode ? (title.trim() === '' && description.trim() === '' ? __('Suggest title and description', 'seo-wordpress') : (title.trim() === '' ? __('Suggest a title', 'seo-wordpress') : __('Suggest a description', 'seo-wordpress'))) : __('Suggest title and description', 'seo-wordpress')))),
                 suggestState.message ? el('p', { className: 'description' }, suggestState.message) : null,
                 easyMode ? null : el(TextControl, {
                     label: __('Focus keyword', 'seo-wordpress'),
