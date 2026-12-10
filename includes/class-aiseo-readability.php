@@ -40,6 +40,34 @@ class AISEO_Readability {
             'recommendations' => []
         ];
     }
+
+    /**
+     * Readability for a post, including text stored by a page builder.
+     *
+     * @param WP_Post|int $post Post.
+     * @return array
+     */
+    public function analyze_post($post) {
+        if (!$post instanceof WP_Post) {
+            $post = get_post($post);
+        }
+        if (!$post instanceof WP_Post) {
+            return $this->analyze('');
+        }
+        $content = (string) $post->post_content;
+        if (!class_exists('AISEO_Helpers')) {
+            return $this->analyze($content);
+        }
+        $builder = AISEO_Helpers::builder_plain_text((int) $post->ID);
+        $body = trim((string) preg_replace('/\s+/', ' ', wp_strip_all_tags($content)));
+        if ($builder === '' || ($body !== '' && strpos($body, $builder) !== false)) {
+            return $this->analyze($content);
+        }
+        if ($body === '' || strpos($builder, $body) !== false) {
+            return $this->analyze($builder);
+        }
+        return $this->analyze($content . "\n\n" . $builder);
+    }
     
     /**
      * Calculate Flesch Reading Ease

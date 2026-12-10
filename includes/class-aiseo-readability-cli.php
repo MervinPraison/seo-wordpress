@@ -52,7 +52,7 @@ class AISEO_Readability_CLI {
         }
         
         $readability = new AISEO_Readability();
-        $analysis = $readability->analyze($post->post_content);
+        $analysis = $readability->analyze_post($post);
         
         if ($format === 'json') {
             WP_CLI::line(json_encode($analysis, JSON_PRETTY_PRINT));
@@ -140,7 +140,7 @@ class AISEO_Readability_CLI {
         
         foreach ($posts as $post_id) {
             $post = get_post($post_id);
-            $analysis = $readability->analyze($post->post_content);
+            $analysis = $readability->analyze_post($post);
             
             $results[] = [
                 'ID' => $post_id,

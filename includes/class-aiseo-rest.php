@@ -4299,7 +4299,7 @@ class AISEO_REST {
         }
         
         $readability = new AISEO_Readability();
-        $analysis = $readability->analyze($post->post_content);
+        $analysis = $readability->analyze_post($post);
         
         return new WP_REST_Response(['success' => true, 'data' => $analysis], 200);
     }

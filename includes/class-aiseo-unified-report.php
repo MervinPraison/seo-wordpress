@@ -81,7 +81,7 @@ class AISEO_Unified_Report {
         // 2. Readability Analysis (10 metrics)
         if (class_exists('AISEO_Readability')) {
             $readability = new AISEO_Readability();
-            $readability_data = $readability->analyze($post->post_content);
+            $readability_data = $readability->analyze_post($post);
             
             $report['sections']['readability'] = [
                 'name' => 'Readability Analysis',
