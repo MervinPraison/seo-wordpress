@@ -119,15 +119,13 @@ class AISEO_Admin_Columns {
                 }
             }
             $edit = get_edit_post_link($post_id, 'raw');
-            if (is_string($edit) && $edit !== '') {
-                $edit .= '#aiseo_meta_title';
-            }
+            $ai_ready = class_exists('AISEO_Admin') && AISEO_Admin::ai_is_ready();
             if ($needs_title && $needs_description) {
-                $label = __('Add a title and description', 'seo-wordpress');
+                $label = $ai_ready ? __('Suggest title and description', 'seo-wordpress') : __('Add a title and some text', 'seo-wordpress');
             } elseif ($needs_title) {
-                $label = __('Add a title', 'seo-wordpress');
+                $label = $ai_ready ? __('Suggest a title', 'seo-wordpress') : __('Add a title', 'seo-wordpress');
             } elseif ($needs_description) {
-                $label = __('Add a description', 'seo-wordpress');
+                $label = $ai_ready ? __('Suggest a description', 'seo-wordpress') : __('Add some text', 'seo-wordpress');
             } else {
                 echo '<span class="aiseo-col-index">' . esc_html__('Ready', 'seo-wordpress') . '</span>';
                 return;
