@@ -14,6 +14,20 @@ if (!defined('ABSPATH')) {
 }
 
 class AISEO_Helpers {
+
+    /**
+     * Plain text already built during this request, keyed by post ID and content length.
+     *
+     * @var array<string, string>
+     */
+    private static $plain_text_cache = array();
+
+    /**
+     * Builder text already walked during this request.
+     *
+     * @var array<int, string>
+     */
+    private static $builder_text_cache = array();
     
     /**
      * Generate encryption keys in options. Never write wp-config.php.
@@ -175,7 +189,12 @@ class AISEO_Helpers {
         if (!$post instanceof WP_Post) {
             return '';
         }
-        $text = self::strip_shortcodes_and_tags((string) $post->post_content);
+        $content = (string) $post->post_content;
+        $cache_key = (int) $post->ID . ':' . strlen($content);
+        if (isset(self::$plain_text_cache[$cache_key])) {
+            return self::$plain_text_cache[$cache_key];
+        }
+        $text = self::strip_shortcodes_and_tags($content);
         $builder = self::builder_plain_text((int) $post->ID);
         if ($builder !== '') {
             $text = trim($text . ' ' . $builder);
@@ -183,6 +202,7 @@ class AISEO_Helpers {
         if (strlen($text) > 20000) {
             $text = substr($text, 0, 20000);
         }
+        self::$plain_text_cache[$cache_key] = $text;
         return $text;
     }
 
@@ -193,6 +213,10 @@ class AISEO_Helpers {
      * @return string
      */
     public static function builder_plain_text($post_id) {
+        $post_id = (int) $post_id;
+        if (isset(self::$builder_text_cache[$post_id])) {
+            return self::$builder_text_cache[$post_id];
+        }
         $chunks = array();
         $elementor = get_post_meta($post_id, '_elementor_data', true);
         if (is_string($elementor) && $elementor !== '') {
@@ -211,7 +235,11 @@ class AISEO_Helpers {
             self::collect_builder_strings($bricks, $chunks);
         }
         $text = trim(preg_replace('/\s+/', ' ', implode(' ', $chunks)));
-        return is_string($text) ? $text : '';
+        if (!is_string($text)) {
+            $text = '';
+        }
+        self::$builder_text_cache[$post_id] = $text;
+        return $text;
     }
 
     /**
