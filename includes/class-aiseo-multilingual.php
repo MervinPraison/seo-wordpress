@@ -45,9 +45,16 @@ class AISEO_Multilingual {
         }
         if (is_singular()) {
             $post_id = get_queried_object_id();
+            $post = $post_id ? get_post($post_id) : null;
+            if ($post instanceof WP_Post && class_exists('AISEO_Meta') && AISEO_Meta::canonical_points_elsewhere($post)) {
+                return;
+            }
             if ($post_id) {
                 $this->inject_hreflang_tags($post_id);
             }
+            return;
+        }
+        if ($this->archive_canonical_points_elsewhere()) {
             return;
         }
         $this->inject_archive_hreflang_tags();
@@ -65,7 +72,35 @@ class AISEO_Multilingual {
         if (!$post instanceof WP_Post || $post->post_status !== 'publish') {
             return false;
         }
-        return !(class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post_id));
+        if (!class_exists('AISEO_Meta')) {
+            return true;
+        }
+        return !AISEO_Meta::post_is_noindex($post_id) && !AISEO_Meta::canonical_points_elsewhere($post);
+    }
+
+    /**
+     * A category or tag that names another address is not a language alternate.
+     *
+     * @return bool
+     */
+    private function archive_canonical_points_elsewhere() {
+        if (!is_category() && !is_tag() && !is_tax()) {
+            return false;
+        }
+        $term = get_queried_object();
+        if (!$term instanceof WP_Term || !class_exists('AISEO_Taxonomy_SEO') || !class_exists('AISEO_Meta')) {
+            return false;
+        }
+        $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $term->taxonomy);
+        $custom = isset($meta['canonical']) && is_string($meta['canonical']) ? trim($meta['canonical']) : '';
+        if ($custom === '') {
+            return false;
+        }
+        $link = get_term_link($term);
+        if (is_wp_error($link) || !is_string($link) || $link === '') {
+            return true;
+        }
+        return !AISEO_Meta::urls_are_same($custom, $link);
     }
 
     /**
@@ -479,6 +514,13 @@ class AISEO_Multilingual {
                             $link = get_term_link((int) $translated, $object->taxonomy);
                             if (!is_wp_error($link)) {
                                 $url = $link;
+                            }
+                            if (is_string($url) && $url !== '' && class_exists('AISEO_Taxonomy_SEO') && class_exists('AISEO_Meta')) {
+                                $translated_meta = (new AISEO_Taxonomy_SEO())->get_term_meta((int) $translated, $object->taxonomy);
+                                $custom = isset($translated_meta['canonical']) && is_string($translated_meta['canonical']) ? trim($translated_meta['canonical']) : '';
+                                if ($custom !== '' && !AISEO_Meta::urls_are_same($custom, $url)) {
+                                    $url = '';
+                                }
                             }
                         }
                     } elseif ((is_front_page() || is_home()) && function_exists('pll_home_url')) {
