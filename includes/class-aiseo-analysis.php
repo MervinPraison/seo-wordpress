@@ -56,7 +56,7 @@ class AISEO_Analysis {
             'sentence_length' => $this->analyze_sentence_length($content),
             'content_length' => $this->analyze_content_length($content),
             'keyword_in_title' => $this->check_keyword_in_title($title, $keyword),
-            'keyword_in_headings' => $this->check_keyword_in_headings($content, $keyword),
+            'keyword_in_headings' => $this->check_keyword_in_headings($content, $keyword, $post_id),
             'keyword_in_intro' => $this->check_keyword_in_intro($content, $keyword),
             'internal_links' => $this->check_internal_links($content, $post_id),
             'external_links' => $this->check_external_links($content, $post_id),
@@ -437,11 +437,12 @@ class AISEO_Analysis {
     /**
      * Check if keyword is in headings
      *
-     * @param string $content Post content
-     * @param string $keyword Focus keyword
+     * @param string $content Post content.
+     * @param string $keyword Focus keyword.
+     * @param int    $post_id Post ID, used when the HTML has no headings.
      * @return array Analysis result
      */
-    public function check_keyword_in_headings($content, $keyword) {
+    public function check_keyword_in_headings($content, $keyword, $post_id = 0) {
         if (empty($keyword)) {
             return array(
                 'score' => 0,
@@ -454,6 +455,9 @@ class AISEO_Analysis {
         // Extract headings (H2, H3)
         preg_match_all('/<h[23][^>]*>(.*?)<\/h[23]>/i', $content, $matches);
         $headings = $matches[1];
+        if (empty($headings)) {
+            $headings = $this->builder_heading_texts($content, $post_id);
+        }
         
         if (empty($headings)) {
             return array(
@@ -494,7 +498,43 @@ class AISEO_Analysis {
             'heading_count' => count($headings),
         );
     }
-    
+
+    /**
+     * H2 and H3 text from Elementor, Bricks, or Divi when the HTML has none.
+     *
+     * @param string $content Post content.
+     * @param int    $post_id Post ID.
+     * @return array<int,string>
+     */
+    private function builder_heading_texts($content, $post_id) {
+        $texts = array();
+        if ($post_id && class_exists('AISEO_Helpers')) {
+            foreach (AISEO_Helpers::builder_headings($post_id) as $heading) {
+                if (!is_array($heading)) {
+                    continue;
+                }
+                $tag = isset($heading['tag']) ? strtolower((string) $heading['tag']) : '';
+                if ($tag !== 'h2' && $tag !== 'h3') {
+                    continue;
+                }
+                $texts[] = isset($heading['text']) ? (string) $heading['text'] : '';
+            }
+        }
+        if (preg_match_all('/\[et_pb_heading\b([^\]]*)\]/i', (string) $content, $matches)) {
+            foreach ($matches[1] as $attrs) {
+                if (!preg_match('/header_level=["\'](h[23])["\']/i', $attrs, $level)) {
+                    continue;
+                }
+                $text = '';
+                if (preg_match('/title=["\']([^"\']*)["\']/i', $attrs, $title)) {
+                    $text = html_entity_decode($title[1]);
+                }
+                $texts[] = trim(wp_strip_all_tags($text));
+            }
+        }
+        return $texts;
+    }
+
     /**
      * Check if keyword is in introduction
      *
