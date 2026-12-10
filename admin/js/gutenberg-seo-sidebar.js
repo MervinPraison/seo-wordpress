@@ -388,18 +388,18 @@
                     onChange: function (value) {
                         updateMeta('_aiseo_meta_title', value);
                     },
-                    help: easyMode ? '' : title.length + ' / 60 ' + __('(recommended 50–60)', 'seo-wordpress')
+                    help: easyMode ? '' : snippetTitle.length + ' / 60 ' + __('(recommended 50–60)', 'seo-wordpress')
                 }),
-                easyMode ? null : renderMeter(title.length, 50, 60, 65),
+                easyMode ? null : renderMeter(snippetTitle.length, 50, 60, 65),
                 easyMode ? null : el(TextareaControl, {
                     label: easyMode ? __('Description', 'seo-wordpress') : __('Meta description', 'seo-wordpress'),
                     value: description,
                     onChange: function (value) {
                         updateMeta('_aiseo_meta_description', value);
                     },
-                    help: easyMode ? '' : description.length + ' / 160 ' + __('(recommended 120–160)', 'seo-wordpress')
+                    help: easyMode ? '' : previewDescription.length + ' / 160 ' + __('(recommended 120–160)', 'seo-wordpress')
                 }),
-                easyMode ? null : renderMeter(description.length, 120, 160, 170),
+                easyMode ? null : renderMeter(previewDescription.length, 120, 160, 170),
                 (showSuggest || !easyMode) ? el(Button, {
                     variant: easyMode ? 'primary' : 'secondary',
                     disabled: suggestState.busy || !editorState.postId,
