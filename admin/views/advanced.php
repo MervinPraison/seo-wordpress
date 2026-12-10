@@ -55,6 +55,12 @@ if (!is_array($enabled_taxes)) {
 ?>
 
 <div class="aiseo-advanced">
+    <?php if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') : ?>
+        <h2 class="aiseo-section-title"><?php esc_html_e('These tools are optional.', 'seo-wordpress'); ?></h2>
+        <p><?php esc_html_e('The dashboard shows the next step.', 'seo-wordpress'); ?></p>
+        <p><a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=dashboard')); ?>"><?php esc_html_e('Open the dashboard', 'seo-wordpress'); ?></a></p>
+    <?php endif; ?>
+    <div class="<?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? 'aiseo-easy-hide' : ''; ?>">
     
     <!-- Custom Post Types -->
     <div class="aiseo-form-section">
@@ -311,6 +317,7 @@ if (!is_array($enabled_taxes)) {
                 </div>
             </div>
         </div>
+    </div>
     </div>
     
 </div>
