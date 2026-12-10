@@ -1529,10 +1529,11 @@ class AISEO_Schema {
      */
     private function howto_from_post($post) {
         $steps = array();
-        if (!is_string($post->post_content) || $post->post_content === '') {
+        $content = $this->markup_with_lists($post);
+        if ($content === '') {
             return false;
         }
-        if (preg_match_all('/<ol\b[^>]*>(.*?)<\/ol>/is', $post->post_content, $lists)) {
+        if (preg_match_all('/<ol\b[^>]*>(.*?)<\/ol>/is', $content, $lists)) {
             foreach ($lists[1] as $list) {
                 if (!preg_match_all('/<li\b[^>]*>(.*?)<\/li>/is', $list, $items)) {
                     continue;
@@ -1575,8 +1576,9 @@ class AISEO_Schema {
      * @return array|false
      */
     private function recipe_from_post($post) {
-        $ingredients = $this->list_item_texts($post->post_content, 'ul');
-        $steps = $this->list_item_texts($post->post_content, 'ol');
+        $markup = $this->markup_with_lists($post);
+        $ingredients = $this->list_item_texts($markup, 'ul');
+        $steps = $this->list_item_texts($markup, 'ol');
         if (count($ingredients) < 2 || count($steps) < 2) {
             return false;
         }
@@ -1594,8 +1596,8 @@ class AISEO_Schema {
                 'text' => $text,
             );
         }
-        $image = get_the_post_thumbnail_url($post, 'full');
-        if (is_string($image) && $image !== '') {
+        $image = $this->schema_image_url($post);
+        if ($image !== '') {
             $schema['image'] = $image;
         }
         $author = get_userdata($post->post_author);
@@ -1646,11 +1648,42 @@ class AISEO_Schema {
                 'name' => $location_name,
             ),
         );
-        $image = get_the_post_thumbnail_url($post, 'full');
-        if (is_string($image) && $image !== '') {
+        $image = $this->schema_image_url($post);
+        if ($image !== '') {
             $schema['image'] = $image;
         }
         return $schema;
+    }
+
+    /**
+     * Post body plus Elementor or Bricks HTML that contains a list.
+     *
+     * @param WP_Post $post Post.
+     * @return string
+     */
+    private function markup_with_lists($post) {
+        $content = is_string($post->post_content) ? $post->post_content : '';
+        if (class_exists('AISEO_Helpers')) {
+            $builder = AISEO_Helpers::builder_list_markup($post->ID);
+            if ($builder !== '') {
+                $content .= "\n" . $builder;
+            }
+        }
+        return $content;
+    }
+
+    /**
+     * Featured image, then a content or builder image.
+     *
+     * @param WP_Post $post Post.
+     * @return string
+     */
+    private function schema_image_url($post) {
+        $image = $this->get_post_image($post->ID);
+        if (!is_array($image) || empty($image['url']) || !is_string($image['url'])) {
+            return '';
+        }
+        return $image['url'];
     }
 
     /**

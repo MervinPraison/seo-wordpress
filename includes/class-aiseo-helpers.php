@@ -281,6 +281,47 @@ class AISEO_Helpers {
     }
 
     /**
+     * HTML lists stored in Elementor or Bricks, for schema that needs ingredients or steps.
+     *
+     * @param int $post_id Post ID.
+     * @return string
+     */
+    public static function builder_list_markup($post_id) {
+        $post_id = (int) $post_id;
+        $chunks = array();
+        $sources = array(
+            get_post_meta($post_id, '_elementor_data', true),
+            get_post_meta($post_id, '_bricks_page_content_2', true),
+        );
+        foreach ($sources as $raw) {
+            $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+            if (is_array($decoded)) {
+                self::collect_builder_lists($decoded, $chunks);
+            }
+        }
+        return implode("\n", $chunks);
+    }
+
+    /**
+     * @param mixed $value  Builder JSON.
+     * @param array $chunks HTML fragments that contain a list.
+     */
+    private static function collect_builder_lists($value, &$chunks) {
+        if (is_string($value)) {
+            if (stripos($value, '<ul') !== false || stripos($value, '<ol') !== false) {
+                $chunks[] = $value;
+            }
+            return;
+        }
+        if (!is_array($value)) {
+            return;
+        }
+        foreach ($value as $child) {
+            self::collect_builder_lists($child, $chunks);
+        }
+    }
+
+    /**
      * @param mixed $value Builder JSON.
      * @return string
      */
