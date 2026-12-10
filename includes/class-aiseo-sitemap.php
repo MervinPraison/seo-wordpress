@@ -254,11 +254,7 @@ class AISEO_Sitemap {
             if (!$lastmod) {
                 continue;
             }
-            $count = wp_count_terms(array(
-                'taxonomy' => $taxonomy,
-                'hide_empty' => true,
-            ));
-            $count = is_wp_error($count) ? 0 : (int) $count;
+            $count = $this->listed_term_count($taxonomy);
             $pages = (int) ceil($count / self::URLS_PER_SITEMAP);
             if ($pages < 1) {
                 continue;
@@ -840,6 +836,7 @@ class AISEO_Sitemap {
             'offset' => ($page - 1) * self::URLS_PER_SITEMAP,
             'orderby' => 'term_id',
             'order' => 'ASC',
+            'exclude' => $this->unlisted_term_ids($taxonomy),
         ));
         if (is_wp_error($terms) || !$terms) {
             return $xml . '</urlset>';
@@ -863,6 +860,60 @@ class AISEO_Sitemap {
             $xml .= $this->sitemap_url_entry($link, $lastmod);
         }
         return $xml . '</urlset>';
+    }
+
+    /**
+     * Non-empty terms the taxonomy sitemap actually lists.
+     *
+     * @param string $taxonomy Taxonomy name.
+     * @return int
+     */
+    private function listed_term_count($taxonomy) {
+        if (!taxonomy_exists($taxonomy) || $this->taxonomy_is_noindex($taxonomy)) {
+            return 0;
+        }
+        $count = wp_count_terms(array(
+            'taxonomy' => $taxonomy,
+            'hide_empty' => true,
+            'exclude' => $this->unlisted_term_ids($taxonomy),
+        ));
+        return is_wp_error($count) ? 0 : (int) $count;
+    }
+
+    /**
+     * Terms the sitemap file skips: noindex, or a canonical that names another address.
+     *
+     * @param string $taxonomy Taxonomy name.
+     * @return int[]
+     */
+    private function unlisted_term_ids($taxonomy) {
+        if (!class_exists('AISEO_Taxonomy_SEO')) {
+            return array();
+        }
+        $meta = get_option(AISEO_Taxonomy_SEO::OPTION_KEY, array());
+        if (!is_array($meta) || empty($meta[$taxonomy]) || !is_array($meta[$taxonomy])) {
+            return array();
+        }
+        $ids = array();
+        foreach ($meta[$taxonomy] as $term_id => $values) {
+            $term_id = (int) $term_id;
+            if (!$term_id || !is_array($values)) {
+                continue;
+            }
+            if (!empty($values['noindex'])) {
+                $ids[] = $term_id;
+                continue;
+            }
+            $canonical = isset($values['canonical']) && is_string($values['canonical']) ? trim($values['canonical']) : '';
+            if ($canonical === '') {
+                continue;
+            }
+            $term = get_term($term_id, $taxonomy);
+            if ($term instanceof WP_Term && $this->term_canonical_points_elsewhere($term)) {
+                $ids[] = $term_id;
+            }
+        }
+        return $ids;
     }
 
     /**
