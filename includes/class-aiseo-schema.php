@@ -185,6 +185,31 @@ class AISEO_Schema {
     }
 
     /**
+     * Skip JSON-LD when this view is already hidden from search.
+     *
+     * @return bool
+     */
+    private function view_is_hidden_from_search() {
+        if ('0' === (string) get_option('blog_public')) {
+            return true;
+        }
+        if (is_singular()) {
+            $post_id = get_queried_object_id();
+            if ($post_id && class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post_id)) {
+                return true;
+            }
+        }
+        $robots = array();
+        if (class_exists('AISEO_Robots')) {
+            $robots = (new AISEO_Robots())->filter_wp_robots($robots);
+        }
+        if (class_exists('AISEO_Taxonomy_SEO')) {
+            $robots = (new AISEO_Taxonomy_SEO())->filter_term_robots($robots);
+        }
+        return is_array($robots) && !empty($robots['noindex']);
+    }
+
+    /**
      * WooCommerce prints its own Product and breadcrumb graph on a product page.
      *
      * @param array $markup WooCommerce schema.
@@ -214,7 +239,7 @@ class AISEO_Schema {
      * Output one schema graph for the queried post.
      */
     public function print_post_schema() {
-        if (is_admin() || is_feed() || ! is_singular() || ! $this->schema_is_enabled()) {
+        if (is_admin() || is_feed() || ! is_singular() || ! $this->schema_is_enabled() || $this->view_is_hidden_from_search()) {
             return;
         }
 
@@ -634,7 +659,7 @@ class AISEO_Schema {
      * Output a collection or profile graph for an archive.
      */
     public function print_archive_schema() {
-        if (is_admin() || is_feed() || is_singular() || ! $this->schema_is_enabled()) {
+        if (is_admin() || is_feed() || is_singular() || ! $this->schema_is_enabled() || $this->view_is_hidden_from_search()) {
             return;
         }
         if (! is_category() && ! is_tag() && ! is_tax() && ! is_author() && ! is_post_type_archive() && ! is_home() && ! is_date()) {
@@ -792,7 +817,7 @@ class AISEO_Schema {
      * A static front page already includes these nodes with the page schema.
      */
     public function print_front_schema() {
-        if (is_admin() || is_feed() || is_singular() || ! $this->schema_is_enabled()) {
+        if (is_admin() || is_feed() || is_singular() || ! $this->schema_is_enabled() || $this->view_is_hidden_from_search()) {
             return;
         }
         if (! is_front_page()) {
