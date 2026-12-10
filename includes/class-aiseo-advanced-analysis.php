@@ -644,7 +644,9 @@ class AISEO_Advanced_Analysis {
         $title = get_post_meta($post_id, '_aiseo_meta_title', true);
         if (!is_string($title) || $title === '') {
             $post = get_post($post_id);
-            $title = $post ? $post->post_title : '';
+            $title = ($post instanceof WP_Post && class_exists('AISEO_Title_Templates'))
+                ? (new AISEO_Title_Templates())->format_post_title($post)
+                : '';
         }
         $length = function_exists('mb_strlen') ? mb_strlen($title) : strlen($title);
         /* translators: %d: character count. */
@@ -660,6 +662,12 @@ class AISEO_Advanced_Analysis {
 
     private function check_meta_description_length($post_id) {
         $description = get_post_meta($post_id, '_aiseo_meta_description', true);
+        if (!is_string($description) || $description === '') {
+            $post = get_post($post_id);
+            $description = ($post instanceof WP_Post && class_exists('AISEO_Title_Templates'))
+                ? (new AISEO_Title_Templates())->format_post_description($post)
+                : '';
+        }
         if (!is_string($description) || $description === '') {
             return $this->analysis_result(0, 'poor', __('No meta description set', 'seo-wordpress'));
         }
