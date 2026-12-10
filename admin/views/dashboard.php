@@ -532,7 +532,7 @@ $module_cards = array(
                     break;
                 }
                 $wizard_done = class_exists('AISEO_Setup') ? (new AISEO_Setup())->is_complete() : true;
-                $missing_meta = $dashboard_easy ? aiseo_dashboard_has_blank_metadata($recent_types) : (!empty($counts['missing_title']) || $missing_description_count > 0);
+                $missing_meta = $dashboard_easy ? aiseo_dashboard_has_blank_metadata($recent_types) : ($missing_title_count > 0 || $missing_description_count > 0);
                 $home_tagline = trim(wp_strip_all_tags((string) get_bloginfo('description')));
                 $home_name = trim(wp_strip_all_tags((string) get_bloginfo('name')));
                 $home_needs_description = $easy && $can_manage && get_option('show_on_front') !== 'page' && trim((string) get_option('aiseo_home_description', '')) === '' && $home_tagline === '' && $home_name === '';
