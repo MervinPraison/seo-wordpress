@@ -1551,13 +1551,31 @@ fieldset.aiseo-metabox-field > label {
 }
 
 /* Mode visibility (instant Easy / Advanced switching) */
+.aiseo-mode-easy .aiseo-nav-easy-extra,
+.aiseo-mode-easy .aiseo-nav-more,
+.aiseo-mode-easy .aiseo-wizard-shortcut,
 .aiseo-mode-easy .aiseo-nav-advanced-direct,
-.aiseo-mode-easy .aiseo-advanced-only {
+.aiseo-mode-easy .aiseo-advanced-only,
+.aiseo-mode-easy .aiseo-settings-focus-home .aiseo-form-section:not(#aiseo-settings-homepage),
+.aiseo-mode-easy .aiseo-easy-hide,
+.aiseo-mode-easy .aiseo-settings-search-wrap,
+.aiseo-mode-easy .aiseo-settings-show-all,
+.aiseo-mode-easy #aiseo-settings-features .aiseo-form-group:not(.aiseo-easy-keep) {
     display: none !important;
 }
 
+.aiseo-mode-advanced .aiseo-easy-only,
 .aiseo-mode-advanced .aiseo-nav-more {
     display: none !important;
+}
+
+.aiseo-mode-easy .aiseo-bulk-operations {
+    display: flex;
+    flex-direction: column;
+}
+
+.aiseo-mode-easy .aiseo-bulk-operations #aiseo-import-section {
+    order: -1;
 }
 
 /* Unified WordPress-native Topbar */
@@ -1617,6 +1635,13 @@ fieldset.aiseo-metabox-field > label {
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
+}
+
+.aiseo-author-next {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
 }
 
 /* Segmented Easy / Advanced switch */

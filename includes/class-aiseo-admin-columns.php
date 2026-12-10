@@ -17,10 +17,6 @@ class AISEO_Admin_Columns {
     public function init() {
         $types = get_post_types(array('public' => true), 'names');
         unset($types['attachment']);
-        $enabled = get_option('aiseo_sitemap_post_types', null);
-        if (is_array($enabled) && $enabled) {
-            $types = array_intersect($types, $enabled);
-        }
         foreach ($types as $type) {
             add_filter('manage_' . $type . '_posts_columns', array($this, 'columns'));
             add_action('manage_' . $type . '_posts_custom_column', array($this, 'column_content'), 10, 2);
@@ -58,16 +54,31 @@ class AISEO_Admin_Columns {
      * @param array $columns Existing columns.
      * @return array
      */
+    private function easy_columns() {
+        return class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
+    }
+
     public function columns($columns) {
         $new = array();
+        $easy = $this->easy_columns();
         foreach ($columns as $key => $label) {
             $new[$key] = $label;
             if ($key === 'title') {
-                $new['aiseo_score'] = __('SEO', 'seo-wordpress');
-                $new['aiseo_title'] = __('SEO title', 'seo-wordpress');
-                $new['aiseo_keyword'] = __('Focus keyword', 'seo-wordpress');
-                $new['aiseo_index'] = __('Index', 'seo-wordpress');
+                if ($easy) {
+                    $new['aiseo_next'] = __('SEO', 'seo-wordpress');
+                } else {
+                    $new['aiseo_score'] = __('SEO', 'seo-wordpress');
+                    $new['aiseo_title'] = __('SEO title', 'seo-wordpress');
+                    $new['aiseo_keyword'] = __('Focus keyword', 'seo-wordpress');
+                    $new['aiseo_index'] = __('Index', 'seo-wordpress');
+                }
             }
+        }
+        if ($easy) {
+            if (!isset($new['aiseo_next'])) {
+                $new['aiseo_next'] = __('SEO', 'seo-wordpress');
+            }
+            return $new;
         }
         if (!isset($new['aiseo_title'])) {
             $new['aiseo_score'] = __('SEO', 'seo-wordpress');
@@ -85,8 +96,48 @@ class AISEO_Admin_Columns {
     public function column_content($column, $post_id) {
         $post_id = absint($post_id);
         if (!$post_id || !current_user_can('edit_post', $post_id)) {
-            if (in_array($column, array('aiseo_score', 'aiseo_title', 'aiseo_keyword', 'aiseo_index'), true)) {
+            if (in_array($column, array('aiseo_next', 'aiseo_score', 'aiseo_title', 'aiseo_keyword', 'aiseo_index'), true)) {
                 echo '&mdash;';
+            }
+            return;
+        }
+        if ($column === 'aiseo_next') {
+            if (class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post_id)) {
+                echo '<span class="aiseo-col-noindex">' . esc_html__('Hidden from search', 'seo-wordpress') . '</span>';
+                return;
+            }
+            $title = get_post_meta($post_id, '_aiseo_meta_title', true);
+            $description = get_post_meta($post_id, '_aiseo_meta_description', true);
+            $needs_title = !is_string($title) || trim($title) === '';
+            $needs_description = !is_string($description) || trim($description) === '';
+            if (($needs_title || $needs_description) && class_exists('AISEO_Title_Templates')) {
+                $post = get_post($post_id);
+                if ($post instanceof WP_Post) {
+                    $templates = new AISEO_Title_Templates();
+                    if ($needs_title && $templates->format_post_title($post) !== '') {
+                        $needs_title = false;
+                    }
+                    if ($needs_description && $templates->format_post_description($post) !== '') {
+                        $needs_description = false;
+                    }
+                }
+            }
+            $edit = get_edit_post_link($post_id, 'raw');
+            $ai_ready = class_exists('AISEO_Admin') && AISEO_Admin::ai_is_ready();
+            if ($needs_title && $needs_description) {
+                $label = $ai_ready ? __('Suggest title and description', 'seo-wordpress') : __('Add a title and some text', 'seo-wordpress');
+            } elseif ($needs_title) {
+                $label = $ai_ready ? __('Suggest a title', 'seo-wordpress') : __('Add a title', 'seo-wordpress');
+            } elseif ($needs_description) {
+                $label = $ai_ready ? __('Suggest a description', 'seo-wordpress') : __('Add some text', 'seo-wordpress');
+            } else {
+                echo '<span class="aiseo-col-index">' . esc_html__('Ready', 'seo-wordpress') . '</span>';
+                return;
+            }
+            if ($edit) {
+                echo '<a href="' . esc_url($edit) . '">' . esc_html($label) . '</a>';
+            } else {
+                echo esc_html($label);
             }
             return;
         }
@@ -191,6 +242,9 @@ class AISEO_Admin_Columns {
      * @return array
      */
     public function bulk_actions($actions) {
+        if ($this->easy_columns()) {
+            return $actions;
+        }
         $actions['aiseo_exclude_sitemap'] = __('Exclude from XML sitemap', 'seo-wordpress');
         $actions['aiseo_include_sitemap'] = __('Include in XML sitemap', 'seo-wordpress');
         return $actions;

@@ -16,6 +16,20 @@ class AISEO_WP_AI {
      */
     public function init() {
         add_filter('wpai_meta_description_seo_plugins', array($this, 'register_meta_description_plugin'));
+        add_action('enqueue_block_editor_assets', array($this, 'enqueue_meta_description_adapter'));
+    }
+
+    /**
+     * Register this plugin with the official AI plugin meta description experiment.
+     */
+    public function enqueue_meta_description_adapter() {
+        wp_enqueue_script(
+            'aiseo-meta-description-adapter',
+            AISEO_PLUGIN_URL . 'admin/js/aiseo-meta-description-adapter.js',
+            array('wp-hooks', 'wp-data', 'wp-edit-post'),
+            AISEO_VERSION,
+            true
+        );
     }
 
     /**

@@ -109,7 +109,13 @@
                 },
                 success: function (response) {
                     if (response.success && response.data) {
-                        $results.show().find('.aiseo-result-content').html(parseMarkdown(response.data));
+                        var html = parseMarkdown(response.data);
+                        if ($('.aiseo-admin-wrap').hasClass('aiseo-mode-easy')) {
+                            $btn.data('creating', 1);
+                            createDraft($btn, topic, html, postType || 'post');
+                            return;
+                        }
+                        $results.show().find('.aiseo-result-content').html(html);
                     } else {
                         showResult($results, errorParagraph(text('error', 'Error:') + ' ' + String(response.data || text('failedContent', 'Failed to generate content'))));
                     }
@@ -122,10 +128,52 @@
                     showResult($results, errorParagraph(text('error', 'Error:') + ' ' + message));
                 },
                 complete: function () {
+                    if ($btn.data('creating')) {
+                        return;
+                    }
                     restoreButton($btn, 'dashicons-edit', text('generatePost', 'Generate Post'));
                 }
             });
         });
+
+        function createDraft($btn, topic, content, postType) {
+            $.ajax({
+                url: aiseoAdmin.ajaxUrl,
+                type: 'POST',
+                timeout: 30000,
+                data: {
+                    action: 'aiseo_create_post',
+                    nonce: aiseoAdmin.nonce,
+                    topic: topic,
+                    content: content,
+                    post_type: postType || 'post',
+                    length: 'medium'
+                },
+                success: function (response) {
+                    sessionStorage.removeItem('aiseo_nonce_refresh_attempted');
+                    var $results = $('#aiseo-post-creator-results');
+                    if (response.success && response.data && response.data.edit_url) {
+                        $results.show().find('.aiseo-result-content').empty().append(successNotice(response.data.edit_url));
+                        if ($('.aiseo-admin-wrap').hasClass('aiseo-mode-easy')) {
+                            $results.find('.aiseo-button-group').hide();
+                        }
+                    } else {
+                        $results.show().find('.aiseo-result-content').html(content);
+                        $results.find('.aiseo-button-group').show();
+                        $btn.after(errorNotice(String(response.data || text('errorOccurred', 'Error occurred'))));
+                    }
+                },
+                error: function () {
+                    $('#aiseo-post-creator-results').show().find('.aiseo-result-content').html(content);
+                    $('#aiseo-post-creator-results .aiseo-button-group').show();
+                    $btn.after(errorNotice(text('connectionError', 'Connection error')));
+                },
+                complete: function () {
+                    $btn.removeData('creating');
+                    restoreButton($btn, 'dashicons-edit', text('generatePost', 'Generate Post'));
+                }
+            });
+        }
 
         $('.aiseo-create-post-from-generator').on('click', function () {
             var $btn = $(this);

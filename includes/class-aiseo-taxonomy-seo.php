@@ -146,20 +146,25 @@ class AISEO_Taxonomy_SEO {
      */
     public function render_edit_fields($term, $taxonomy) {
         $meta = $this->get_term_meta($term->term_id, $taxonomy);
+        $term_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
+        $title_ready = is_string($meta['title']) && trim($meta['title']) !== '';
+        $description_ready = is_string($meta['description']) && trim($meta['description']) !== '';
+        $term_text = trim(wp_strip_all_tags((string) $term->description));
         
         wp_nonce_field('aiseo_taxonomy_meta', 'aiseo_taxonomy_meta_nonce');
         ?>
         <tr class="form-field">
             <th colspan="2">
                 <h2 style="margin: 20px 0 10px; padding: 0; font-size: 1.3em;">
-                    <?php esc_html_e('AISEO SEO Settings', 'seo-wordpress'); ?>
+                    <?php echo $term_easy ? esc_html__('SEO', 'seo-wordpress') : esc_html__('AISEO SEO Settings', 'seo-wordpress'); ?>
                 </h2>
             </th>
         </tr>
         
+        <?php if (!$term_easy) : ?>
         <tr class="form-field">
             <th scope="row">
-                <label for="aiseo_title"><?php esc_html_e('SEO Title', 'seo-wordpress'); ?></label>
+                <label for="aiseo_title"><?php echo $term_easy ? esc_html__('Title', 'seo-wordpress') : esc_html__('SEO Title', 'seo-wordpress'); ?></label>
             </th>
             <td>
                 <input type="text" 
@@ -167,37 +172,80 @@ class AISEO_Taxonomy_SEO {
                        id="aiseo_title" 
                        value="<?php echo esc_attr($meta['title']); ?>" 
                        class="large-text" />
+                <?php if (!$term_easy) : ?>
                 <p>
                     <button type="button" class="button aiseo-generate-term-seo" data-field="title" data-term-id="<?php echo esc_attr((string) $term->term_id); ?>">
                         <?php esc_html_e('Generate title', 'seo-wordpress'); ?>
                     </button>
                 </p>
+                <?php endif; ?>
+                <?php if (!$term_easy) : ?>
                 <p class="description">
                     <?php esc_html_e('Custom SEO title for this term archive page. Leave empty to use default.', 'seo-wordpress'); ?>
                 </p>
+                <?php endif; ?>
             </td>
         </tr>
+        <?php endif; ?>
         
+        <?php if (!$term_easy) : ?>
         <tr class="form-field">
             <th scope="row">
-                <label for="aiseo_description"><?php esc_html_e('SEO Description', 'seo-wordpress'); ?></label>
+                <label for="aiseo_description"><?php echo $term_easy ? esc_html__('Description', 'seo-wordpress') : esc_html__('SEO Description', 'seo-wordpress'); ?></label>
             </th>
             <td>
                 <textarea name="aiseo_description" 
                           id="aiseo_description" 
                           rows="3" 
                           class="large-text"><?php echo esc_textarea($meta['description']); ?></textarea>
+                <?php if (!$term_easy) : ?>
                 <p>
                     <button type="button" class="button aiseo-generate-term-seo" data-field="description" data-term-id="<?php echo esc_attr((string) $term->term_id); ?>">
                         <?php esc_html_e('Generate description', 'seo-wordpress'); ?>
                     </button>
                 </p>
+                <?php endif; ?>
+                <?php if (!$term_easy) : ?>
                 <p class="description">
                     <?php esc_html_e('Leave empty to use the category or tag description format in Settings. Recommended: 155–160 characters.', 'seo-wordpress'); ?>
                 </p>
+                <?php endif; ?>
             </td>
         </tr>
+        <?php endif; ?>
         
+        <?php if ($term_easy) : ?>
+        <tr class="form-field">
+            <th scope="row"><?php esc_html_e('Search', 'seo-wordpress'); ?></th>
+            <td>
+                <?php if ($title_ready && $description_ready) : ?>
+                    <p><?php esc_html_e('The title and description are filled in.', 'seo-wordpress'); ?></p>
+                <?php elseif ($description_ready) : ?>
+                    <p><?php esc_html_e('The description is filled in. The title uses the name.', 'seo-wordpress'); ?></p>
+                <?php elseif ($title_ready && $term_text !== '') : ?>
+                    <p><?php esc_html_e('The title is filled in. The description uses this archive’s description.', 'seo-wordpress'); ?></p>
+                <?php elseif ($term_text !== '') : ?>
+                    <p><?php esc_html_e('Search uses the name and description.', 'seo-wordpress'); ?></p>
+                <?php else : ?>
+                    <p><?php esc_html_e('Search uses the name.', 'seo-wordpress'); ?></p>
+                <?php endif; ?>
+                <?php if ($title_ready) : ?>
+                    <input type="hidden" name="aiseo_title" id="aiseo_title" value="<?php echo esc_attr($meta['title']); ?>" />
+                <?php endif; ?>
+                <?php if ($description_ready) : ?>
+                    <input type="hidden" name="aiseo_description" id="aiseo_description" value="<?php echo esc_attr($meta['description']); ?>" />
+                <?php endif; ?>
+                <input type="hidden" name="aiseo_keywords" value="<?php echo esc_attr($meta['keywords']); ?>" />
+                <input type="hidden" name="aiseo_canonical" value="<?php echo esc_url($meta['canonical']); ?>" />
+                <?php if (!empty($meta['noindex'])) : ?>
+                    <input type="hidden" name="aiseo_noindex" value="1" />
+                <?php endif; ?>
+                <?php if (!empty($meta['nofollow'])) : ?>
+                    <input type="hidden" name="aiseo_nofollow" value="1" />
+                <?php endif; ?>
+            </td>
+        </tr>
+        <?php else : ?>
         <tr class="form-field">
             <th scope="row">
                 <label for="aiseo_keywords"><?php esc_html_e('Meta Keywords', 'seo-wordpress'); ?></label>
@@ -250,6 +298,7 @@ class AISEO_Taxonomy_SEO {
                 </label>
             </td>
         </tr>
+        <?php endif; ?>
         <?php
     }
     
@@ -410,6 +459,9 @@ class AISEO_Taxonomy_SEO {
         if ($description === '') {
             $description = $term->description;
         }
+        if (class_exists('AISEO_Meta')) {
+            $description = AISEO_Meta::description_for_page($description);
+        }
         if (!empty($description)) {
             echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
         }
@@ -429,6 +481,9 @@ class AISEO_Taxonomy_SEO {
                 $term_link = get_term_link($term);
                 $canonical = is_wp_error($term_link) ? '' : esc_url($term_link);
             }
+        }
+        if (class_exists('AISEO_Meta')) {
+            $canonical = AISEO_Meta::clean_canonical_url($canonical);
         }
         if ($canonical !== '') {
             echo '<link rel="canonical" href="' . esc_url($canonical) . '">' . "\n";

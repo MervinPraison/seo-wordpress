@@ -530,7 +530,7 @@ class AISEO_Abilities {
         }
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
         $keyword = is_string($keyword) ? $keyword : '';
-        $content = $post->post_title . "\n\n" . wp_strip_all_tags((string) $post->post_content);
+        $content = $post->post_title . "\n\n" . AISEO_Helpers::post_plain_text($post);
         $api = new AISEO_API();
         $out = array(
             'post_id' => $post_id,

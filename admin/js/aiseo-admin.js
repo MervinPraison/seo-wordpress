@@ -611,8 +611,9 @@
             var mode = $btn.data('mode') === 'advanced' ? 'advanced' : 'easy';
             var $wrap = $('.aiseo-admin-wrap');
             $wrap.removeClass('aiseo-mode-easy aiseo-mode-advanced').addClass('aiseo-mode-' + mode).attr('data-aiseo-mode', mode);
-            $('.aiseo-mode-btn').removeClass('is-active').attr('aria-pressed', 'false');
-            $btn.addClass('is-active').attr('aria-pressed', 'true');
+            var strings = (window.aiseoAdmin && aiseoAdmin.strings) || {};
+            $btn.data('mode', mode === 'advanced' ? 'easy' : 'advanced');
+            $btn.text(mode === 'advanced' ? (strings.useEasyMode || 'Use Easy mode') : (strings.showEveryControl || 'Show every control'));
             window.aiseoAjax({
                 url: aiseoAdmin.ajaxUrl,
                 type: 'POST',
@@ -737,7 +738,7 @@
             };
 
             // Determine initial group from URL hash if present
-            var initialGroup = 'general';
+            var initialGroup = $navItems.first().data('group') || 'general';
             if (window.location.hash) {
                 var $target = $(window.location.hash);
                 if ($target.length && $target.data('section-group')) {

@@ -37,12 +37,13 @@ class AISEO_Metabox {
         add_action('wp_ajax_aiseo_metabox_generate_title', array($this, 'ajax_generate_title'));
         add_action('wp_ajax_aiseo_metabox_generate_description', array($this, 'ajax_generate_description'));
         add_action('wp_ajax_aiseo_metabox_analyze_content', array($this, 'ajax_analyze_content'));
+        add_action('wp_ajax_aiseo_metabox_sync_translations', array($this, 'ajax_sync_translations'));
     }
     
     /**
      * Add metabox to post editor
      */
-    public function add_metabox() {
+    public function add_metabox($post_type = '', $post = null) {
         $post_types = get_post_types(array('public' => true), 'names');
         unset($post_types['attachment']);
         $enabled = get_option('aiseo_sitemap_post_types', null);
@@ -50,16 +51,33 @@ class AISEO_Metabox {
             $post_types = array_intersect($post_types, $enabled);
         }
         
-        foreach ($post_types as $post_type) {
+        foreach ($post_types as $type) {
+            if ($this->block_editor_replaces_metabox($type, $post)) {
+                continue;
+            }
             add_meta_box(
                 'aiseo_metabox',
                 __('AISEO - AI SEO Optimization', 'seo-wordpress'),
                 array($this, 'render_metabox'),
-                $post_type,
+                $type,
                 'normal',
                 'high'
             );
         }
+    }
+
+    /**
+     * The block editor sidebar already edits these fields.
+     *
+     * @param string       $type Post type being registered.
+     * @param WP_Post|null $post Current post, when the editor provides one.
+     * @return bool
+     */
+    private function block_editor_replaces_metabox($type, $post) {
+        if ($post instanceof WP_Post && $post->post_type === $type && function_exists('use_block_editor_for_post')) {
+            return (bool) use_block_editor_for_post($post);
+        }
+        return function_exists('use_block_editor_for_post_type') && (bool) use_block_editor_for_post_type($type);
     }
     
     /**
@@ -71,9 +89,13 @@ class AISEO_Metabox {
         // Add nonce for security
         wp_nonce_field('aiseo_metabox_nonce', 'aiseo_metabox_nonce');
         
-        // Get current values
-        $meta_title = get_post_meta($post->ID, '_aiseo_meta_title', true);
-        $meta_description = get_post_meta($post->ID, '_aiseo_meta_description', true);
+        // Get current values. Preview text is separate so an empty field is not saved as the post title.
+        $stored_title = get_post_meta($post->ID, '_aiseo_meta_title', true);
+        $stored_description = get_post_meta($post->ID, '_aiseo_meta_description', true);
+        $stored_title = is_string($stored_title) ? $stored_title : '';
+        $stored_description = is_string($stored_description) ? $stored_description : '';
+        $meta_title = $stored_title;
+        $meta_description = $stored_description;
         $focus_keyword = get_post_meta($post->ID, '_aiseo_focus_keyword', true);
         $canonical_url = get_post_meta($post->ID, '_aiseo_canonical_url', true);
         $noindex = get_post_meta($post->ID, '_aiseo_noindex', true);
@@ -91,20 +113,24 @@ class AISEO_Metabox {
             $meta_description = $post->post_excerpt;
             // If no excerpt, use first 160 characters of content
             if (empty($meta_description)) {
-                $content = wp_strip_all_tags($post->post_content);
+                $content = AISEO_Helpers::post_plain_text($post);
                 $meta_description = wp_trim_words($content, 25, '...');
             }
         }
         
-        // Get SEO score if available
-        $analysis = new AISEO_Analysis();
-        $score_data = $analysis->analyze_post($post->ID, $focus_keyword);
-        $seo_score = isset($score_data['overall_score']) ? $score_data['overall_score'] : 0;
-        $seo_status = isset($score_data['status']) ? $score_data['status'] : 'poor';
+        $metabox_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
+        $seo_score = 0;
+        $seo_status = 'poor';
+        if (!$metabox_easy) {
+            $analysis = new AISEO_Analysis();
+            $score_data = $analysis->analyze_post($post->ID, $focus_keyword);
+            $seo_score = isset($score_data['overall_score']) ? $score_data['overall_score'] : 0;
+            $seo_status = isset($score_data['status']) ? $score_data['status'] : 'poor';
+        }
         
         ?>
-        <div class="aiseo-metabox">
-            <div class="aiseo-metabox-score">
+        <div class="aiseo-metabox<?php echo $metabox_easy ? ' aiseo-mode-easy' : ''; ?>">
+            <div class="aiseo-metabox-score aiseo-easy-hide">
                 <div class="aiseo-score-ring-wrap">
                     <div class="aiseo-score-ring">
                         <svg width="70" height="70" viewBox="0 0 70 70" aria-hidden="true">
@@ -124,9 +150,11 @@ class AISEO_Metabox {
                 </div>
             </div>
 
-            <?php $this->render_checklist($score_data, $meta_title, $meta_description, $focus_keyword); ?>
+            <div class="aiseo-easy-hide">
+                <?php $this->render_checklist($score_data, $meta_title, $meta_description, $focus_keyword); ?>
+            </div>
 
-            <div class="aiseo-metabox-tabs" role="tablist">
+            <div class="aiseo-metabox-tabs aiseo-easy-hide" role="tablist">
                 <button type="button" class="aiseo-metabox-tab is-active" role="tab" id="aiseo-tab-seo" aria-selected="true" aria-controls="aiseo-panel-seo"><?php esc_html_e('SEO', 'seo-wordpress'); ?></button>
                 <button type="button" class="aiseo-metabox-tab" role="tab" id="aiseo-tab-readability" aria-selected="false" aria-controls="aiseo-panel-readability"><?php esc_html_e('Readability', 'seo-wordpress'); ?></button>
                 <button type="button" class="aiseo-metabox-tab" role="tab" id="aiseo-tab-social" aria-selected="false" aria-controls="aiseo-panel-social"><?php esc_html_e('Social', 'seo-wordpress'); ?></button>
@@ -137,10 +165,10 @@ class AISEO_Metabox {
             <div class="aiseo-metabox-panel is-active" id="aiseo-panel-seo" role="tabpanel" aria-labelledby="aiseo-tab-seo">
                 <div class="aiseo-metabox-notice" role="status" aria-live="polite" hidden></div>
 
-                <div class="aiseo-preview-results">
+                <div class="aiseo-preview-results aiseo-easy-hide">
                     <div class="aiseo-preview-head">
                         <h3><?php esc_html_e('Search snippet preview', 'seo-wordpress'); ?></h3>
-                        <div class="aiseo-preview-device" role="group" aria-label="<?php esc_attr_e('Preview device', 'seo-wordpress'); ?>">
+                        <div class="aiseo-preview-device aiseo-easy-hide" role="group" aria-label="<?php esc_attr_e('Preview device', 'seo-wordpress'); ?>">
                             <button type="button" class="aiseo-device-btn is-active" data-device="desktop" aria-pressed="true"><?php esc_html_e('Desktop', 'seo-wordpress'); ?></button>
                             <button type="button" class="aiseo-device-btn" data-device="mobile" aria-pressed="false"><?php esc_html_e('Mobile', 'seo-wordpress'); ?></button>
                         </div>
@@ -152,7 +180,7 @@ class AISEO_Metabox {
                     </div>
                 </div>
 
-                <div class="aiseo-metabox-field">
+                <div class="aiseo-metabox-field aiseo-easy-hide">
                     <label for="aiseo_focus_keyword"><?php esc_html_e('Focus keyword', 'seo-wordpress'); ?></label>
                     <div class="aiseo-metabox-field-row">
                         <input type="text" id="aiseo_focus_keyword" name="aiseo_focus_keyword" value="<?php echo esc_attr($focus_keyword); ?>" class="regular-text" placeholder="<?php esc_attr_e('e.g. wordpress seo', 'seo-wordpress'); ?>" />
@@ -163,12 +191,47 @@ class AISEO_Metabox {
                     </div>
                     <p class="description"><?php esc_html_e('Primary keyword to optimize this post for.', 'seo-wordpress'); ?></p>
                 </div>
-                <div class="aiseo-metabox-field">
+                <div class="aiseo-metabox-field aiseo-easy-hide">
                     <label for="aiseo_additional_keywords"><?php esc_html_e('Secondary keywords', 'seo-wordpress'); ?></label>
                     <textarea id="aiseo_additional_keywords" name="aiseo_additional_keywords" class="large-text" rows="2"><?php echo esc_textarea(implode(', ', AISEO_Helpers::get_additional_keywords($post->ID))); ?></textarea>
                     <p class="description"><?php esc_html_e('Add up to four secondary phrases, separated by commas. The focus keyword above stays primary.', 'seo-wordpress'); ?></p>
                 </div>
-                <?php if (is_object_in_taxonomy($post->post_type, 'category')) : ?>
+                <?php
+                $translation_targets = array();
+                if (class_exists('AISEO_Multilingual')) {
+                    foreach ((new AISEO_Multilingual())->get_post_translations($post->ID) as $translation) {
+                        if (!is_array($translation)) {
+                            continue;
+                        }
+                        $translation_id = isset($translation['post_id']) ? absint($translation['post_id']) : 0;
+                        if ($translation_id && $translation_id !== (int) $post->ID && current_user_can('edit_post', $translation_id)) {
+                            $translation_targets[] = $translation;
+                        }
+                    }
+                }
+                if ($translation_targets) :
+                    ?>
+                    <div class="aiseo-metabox-field aiseo-easy-hide">
+                        <button type="button" class="button button-secondary" id="aiseo-copy-translations">
+                            <?php esc_html_e('Copy SEO fields to translations', 'seo-wordpress'); ?>
+                        </button>
+                        <p class="description">
+                            <?php
+                            echo esc_html(sprintf(
+                                /* translators: %d: number of translations. */
+                                _n(
+                                    'Copies the saved SEO title, description, and related fields onto %d translation. Fields that already have a value are left as they are. Save this post first.',
+                                    'Copies the saved SEO title, description, and related fields onto %d translations. Fields that already have a value are left as they are. Save this post first.',
+                                    count($translation_targets),
+                                    'seo-wordpress'
+                                ),
+                                count($translation_targets)
+                            ));
+                            ?>
+                        </p>
+                    </div>
+                <?php endif; ?>
+                <?php if (!$metabox_easy && is_object_in_taxonomy($post->post_type, 'category')) : ?>
                     <?php
                     $primary_category = (int) get_post_meta($post->ID, '_aiseo_primary_category', true);
                     $category_choices = get_terms(array(
@@ -177,7 +240,7 @@ class AISEO_Metabox {
                         'number' => 100,
                     ));
                     ?>
-                    <div class="aiseo-metabox-field">
+                    <div class="aiseo-metabox-field aiseo-easy-hide">
                         <label for="aiseo_primary_category"><?php esc_html_e('Primary category', 'seo-wordpress'); ?></label>
                         <select id="aiseo_primary_category" name="aiseo_primary_category">
                             <option value=""><?php esc_html_e('First category', 'seo-wordpress'); ?></option>
@@ -192,37 +255,91 @@ class AISEO_Metabox {
                         <p class="description"><?php esc_html_e('Used in breadcrumbs, schema, and the share category. The post must be in this category.', 'seo-wordpress'); ?></p>
                     </div>
                 <?php endif; ?>
+                <?php
+                $title_ready = trim($stored_title) !== '';
+                $description_ready = trim(wp_strip_all_tags($stored_description)) !== '';
+                $generated_title = '';
+                $generated_description = '';
+                if ($metabox_easy && class_exists('AISEO_Title_Templates') && $post instanceof WP_Post) {
+                    $metabox_templates = new AISEO_Title_Templates();
+                    if (!$title_ready) {
+                        $generated_title = $metabox_templates->format_post_title($post);
+                    }
+                    if (!$description_ready) {
+                        $generated_description = $metabox_templates->format_post_description($post);
+                    }
+                }
+                ?>
+                <?php if ($metabox_easy) : ?>
+                    <input type="hidden" id="aiseo_meta_title" name="aiseo_meta_title" value="<?php echo esc_attr($stored_title); ?>" class="aiseo-title-input" />
+                <?php else : ?>
                 <div class="aiseo-metabox-field">
                     <div class="aiseo-metabox-label-row">
-                        <label for="aiseo_meta_title"><?php esc_html_e('SEO title', 'seo-wordpress'); ?></label>
-                        <span class="aiseo-char-count" data-ideal-min="50" data-ideal-max="60"><span class="aiseo-current-count">0</span> / 60</span>
+                        <label for="aiseo_meta_title"><?php echo $metabox_easy ? esc_html__('Title', 'seo-wordpress') : esc_html__('SEO title', 'seo-wordpress'); ?></label>
+                        <span class="aiseo-char-count aiseo-easy-hide" data-ideal-min="50" data-ideal-max="60"><span class="aiseo-current-count">0</span> / 60</span>
                     </div>
                     <div class="aiseo-metabox-field-row">
-                        <input type="text" id="aiseo_meta_title" name="aiseo_meta_title" value="<?php echo esc_attr($meta_title); ?>" class="aiseo-title-input" placeholder="<?php esc_attr_e('Auto-generated if empty', 'seo-wordpress'); ?>" maxlength="70" />
-                        <button type="button" class="button button-secondary aiseo-generate-btn" data-field="title">
+                        <input type="text" id="aiseo_meta_title" name="aiseo_meta_title" value="<?php echo esc_attr($stored_title); ?>" class="aiseo-title-input" placeholder="<?php esc_attr_e('Auto-generated if empty', 'seo-wordpress'); ?>" maxlength="70" />
+                        <button type="button" class="button button-secondary aiseo-generate-btn aiseo-easy-hide" data-field="title">
                             <span class="dashicons dashicons-superhero-alt" aria-hidden="true"></span>
                             <?php esc_html_e('Generate with AI', 'seo-wordpress'); ?>
                         </button>
                     </div>
-                    <div class="aiseo-meter-track"><div class="aiseo-meter-fill aiseo-title-meter"></div></div>
-                    <p class="description"><?php esc_html_e('Recommended: 50–60 characters', 'seo-wordpress'); ?></p>
+                    <div class="aiseo-meter-track aiseo-easy-hide"><div class="aiseo-meter-fill aiseo-title-meter"></div></div>
+                    <p class="description aiseo-easy-hide"><?php esc_html_e('Recommended: 50–60 characters', 'seo-wordpress'); ?></p>
                 </div>
+                <?php endif; ?>
+                <?php if ($metabox_easy) : ?>
+                    <input type="hidden" id="aiseo_meta_description" name="aiseo_meta_description" value="<?php echo esc_attr($stored_description); ?>" class="aiseo-description-input" />
+                <?php else : ?>
                 <div class="aiseo-metabox-field">
                     <div class="aiseo-metabox-label-row">
-                        <label for="aiseo_meta_description"><?php esc_html_e('Meta description', 'seo-wordpress'); ?></label>
-                        <span class="aiseo-char-count" data-ideal-min="120" data-ideal-max="160"><span class="aiseo-current-count">0</span> / 160</span>
+                        <label for="aiseo_meta_description"><?php echo $metabox_easy ? esc_html__('Description', 'seo-wordpress') : esc_html__('Meta description', 'seo-wordpress'); ?></label>
+                        <span class="aiseo-char-count aiseo-easy-hide" data-ideal-min="120" data-ideal-max="160"><span class="aiseo-current-count">0</span> / 160</span>
                     </div>
-                    <textarea id="aiseo_meta_description" name="aiseo_meta_description" class="aiseo-description-input large-text" rows="3" placeholder="<?php esc_attr_e('Auto-generated if empty', 'seo-wordpress'); ?>" maxlength="200"><?php echo esc_textarea($meta_description); ?></textarea>
-                    <div class="aiseo-meter-track"><div class="aiseo-meter-fill aiseo-desc-meter"></div></div>
+                    <textarea id="aiseo_meta_description" name="aiseo_meta_description" class="aiseo-description-input large-text" rows="3" placeholder="<?php esc_attr_e('Auto-generated if empty', 'seo-wordpress'); ?>" maxlength="200"><?php echo esc_textarea($stored_description); ?></textarea>
+                    <div class="aiseo-meter-track aiseo-easy-hide"><div class="aiseo-meter-fill aiseo-desc-meter"></div></div>
                     <div class="aiseo-metabox-desc-footer">
-                        <p class="description"><?php esc_html_e('Recommended: 120–160 characters', 'seo-wordpress'); ?></p>
-                        <button type="button" class="button button-secondary aiseo-generate-btn" data-field="description">
+                        <p class="description aiseo-easy-hide"><?php esc_html_e('Recommended: 120–160 characters', 'seo-wordpress'); ?></p>
+                        <button type="button" class="button button-secondary aiseo-generate-btn aiseo-easy-hide" data-field="description">
                             <span class="dashicons dashicons-superhero-alt" aria-hidden="true"></span>
                             <?php esc_html_e('Generate with AI', 'seo-wordpress'); ?>
                         </button>
                     </div>
                 </div>
+                <?php endif; ?>
                 <div class="aiseo-metabox-actions">
+                    <?php if ($metabox_easy && class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post->ID)) : ?>
+                        <p class="aiseo-easy-only"><?php esc_html_e('This post is hidden from search.', 'seo-wordpress'); ?></p>
+                    <?php elseif ($metabox_easy && $title_ready && $description_ready) : ?>
+                        <p class="aiseo-easy-only"><?php esc_html_e('The title and description are filled in.', 'seo-wordpress'); ?></p>
+                    <?php elseif ($metabox_easy && ($title_ready || $generated_title !== '') && ($description_ready || $generated_description !== '')) : ?>
+                        <p class="aiseo-easy-only"><?php esc_html_e('Search uses this post’s title and text.', 'seo-wordpress'); ?></p>
+                    <?php elseif ($metabox_easy && class_exists('AISEO_Admin') && AISEO_Admin::ai_is_ready()) : ?>
+                    <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-suggest-fields" data-need-title="<?php echo ($title_ready || $generated_title !== '') ? '0' : '1'; ?>" data-need-description="<?php echo ($description_ready || $generated_description !== '') ? '0' : '1'; ?>" data-generating="<?php esc_attr_e('Generating...', 'seo-wordpress'); ?>" data-done="<?php echo (($title_ready || $generated_title === '') && ($description_ready || $generated_description === '')) ? esc_attr__('The title and description are filled in.', 'seo-wordpress') : esc_attr__('Search uses this post’s title and text.', 'seo-wordpress'); ?>">
+                        <?php
+                        if (!$title_ready && $generated_title === '' && !$description_ready && $generated_description === '') {
+                            esc_html_e('Suggest title and description', 'seo-wordpress');
+                        } elseif (!$title_ready && $generated_title === '') {
+                            esc_html_e('Suggest a title', 'seo-wordpress');
+                        } else {
+                            esc_html_e('Suggest a description', 'seo-wordpress');
+                        }
+                        ?>
+                    </button>
+                    <?php elseif ($metabox_easy) : ?>
+                        <p class="aiseo-easy-only"><?php
+                        if ($generated_title === '' && !$title_ready && $generated_description === '' && !$description_ready) {
+                            esc_html_e('Add a title and some text to the post.', 'seo-wordpress');
+                        } elseif ($generated_title === '' && !$title_ready) {
+                            esc_html_e('Add a title to the post.', 'seo-wordpress');
+                        } else {
+                            esc_html_e('Add some text to the post.', 'seo-wordpress');
+                        }
+                        ?></p>
+                    <?php endif; ?>
+                </div>
+                <div class="aiseo-metabox-actions aiseo-easy-hide">
                     <button type="button" class="button aiseo-analyze-btn">
                         <span class="dashicons dashicons-chart-bar" aria-hidden="true"></span>
                         <?php esc_html_e('Analyze Content', 'seo-wordpress'); ?>
@@ -234,7 +351,7 @@ class AISEO_Metabox {
                 </div>
             </div>
 
-            <div class="aiseo-metabox-panel" id="aiseo-panel-readability" role="tabpanel" aria-labelledby="aiseo-tab-readability" hidden>
+            <div class="aiseo-metabox-panel aiseo-easy-hide" id="aiseo-panel-readability" role="tabpanel" aria-labelledby="aiseo-tab-readability" hidden>
                 <?php
                 $readability = isset($score_data['analyses']['readability']) ? $score_data['analyses']['readability'] : array();
                 $sentences = isset($score_data['analyses']['sentence_length']) ? $score_data['analyses']['sentence_length'] : array();
@@ -263,7 +380,7 @@ class AISEO_Metabox {
                 </ul>
             </div>
 
-            <div class="aiseo-metabox-panel" id="aiseo-panel-social" role="tabpanel" aria-labelledby="aiseo-tab-social" hidden>
+            <div class="aiseo-metabox-panel aiseo-easy-hide" id="aiseo-panel-social" role="tabpanel" aria-labelledby="aiseo-tab-social" hidden>
                 <?php
                 $og_title = get_post_meta($post->ID, '_aiseo_og_title', true);
                 $og_description = get_post_meta($post->ID, '_aiseo_og_description', true);
@@ -322,7 +439,7 @@ class AISEO_Metabox {
                 </div>
             </div>
 
-            <div class="aiseo-metabox-panel" id="aiseo-panel-schema" role="tabpanel" aria-labelledby="aiseo-tab-schema" hidden>
+            <div class="aiseo-metabox-panel aiseo-easy-hide" id="aiseo-panel-schema" role="tabpanel" aria-labelledby="aiseo-tab-schema" hidden>
                 <?php
                 $schema_type = get_post_meta($post->ID, '_aiseo_schema_type', true);
                 $schema_type = is_string($schema_type) ? strtolower($schema_type) : '';
@@ -432,7 +549,7 @@ class AISEO_Metabox {
                 </fieldset>
             </div>
 
-            <div class="aiseo-metabox-panel" id="aiseo-panel-advanced" role="tabpanel" aria-labelledby="aiseo-tab-advanced" hidden>
+            <div class="aiseo-metabox-panel aiseo-easy-hide" id="aiseo-panel-advanced" role="tabpanel" aria-labelledby="aiseo-tab-advanced" hidden>
                 <?php
                 $breadcrumb_title = get_post_meta($post->ID, '_aiseo_breadcrumb_title', true);
                 $is_cornerstone = in_array(get_post_meta($post->ID, '_aiseo_cornerstone', true), array(true, 1, '1'), true);
@@ -515,18 +632,20 @@ class AISEO_Metabox {
      * @param WP_Post $post Post object
      */
     public function save_metabox($post_id, $post) {
-        // Verify nonce
-        if (!isset($_POST['aiseo_metabox_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['aiseo_metabox_nonce'])), 'aiseo_metabox_nonce')) {
-            return;
-        }
-        
-        // Check autosave
         if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
             return;
         }
-        
-        // Check permissions
+        if (wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) {
+            return;
+        }
         if (!current_user_can('edit_post', $post_id)) {
+            return;
+        }
+        $has_metabox_nonce = isset($_POST['aiseo_metabox_nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['aiseo_metabox_nonce'])), 'aiseo_metabox_nonce');
+        if (!$has_metabox_nonce) {
+            if (!class_exists('AISEO_Admin') || AISEO_Admin::get_ui_mode() !== 'easy') {
+                $this->fill_empty_seo_fields($post_id, $post);
+            }
             return;
         }
         
@@ -565,24 +684,10 @@ class AISEO_Metabox {
             update_post_meta($post_id, '_aiseo_meta_description', sanitize_textarea_field(wp_unslash($_POST['aiseo_meta_description'])));
         }
 
-        if (class_exists('AISEO_Title_Templates') && $post instanceof WP_Post) {
-            $templates = new AISEO_Title_Templates();
-            $saved_title = get_post_meta($post_id, '_aiseo_meta_title', true);
-            if ((string) $saved_title === '' && get_option('aiseo_auto_generate_title') === '1') {
-                $generated_title = $templates->format_post_title($post);
-                if ($generated_title !== '') {
-                    update_post_meta($post_id, '_aiseo_meta_title', $generated_title);
-                }
-            }
-            $saved_description = get_post_meta($post_id, '_aiseo_meta_description', true);
-            if ((string) $saved_description === '' && get_option('aiseo_auto_generate_description') === '1') {
-                $generated_description = $templates->format_post_description($post);
-                if ($generated_description !== '') {
-                    update_post_meta($post_id, '_aiseo_meta_description', $generated_description);
-                }
-            }
+        if (!class_exists('AISEO_Admin') || AISEO_Admin::get_ui_mode() !== 'easy') {
+            $this->fill_empty_seo_fields($post_id, $post);
         }
-        
+
         // Save canonical URL
         if (isset($_POST['aiseo_canonical_url'])) {
             update_post_meta($post_id, '_aiseo_canonical_url', esc_url_raw(wp_unslash($_POST['aiseo_canonical_url'])));
@@ -739,6 +844,61 @@ class AISEO_Metabox {
         delete_transient('aiseo_dashboard_counts');
         delete_transient('aiseo_dashboard_audit');
     }
+
+    /**
+     * Fill an empty title or description from the title format.
+     *
+     * Setup and bulk tools call this directly. Easy mode does not call it on an
+     * ordinary save, so the live title and text stay in use. Advanced mode calls
+     * it on save when the matching setting is on. A saved value is left as it is.
+     *
+     * @param int          $post_id Post ID.
+     * @param WP_Post|null $post    Post.
+     */
+    public function fill_empty_seo_fields($post_id, $post) {
+        if (!$post instanceof WP_Post || !class_exists('AISEO_Title_Templates')) {
+            return;
+        }
+        if ($post->post_status === 'auto-draft' || $post->post_type === 'attachment') {
+            return;
+        }
+        $public_types = get_post_types(array('public' => true), 'names');
+        unset($public_types['attachment']);
+        $enabled = get_option('aiseo_sitemap_post_types', null);
+        if (is_array($enabled) && $enabled) {
+            $public_types = array_intersect($public_types, $enabled);
+        }
+        if (!isset($public_types[$post->post_type])) {
+            return;
+        }
+        $easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
+        $templates = new AISEO_Title_Templates();
+        $wrote = false;
+        if ($easy || get_option('aiseo_auto_generate_title') === '1') {
+            $saved_title = get_post_meta($post_id, '_aiseo_meta_title', true);
+            if (!is_string($saved_title) || trim($saved_title) === '') {
+                $generated_title = $templates->format_post_title($post);
+                if ($generated_title !== '') {
+                    update_post_meta($post_id, '_aiseo_meta_title', $generated_title);
+                    $wrote = true;
+                }
+            }
+        }
+        if ($easy || get_option('aiseo_auto_generate_description') === '1') {
+            $saved_description = get_post_meta($post_id, '_aiseo_meta_description', true);
+            if (!is_string($saved_description) || trim($saved_description) === '') {
+                $generated_description = $templates->format_post_description($post);
+                if ($generated_description !== '') {
+                    update_post_meta($post_id, '_aiseo_meta_description', $generated_description);
+                    $wrote = true;
+                }
+            }
+        }
+        if ($wrote) {
+            delete_transient('aiseo_dashboard_counts');
+            delete_transient('aiseo_dashboard_audit');
+        }
+    }
     
     /**
      * Enqueue metabox scripts
@@ -868,14 +1028,15 @@ class AISEO_Metabox {
         
         $post = get_post($post_id);
         
-        if (!$post || empty($post->post_content)) {
+        $plain = $post ? AISEO_Helpers::post_plain_text($post) : '';
+        if (!$post || $plain === '') {
             wp_send_json_error('Post content is required to generate keywords');
         }
         
         // Use AI to extract main keyword from content
         $api = new AISEO_API();
         
-        $prompt = "Analyze this content and suggest the single most important SEO keyword or key phrase (2-4 words maximum) that best represents the main topic. Return only the keyword phrase, nothing else.\n\nContent:\n" . wp_strip_all_tags($post->post_content);
+        $prompt = "Analyze this content and suggest the single most important SEO keyword or key phrase (2-4 words maximum) that best represents the main topic. Return only the keyword phrase, nothing else.\n\nContent:\n" . $plain;
         
         $keyword = $api->make_request($prompt, array(
             'max_tokens' => 20,
@@ -916,10 +1077,16 @@ class AISEO_Metabox {
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
         
         $api = new AISEO_API();
-        $title = $api->generate_title($post->post_content, $keyword);
+        $title = $api->generate_title(AISEO_Helpers::post_plain_text($post), $keyword);
         
         if (is_wp_error($title)) {
             wp_send_json_error($title->get_error_message());
+        }
+
+        if (isset($_POST['save']) && (string) wp_unslash($_POST['save']) === '1' && is_string($title) && $title !== '') {
+            update_post_meta($post_id, '_aiseo_meta_title', sanitize_text_field($title));
+            delete_transient('aiseo_dashboard_counts');
+            delete_transient('aiseo_dashboard_audit');
         }
         
         wp_send_json_success($title);
@@ -948,10 +1115,16 @@ class AISEO_Metabox {
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
         
         $api = new AISEO_API();
-        $description = $api->generate_meta_description($post->post_content, $keyword);
+        $description = $api->generate_meta_description(AISEO_Helpers::post_plain_text($post), $keyword);
         
         if (is_wp_error($description)) {
             wp_send_json_error($description->get_error_message());
+        }
+
+        if (isset($_POST['save']) && (string) wp_unslash($_POST['save']) === '1' && is_string($description) && $description !== '') {
+            update_post_meta($post_id, '_aiseo_meta_description', sanitize_textarea_field($description));
+            delete_transient('aiseo_dashboard_counts');
+            delete_transient('aiseo_dashboard_audit');
         }
         
         wp_send_json_success($description);
@@ -986,5 +1159,40 @@ class AISEO_Metabox {
         }
         
         wp_send_json_success($results);
+    }
+
+    /**
+     * Copy saved SEO fields onto this post's translations.
+     */
+    public function ajax_sync_translations() {
+        check_ajax_referer('aiseo_metabox_nonce', 'nonce');
+
+        $post_id = isset($_POST['post_id']) ? absint(wp_unslash($_POST['post_id'])) : 0;
+        if (!$post_id || !current_user_can('edit_post', $post_id)) {
+            wp_send_json_error(__('Permission denied.', 'seo-wordpress'), 403);
+        }
+        if (!class_exists('AISEO_Multilingual')) {
+            wp_send_json_error(__('Translations are not available.', 'seo-wordpress'));
+        }
+
+        $result = (new AISEO_Multilingual())->sync_metadata_across_translations($post_id, false);
+        $count = isset($result['synced_languages']) ? (int) $result['synced_languages'] : 0;
+        $message = $count
+            ? sprintf(
+                /* translators: %d: number of translations. */
+                _n(
+                    'Copied SEO fields to %d translation. Existing values were kept.',
+                    'Copied SEO fields to %d translations. Existing values were kept.',
+                    $count,
+                    'seo-wordpress'
+                ),
+                $count
+            )
+            : __('No translations were updated.', 'seo-wordpress');
+
+        wp_send_json_success(array(
+            'synced_languages' => $count,
+            'message' => $message,
+        ));
     }
 }

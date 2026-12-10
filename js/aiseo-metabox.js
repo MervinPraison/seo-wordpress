@@ -97,6 +97,64 @@
             updateCharCount($(this), $field.find('.aiseo-char-count'), $field.find('.aiseo-desc-meter'), 120, 160, 170);
         }).trigger('input');
 
+        $('#aiseo-suggest-fields').on('click', function (e) {
+            e.preventDefault();
+            var btn = $(this);
+            var postId = $('#post_ID').val();
+            if (!postId) {
+                showMetaboxNotice('Please save a draft first before generating AI content.', 'info');
+                return;
+            }
+            var needTitle = btn.attr('data-need-title') === '1';
+            var needDescription = btn.attr('data-need-description') === '1';
+            var label = btn.text();
+            btn.prop('disabled', true).text(btn.attr('data-generating') || 'Generating...');
+            function request(field) {
+                return $.ajax({
+                    url: ajaxurl,
+                    type: 'POST',
+                    data: {
+                        action: 'aiseo_metabox_generate_' + field,
+                        post_id: postId,
+                        nonce: $('#aiseo_metabox_nonce').val(),
+                        save: '1'
+                    }
+                });
+            }
+            function showDoneOrRestore() {
+                var done = btn.attr('data-done');
+                var titleOk = btn.attr('data-need-title') !== '1' || $.trim($('#aiseo_meta_title').val()) !== '';
+                var descriptionOk = btn.attr('data-need-description') !== '1' || $.trim($('#aiseo_meta_description').val()) !== '';
+                if (titleOk && descriptionOk && done) {
+                    btn.replaceWith($('<p class="aiseo-easy-only"></p>').text(done));
+                    return;
+                }
+                btn.prop('disabled', false).text(label);
+            }
+            var titleChain = needTitle ? request('title') : $.Deferred().resolve({ skipped: true }).promise();
+            titleChain.done(function (titleResponse) {
+                if (needTitle && titleResponse && titleResponse.success) {
+                    $('#aiseo_meta_title').val(titleResponse.data).trigger('input');
+                }
+                var descChain = needDescription ? request('description') : $.Deferred().resolve({ skipped: true }).promise();
+                descChain.always(function (descResponse) {
+                    if (needDescription && descResponse && descResponse.success) {
+                        $('#aiseo_meta_description').val(descResponse.data).trigger('input');
+                    }
+                    var saved = (needTitle && titleResponse && titleResponse.success) || (needDescription && descResponse && descResponse.success);
+                    if (saved) {
+                        showMetaboxNotice('Saved on this post.', 'success');
+                    } else if (needTitle || needDescription) {
+                        showMetaboxNotice((titleResponse && titleResponse.data) || (descResponse && descResponse.data) || 'Failed to generate.', 'error');
+                    }
+                    showDoneOrRestore();
+                });
+            }).fail(function () {
+                showMetaboxNotice('Could not reach the server. Please try again.', 'error');
+                btn.prop('disabled', false).text(label);
+            });
+        });
+
         // Generate with AI button
         $('.aiseo-generate-btn').on('click', function(e) {
             e.preventDefault();
@@ -144,6 +202,43 @@
                 complete: function() {
                     btn.prop('disabled', false);
                     setButtonLabel(btn, 'dashicons-superhero-alt', 'Generate with AI');
+                }
+            });
+        });
+
+        $('#aiseo-copy-translations').on('click', function (e) {
+            e.preventDefault();
+
+            var btn = $(this);
+            var postId = $('#post_ID').val();
+
+            if (!postId) {
+                showMetaboxNotice('Save a draft first.', 'info');
+                return;
+            }
+
+            btn.prop('disabled', true);
+
+            $.ajax({
+                url: ajaxurl,
+                type: 'POST',
+                data: {
+                    action: 'aiseo_metabox_sync_translations',
+                    post_id: postId,
+                    nonce: $('#aiseo_metabox_nonce').val()
+                },
+                success: function (response) {
+                    if (response.success && response.data && response.data.message) {
+                        showMetaboxNotice(response.data.message, 'success');
+                    } else {
+                        showMetaboxNotice((response && response.data) || 'Could not copy SEO fields.', 'error');
+                    }
+                },
+                error: function () {
+                    showMetaboxNotice('Could not copy SEO fields.', 'error');
+                },
+                complete: function () {
+                    btn.prop('disabled', false);
                 }
             });
         });

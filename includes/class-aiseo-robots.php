@@ -58,6 +58,7 @@ class AISEO_Robots {
         add_filter('robots_txt', array($this, 'append_extra_rules'), 30, 2);
         add_action('template_redirect', array($this, 'redirect_attachment_page'), 1);
         add_action('pre_get_posts', array($this, 'exclude_noindex_from_feed'));
+        add_filter('posts_results', array($this, 'drop_hidden_feed_posts'), 10, 2);
         
         // Filter external links
         add_filter('the_content', array($this, 'filter_external_links'), 99);
@@ -108,6 +109,22 @@ class AISEO_Robots {
         }
         if (is_singular() && !is_attachment()) {
             return $robots;
+        }
+        if (function_exists('is_shop') && is_shop() && function_exists('wc_get_page_id') && class_exists('AISEO_Meta')) {
+            $shop_id = (int) wc_get_page_id('shop');
+            if ($shop_id > 0 && AISEO_Meta::post_is_noindex($shop_id)) {
+                $robots['noindex'] = true;
+                unset($robots['index']);
+                return $robots;
+            }
+        }
+        if (is_home() && !is_front_page() && class_exists('AISEO_Meta')) {
+            $posts_page = (int) get_option('page_for_posts');
+            if ($posts_page > 0 && AISEO_Meta::post_is_noindex($posts_page)) {
+                $robots['noindex'] = true;
+                unset($robots['index']);
+                return $robots;
+            }
         }
         
         $settings = $this->get_settings();
@@ -191,13 +208,6 @@ class AISEO_Robots {
             $directives[] = 'noindex';
         }
 
-        if (function_exists('is_shop') && (is_shop() || is_product_taxonomy())) {
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public WooCommerce catalog filter query parameters.
-            if (isset($_GET['orderby']) || isset($_GET['min_price']) || isset($_GET['max_price']) || isset($_GET['filtering'])) {
-                $directives[] = 'noindex';
-            }
-        }
-        
         if ($settings['add_noodp']) {
             $directives[] = 'noodp';
         }
@@ -296,38 +306,16 @@ class AISEO_Robots {
     }
 
     /**
-     * Keep WooCommerce cart, checkout, and account URLs out of crawlers.
+     * Cart, checkout, and account pages are noindex. robots.txt must not block them,
+     * or a crawler cannot see the noindex tag and may keep the URL.
      *
      * @param string $output Existing robots.txt body.
      * @param bool   $public Whether the site is public.
      * @return string
      */
     public function woocommerce_paths($output, $public) {
-        if (!$public || !function_exists('wc_get_page_id')) {
-            return $output;
-        }
-        $paths = array();
-        foreach (array('cart', 'checkout', 'myaccount') as $page) {
-            $page_id = (int) wc_get_page_id($page);
-            if ($page_id < 1) {
-                continue;
-            }
-            $permalink = get_permalink($page_id);
-            $path = is_string($permalink) ? wp_parse_url($permalink, PHP_URL_PATH) : '';
-            if (!is_string($path) || $path === '' || $path === '/') {
-                continue;
-            }
-            $paths[] = untrailingslashit($path) . '/';
-        }
-        $paths = array_unique($paths);
-        if (!$paths) {
-            return $output;
-        }
-        $block = "\n# WooCommerce (Praison AI SEO)\nUser-agent: *\n";
-        foreach ($paths as $path) {
-            $block .= 'Disallow: ' . $path . "\n";
-        }
-        return rtrim((string) $output) . "\n" . $block;
+        unset($public);
+        return $output;
     }
 
     /**
@@ -438,6 +426,29 @@ class AISEO_Robots {
         );
         $query->set('meta_query', $meta_query);
         $query->set('has_password', false);
+    }
+
+    /**
+     * Drop feed items that are hidden, or that point their canonical at another address.
+     * The query cannot see a stored canonical or an out-of-stock rule.
+     *
+     * @param array    $posts Posts.
+     * @param WP_Query $query Query.
+     * @return array
+     */
+    public function drop_hidden_feed_posts($posts, $query) {
+        if (!is_array($posts) || !$query instanceof WP_Query || is_admin() || !$query->is_main_query() || !$query->is_feed() || $query->is_comment_feed()) {
+            return $posts;
+        }
+        if (!class_exists('AISEO_Meta')) {
+            return $posts;
+        }
+        return array_values(array_filter($posts, function ($post) {
+            if (!$post instanceof WP_Post) {
+                return false;
+            }
+            return !AISEO_Meta::post_is_noindex($post->ID) && !AISEO_Meta::canonical_points_elsewhere($post);
+        }));
     }
 
     /**

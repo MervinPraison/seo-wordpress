@@ -218,7 +218,7 @@ class AISEO_Bulk_Edit {
                 
                 if (empty($existing_title) || $options['overwrite']) {
                     $focus_keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
-                    $title = $ai_generator->generate_title($post->post_content, $focus_keyword);
+                    $title = $ai_generator->generate_title(AISEO_Helpers::post_plain_text($post), $focus_keyword);
                     
                     if (!is_wp_error($title)) {
                         update_post_meta($post_id, '_aiseo_meta_title', $title);
@@ -235,7 +235,7 @@ class AISEO_Bulk_Edit {
                 
                 if (empty($existing_desc) || $options['overwrite']) {
                     $focus_keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
-                    $description = $ai_generator->generate_description($post->post_content, $focus_keyword);
+                    $description = $ai_generator->generate_description(AISEO_Helpers::post_plain_text($post), $focus_keyword);
                     
                     if (!is_wp_error($description)) {
                         update_post_meta($post_id, '_aiseo_meta_description', $description);

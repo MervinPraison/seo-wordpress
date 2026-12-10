@@ -32,7 +32,7 @@ class AISEO_Analysis {
             );
         }
         
-        $content = $post->post_content;
+        $content = $post->post_content . "\n" . AISEO_Helpers::builder_plain_text($post->ID);
         $title = $post->post_title;
         
         // Get focus keyword if not provided

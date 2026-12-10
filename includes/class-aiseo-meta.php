@@ -22,8 +22,10 @@ class AISEO_Meta {
         // Hook into wp_head to inject meta tags
         add_action('wp_head', array($this, 'inject_meta_tags'), 1);
         add_action('wp_head', array($this, 'output_author_description'), 2);
+        add_action('wp_head', array($this, 'output_date_description'), 2);
         add_action('wp_head', array($this, 'output_post_type_description'), 2);
         add_action('wp_head', array($this, 'output_archive_canonical'), 2);
+        add_action('wp_head', array($this, 'output_search_meta'), 2);
         add_filter('wp_robots', array($this, 'filter_post_robots'), 20);
         add_action('show_user_profile', array($this, 'render_author_seo_fields'));
         add_action('edit_user_profile', array($this, 'render_author_seo_fields'));
@@ -38,6 +40,98 @@ class AISEO_Meta {
         // Replace the canonical and the default robots tag. Leave the theme title tag in place.
         remove_action('wp_head', 'rel_canonical');
         remove_action('wp_head', 'noindex', 1);
+        add_action('template_redirect', array($this, 'redirect_reply_to_comment'), 1);
+    }
+
+    /**
+     * Send ?replytocom= to the comment itself so that address is not a second copy of the post.
+     */
+    public function redirect_reply_to_comment() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public comment-reply query parameter, redirected away.
+        if (is_admin() || wp_doing_ajax() || wp_doing_cron() || !isset($_GET['replytocom'])) {
+            return;
+        }
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public comment-reply query parameter, redirected away.
+        $raw = wp_unslash($_GET['replytocom']);
+        $comment_id = is_scalar($raw) ? absint($raw) : 0;
+        $target = '';
+        if ($comment_id) {
+            $comment = get_comment($comment_id);
+            if ($comment instanceof WP_Comment && (string) $comment->comment_approved === '1') {
+                $permalink = get_permalink((int) $comment->comment_post_ID);
+                if (is_string($permalink) && $permalink !== '') {
+                    $target = self::clean_canonical_url($permalink) . '#comment-' . $comment_id;
+                }
+            }
+        }
+        if ($target === '' && is_singular()) {
+            $permalink = get_permalink(get_queried_object_id());
+            $target = is_string($permalink) ? self::clean_canonical_url($permalink) : '';
+        }
+        if ($target === '') {
+            $target = self::clean_canonical_url(remove_query_arg('replytocom'));
+        }
+        if ($target === '') {
+            return;
+        }
+        wp_safe_redirect($target, 301);
+        exit;
+    }
+
+    /**
+     * Drop tracking parameters, catalogue filters, and add-to-cart actions from a canonical or share URL.
+     *
+     * @param string $url URL.
+     * @return string
+     */
+    public static function clean_canonical_url($url) {
+        if (!is_string($url) || $url === '') {
+            return '';
+        }
+        $url = html_entity_decode($url, ENT_QUOTES, 'UTF-8');
+        $url = remove_query_arg(
+            array(
+                'replytocom',
+                'utm_source',
+                'utm_medium',
+                'utm_campaign',
+                'utm_term',
+                'utm_content',
+                'utm_id',
+                'fbclid',
+                'gclid',
+                'gbraid',
+                'wbraid',
+                'mc_cid',
+                'mc_eid',
+                'msclkid',
+                'yclid',
+                'twclid',
+                'igshid',
+                '_ga',
+                'dclid',
+            ),
+            $url
+        );
+        $parts = wp_parse_url($url);
+        if (empty($parts['query'])) {
+            return $url;
+        }
+        parse_str($parts['query'], $args);
+        if (!is_array($args) || !$args) {
+            return $url;
+        }
+        $drop = array();
+        foreach (array_keys($args) as $key) {
+            $key = (string) $key;
+            if (in_array($key, array('orderby', 'min_price', 'max_price', 'filtering', 'rating_filter', 'stock_status', 'highlight_filter', 'add-to-cart', 'removed_item', 'undo_item', 'variation_id', 'quantity'), true) || strpos($key, 'filter_') === 0 || strpos($key, 'query_type_') === 0 || strpos($key, 'attribute_') === 0) {
+                $drop[] = $key;
+            }
+        }
+        if ($drop) {
+            $url = remove_query_arg($drop, $url);
+        }
+        return $url;
     }
 
     /**
@@ -250,12 +344,47 @@ class AISEO_Meta {
     }
     
     /**
+     * Keep a later page of the same archive from repeating page 1's description.
+     *
+     * @param string $description Description.
+     * @return string
+     */
+    public static function description_for_page($description) {
+        $description = is_string($description) ? trim(wp_strip_all_tags($description)) : '';
+        if ($description === '') {
+            return '';
+        }
+        $page = max((int) get_query_var('paged'), (int) get_query_var('page'));
+        if ($page < 2) {
+            return $description;
+        }
+        $suffix = ' ' . sprintf(
+            /* translators: %d: page number. */
+            __('Page %d', 'seo-wordpress'),
+            $page
+        );
+        $limit = 160 - strlen($suffix);
+        if ($limit < 20) {
+            $limit = 20;
+        }
+        if (strlen($description) > $limit) {
+            $cut = substr($description, 0, $limit);
+            $space = strrpos($cut, ' ');
+            if ($space !== false && $space > 20) {
+                $cut = substr($cut, 0, $space);
+            }
+            $description = rtrim($cut, " \t.,;:-");
+        }
+        return $description . $suffix;
+    }
+
+    /**
      * Output meta description
      *
      * @param WP_Post $post Post object
      */
     private function output_meta_description($post) {
-        $description = $this->get_meta_description($post);
+        $description = self::description_for_page($this->get_meta_description($post));
         
         if (empty($description)) {
             return;
@@ -275,14 +404,7 @@ class AISEO_Meta {
         if (!$user instanceof WP_User) {
             return;
         }
-        $description = get_user_meta($user->ID, '_aiseo_description', true);
-        if (!is_string($description) || trim($description) === '') {
-            $description = get_user_meta($user->ID, 'description', true);
-        }
-        if (!is_string($description) || trim($description) === '') {
-            return;
-        }
-        $description = AISEO_Helpers::truncate_text(wp_strip_all_tags($description), 160);
+        $description = self::description_for_page(self::author_archive_description($user));
         if ($description === '') {
             return;
         }
@@ -290,21 +412,182 @@ class AISEO_Meta {
     }
 
     /**
-     * Use the post type description on its archive.
+     * Author archive description: saved text, then the biography, then the name.
+     *
+     * @param WP_User $user Author.
+     * @return string
      */
-    public function output_post_type_description() {
-        if (!is_post_type_archive()) {
-            return;
+    public static function author_archive_description($user) {
+        if (!$user instanceof WP_User) {
+            return '';
         }
-        $post_type = get_queried_object();
-        if (!$post_type instanceof WP_Post_Type || !is_string($post_type->description)) {
-            return;
+        $description = get_user_meta($user->ID, '_aiseo_description', true);
+        if (!is_string($description) || trim(wp_strip_all_tags($description)) === '') {
+            $description = get_user_meta($user->ID, 'description', true);
         }
-        $description = AISEO_Helpers::truncate_text(wp_strip_all_tags($post_type->description), 160);
+        if (!is_string($description) || trim(wp_strip_all_tags($description)) === '') {
+            $name = is_string($user->display_name) ? trim(wp_strip_all_tags($user->display_name)) : '';
+            if ($name === '') {
+                return '';
+            }
+            $description = sprintf(
+                /* translators: %s: author name. */
+                __('Posts by %s.', 'seo-wordpress'),
+                $name
+            );
+        }
+        return class_exists('AISEO_Helpers') ? AISEO_Helpers::truncate_text(wp_strip_all_tags($description), 160) : trim(wp_strip_all_tags($description));
+    }
+
+    /**
+     * Describe a year, month, or day archive.
+     */
+    public function output_date_description() {
+        $description = self::description_for_page(self::date_archive_description());
         if ($description === '') {
             return;
         }
         echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+    }
+
+    /**
+     * @return string
+     */
+    public static function date_archive_label() {
+        if (!is_date()) {
+            return '';
+        }
+        $year = (int) get_query_var('year');
+        $month = (int) get_query_var('monthnum');
+        $day = (int) get_query_var('day');
+        if (is_day() && $year && $month && $day) {
+            return date_i18n(get_option('date_format'), mktime(0, 0, 0, $month, $day, $year));
+        }
+        if (is_month() && $year && $month) {
+            return date_i18n('F Y', mktime(0, 0, 0, $month, 1, $year));
+        }
+        if ($year) {
+            return (string) $year;
+        }
+        return '';
+    }
+
+    /**
+     * @return string
+     */
+    public static function date_archive_description() {
+        $label = self::date_archive_label();
+        if ($label === '') {
+            return '';
+        }
+        if (is_day()) {
+            return sprintf(
+                /* translators: %s: day archive date */
+                __('Posts published on %s.', 'seo-wordpress'),
+                $label
+            );
+        }
+        return sprintf(
+            /* translators: %s: month or year archive date */
+            __('Posts published in %s.', 'seo-wordpress'),
+            $label
+        );
+    }
+
+    /**
+     * @return string
+     */
+    public static function date_archive_url() {
+        if (!is_date()) {
+            return '';
+        }
+        $year = (int) get_query_var('year');
+        $month = (int) get_query_var('monthnum');
+        $day = (int) get_query_var('day');
+        if (is_day() && $year && $month && $day) {
+            return get_day_link($year, $month, $day);
+        }
+        if (is_month() && $year && $month) {
+            return get_month_link($year, $month);
+        }
+        if ($year) {
+            return get_year_link($year);
+        }
+        return '';
+    }
+
+    /**
+     * Description for a post type archive. Uses the registered description, then a short archive line.
+     *
+     * @param WP_Post_Type $post_type Post type.
+     * @return string
+     */
+    public static function post_type_archive_description($post_type) {
+        if (!$post_type instanceof WP_Post_Type) {
+            return '';
+        }
+        $saved = is_string($post_type->description) ? wp_strip_all_tags($post_type->description) : '';
+        $saved = class_exists('AISEO_Helpers') ? AISEO_Helpers::truncate_text($saved, 160) : trim($saved);
+        if ($saved !== '') {
+            return $saved;
+        }
+        $label = isset($post_type->labels->name) ? wp_strip_all_tags((string) $post_type->labels->name) : '';
+        if ($label === '') {
+            return '';
+        }
+        return sprintf(
+            /* translators: %s: archive name, such as Products */
+            __('Archive of %s.', 'seo-wordpress'),
+            $label
+        );
+    }
+
+    /**
+     * Use the post type description on its archive.
+     */
+    public function output_post_type_description() {
+        if (!is_post_type_archive() || (function_exists('is_shop') && is_shop())) {
+            return;
+        }
+        $post_type = get_queried_object();
+        $description = self::description_for_page(self::post_type_archive_description($post_type));
+        if ($description === '') {
+            return;
+        }
+        echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+    }
+
+    /**
+     * Canonical and description for the search results page.
+     * Core's canonical is removed, and search was left without one.
+     */
+    public function output_search_meta() {
+        if (!is_search() || is_404()) {
+            return;
+        }
+        $query = get_search_query(false);
+        $query = is_string($query) ? trim(wp_strip_all_tags($query)) : '';
+        if ($query === '') {
+            $description = __('Search results.', 'seo-wordpress');
+        } else {
+            $description = sprintf(
+                /* translators: %s: search words. */
+                __('Search results for %s.', 'seo-wordpress'),
+                $query
+            );
+        }
+        $description = self::description_for_page($description);
+        if ($description !== '') {
+            echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+        }
+
+        $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
+        $url = $paged > 1 ? get_pagenum_link($paged) : get_search_link($query);
+        $url = esc_url(self::clean_canonical_url(is_string($url) ? $url : ''));
+        if ($url === '') {
+            return;
+        }
+        echo '<link rel="canonical" href="' . esc_url($url) . '">' . "\n";
     }
 
     /**
@@ -329,12 +612,26 @@ class AISEO_Meta {
             $url = $paged > 1 ? get_pagenum_link($paged) : get_author_posts_url($user->ID);
         } elseif (is_home()) {
             $posts_page = (int) get_option('page_for_posts');
-            $url = $paged > 1 ? get_pagenum_link($paged) : ($posts_page ? get_permalink($posts_page) : home_url('/'));
+            $custom = $posts_page ? get_post_meta($posts_page, '_aiseo_canonical_url', true) : '';
+            if (is_string($custom) && trim($custom) !== '') {
+                $url = $custom;
+            } else {
+                $url = $paged > 1 ? get_pagenum_link($paged) : ($posts_page ? get_permalink($posts_page) : home_url('/'));
+            }
+        } elseif (function_exists('is_shop') && is_shop() && function_exists('wc_get_page_id')) {
+            $shop_id = (int) wc_get_page_id('shop');
+            $custom = $shop_id ? get_post_meta($shop_id, '_aiseo_canonical_url', true) : '';
+            if (is_string($custom) && trim($custom) !== '') {
+                $url = $custom;
+            } else {
+                $shop_link = $shop_id ? get_permalink($shop_id) : '';
+                $url = ($paged > 1 || !is_string($shop_link) || $shop_link === '') ? get_pagenum_link($paged) : $shop_link;
+            }
         } else {
             $url = get_pagenum_link($paged);
         }
 
-        $url = esc_url($url);
+        $url = esc_url(self::clean_canonical_url($url));
         if ($url === '') {
             return;
         }
@@ -351,7 +648,7 @@ class AISEO_Meta {
         if ($canonical === '') {
             return;
         }
-        echo '<link rel="canonical" href="' . esc_url($canonical) . '">' . "\n";
+        echo '<link rel="canonical" href="' . esc_url(self::clean_canonical_url($canonical)) . '">' . "\n";
     }
 
     /**
@@ -367,13 +664,13 @@ class AISEO_Meta {
         }
         $custom = get_post_meta($post->ID, '_aiseo_canonical_url', true);
         if (is_string($custom) && $custom !== '') {
-            return esc_url($custom);
+            return esc_url(self::clean_canonical_url($custom));
         }
         $page = (int) get_query_var('page');
         if ($page > 1 && is_singular()) {
             $permalink = get_permalink($post->ID);
             if (get_option('permalink_structure') === '') {
-                return esc_url(add_query_arg('page', $page, $permalink));
+                return esc_url(self::clean_canonical_url(add_query_arg('page', $page, $permalink)));
             }
             global $wp_rewrite;
             if ('page' === get_option('show_on_front') && (int) get_option('page_on_front') === (int) $post->ID) {
@@ -381,9 +678,65 @@ class AISEO_Meta {
             } else {
                 $suffix = (string) $page;
             }
-            return esc_url(trailingslashit($permalink) . user_trailingslashit($suffix, 'single_paged'));
+            return esc_url(self::clean_canonical_url(trailingslashit($permalink) . user_trailingslashit($suffix, 'single_paged')));
         }
-        return esc_url(get_permalink($post->ID));
+        return esc_url(self::clean_canonical_url((string) get_permalink($post->ID)));
+    }
+
+    /**
+     * The post tells search that another URL is the real one.
+     *
+     * @param WP_Post|int $post Post.
+     * @return bool
+     */
+    public static function canonical_points_elsewhere($post) {
+        if (!$post instanceof WP_Post) {
+            $post = get_post($post);
+        }
+        if (!$post instanceof WP_Post) {
+            return false;
+        }
+        $custom = get_post_meta($post->ID, '_aiseo_canonical_url', true);
+        if (!is_string($custom) || trim($custom) === '') {
+            return false;
+        }
+        $permalink = get_permalink($post->ID);
+        if (!is_string($permalink) || $permalink === '') {
+            return true;
+        }
+        return !self::urls_are_same($custom, $permalink);
+    }
+
+    /**
+     * Whether two addresses are the same page, ignoring a trailing slash and the query string.
+     *
+     * @param string $left  First URL.
+     * @param string $right Second URL.
+     * @return bool
+     */
+    public static function urls_are_same($left, $right) {
+        $left_id = self::url_identity($left);
+        $right_id = self::url_identity($right);
+        return $left_id !== '' && $left_id === $right_id;
+    }
+
+    /**
+     * Host and path, so a trailing slash or a tracking query does not look like a different page.
+     *
+     * @param string $url URL.
+     * @return string
+     */
+    private static function url_identity($url) {
+        $parts = wp_parse_url(html_entity_decode((string) $url, ENT_QUOTES, 'UTF-8'));
+        if (!is_array($parts)) {
+            return '';
+        }
+        $host = isset($parts['host']) ? strtolower((string) $parts['host']) : '';
+        $path = isset($parts['path']) ? untrailingslashit((string) $parts['path']) : '';
+        if ($path === '') {
+            $path = '/';
+        }
+        return $host . $path;
     }
     
     /**
@@ -437,6 +790,13 @@ class AISEO_Meta {
         if (!$post_id) {
             return false;
         }
+        $post = get_post($post_id);
+        if ($post instanceof WP_Post && $post->post_password !== '') {
+            return true;
+        }
+        if (self::is_shop_utility_page($post_id)) {
+            return true;
+        }
         if (in_array(get_post_meta($post_id, '_aiseo_noindex', true), array(true, 1, '1'), true)) {
             return true;
         }
@@ -444,6 +804,24 @@ class AISEO_Meta {
             return true;
         }
         return self::product_is_out_of_stock_noindex($post_id);
+    }
+
+    /**
+     * Cart, checkout, and account pages are not public content.
+     *
+     * @param int $post_id Post ID.
+     * @return bool
+     */
+    private static function is_shop_utility_page($post_id) {
+        if (!function_exists('wc_get_page_id')) {
+            return false;
+        }
+        foreach (array('cart', 'checkout', 'myaccount') as $page) {
+            if ((int) wc_get_page_id($page) === (int) $post_id) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -607,6 +985,13 @@ class AISEO_Meta {
             return $meta_description;
         }
 
+        if (class_exists('AISEO_Homepage_SEO')) {
+            $home_description = AISEO_Homepage_SEO::saved_front_description($post);
+            if ($home_description !== '') {
+                return $home_description;
+            }
+        }
+
         if (class_exists('AISEO_Title_Templates')) {
             $formatted = (new AISEO_Title_Templates())->format_post_description($post);
             if ($formatted !== '') {
@@ -620,7 +1005,7 @@ class AISEO_Meta {
         }
         
         // Fallback to content
-        return AISEO_Helpers::truncate_text($post->post_content, 160);
+        return AISEO_Helpers::truncate_text(AISEO_Helpers::post_plain_text($post), 160);
     }
     
     /**
@@ -749,10 +1134,34 @@ class AISEO_Meta {
         $title = get_user_meta($user->ID, '_aiseo_title', true);
         $description = get_user_meta($user->ID, '_aiseo_description', true);
         $noindex = get_user_meta($user->ID, '_aiseo_noindex', true);
+        $author_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
+        $title_ready = is_string($title) && trim($title) !== '';
+        $description_ready = is_string($description) && trim($description) !== '';
+        $author_bio = trim(wp_strip_all_tags((string) $user->description));
+        $noindex_on = in_array($noindex, array(true, 1, '1'), true);
         wp_nonce_field('aiseo_author_seo', 'aiseo_author_seo_nonce');
         ?>
-        <h2><?php esc_html_e('AISEO author archive', 'seo-wordpress'); ?></h2>
+        <h2><?php echo $author_easy ? esc_html__('Author archive', 'seo-wordpress') : esc_html__('AISEO author archive', 'seo-wordpress'); ?></h2>
+        <?php if ($author_easy && $title_ready && $description_ready) : ?>
+            <p><?php esc_html_e('The title and description are filled in.', 'seo-wordpress'); ?></p>
+        <?php elseif ($author_easy && $description_ready) : ?>
+            <p><?php esc_html_e('The description is filled in. The title uses your name.', 'seo-wordpress'); ?></p>
+        <?php elseif ($author_easy && $title_ready && $author_bio !== '') : ?>
+            <p><?php esc_html_e('The title is filled in. The description uses your biography.', 'seo-wordpress'); ?></p>
+        <?php elseif ($author_easy && $author_bio !== '') : ?>
+            <p><?php esc_html_e('Search uses your name and biography.', 'seo-wordpress'); ?></p>
+        <?php elseif ($author_easy) : ?>
+            <p><?php esc_html_e('Add a biography. Search uses it on your author archive.', 'seo-wordpress'); ?></p>
+        <?php endif; ?>
         <table class="form-table" role="presentation">
+            <?php if ($author_easy) : ?>
+            <tr class="hidden">
+                <td>
+                    <input type="hidden" name="aiseo_author_title" value="<?php echo esc_attr(is_string($title) ? $title : ''); ?>" />
+                    <input type="hidden" name="aiseo_author_description" value="<?php echo esc_attr(is_string($description) ? $description : ''); ?>" />
+                </td>
+            </tr>
+            <?php else : ?>
             <tr>
                 <th scope="row"><label for="aiseo_author_title"><?php esc_html_e('SEO title', 'seo-wordpress'); ?></label></th>
                 <td>
@@ -765,15 +1174,24 @@ class AISEO_Meta {
                     <textarea class="large-text" rows="3" name="aiseo_author_description" id="aiseo_author_description"><?php echo esc_textarea(is_string($description) ? $description : ''); ?></textarea>
                 </td>
             </tr>
+            <?php endif; ?>
+            <?php if (!$author_easy) : ?>
             <tr>
                 <th scope="row"><?php esc_html_e('Search engines', 'seo-wordpress'); ?></th>
                 <td>
                     <label for="aiseo_author_noindex">
-                        <input type="checkbox" name="aiseo_author_noindex" id="aiseo_author_noindex" value="1" <?php checked(in_array($noindex, array(true, 1, '1'), true)); ?> />
+                        <input type="checkbox" name="aiseo_author_noindex" id="aiseo_author_noindex" value="1" <?php checked($noindex_on); ?> />
                         <?php esc_html_e('Noindex this author archive', 'seo-wordpress'); ?>
                     </label>
                 </td>
             </tr>
+            <?php elseif ($noindex_on) : ?>
+            <tr class="hidden">
+                <td>
+                    <input type="hidden" name="aiseo_author_noindex" value="1" />
+                </td>
+            </tr>
+            <?php endif; ?>
         </table>
         <?php
     }

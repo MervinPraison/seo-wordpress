@@ -14,11 +14,19 @@ if (!defined('ABSPATH')) {
 }
 
 class AISEO_Image_SEO {
+
+    /**
+     * The running image SEO object, so front-end tags can reuse its name check.
+     *
+     * @var AISEO_Image_SEO|null
+     */
+    private static $current = null;
     
     /**
      * Initialize the class
      */
     public function __construct() {
+        self::$current = $this;
         add_action('admin_menu', [$this, 'add_admin_menu'], 20);
         add_action('admin_enqueue_scripts', [$this, 'enqueue_scripts']);
         
@@ -26,6 +34,7 @@ class AISEO_Image_SEO {
         add_action('wp_ajax_aiseo_image_generate_alt', [$this, 'ajax_generate_single_alt']);
         add_action('wp_ajax_aiseo_bulk_generate_alt', [$this, 'ajax_bulk_generate_alt']);
         add_action('wp_ajax_aiseo_get_missing_alt', [$this, 'ajax_get_missing_alt']);
+        add_action('wp_ajax_aiseo_fill_alt_from_name', [$this, 'ajax_fill_alt_from_name']);
         add_action('add_attachment', [$this, 'maybe_set_alt_from_filename']);
         add_filter('wp_get_attachment_image_attributes', [$this, 'fill_empty_alt'], 10, 2);
     }
@@ -61,7 +70,9 @@ class AISEO_Image_SEO {
             'strings' => [
                 'generating' => __('Generating alt text...', 'seo-wordpress'),
                 'success' => __('Alt text generated successfully', 'seo-wordpress'),
-                'error' => __('Failed to generate alt text', 'seo-wordpress')
+                'error' => __('Failed to generate alt text', 'seo-wordpress'),
+                'names' => __('These image names cannot be used.', 'seo-wordpress'),
+                'saving' => __('Saving...', 'seo-wordpress')
             ]
         ]);
     }
@@ -84,6 +95,29 @@ class AISEO_Image_SEO {
         if ($alt !== '') {
             update_post_meta($attachment_id, '_wp_attachment_image_alt', $alt);
         }
+    }
+
+    /**
+     * Write alt text from the image title or file name when none is saved.
+     *
+     * @param int $attachment_id Attachment ID.
+     * @return bool Whether a value was saved.
+     */
+    public function fill_alt_from_name($attachment_id) {
+        $attachment_id = absint($attachment_id);
+        if (!$attachment_id || !current_user_can('edit_post', $attachment_id) || !wp_attachment_is_image($attachment_id)) {
+            return false;
+        }
+        $alt = get_post_meta($attachment_id, '_wp_attachment_image_alt', true);
+        if (is_string($alt) && $alt !== '') {
+            return false;
+        }
+        $generated = $this->alt_from_attachment($attachment_id);
+        if ($generated === '') {
+            return false;
+        }
+        update_post_meta($attachment_id, '_wp_attachment_image_alt', $generated);
+        return true;
     }
 
     /**
@@ -111,9 +145,32 @@ class AISEO_Image_SEO {
      * @param int $attachment_id Attachment ID.
      * @return string
      */
+    /**
+     * Alt text the file name or title can already supply.
+     *
+     * @param int $attachment_id Attachment ID.
+     * @return string
+     */
+    public function usable_name_alt($attachment_id) {
+        return $this->alt_from_attachment($attachment_id);
+    }
+
+    /**
+     * Alt text a file name can supply, without starting a second image SEO object.
+     *
+     * @param int $attachment_id Attachment ID.
+     * @return string
+     */
+    public static function name_alt($attachment_id) {
+        if (!self::$current instanceof self) {
+            return '';
+        }
+        return self::$current->usable_name_alt($attachment_id);
+    }
+
     private function alt_from_attachment($attachment_id) {
         $post = get_post($attachment_id);
-        if ($post instanceof WP_Post && is_string($post->post_title) && $post->post_title !== '' && $post->post_title !== $post->post_name) {
+        if ($post instanceof WP_Post && is_string($post->post_title) && $post->post_title !== '' && $post->post_title !== $post->post_name && !$this->is_generic_image_name($post->post_title)) {
             return sanitize_text_field($post->post_title);
         }
         $file = get_attached_file($attachment_id);
@@ -121,7 +178,37 @@ class AISEO_Image_SEO {
             return '';
         }
         $name = str_replace(array('-', '_'), ' ', pathinfo($file, PATHINFO_FILENAME));
+        if ($this->is_generic_image_name($name)) {
+            return '';
+        }
         return sanitize_text_field($name);
+    }
+
+    /**
+     * Camera rolls and screenshots are not useful alt text.
+     *
+     * @param string $name File name or title.
+     * @return bool
+     */
+    private function is_generic_image_name($name) {
+        $name = strtolower(trim((string) $name));
+        $name = str_replace(array('-', '_'), ' ', $name);
+        $name = preg_replace('/\s+/', ' ', $name);
+        $name = is_string($name) ? trim(preg_replace('/\s+(scaled|rotated)$/', '', $name)) : '';
+        if ($name === '') {
+            return true;
+        }
+        if (preg_match('/^(img|image|photo|picture|dsc|dscn|pxl|wp|screenshot|screen shot)[ ]?\d+$/', $name)) {
+            return true;
+        }
+        if (preg_match('/^(whatsapp image|screenshot)\b/', $name)) {
+            return true;
+        }
+        $compact = str_replace(' ', '', $name);
+        if (preg_match('/^[a-f0-9]{8,}$/', $compact) || preg_match('/^\d{4,}$/', $compact)) {
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -149,7 +236,7 @@ class AISEO_Image_SEO {
         
         // Check if alt text already exists
         $existing_alt = get_post_meta($image_id, '_wp_attachment_image_alt', true);
-        if (!empty($existing_alt) && empty($options['overwrite'])) {
+        if (!empty($existing_alt) && !$this->is_generic_image_name($existing_alt) && empty($options['overwrite'])) {
             return new WP_Error('alt_exists', __('Alt text already exists', 'seo-wordpress'));
         }
         
@@ -167,9 +254,21 @@ class AISEO_Image_SEO {
             'parent_content' => $context['surrounding_text']
         ];
         
-        // Call OpenAI API
-        $api = new AISEO_API();
-        $response = $api->generate_alt_text($image_context);
+        $response = null;
+        if (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) {
+            $response = AISEO_WP_AI::generate_text($this->build_alt_text_prompt(array(
+                'post_title' => $image_context['parent_title'],
+                'focus_keyword' => isset($context['focus_keyword']) ? $context['focus_keyword'] : '',
+                'surrounding_text' => trim($image_context['title'] . ' ' . $image_context['caption'] . ' ' . $image_context['filename'] . ' ' . $image_context['parent_content']),
+            )), array(
+                'max_tokens' => 60,
+                'temperature' => 0.4,
+            ));
+        }
+        if ($response === null || is_wp_error($response)) {
+            $api = new AISEO_API();
+            $response = $api->generate_alt_text($image_context);
+        }
         
         if (is_wp_error($response)) {
             return $response;
@@ -286,14 +385,18 @@ class AISEO_Image_SEO {
         $query = "
             SELECT p.ID, p.post_title, p.post_parent, p.guid, p.post_date
             FROM {$wpdb->posts} p
-            WHERE p.post_type = 'attachment'
-            AND p.post_mime_type LIKE 'image/%'
-            AND p.post_status = 'inherit'
-            AND p.ID NOT IN (
-                SELECT post_id 
-                FROM {$wpdb->postmeta} 
-                WHERE meta_key = '_wp_attachment_image_alt' 
-                AND meta_value != ''
+            WHERE {$this->missing_alt_where()}
+            AND NOT EXISTS (
+                SELECT 1
+                FROM {$wpdb->postmeta} m
+                WHERE m.post_id = p.ID
+                AND m.meta_key = '_wp_attachment_image_alt'
+                AND m.meta_value != ''
+                AND m.meta_value NOT REGEXP '^(img|image|photo|picture|dsc|dscn|pxl|wp)[-_ ]?[0-9]+([ ](scaled|rotated))?$'
+                AND m.meta_value NOT REGEXP '^(screenshot|screen shot)([-_ ]?[0-9].*)?$'
+                AND m.meta_value NOT REGEXP '^whatsapp image'
+                AND m.meta_value NOT REGEXP '^[a-fA-F0-9]{8,}$'
+                AND m.meta_value NOT REGEXP '^[0-9]{4,}$'
             )
             ORDER BY p.post_date DESC
             LIMIT %d OFFSET %d
@@ -304,10 +407,14 @@ class AISEO_Image_SEO {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Query is prepared with $wpdb->prepare()
             $wpdb->prepare($query, $args['posts_per_page'], $args['offset'])
         );
+        if (!empty($args['ids_only'])) {
+            return $images;
+        }
         
         foreach ($images as &$image) {
             $image->thumbnail = wp_get_attachment_image_url($image->ID, 'thumbnail');
-            $image->filesize = size_format(filesize(get_attached_file($image->ID)));
+            $file = get_attached_file($image->ID);
+            $image->filesize = (is_string($file) && $file !== '' && file_exists($file)) ? size_format((int) filesize($file)) : '';
             
             if ($image->post_parent > 0) {
                 $image->parent_title = get_the_title($image->post_parent);
@@ -316,6 +423,82 @@ class AISEO_Image_SEO {
         }
         
         return $images;
+    }
+
+    /**
+     * Easy mode only asks about images whose names cannot be used as a description.
+     *
+     * @param int $limit Rows to return.
+     * @return array{images: array, count: int, names_cover: bool}
+     */
+    public function easy_unnamed_images($limit = 20) {
+        $images = array();
+        $count = 0;
+        $offset = 0;
+        $seen = 0;
+        $saw_missing = false;
+        $limit = max(1, (int) $limit);
+        while ($seen < 200) {
+            $batch = $this->detect_missing_alt_text(array(
+                'posts_per_page' => 40,
+                'offset' => $offset,
+            ));
+            $batch_count = count($batch);
+            if ($batch_count === 0) {
+                break;
+            }
+            $saw_missing = true;
+            foreach ($batch as $image) {
+                if ($this->usable_name_alt((int) $image->ID) !== '') {
+                    continue;
+                }
+                $count++;
+                if (count($images) < $limit) {
+                    $images[] = $image;
+                }
+            }
+            $seen += $batch_count;
+            $offset += $batch_count;
+            if ($batch_count < 40) {
+                break;
+            }
+        }
+        return array(
+            'images' => $images,
+            'count' => $count,
+            'names_cover' => $saw_missing && $count === 0,
+        );
+    }
+
+    /**
+     * How many images still need a description, not just the rows on this screen.
+     *
+     * @return int
+     */
+    public function count_missing_alt_text() {
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Count for the image screen.
+        return (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} p WHERE {$this->missing_alt_where()} AND NOT EXISTS (
+                SELECT 1
+                FROM {$wpdb->postmeta} m
+                WHERE m.post_id = p.ID
+                AND m.meta_key = '_wp_attachment_image_alt'
+                AND m.meta_value != ''
+                AND m.meta_value NOT REGEXP '^(img|image|photo|picture|dsc|dscn|pxl|wp)[-_ ]?[0-9]+([ ](scaled|rotated))?$'
+                AND m.meta_value NOT REGEXP '^(screenshot|screen shot)([-_ ]?[0-9].*)?$'
+                AND m.meta_value NOT REGEXP '^whatsapp image'
+                AND m.meta_value NOT REGEXP '^[a-fA-F0-9]{8,}$'
+                AND m.meta_value NOT REGEXP '^[0-9]{4,}$'
+            )");
+    }
+
+    /**
+     * Shared filter for image attachments.
+     *
+     * @return string
+     */
+    private function missing_alt_where() {
+        return "p.post_type = 'attachment' AND p.post_status = 'inherit' AND p.post_mime_type LIKE 'image/%%'";
     }
     
     /**
@@ -328,7 +511,7 @@ class AISEO_Image_SEO {
         
         // Check 1: Alt text present (30 points)
         $alt_text = get_post_meta($image_id, '_wp_attachment_image_alt', true);
-        if (!empty($alt_text)) {
+        if (!empty($alt_text) && !$this->is_generic_image_name($alt_text)) {
             $score += 30;
             $checks['alt_text_present'] = [
                 'score' => 30,
@@ -478,26 +661,129 @@ class AISEO_Image_SEO {
             wp_send_json_error(['message' => __('Permission denied', 'seo-wordpress')]);
         }
         
-        $images = $this->detect_missing_alt_text();
+        $per_page = isset($_POST['per_page']) ? absint($_POST['per_page']) : 100;
+        if ($per_page < 1) {
+            $per_page = 100;
+        }
+        if ($per_page > 50 && !empty($_POST['ids_only'])) {
+            $per_page = 50;
+        }
+        $easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy' && !empty($_POST['ids_only']);
+        if ($easy) {
+            $images = array();
+            $offset = 0;
+            $seen = 0;
+            while (count($images) < $per_page && $seen < 200) {
+                $batch = $this->detect_missing_alt_text(array(
+                    'posts_per_page' => 40,
+                    'offset' => $offset,
+                    'ids_only' => 1,
+                ));
+                $batch_count = count($batch);
+                if ($batch_count === 0) {
+                    break;
+                }
+                foreach ($batch as $image) {
+                    if ($this->usable_name_alt((int) $image->ID) !== '') {
+                        continue;
+                    }
+                    $images[] = $image;
+                    if (count($images) >= $per_page) {
+                        break;
+                    }
+                }
+                $seen += $batch_count;
+                $offset += $batch_count;
+                if ($batch_count < 40) {
+                    break;
+                }
+            }
+            wp_send_json_success(['images' => $images]);
+        }
+        $images = $this->detect_missing_alt_text(array(
+            'posts_per_page' => $per_page,
+            'offset' => isset($_POST['offset']) ? absint($_POST['offset']) : 0,
+            'ids_only' => !empty($_POST['ids_only']),
+        ));
         
         wp_send_json_success(['images' => $images]);
+    }
+
+    /**
+     * Fill a batch of empty alt text from image names. No AI call.
+     */
+    public function ajax_fill_alt_from_name() {
+        check_ajax_referer('aiseo_image_seo', 'nonce');
+        if (!current_user_can('upload_files') || (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() !== 'easy')) {
+            wp_send_json_error(['message' => __('Permission denied', 'seo-wordpress')]);
+        }
+        $offset = 0;
+        $filled = 0;
+        $seen = 0;
+        $more = false;
+        while ($seen < 200) {
+            $images = $this->detect_missing_alt_text(array(
+                'posts_per_page' => 40,
+                'offset' => $offset,
+                'ids_only' => 1,
+            ));
+            $count = count($images);
+            if ($count === 0) {
+                break;
+            }
+            $batch_filled = 0;
+            foreach ($images as $image) {
+                $image_id = (is_object($image) && isset($image->ID)) ? (int) $image->ID : 0;
+                if ($image_id && $this->fill_alt_from_name($image_id)) {
+                    $batch_filled++;
+                }
+            }
+            $seen += $count;
+            $filled += $batch_filled;
+            if ($count < 40) {
+                break;
+            }
+            if ($batch_filled > 0) {
+                $offset = 0;
+            } else {
+                $offset += 40;
+            }
+            if ($seen >= 200) {
+                $more = true;
+            }
+        }
+        wp_send_json_success(array(
+            'filled' => $filled,
+            'more' => $more,
+        ));
     }
     
     /**
      * Render admin page
      */
     public function render_admin_page() {
+        $names_cover = false;
         try {
             $images = $this->detect_missing_alt_text(['posts_per_page' => 20]);
-            $total_images = wp_count_posts('attachment')->inherit;
+            $missing_total = $this->count_missing_alt_text();
+            if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy' && $missing_total > 0) {
+                $unnamed = $this->easy_unnamed_images(20);
+                $images = $unnamed['images'];
+                $missing_total = (int) $unnamed['count'];
+                $names_cover = !empty($unnamed['names_cover']);
+            }
+            global $wpdb;
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Image count for this screen.
+            $total_images = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'attachment' AND post_status = 'inherit' AND post_mime_type LIKE 'image/%'");
         } catch (Exception $e) {
             // If there's an error, set defaults to prevent blank page
             // Error logged via AISEO_Helpers::log()
             $images = [];
             $total_images = 0;
+            $missing_total = 0;
         }
         
         require_once AISEO_PLUGIN_DIR . 'admin/views/image-seo-page.php';
-        aiseo_render_image_seo_page_view($images, $total_images);
+        aiseo_render_image_seo_page_view($images, $total_images, $missing_total, !empty($names_cover));
     }
 }

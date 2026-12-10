@@ -53,6 +53,9 @@ class AISEO_IndexNow {
         }
         $requested = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
         $path = untrailingslashit((string) wp_parse_url($requested, PHP_URL_PATH));
+        if (!preg_match('#^/[a-f0-9]{32}\.txt$#', $path)) {
+            return;
+        }
         if ($path !== '/' . $this->key() . '.txt') {
             return;
         }
@@ -79,7 +82,7 @@ class AISEO_IndexNow {
         if (!isset($public_types[$post->post_type]) || wp_is_post_revision($post->ID) || $post->post_password !== '') {
             return;
         }
-        if (class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post->ID)) {
+        if (class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($post->ID) || AISEO_Meta::canonical_points_elsewhere($post))) {
             return;
         }
         $url = get_permalink($post);
@@ -106,7 +109,8 @@ class AISEO_IndexNow {
         if ($post_id) {
             $post = get_post($post_id);
             $noindex = class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post_id);
-            if (($post instanceof WP_Post && $post->post_password !== '') || $noindex) {
+            $elsewhere = $post instanceof WP_Post && class_exists('AISEO_Meta') && AISEO_Meta::canonical_points_elsewhere($post);
+            if (($post instanceof WP_Post && $post->post_password !== '') || $noindex || $elsewhere) {
                 return new WP_Error('aiseo_indexnow_hidden', 'This URL is not indexable.');
             }
         }

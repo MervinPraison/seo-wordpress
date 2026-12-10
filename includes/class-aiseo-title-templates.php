@@ -62,6 +62,7 @@ class AISEO_Title_Templates {
         '%content%' => 'Trimmed post content',
         '%term_description%' => 'Category or tag description',
         '%author_bio%' => 'Author biographical info',
+        '%cf_field%' => 'Custom field or ACF value. Replace field with the meta key, for example %cf_price%',
     );
     
     /**
@@ -134,7 +135,7 @@ class AISEO_Title_Templates {
         }
         $templates = $this->get_templates();
         $key = ($post->post_type === 'page') ? 'page_title' : 'post_title';
-        return $this->parse_template($templates[$key], array('title' => $post->post_title), $templates);
+        return $this->parse_template($templates[$key], array('title' => $post->post_title), $templates, array('_post' => $post));
     }
 
     /**
@@ -149,14 +150,16 @@ class AISEO_Title_Templates {
         }
         $templates = $this->get_templates();
         $key = ($post->post_type === 'page') ? 'page_description' : 'post_description';
-        $excerpt = (is_string($post->post_excerpt) && $post->post_excerpt !== '') ? $post->post_excerpt : wp_strip_all_tags((string) $post->post_content);
+        $plain = AISEO_Helpers::post_plain_text($post);
+        $excerpt = (is_string($post->post_excerpt) && $post->post_excerpt !== '') ? $post->post_excerpt : $plain;
         $parsed = $this->parse_template(
             $templates[$key],
             array('title' => $post->post_title),
             $templates,
             array(
                 '%excerpt%' => AISEO_Helpers::truncate_text($excerpt, 160),
-                '%content%' => AISEO_Helpers::truncate_text(wp_strip_all_tags((string) $post->post_content), 160),
+                '%content%' => AISEO_Helpers::truncate_text($plain, 160),
+                '_post' => $post,
             )
         );
         return AISEO_Helpers::truncate_text($parsed, 160);
@@ -192,7 +195,36 @@ class AISEO_Title_Templates {
         );
         $parsed = AISEO_Helpers::truncate_text($parsed, 160);
         if ($parsed === '') {
-            $parsed = AISEO_Helpers::truncate_text($term_desc !== '' ? $term_desc : $term->name, 160);
+            $name = trim(wp_strip_all_tags((string) $term->name));
+            if ($term_desc !== '') {
+                $parsed = AISEO_Helpers::truncate_text($term_desc, 160);
+            } elseif ($name !== '') {
+                if ($term->taxonomy === 'product_tag') {
+                    $parsed = sprintf(
+                        /* translators: %s: product tag name. */
+                        __('Products tagged %s.', 'seo-wordpress'),
+                        $name
+                    );
+                } elseif ($term->taxonomy === 'product_cat') {
+                    $parsed = sprintf(
+                        /* translators: %s: product category name. */
+                        __('Products in %s.', 'seo-wordpress'),
+                        $name
+                    );
+                } elseif ($term->taxonomy === 'post_tag') {
+                    $parsed = sprintf(
+                        /* translators: %s: tag name. */
+                        __('Posts tagged %s.', 'seo-wordpress'),
+                        $name
+                    );
+                } else {
+                    $parsed = sprintf(
+                        /* translators: %s: category or archive name. */
+                        __('Posts in %s.', 'seo-wordpress'),
+                        $name
+                    );
+                }
+            }
         }
         return $parsed;
     }
@@ -241,12 +273,12 @@ class AISEO_Title_Templates {
      * @return string Template string
      */
     private function get_current_template($templates) {
-        if (is_singular('post')) {
-            return $templates['post_title'];
-        }
-        
         if (is_page()) {
             return $templates['page_title'];
+        }
+
+        if (is_singular()) {
+            return $templates['post_title'];
         }
         
         if (is_category()) {
@@ -294,6 +326,16 @@ class AISEO_Title_Templates {
      * @return string Parsed title
      */
     private function parse_template($template, $title_parts, $templates, $extra = array()) {
+        $field_post = null;
+        if (isset($extra['_post']) && $extra['_post'] instanceof WP_Post) {
+            $field_post = $extra['_post'];
+            unset($extra['_post']);
+        } elseif (is_singular()) {
+            $queried = get_queried_object();
+            if ($queried instanceof WP_Post) {
+                $field_post = $queried;
+            }
+        }
         $replacements = array(
             '%sitename%' => get_bloginfo('name'),
             '%tagline%' => get_bloginfo('description'),
@@ -366,6 +408,9 @@ class AISEO_Title_Templates {
         if ($page > 1 && strpos($template, '%page%') === false && $replacements['%page%'] !== '') {
             $title .= ' ' . $templates['separator'] . ' ' . $replacements['%page%'];
         }
+        if ($field_post instanceof WP_Post) {
+            $title = $this->replace_custom_fields($title, $field_post);
+        }
         
         // Clean up multiple separators and spaces
         $sep = preg_quote($templates['separator'], '/');
@@ -374,5 +419,39 @@ class AISEO_Title_Templates {
         $title = trim($title, ' ' . $templates['separator']);
         
         return $title;
+    }
+
+    /**
+     * Replace %cf_key% and %acf_key% with a post custom field or ACF value.
+     *
+     * @param string  $text Template after the fixed placeholders.
+     * @param WP_Post $post Post that owns the field.
+     * @return string
+     */
+    private function replace_custom_fields($text, $post) {
+        if (!is_string($text) || strpos($text, '%cf_') === false && strpos($text, '%acf_') === false) {
+            return $text;
+        }
+        return preg_replace_callback(
+            '/%(?:acf|cf)_([A-Za-z0-9_-]+)%/',
+            function ($matches) use ($post) {
+                $key = $matches[1];
+                $value = '';
+                if (function_exists('get_field')) {
+                    $field = get_field($key, $post->ID);
+                    if (is_string($field) || is_numeric($field)) {
+                        $value = (string) $field;
+                    }
+                }
+                if ($value === '') {
+                    $meta = get_post_meta($post->ID, $key, true);
+                    if (is_string($meta) || is_numeric($meta)) {
+                        $value = (string) $meta;
+                    }
+                }
+                return wp_strip_all_tags($value);
+            },
+            $text
+        );
     }
 }

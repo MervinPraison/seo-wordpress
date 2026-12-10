@@ -55,6 +55,12 @@ if (!is_array($enabled_taxes)) {
 ?>
 
 <div class="aiseo-advanced">
+    <?php if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') : ?>
+        <h2 class="aiseo-section-title"><?php esc_html_e('These tools are optional.', 'seo-wordpress'); ?></h2>
+        <p><?php esc_html_e('The dashboard shows the next step.', 'seo-wordpress'); ?></p>
+        <p><a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=dashboard')); ?>"><?php esc_html_e('Open the dashboard', 'seo-wordpress'); ?></a></p>
+    <?php endif; ?>
+    <div class="<?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? 'aiseo-easy-hide' : ''; ?>">
     
     <!-- Custom Post Types -->
     <div class="aiseo-form-section">
@@ -148,7 +154,7 @@ if (!is_array($enabled_taxes)) {
             </div>
             <div class="aiseo-card-body">
                 <p><?php esc_html_e('Generate comprehensive SEO reports combining:', 'seo-wordpress'); ?></p>
-                <ul style="list-style: disc; padding-left: 20px;">
+                <ul class="aiseo-list-compact">
                     <li><?php esc_html_e('Content analysis results', 'seo-wordpress'); ?></li>
                     <li><?php esc_html_e('Readability scores', 'seo-wordpress'); ?></li>
                     <li><?php esc_html_e('Advanced SEO factors', 'seo-wordpress'); ?></li>
@@ -165,11 +171,11 @@ if (!is_array($enabled_taxes)) {
                         <?php esc_html_e('Export Report (HTML)', 'seo-wordpress'); ?>
                     </button>
                 </div>
-                <p style="margin-top:10px;color:#666;font-size:12px;">
+                <p class="aiseo-mt-10 aiseo-muted">
                     <span class="dashicons dashicons-info" style="font-size:14px;"></span>
                     <?php esc_html_e('Note: HTML export is available. For PDF export, use WP-CLI:', 'seo-wordpress'); ?> <code>wp aiseo report export report.pdf</code>
                 </p>
-                <div id="aiseo-report-results" style="margin-top:20px;"></div>
+                <div id="aiseo-report-results" class="aiseo-mt-20"></div>
                 <details class="aiseo-cli-hint">
                     <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
                     <code>wp aiseo report generate --format=json</code><br>
@@ -189,7 +195,7 @@ if (!is_array($enabled_taxes)) {
             </div>
             <div class="aiseo-card-body">
                 <p><?php esc_html_e('AI-powered keyword research and suggestions:', 'seo-wordpress'); ?></p>
-                <ul style="list-style: disc; padding-left: 20px;">
+                <ul class="aiseo-list-compact">
                     <li><?php esc_html_e('Keyword suggestions from your AI provider', 'seo-wordpress'); ?></li>
                     <li><?php esc_html_e('Search volume when a data provider is connected', 'seo-wordpress'); ?></li>
                     <li><?php esc_html_e('Difficulty scores', 'seo-wordpress'); ?></li>
@@ -198,7 +204,7 @@ if (!is_array($enabled_taxes)) {
                 </ul>
                 <div class="aiseo-form-group aiseo-mt-20">
                     <input type="text" id="aiseo-keyword-input" class="large-text" placeholder="<?php esc_attr_e('Enter a keyword...', 'seo-wordpress'); ?>">
-                    <button type="button" class="button button-primary" id="aiseo-research-keyword" style="margin-top: 10px;">
+                    <button type="button" class="button button-primary aiseo-mt-10" id="aiseo-research-keyword">
                         <span class="dashicons dashicons-search"></span>
                         <?php esc_html_e('Research Keyword', 'seo-wordpress'); ?>
                     </button>
@@ -275,7 +281,7 @@ if (!is_array($enabled_taxes)) {
             <div class="aiseo-card-body">
                 <p><?php esc_html_e('Generate detailed content briefs with AI including target keywords, word count, structure, and key topics.', 'seo-wordpress'); ?></p>
                 
-                <form id="aiseo-brief-form" class="aiseo-form" style="margin-top:20px;">
+                <form id="aiseo-brief-form" class="aiseo-form aiseo-mt-20">
                     <div class="aiseo-form-group">
                         <label class="aiseo-form-label">
                             <?php esc_html_e('Topic or Subject', 'seo-wordpress'); ?>
@@ -299,11 +305,11 @@ if (!is_array($enabled_taxes)) {
                     </div>
                 </form>
                 
-                <div id="aiseo-brief-results" class="aiseo-result-box" style="display:none; margin-top:20px;">
+                <div id="aiseo-brief-results" class="aiseo-result-box aiseo-hidden-block">
                     <h4><?php esc_html_e('Generated Content Brief:', 'seo-wordpress'); ?></h4>
-                    <div class="aiseo-result-content" style="background:#f9f9f9;padding:20px;border-radius:5px;"></div>
-                    <div class="aiseo-button-group" style="margin-top:15px;">
-                        <button type="button" class="button button-secondary aiseo-create-post-from-brief" style="display:none;">
+                    <div class="aiseo-result-content aiseo-scroll-box"></div>
+                    <div class="aiseo-button-group aiseo-mt-10">
+                        <button type="button" class="button button-secondary aiseo-create-post-from-brief aiseo-hidden-block">
                             <span class="dashicons dashicons-plus"></span>
                             <?php esc_html_e('Create Post from Brief', 'seo-wordpress'); ?>
                         </button>
@@ -311,6 +317,7 @@ if (!is_array($enabled_taxes)) {
                 </div>
             </div>
         </div>
+    </div>
     </div>
     
 </div>

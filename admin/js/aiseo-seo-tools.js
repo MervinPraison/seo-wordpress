@@ -29,6 +29,131 @@
     $(function () {
         sessionStorage.removeItem('aiseo_nonce_refresh_attempted');
 
+        $('#aiseo-fill-tools-format').on('click', function () {
+            var btn = $(this);
+            var postId = btn.attr('data-post-id');
+            var label = btn.text();
+            btn.prop('disabled', true).text(text('saving', 'Saving...'));
+            $.ajax({
+                url: aiseoAdmin.ajaxUrl,
+                type: 'POST',
+                data: {
+                    action: 'aiseo_fill_missing_format',
+                    post_id: postId,
+                    nonce: aiseoAdmin.nonce
+                }
+            }).done(function (response) {
+                if (response && response.success) {
+                    window.location.reload();
+                    return;
+                }
+                btn.prop('disabled', false).text(label);
+            }).fail(function () {
+                btn.prop('disabled', false).text(label);
+            });
+        });
+
+        $('#aiseo-suggest-meta').on('click', function () {
+            var btn = $(this);
+            var postId = $('#aiseo-meta-post-select').val();
+            if (!postId) {
+                $('#aiseo-meta-results').empty().append(noticeHtml('error', text('selectPost', 'Please select a post first'))).show();
+                return;
+            }
+            var needTitle = btn.attr('data-need-title') !== '0';
+            var needDescription = btn.attr('data-need-description') !== '0';
+            var label = btn.text();
+            btn.prop('disabled', true).text(text('generating', 'Generating...'));
+            function request(field) {
+                return $.ajax({
+                    url: aiseoAdmin.ajaxUrl,
+                    type: 'POST',
+                    data: {
+                        action: 'aiseo_generate_' + field,
+                        post_id: postId,
+                        nonce: aiseoAdmin.nonce
+                    }
+                });
+            }
+            function finish() {
+                btn.prop('disabled', false).text(label);
+            }
+            var titleChain = needTitle ? request('title') : $.Deferred().resolve({ skipped: true }).promise();
+            titleChain.done(function (titleResponse) {
+                var descChain = needDescription ? request('description') : $.Deferred().resolve({ skipped: true }).promise();
+                descChain.always(function (descResponse) {
+                    var titleText = needTitle && titleResponse && titleResponse.success ? String(titleResponse.data) : '';
+                    var descriptionText = needDescription && descResponse && descResponse.success ? String(descResponse.data) : '';
+                    if (!titleText && !descriptionText) {
+                        $('#aiseo-meta-results').empty().append(noticeHtml('error', text('failed', 'Failed to generate'))).show();
+                        finish();
+                        return;
+                    }
+                    var box = $('<div></div>');
+                    if (titleText) {
+                        box.append($('<p></p>').append($('<strong></strong>').text(text('titleLabel', 'Title') + ': ')).append(document.createTextNode(titleText)));
+                    }
+                    if (descriptionText) {
+                        box.append($('<p></p>').append($('<strong></strong>').text(text('descriptionLabel', 'Description') + ': ')).append(document.createTextNode(descriptionText)));
+                    }
+                    box.append($('<p></p>').append(
+                        $('<button type="button" class="button button-primary" id="aiseo-save-suggested"></button>')
+                            .text(text('saveSuggested', 'Save to this post'))
+                            .data('postId', postId)
+                            .data('titleText', titleText)
+                            .data('descriptionText', descriptionText)
+                    ));
+                    $('#aiseo-meta-output').empty().append(box);
+                    $('#aiseo-meta-results').show();
+                    finish();
+                });
+            }).fail(function () {
+                $('#aiseo-meta-results').empty().append(noticeHtml('error', text('connectionError', 'Connection error'))).show();
+                finish();
+            });
+        });
+
+        $(document).on('click', '#aiseo-save-suggested', function () {
+            var btn = $(this);
+            var postId = btn.data('postId');
+            var titleText = btn.data('titleText') || '';
+            var descriptionText = btn.data('descriptionText') || '';
+            btn.prop('disabled', true).text(text('saving', 'Saving...'));
+            function saveField(action, value) {
+                if (!value) {
+                    return $.Deferred().resolve({ success: true }).promise();
+                }
+                return $.ajax({
+                    url: aiseoAdmin.ajaxUrl,
+                    type: 'POST',
+                    data: {
+                        action: action,
+                        post_id: postId,
+                        value: value,
+                        nonce: aiseoAdmin.nonce
+                    }
+                });
+            }
+            saveField('aiseo_save_title', titleText).done(function (titleSave) {
+                if (titleText && (!titleSave || !titleSave.success)) {
+                    btn.prop('disabled', false).text(text('saveSuggested', 'Save to this post'));
+                    $('#aiseo-meta-results').empty().append(noticeHtml('error', text('failed', 'Failed to generate'))).show();
+                    return;
+                }
+                saveField('aiseo_save_description', descriptionText).done(function (descriptionSave) {
+                    if (descriptionText && (!descriptionSave || !descriptionSave.success)) {
+                        btn.prop('disabled', false).text(text('saveSuggested', 'Save to this post'));
+                        return;
+                    }
+                    btn.text(text('savedPost', 'Saved'));
+                }).fail(function () {
+                    btn.prop('disabled', false).text(text('saveSuggested', 'Save to this post'));
+                });
+            }).fail(function () {
+                btn.prop('disabled', false).text(text('saveSuggested', 'Save to this post'));
+            });
+        });
+
         $('.aiseo-generate-meta').on('click', function () {
             var btn = $(this);
             var field = btn.data('field');

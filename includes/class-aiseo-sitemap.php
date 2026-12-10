@@ -24,6 +24,11 @@ class AISEO_Sitemap {
      * Cache duration (12 hours)
      */
     const CACHE_DURATION = 43200;
+
+    /**
+     * URLs in one post-type sitemap file.
+     */
+    const URLS_PER_SITEMAP = 1000;
     
     public function init() {
         if (!$this->is_enabled()) {
@@ -106,7 +111,8 @@ class AISEO_Sitemap {
      * Handle sitemap requests
      */
     public function handle_sitemap_request() {
-        if (!$this->is_enabled()) {
+        $requested = isset($_SERVER['REQUEST_URI']) ? (string) wp_unslash($_SERVER['REQUEST_URI']) : '';
+        if (strpos($requested, 'sitemap') === false || !$this->is_enabled()) {
             return;
         }
         $sitemap = $this->sitemap_var_from_request();
@@ -129,23 +135,25 @@ class AISEO_Sitemap {
             $this->output_sitemap_index();
         } elseif ($sitemap === 'newsfeed') {
             $this->output_news_sitemap();
-        } elseif ($sitemap === 'videofeed') {
-            $this->output_video_sitemap();
-        } elseif ($sitemap === 'imagefeed') {
-            $this->output_image_sitemap();
+        } elseif ($sitemap === 'videofeed' || strpos($sitemap, 'videofeed-') === 0) {
+            $video_page = $sitemap === 'videofeed' ? 1 : (int) substr($sitemap, strlen('videofeed-'));
+            $this->output_video_sitemap(max(1, $video_page));
+        } elseif ($sitemap === 'imagefeed' || strpos($sitemap, 'imagefeed-') === 0) {
+            $image_page = $sitemap === 'imagefeed' ? 1 : (int) substr($sitemap, strlen('imagefeed-'));
+            $this->output_image_sitemap(max(1, $image_page));
         } else {
             // Parse WordPress standard format: posts-{type}-{page} or taxonomies-{type}-{page} or users-{page}
             $parts = explode('-', $sitemap);
             if (count($parts) >= 3 && $parts[0] === 'posts') {
-                // posts-post-1 format
-                $post_type = $parts[1];
-                $page = isset($parts[2]) ? intval($parts[2]) : 1;
-                $this->output_sitemap($post_type, $page);
+                $page = intval(array_pop($parts));
+                array_shift($parts);
+                $post_type = implode('-', $parts);
+                $this->output_sitemap($post_type, max(1, $page));
             } elseif (count($parts) >= 3 && $parts[0] === 'taxonomies') {
-                // taxonomies-category-1 format
-                $taxonomy = $parts[1];
-                $page = isset($parts[2]) ? intval($parts[2]) : 1;
-                $this->output_taxonomy_sitemap($taxonomy, $page);
+                $page = intval(array_pop($parts));
+                array_shift($parts);
+                $taxonomy = implode('-', $parts);
+                $this->output_taxonomy_sitemap($taxonomy, max(1, $page));
             } elseif (count($parts) >= 2 && $parts[0] === 'users') {
                 // users-1 format
                 $page = isset($parts[1]) ? intval($parts[1]) : 1;
@@ -179,8 +187,14 @@ class AISEO_Sitemap {
         if ($path === 'video-sitemap.xml') {
             return 'videofeed';
         }
+        if (preg_match('/^video-sitemap([2-9][0-9]*)\.xml$/', $path, $matches)) {
+            return 'videofeed-' . $matches[1];
+        }
         if ($path === 'image-sitemap.xml') {
             return 'imagefeed';
+        }
+        if (preg_match('/^image-sitemap([2-9][0-9]*)\.xml$/', $path, $matches)) {
+            return 'imagefeed-' . $matches[1];
         }
         if (preg_match('/^wp-sitemap-posts-([a-z0-9_-]+)-([0-9]+)\.xml$/', $path, $matches)) {
             return 'posts-' . $matches[1] . '-' . $matches[2];
@@ -207,9 +221,7 @@ class AISEO_Sitemap {
      * Output sitemap index
      */
     private function output_sitemap_index() {
-        header('Content-Type: application/xml; charset=utf-8');
-        header('X-Robots-Tag: noindex, follow');
-        
+        $this->cached_xml('index', function () {
         echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         echo '<?xml-stylesheet type="text/xsl" href="' . esc_url(plugins_url('assets/sitemap.xsl', dirname(__FILE__))) . '"?>' . "\n";
         echo '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
@@ -222,16 +234,16 @@ class AISEO_Sitemap {
             if (!$lastmod) {
                 continue;
             }
-            
-            // Use old-style URLs as primary (e.g., post-sitemap.xml, page-sitemap.xml)
-            $sitemap_url = home_url("/{$post_type}-sitemap.xml");
-            
-            echo "\t<sitemap>\n";
-            echo "\t\t<loc>" . esc_url($sitemap_url) . "</loc>\n";
-            if ($lastmod) {
-                echo "\t\t<lastmod>" . esc_html($lastmod) . "</lastmod>\n";
+            $pages = (int) ceil($this->count_sitemap_posts($post_type) / self::URLS_PER_SITEMAP);
+            if ($pages < 1) {
+                continue;
             }
-            echo "\t</sitemap>\n";
+            for ($page = 1; $page <= $pages; $page++) {
+                echo "\t<sitemap>\n";
+                echo "\t\t<loc>" . esc_url($this->post_sitemap_loc($post_type, $page)) . "</loc>\n";
+                echo "\t\t<lastmod>" . esc_html($lastmod) . "</lastmod>\n";
+                echo "\t</sitemap>\n";
+            }
         }
         
         // Add taxonomy sitemaps
@@ -242,52 +254,94 @@ class AISEO_Sitemap {
             if (!$lastmod) {
                 continue;
             }
-            
-            // Use old-style URLs (e.g., category-sitemap.xml, post_tag-sitemap.xml)
-            $sitemap_url = home_url("/{$taxonomy}-sitemap.xml");
-            
-            echo "\t<sitemap>\n";
-            echo "\t\t<loc>" . esc_url($sitemap_url) . "</loc>\n";
-            if ($lastmod) {
-                echo "\t\t<lastmod>" . esc_html($lastmod) . "</lastmod>\n";
+            $count = $this->listed_term_count($taxonomy);
+            $pages = (int) ceil($count / self::URLS_PER_SITEMAP);
+            if ($pages < 1) {
+                continue;
             }
-            echo "\t</sitemap>\n";
+            for ($page = 1; $page <= $pages; $page++) {
+                echo "\t<sitemap>\n";
+                echo "\t\t<loc>" . esc_url($this->taxonomy_sitemap_loc($taxonomy, $page)) . "</loc>\n";
+                echo "\t\t<lastmod>" . esc_html($lastmod) . "</lastmod>\n";
+                echo "\t</sitemap>\n";
+            }
         }
 
         $robots = class_exists('AISEO_Robots') ? (new AISEO_Robots())->get_settings() : array();
         if (empty($robots['noindex_author_archives'])) {
-            echo "\t<sitemap>\n";
-            echo "\t\t<loc>" . esc_url(home_url('/author-sitemap.xml')) . "</loc>\n";
-            echo "\t</sitemap>\n";
+            $author_pages = (int) ceil($this->author_count() / self::URLS_PER_SITEMAP);
+            for ($page = 1; $page <= $author_pages; $page++) {
+                echo "\t<sitemap>\n";
+                echo "\t\t<loc>" . esc_url($this->author_sitemap_loc($page)) . "</loc>\n";
+                echo "\t</sitemap>\n";
+            }
         }
 
-        if ($this->news_post_type() !== '') {
+        if ($this->news_sitemap_count() > 0) {
             echo "\t<sitemap>\n";
             echo "\t\t<loc>" . esc_url(home_url('/google-news-sitemap.xml')) . "</loc>\n";
             echo "\t</sitemap>\n";
         }
-        echo "\t<sitemap>\n";
-        echo "\t\t<loc>" . esc_url(home_url('/video-sitemap.xml')) . "</loc>\n";
-        echo "\t</sitemap>\n";
-        echo "\t<sitemap>\n";
-        echo "\t\t<loc>" . esc_url(home_url('/image-sitemap.xml')) . "</loc>\n";
-        echo "\t</sitemap>\n";
+        $video_pages = (int) ceil($this->video_post_count() / self::URLS_PER_SITEMAP);
+        for ($page = 1; $page <= $video_pages; $page++) {
+            echo "\t<sitemap>\n";
+            echo "\t\t<loc>" . esc_url($this->video_sitemap_loc($page)) . "</loc>\n";
+            echo "\t</sitemap>\n";
+        }
+        $image_pages = (int) ceil($this->image_sitemap_count() / self::URLS_PER_SITEMAP);
+        for ($page = 1; $page <= $image_pages; $page++) {
+            echo "\t<sitemap>\n";
+            echo "\t\t<loc>" . esc_url($this->image_sitemap_loc($page)) . "</loc>\n";
+            echo "\t</sitemap>\n";
+        }
         
         echo '</sitemapindex>';
+        });
+    }
+
+    /**
+     * Serve generated XML from a transient so crawlers do not rebuild it.
+     *
+     * @param string   $suffix   Cache key suffix.
+     * @param callable $builder  Prints the XML body.
+     * @param int|null $duration Cache lifetime in seconds.
+     */
+    private function cached_xml($suffix, $builder, $duration = null) {
+        $cache_key = $this->cache_key($suffix);
+        $cached = get_transient($cache_key);
+        header('Content-Type: application/xml; charset=utf-8');
+        header('X-Robots-Tag: noindex, follow');
+        if (is_string($cached) && $cached !== '') {
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- XML sitemap output with proper content-type header
+            echo $cached;
+            return;
+        }
+        ob_start();
+        $builder();
+        $xml = ob_get_clean();
+        if (!is_string($xml) || $xml === '') {
+            return;
+        }
+        set_transient($cache_key, $xml, $duration === null ? self::CACHE_DURATION : (int) $duration);
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- XML sitemap output with proper content-type header
+        echo $xml;
     }
 
     /**
      * Google News sitemap of recent items from the news post type.
      */
     private function output_news_sitemap() {
-        header('Content-Type: application/xml; charset=utf-8');
-        header('X-Robots-Tag: noindex, follow');
-
+        $this->cached_xml('news', function () {
         $language = get_option('aiseo_news_language', '');
         if (!is_string($language) || $language === '') {
             $language = get_bloginfo('language');
         }
-        if (! is_string($language) || $language === '') {
+        $language = strtolower(str_replace('_', '-', (string) $language));
+        $primary = strstr($language, '-', true);
+        if (is_string($primary) && $primary !== '') {
+            $language = $primary;
+        }
+        if (!preg_match('/^[a-z]{2,3}$/', $language)) {
             $language = 'en';
         }
         $publication = get_option('aiseo_news_publication', '');
@@ -319,6 +373,7 @@ class AISEO_Sitemap {
             echo "\t</url>\n";
         }
         echo '</urlset>';
+        }, HOUR_IN_SECONDS);
     }
 
     /**
@@ -326,6 +381,22 @@ class AISEO_Sitemap {
      */
     public function news_post_type() {
         return post_type_exists('news') ? 'news' : 'post';
+    }
+
+    /**
+     * News URLs the news sitemap file would list.
+     *
+     * @return int
+     */
+    private function news_sitemap_count() {
+        $count = 0;
+        foreach ($this->get_news_posts() as $post) {
+            $loc = get_permalink($post);
+            if (is_string($loc) && $loc !== '') {
+                $count++;
+            }
+        }
+        return $count;
     }
 
     /**
@@ -356,7 +427,7 @@ class AISEO_Sitemap {
         $kept = array();
         foreach ($posts as $post) {
             $exclude_sitemap = get_post_meta($post->ID, '_aiseo_exclude_sitemap', true);
-            if ($this->post_is_noindex($post->ID) || in_array($exclude_sitemap, array(true, 1, '1'), true)) {
+            if ($this->post_is_noindex($post->ID) || (class_exists('AISEO_Meta') && AISEO_Meta::canonical_points_elsewhere($post)) || in_array($exclude_sitemap, array(true, 1, '1'), true)) {
                 continue;
             }
             $schema_type = strtolower((string) get_post_meta($post->ID, '_aiseo_schema_type', true));
@@ -371,115 +442,314 @@ class AISEO_Sitemap {
     /**
      * Video sitemap for posts that embed YouTube or Vimeo.
      */
-    private function output_video_sitemap() {
-        header('Content-Type: application/xml; charset=utf-8');
-        header('X-Robots-Tag: noindex, follow');
+    private function output_video_sitemap($page = 1) {
+        $page = max(1, (int) $page);
+        $this->cached_xml('videos_' . $page, function () use ($page) {
         echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">' . "\n";
         $schema = class_exists('AISEO_Schema') ? new AISEO_Schema() : null;
-        foreach ($this->get_video_posts() as $post) {
+        foreach ($this->get_video_posts($page) as $post) {
             $loc = get_permalink($post);
             $video_url = $schema ? $schema->video_url_for_post($post) : '';
-            if (!is_string($loc) || $loc === '' || $video_url === '') {
+            if (!is_string($loc) || $loc === '' || !is_string($video_url) || $video_url === '') {
                 continue;
             }
             $title = wp_strip_all_tags(get_the_title($post));
-            $thumb = get_the_post_thumbnail_url($post, 'full');
+            $thumb = $this->video_thumbnail($post, $video_url);
+            $description = $this->video_description($post, $title);
+            if ($thumb === '' || $title === '' || $description === '') {
+                continue;
+            }
+            $published = get_post_time('c', true, $post);
             echo "\t<url>\n";
             echo "\t\t<loc>" . esc_url($loc) . "</loc>\n";
             echo "\t\t<video:video>\n";
-            if (is_string($thumb) && $thumb !== '') {
-                echo "\t\t\t<video:thumbnail_loc>" . esc_url($thumb) . "</video:thumbnail_loc>\n";
-            }
+            echo "\t\t\t<video:thumbnail_loc>" . esc_url($thumb) . "</video:thumbnail_loc>\n";
             echo "\t\t\t<video:title>" . esc_html($title) . "</video:title>\n";
+            echo "\t\t\t<video:description>" . esc_html($description) . "</video:description>\n";
             echo "\t\t\t<video:player_loc>" . esc_url($video_url) . "</video:player_loc>\n";
+            if (is_string($published) && $published !== '') {
+                echo "\t\t\t<video:publication_date>" . esc_html($published) . "</video:publication_date>\n";
+            }
             echo "\t\t</video:video>\n";
             echo "\t</url>\n";
         }
         echo '</urlset>';
+        });
+    }
+
+    /**
+     * @param WP_Post $post      Post.
+     * @param string  $video_url Player URL.
+     * @return string
+     */
+    private function video_thumbnail($post, $video_url) {
+        $thumb = get_the_post_thumbnail_url($post, 'full');
+        if (!is_string($thumb) || $thumb === '') {
+            $thumb = class_exists('AISEO_Helpers') ? AISEO_Helpers::builder_image_url($post->ID) : '';
+        }
+        if (is_string($thumb) && $thumb !== '') {
+            return $thumb;
+        }
+        if (preg_match('#(?:watch\?v=|embed/|youtu\.be/)([A-Za-z0-9_-]{11})#', $video_url, $id)) {
+            return 'https://i.ytimg.com/vi/' . $id[1] . '/hqdefault.jpg';
+        }
+        $logo_id = (int) get_theme_mod('custom_logo');
+        if ($logo_id) {
+            $logo = wp_get_attachment_image_url($logo_id, 'full');
+            if (is_string($logo) && $logo !== '') {
+                return $logo;
+            }
+        }
+        return '';
+    }
+
+    /**
+     * @param WP_Post $post  Post.
+     * @param string  $title Video title used when the post has no description.
+     * @return string
+     */
+    private function video_description($post, $title) {
+        $text = is_string($post->post_excerpt) ? $post->post_excerpt : '';
+        if ($text === '' && class_exists('AISEO_Helpers')) {
+            $text = AISEO_Helpers::post_plain_text($post);
+        }
+        $text = class_exists('AISEO_Helpers') ? AISEO_Helpers::truncate_text(wp_strip_all_tags((string) $text), 160) : wp_strip_all_tags((string) $text);
+        if (!is_string($text) || $text === '') {
+            return $title;
+        }
+        return $text;
+    }
+
+    /**
+     * Page 1 keeps the existing video-sitemap.xml address.
+     *
+     * @param int $page Page number.
+     * @return string
+     */
+    private function video_sitemap_loc($page) {
+        $page = max(1, (int) $page);
+        if ($page === 1) {
+            return home_url('/video-sitemap.xml');
+        }
+        return home_url('/video-sitemap' . $page . '.xml');
     }
 
     /**
      * Image sitemap of featured, gallery and in-content images, like Rank Math.
      */
-    private function output_image_sitemap() {
-        header('Content-Type: application/xml; charset=utf-8');
-        header('X-Robots-Tag: noindex, follow');
+    private function output_image_sitemap($page = 1) {
+        $page = max(1, (int) $page);
+        $this->cached_xml('images_' . $page, function () use ($page) {
         echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
-        $types = $this->get_enabled_post_types();
-        if ($types) {
-            $posts = get_posts(array(
-                'post_type' => $types,
-                'post_status' => 'publish',
-                'posts_per_page' => 200,
-                'orderby' => 'modified',
-                'order' => 'DESC',
-                'has_password' => false,
-                'no_found_rows' => true,
-            ));
-            foreach ($posts as $post) {
-                $exclude_sitemap = get_post_meta($post->ID, '_aiseo_exclude_sitemap', true);
-                if ($this->post_is_noindex($post->ID) || in_array($exclude_sitemap, array(true, 1, '1'), true)) {
-                    continue;
-                }
-                $images = $this->get_post_images($post);
-                if (!$images) {
-                    continue;
-                }
-                $loc = get_permalink($post);
-                if (!is_string($loc) || $loc === '') {
-                    continue;
-                }
-                echo "\t<url>\n";
-                echo "\t\t<loc>" . esc_url($loc) . "</loc>\n";
-                foreach ($images as $image) {
-                    echo "\t\t<image:image>\n";
-                    echo "\t\t\t<image:loc>" . esc_url($image['url']) . "</image:loc>\n";
-                    if (!empty($image['title'])) {
-                        echo "\t\t\t<image:title>" . esc_html($image['title']) . "</image:title>\n";
-                    }
-                    if (!empty($image['caption'])) {
-                        echo "\t\t\t<image:caption>" . esc_html($image['caption']) . "</image:caption>\n";
-                    }
-                    echo "\t\t</image:image>\n";
-                }
-                echo "\t</url>\n";
+        $exclude = $this->sitemap_excluded_ids('page');
+        foreach ($this->image_sitemap_posts($page) as $post) {
+            if (!$post instanceof WP_Post || isset($exclude[(int) $post->ID])) {
+                continue;
             }
+            $images = $this->get_post_images($post);
+            if (!$images) {
+                continue;
+            }
+            $loc = get_permalink($post);
+            if (!is_string($loc) || $loc === '') {
+                continue;
+            }
+            echo "\t<url>\n";
+            echo "\t\t<loc>" . esc_url($loc) . "</loc>\n";
+            foreach ($images as $image) {
+                echo "\t\t<image:image>\n";
+                echo "\t\t\t<image:loc>" . esc_url($image['url']) . "</image:loc>\n";
+                if (!empty($image['title'])) {
+                    echo "\t\t\t<image:title>" . esc_html($image['title']) . "</image:title>\n";
+                }
+                if (!empty($image['caption'])) {
+                    echo "\t\t\t<image:caption>" . esc_html($image['caption']) . "</image:caption>\n";
+                }
+                echo "\t\t</image:image>\n";
+            }
+            echo "\t</url>\n";
         }
         echo '</urlset>';
+        });
+    }
+
+    /**
+     * @param int $page Page number.
+     * @return WP_Post[]
+     */
+    private function image_sitemap_posts($page) {
+        $ids = $this->image_sitemap_ids();
+        $page = max(1, (int) $page);
+        $slice = array_slice($ids, ($page - 1) * self::URLS_PER_SITEMAP, self::URLS_PER_SITEMAP);
+        $posts = array();
+        foreach ($slice as $id) {
+            $post = get_post($id);
+            if ($post instanceof WP_Post) {
+                $posts[] = $post;
+            }
+        }
+        return $posts;
+    }
+
+    /**
+     * Posts the image sitemap lists. A post with no images is not a URL.
+     *
+     * @return int
+     */
+    private function image_sitemap_count() {
+        return count($this->image_sitemap_ids());
+    }
+
+    /**
+     * Published posts that have at least one image the sitemap can list.
+     *
+     * @return int[]
+     */
+    private function image_sitemap_ids() {
+        $args = $this->image_sitemap_args(1);
+        if (!$args) {
+            return array();
+        }
+        $args['posts_per_page'] = -1;
+        $args['paged'] = 1;
+        $args['fields'] = 'ids';
+        $args['no_found_rows'] = true;
+        $query = new WP_Query($args);
+        $ids = is_array($query->posts) ? $query->posts : array();
+        $exclude = $this->sitemap_excluded_ids('page');
+        $listed = array();
+        foreach ($ids as $id) {
+            $post = get_post((int) $id);
+            if (!$post instanceof WP_Post || isset($exclude[(int) $post->ID]) || !$this->keep_sitemap_post($post)) {
+                continue;
+            }
+            if (!$this->get_post_images($post)) {
+                continue;
+            }
+            $loc = get_permalink($post);
+            if (!is_string($loc) || $loc === '') {
+                continue;
+            }
+            $listed[] = (int) $post->ID;
+        }
+        return $listed;
+    }
+
+    /**
+     * @param int $page Page number.
+     * @return array
+     */
+    private function image_sitemap_args($page) {
+        $types = array_values($this->get_enabled_post_types());
+        if (!$types) {
+            return array();
+        }
+        $args = $this->sitemap_post_args($types[0], $page);
+        $args['post_type'] = $types;
+        unset($args['tax_query']);
+        return $args;
+    }
+
+    /**
+     * Page 1 keeps the existing image-sitemap.xml address.
+     *
+     * @param int $page Page number.
+     * @return string
+     */
+    private function image_sitemap_loc($page) {
+        $page = max(1, (int) $page);
+        if ($page === 1) {
+            return home_url('/image-sitemap.xml');
+        }
+        return home_url('/image-sitemap' . $page . '.xml');
     }
 
     /**
      * @return WP_Post[]
      */
-    private function get_video_posts() {
-        $types = $this->get_enabled_post_types();
+    private function get_video_posts($page = 1) {
+        $page = max(1, (int) $page);
+        return array_slice($this->video_sitemap_posts(), ($page - 1) * self::URLS_PER_SITEMAP, self::URLS_PER_SITEMAP);
+    }
+
+    /**
+     * Posts the video sitemap file would list.
+     *
+     * @return int
+     */
+    private function video_post_count() {
+        return count($this->video_sitemap_posts());
+    }
+
+    /**
+     * Published posts that produce a video sitemap URL.
+     *
+     * @return WP_Post[]
+     */
+    private function video_sitemap_posts() {
+        global $wpdb;
+        $types = array_values($this->get_enabled_post_types());
         if (!$types) {
             return array();
         }
-        $posts = get_posts(array(
-            'post_type' => $types,
-            'post_status' => 'publish',
-            'posts_per_page' => 100,
-            'orderby' => 'modified',
-            'order' => 'DESC',
-            'has_password' => false,
-            'no_found_rows' => true,
+        list($where, $args) = $this->video_match_clause($types);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Cached video sitemap lookup. Placeholders are built to match the arguments.
+        $ids = $wpdb->get_col($wpdb->prepare(
+            "SELECT p.ID FROM {$wpdb->posts} p WHERE {$where} ORDER BY p.post_modified_gmt DESC",
+            ...$args
         ));
         $schema = class_exists('AISEO_Schema') ? new AISEO_Schema() : null;
         $kept = array();
-        foreach ($posts as $post) {
-            $exclude_sitemap = get_post_meta($post->ID, '_aiseo_exclude_sitemap', true);
-            if ($this->post_is_noindex($post->ID) || in_array($exclude_sitemap, array(true, 1, '1'), true)) {
+        if (!is_array($ids) || !$schema) {
+            return $kept;
+        }
+        foreach ($ids as $id) {
+            $post = get_post((int) $id);
+            if (!$post instanceof WP_Post) {
                 continue;
             }
-            if (!$schema || $schema->video_url_for_post($post) === '') {
+            $exclude_sitemap = get_post_meta($post->ID, '_aiseo_exclude_sitemap', true);
+            if ($this->post_is_noindex($post->ID) || (class_exists('AISEO_Meta') && AISEO_Meta::canonical_points_elsewhere($post)) || in_array($exclude_sitemap, array(true, 1, '1'), true)) {
+                continue;
+            }
+            $loc = get_permalink($post);
+            $video_url = $schema->video_url_for_post($post);
+            if (!is_string($loc) || $loc === '' || !is_string($video_url) || $video_url === '') {
+                continue;
+            }
+            $title = wp_strip_all_tags(get_the_title($post));
+            if ($title === '' || $this->video_thumbnail($post, $video_url) === '' || $this->video_description($post, $title) === '') {
                 continue;
             }
             $kept[] = $post;
         }
         return $kept;
+    }
+
+    /**
+     * SQL that finds posts whose body or builder data mentions YouTube or Vimeo.
+     *
+     * @param string[] $types Public post types.
+     * @return array{0: string, 1: array}
+     */
+    private function video_match_clause($types) {
+        global $wpdb;
+        $type_placeholders = implode(', ', array_fill(0, count($types), '%s'));
+        $youtube = '%' . $wpdb->esc_like('youtu') . '%';
+        $vimeo = '%' . $wpdb->esc_like('vimeo.com') . '%';
+        $where = "p.post_status = 'publish' AND p.post_password = '' AND p.post_type IN ({$type_placeholders}) AND (
+            p.post_content LIKE %s OR p.post_content LIKE %s
+            OR EXISTS (
+                SELECT 1 FROM {$wpdb->postmeta} m
+                WHERE m.post_id = p.ID
+                AND m.meta_key IN ('_elementor_data', '_bricks_page_content_2')
+                AND (m.meta_value LIKE %s OR m.meta_value LIKE %s)
+            )
+        )";
+        $args = array_merge($types, array($youtube, $vimeo, $youtube, $vimeo));
+        return array($where, $args);
     }
     
     /**
@@ -570,7 +840,7 @@ class AISEO_Sitemap {
      * @param int    $page     Page number.
      */
     private function output_taxonomy_sitemap($taxonomy, $page = 1) {
-        $cache_key = self::CACHE_KEY . '_tax_' . $taxonomy . '_' . (int) $page;
+        $cache_key = $this->cache_key('tax_' . $taxonomy . '_' . (int) $page);
         $cached = get_transient($cache_key);
         if ($cached !== false) {
             $this->send_sitemap_xml($cached);
@@ -587,7 +857,7 @@ class AISEO_Sitemap {
      * @param int $page Page number.
      */
     private function output_users_sitemap($page = 1) {
-        $cache_key = self::CACHE_KEY . '_users_' . (int) $page;
+        $cache_key = $this->cache_key('users_' . (int) $page);
         $cached = get_transient($cache_key);
         if ($cached !== false) {
             $this->send_sitemap_xml($cached);
@@ -605,35 +875,146 @@ class AISEO_Sitemap {
      */
     private function generate_taxonomy_sitemap($taxonomy, $page) {
         $xml = $this->urlset_open();
-        if ($page === 1 && taxonomy_exists($taxonomy) && !$this->taxonomy_is_noindex($taxonomy)) {
-            $terms = get_terms(array(
-                'taxonomy' => $taxonomy,
-                'hide_empty' => true,
-            ));
-            if (!is_wp_error($terms)) {
-                foreach ($terms as $term) {
-                    if ($this->term_is_noindex($term)) {
-                        continue;
-                    }
-                    $link = get_term_link($term);
-                    if (is_wp_error($link)) {
-                        continue;
-                    }
-                    $lastmod = $this->latest_modified_gmt(array(
-                        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Cached taxonomy sitemap generation.
-                        'tax_query' => array(
-                            array(
-                                'taxonomy' => $term->taxonomy,
-                                'field' => 'term_id',
-                                'terms' => array((int) $term->term_id),
-                            ),
-                        ),
-                    ));
-                    $xml .= $this->sitemap_url_entry($link, $lastmod);
-                }
+        $page = max(1, (int) $page);
+        if (!taxonomy_exists($taxonomy) || $this->taxonomy_is_noindex($taxonomy)) {
+            return $xml . '</urlset>';
+        }
+        $terms = get_terms(array(
+            'taxonomy' => $taxonomy,
+            'hide_empty' => true,
+            'number' => self::URLS_PER_SITEMAP,
+            'offset' => ($page - 1) * self::URLS_PER_SITEMAP,
+            'orderby' => 'term_id',
+            'order' => 'ASC',
+            'exclude' => $this->unlisted_term_ids($taxonomy),
+        ));
+        if (is_wp_error($terms) || !$terms) {
+            return $xml . '</urlset>';
+        }
+        $term_ids = array();
+        foreach ($terms as $term) {
+            $term_ids[] = (int) $term->term_id;
+        }
+        $lastmods = $this->term_lastmod_map($taxonomy, $term_ids);
+        update_termmeta_cache($term_ids);
+        foreach ($terms as $term) {
+            if ($this->term_is_noindex($term) || $this->term_canonical_points_elsewhere($term)) {
+                continue;
             }
+            $link = get_term_link($term);
+            if (is_wp_error($link)) {
+                continue;
+            }
+            $modified = isset($lastmods[(int) $term->term_id]) ? $lastmods[(int) $term->term_id] : '';
+            $lastmod = is_string($modified) && $modified !== '' ? gmdate('c', strtotime($modified . ' GMT')) : '';
+            $xml .= $this->sitemap_url_entry($link, $lastmod);
         }
         return $xml . '</urlset>';
+    }
+
+    /**
+     * Non-empty terms the taxonomy sitemap actually lists.
+     *
+     * @param string $taxonomy Taxonomy name.
+     * @return int
+     */
+    private function listed_term_count($taxonomy) {
+        if (!taxonomy_exists($taxonomy) || $this->taxonomy_is_noindex($taxonomy)) {
+            return 0;
+        }
+        $count = wp_count_terms(array(
+            'taxonomy' => $taxonomy,
+            'hide_empty' => true,
+            'exclude' => $this->unlisted_term_ids($taxonomy),
+        ));
+        return is_wp_error($count) ? 0 : (int) $count;
+    }
+
+    /**
+     * Terms the sitemap file skips: noindex, or a canonical that names another address.
+     *
+     * @param string $taxonomy Taxonomy name.
+     * @return int[]
+     */
+    private function unlisted_term_ids($taxonomy) {
+        if (!class_exists('AISEO_Taxonomy_SEO')) {
+            return array();
+        }
+        $meta = get_option(AISEO_Taxonomy_SEO::OPTION_KEY, array());
+        if (!is_array($meta) || empty($meta[$taxonomy]) || !is_array($meta[$taxonomy])) {
+            return array();
+        }
+        $ids = array();
+        foreach ($meta[$taxonomy] as $term_id => $values) {
+            $term_id = (int) $term_id;
+            if (!$term_id || !is_array($values)) {
+                continue;
+            }
+            if (!empty($values['noindex'])) {
+                $ids[] = $term_id;
+                continue;
+            }
+            $canonical = isset($values['canonical']) && is_string($values['canonical']) ? trim($values['canonical']) : '';
+            if ($canonical === '') {
+                continue;
+            }
+            $term = get_term($term_id, $taxonomy);
+            if ($term instanceof WP_Term && $this->term_canonical_points_elsewhere($term)) {
+                $ids[] = $term_id;
+            }
+        }
+        return $ids;
+    }
+
+    /**
+     * Newest published post time for each term, in one query.
+     *
+     * @param string $taxonomy Taxonomy name.
+     * @param int[]  $term_ids Term IDs on this page.
+     * @return array<int, string>
+     */
+    private function term_lastmod_map($taxonomy, $term_ids) {
+        global $wpdb;
+        $term_ids = array_values(array_filter(array_map('intval', $term_ids)));
+        if (!$term_ids) {
+            return array();
+        }
+        $placeholders = implode(', ', array_fill(0, count($term_ids), '%d'));
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Cached taxonomy sitemap lastmod. Placeholders are built to match the arguments.
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT tt.term_id, MAX(p.post_modified_gmt) AS modified
+            FROM {$wpdb->term_relationships} tr
+            INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+            INNER JOIN {$wpdb->posts} p ON p.ID = tr.object_id
+            WHERE p.post_status = 'publish' AND p.post_password = '' AND tt.taxonomy = %s AND tt.term_id IN ({$placeholders})
+            GROUP BY tt.term_id",
+            ...array_merge(array($taxonomy), $term_ids)
+        ));
+        $map = array();
+        if (!is_array($rows)) {
+            return $map;
+        }
+        foreach ($rows as $row) {
+            if (isset($row->term_id, $row->modified) && is_string($row->modified)) {
+                $map[(int) $row->term_id] = $row->modified;
+            }
+        }
+        return $map;
+    }
+
+    /**
+     * Page 1 keeps the existing category-sitemap.xml address.
+     *
+     * @param string $taxonomy Taxonomy name.
+     * @param int    $page     Page number.
+     * @return string
+     */
+    private function taxonomy_sitemap_loc($taxonomy, $page) {
+        $page = max(1, (int) $page);
+        if ($page === 1) {
+            return home_url('/' . $taxonomy . '-sitemap.xml');
+        }
+        return home_url('/wp-sitemap-taxonomies-' . $taxonomy . '-' . $page . '.xml');
     }
 
     /**
@@ -642,27 +1023,139 @@ class AISEO_Sitemap {
      */
     private function generate_users_sitemap($page) {
         $xml = $this->urlset_open();
+        $page = max(1, (int) $page);
         $robots = class_exists('AISEO_Robots') ? (new AISEO_Robots())->get_settings() : array();
-        if ($page === 1 && empty($robots['noindex_author_archives'])) {
-            $author_types = array('post');
-            if (post_type_exists('product')) {
-                $author_types[] = 'product';
+        if (!empty($robots['noindex_author_archives'])) {
+            return $xml . '</urlset>';
+        }
+        $author_types = $this->author_post_types();
+        $users = get_users(array(
+            'has_published_posts' => $author_types,
+            'fields' => array('ID'),
+            'number' => self::URLS_PER_SITEMAP,
+            'offset' => ($page - 1) * self::URLS_PER_SITEMAP,
+            'orderby' => 'ID',
+            'order' => 'ASC',
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Same author set as the sitemap index. Cached with the sitemap.
+            'meta_query' => $this->indexable_author_meta_query(),
+        ));
+        $ids = array();
+        foreach ($users as $user) {
+            $ids[] = (int) $user->ID;
+        }
+        if ($ids) {
+            update_meta_cache('user', $ids);
+        }
+        $lastmods = $this->author_lastmod_map($author_types, $ids);
+        foreach ($users as $user) {
+            $user_id = (int) $user->ID;
+            if (in_array(get_user_meta($user_id, '_aiseo_noindex', true), array(true, 1, '1'), true)) {
+                continue;
             }
-            $users = get_users(array(
-                'has_published_posts' => $author_types,
-                'fields' => array('ID'),
-            ));
-            foreach ($users as $user) {
-                if (in_array(get_user_meta((int) $user->ID, '_aiseo_noindex', true), array(true, 1, '1'), true)) {
-                    continue;
-                }
-                $lastmod = $this->latest_modified_gmt(array(
-                    'author' => (int) $user->ID,
-                ));
-                $xml .= $this->sitemap_url_entry(get_author_posts_url($user->ID), $lastmod);
-            }
+            $modified = isset($lastmods[$user_id]) ? $lastmods[$user_id] : '';
+            $lastmod = is_string($modified) && $modified !== '' ? gmdate('c', strtotime($modified . ' GMT')) : '';
+            $xml .= $this->sitemap_url_entry(get_author_posts_url($user_id), $lastmod);
         }
         return $xml . '</urlset>';
+    }
+
+    /**
+     * @return string[]
+     */
+    private function author_post_types() {
+        $types = array('post');
+        if (post_type_exists('product')) {
+            $types[] = 'product';
+        }
+        return $types;
+    }
+
+    /**
+     * Authors whose archives are listed. Hidden author archives are left out,
+     * matching the author sitemap file.
+     *
+     * @return int
+     */
+    private function author_count() {
+        $query = new WP_User_Query(array(
+            'has_published_posts' => $this->author_post_types(),
+            'fields' => 'ID',
+            'number' => 1,
+            'count_total' => true,
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Index page count must match listed authors. Cached with the sitemap index.
+            'meta_query' => $this->indexable_author_meta_query(),
+        ));
+        return (int) $query->get_total();
+    }
+
+    /**
+     * User meta clause for authors that are not marked noindex.
+     *
+     * @return array
+     */
+    private function indexable_author_meta_query() {
+        return array(
+            'relation' => 'OR',
+            array(
+                'key' => '_aiseo_noindex',
+                'compare' => 'NOT EXISTS',
+            ),
+            array(
+                'key' => '_aiseo_noindex',
+                'value' => array('1'),
+                'compare' => 'NOT IN',
+            ),
+        );
+    }
+
+    /**
+     * Newest published post time for each author, in one query.
+     *
+     * @param string[] $post_types Post types that count as published work.
+     * @param int[]    $user_ids   Author IDs on this page.
+     * @return array<int, string>
+     */
+    private function author_lastmod_map($post_types, $user_ids) {
+        global $wpdb;
+        $post_types = array_values(array_filter($post_types, 'is_string'));
+        $user_ids = array_values(array_filter(array_map('intval', $user_ids)));
+        if (!$post_types || !$user_ids) {
+            return array();
+        }
+        $type_placeholders = implode(', ', array_fill(0, count($post_types), '%s'));
+        $user_placeholders = implode(', ', array_fill(0, count($user_ids), '%d'));
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Cached author sitemap lastmod. Placeholders are built to match the arguments.
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT post_author, MAX(post_modified_gmt) AS modified
+            FROM {$wpdb->posts}
+            WHERE post_status = 'publish' AND post_password = '' AND post_type IN ({$type_placeholders}) AND post_author IN ({$user_placeholders})
+            GROUP BY post_author",
+            ...array_merge($post_types, $user_ids)
+        ));
+        $map = array();
+        if (!is_array($rows)) {
+            return $map;
+        }
+        foreach ($rows as $row) {
+            if (isset($row->post_author, $row->modified) && is_string($row->modified)) {
+                $map[(int) $row->post_author] = $row->modified;
+            }
+        }
+        return $map;
+    }
+
+    /**
+     * Page 1 keeps the existing author-sitemap.xml address.
+     *
+     * @param int $page Page number.
+     * @return string
+     */
+    private function author_sitemap_loc($page) {
+        $page = max(1, (int) $page);
+        if ($page === 1) {
+            return home_url('/author-sitemap.xml');
+        }
+        return home_url('/wp-sitemap-users-' . $page . '.xml');
     }
 
     /**
@@ -693,6 +1186,28 @@ class AISEO_Sitemap {
         }
         $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $term->taxonomy);
         return !empty($meta['noindex']);
+    }
+
+    /**
+     * A term whose canonical names a different address does not belong in the sitemap.
+     *
+     * @param WP_Term $term Term.
+     * @return bool
+     */
+    private function term_canonical_points_elsewhere($term) {
+        if (!$term instanceof WP_Term || !class_exists('AISEO_Taxonomy_SEO') || !class_exists('AISEO_Meta')) {
+            return false;
+        }
+        $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $term->taxonomy);
+        $custom = isset($meta['canonical']) && is_string($meta['canonical']) ? trim($meta['canonical']) : '';
+        if ($custom === '') {
+            return false;
+        }
+        $link = get_term_link($term);
+        if (is_wp_error($link) || !is_string($link) || $link === '') {
+            return true;
+        }
+        return !AISEO_Meta::urls_are_same($custom, $link);
     }
 
     /**
@@ -757,8 +1272,8 @@ class AISEO_Sitemap {
      * @param int $page Page number (default 1)
      */
     private function output_sitemap($post_type, $page = 1) {
-        // Check cache
-        $cache_key = self::CACHE_KEY . '_' . $post_type . '_' . $page;
+        $page = max(1, (int) $page);
+        $cache_key = $this->cache_key($post_type . '_' . $page);
         $cached = get_transient($cache_key);
         
         if ($cached !== false) {
@@ -770,7 +1285,7 @@ class AISEO_Sitemap {
         }
         
         // Generate sitemap
-        $sitemap = $this->generate_sitemap($post_type);
+        $sitemap = $this->generate_sitemap($post_type, $page);
         
         // Cache it
         set_transient($cache_key, $sitemap, self::CACHE_DURATION);
@@ -785,17 +1300,17 @@ class AISEO_Sitemap {
     /**
      * Generate sitemap XML for post type
      *
-     * @param string $post_type Post type
+     * @param string $post_type Post type.
+     * @param int    $page      Page number. Each page holds URLS_PER_SITEMAP posts.
      * @return string Sitemap XML
      */
-    public function generate_sitemap($post_type) {
+    public function generate_sitemap($post_type, $page = 1) {
         $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         $xml .= '<?xml-stylesheet type="text/xsl" href="' . esc_url(plugins_url('assets/sitemap.xsl', dirname(__FILE__))) . '"?>' . "\n";
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
         $xml .= ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
         
-        // Get posts
-        $posts = $this->get_posts_for_sitemap($post_type);
+        $posts = $this->get_posts_for_sitemap($post_type, $page);
         
         foreach ($posts as $post) {
             $xml .= $this->generate_url_entry($post);
@@ -852,22 +1367,68 @@ class AISEO_Sitemap {
     /**
      * Get posts for sitemap
      *
-     * @param string $post_type Post type
+     * @param string $post_type Post type.
+     * @param int    $page      Page number.
      * @return array Posts
      */
-    private function get_posts_for_sitemap($post_type) {
+    private function get_posts_for_sitemap($post_type, $page = 1) {
+        $args = $this->limit_sitemap_query($this->sitemap_post_args($post_type, $page), $post_type);
+        $exclude = $this->sitemap_excluded_ids($post_type);
+        
+        $query = new WP_Query($args);
+        $posts = is_array($query->posts) ? $query->posts : array();
+        return array_values(array_filter($posts, function ($item) use ($exclude) {
+            return $this->keep_sitemap_post($item, $exclude);
+        }));
+    }
+
+    /**
+     * A published post that search is allowed to index and that is not removed from the sitemap.
+     *
+     * @param mixed $post    Post.
+     * @param array $exclude IDs to leave out, such as cart and checkout.
+     * @return bool
+     */
+    private function keep_sitemap_post($post, $exclude = array()) {
+        if (!$post instanceof WP_Post) {
+            return false;
+        }
+        if (isset($exclude[$post->ID])) {
+            return false;
+        }
+        if ($this->post_is_noindex($post->ID)) {
+            return false;
+        }
+        if (class_exists('AISEO_Meta') && AISEO_Meta::canonical_points_elsewhere($post)) {
+            return false;
+        }
+        $excluded = get_post_meta($post->ID, '_aiseo_exclude_sitemap', true);
+        return !in_array($excluded, array(true, 1, '1'), true);
+    }
+
+    /**
+     * Query arguments for one page of a post-type sitemap.
+     *
+     * @param string $post_type Post type.
+     * @param int    $page      Page number.
+     * @return array
+     */
+    private function sitemap_post_args($post_type, $page) {
         $args = array(
             'post_type' => $post_type,
             'post_status' => 'publish',
-            'posts_per_page' => -1,
-            'orderby' => 'modified',
-            'order' => 'DESC',
+            'posts_per_page' => self::URLS_PER_SITEMAP,
+            'paged' => max(1, (int) $page),
+            'orderby' => array(
+                'modified' => 'DESC',
+                'ID' => 'DESC',
+            ),
             'no_found_rows' => true,
             'has_password' => false,
-            'update_post_meta_cache' => false,
+            'update_post_meta_cache' => true,
             'update_post_term_cache' => false,
         );
-        
+
         // Exclude posts marked noindex or explicitly removed from the sitemap.
         // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Necessary for sitemap generation, results are cached
         $args['meta_query'] = array(
@@ -896,17 +1457,35 @@ class AISEO_Sitemap {
                     'compare' => 'NOT IN',
                 ),
             ),
+            array(
+                'relation' => 'OR',
+                array(
+                    'key' => '_aiseo_robots_index',
+                    'compare' => 'NOT EXISTS',
+                ),
+                array(
+                    'key' => '_aiseo_robots_index',
+                    'value' => 'noindex',
+                    'compare' => '!=',
+                ),
+            ),
         );
 
-        $exclude = array();
-        if ($post_type === 'page' && function_exists('wc_get_page_id')) {
-            foreach (array('cart', 'checkout', 'myaccount') as $wc_page) {
-                $page_id = wc_get_page_id($wc_page);
-                if ($page_id > 0) {
-                    $exclude[(int) $page_id] = true;
-                }
-            }
+        if ($post_type === 'product' && $this->noindex_out_of_stock_products()) {
+            $args['meta_query'][] = array(
+                'relation' => 'OR',
+                array(
+                    'key' => '_stock_status',
+                    'compare' => 'NOT EXISTS',
+                ),
+                array(
+                    'key' => '_stock_status',
+                    'value' => 'outofstock',
+                    'compare' => '!=',
+                ),
+            );
         }
+
         if ($post_type === 'product' && taxonomy_exists('product_visibility')) {
             // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Cached WooCommerce product sitemap visibility filter.
             $args['tax_query'] = array(
@@ -918,16 +1497,134 @@ class AISEO_Sitemap {
                 ),
             );
         }
-        
-        $query = new WP_Query($args);
-        if (!empty($exclude) && !empty($query->posts)) {
-            return array_values(array_filter($query->posts, function ($item) use ($exclude) {
-                $item_id = is_object($item) ? (int) $item->ID : (int) $item;
-                return !isset($exclude[$item_id]);
-            }));
+
+        return $args;
+    }
+
+    /**
+     * WooCommerce cart, checkout, and account pages are not public content.
+     *
+     * @param string $post_type Post type.
+     * @return array<int, bool>
+     */
+    private function sitemap_excluded_ids($post_type) {
+        $exclude = array();
+        if ($post_type !== 'page' || !function_exists('wc_get_page_id')) {
+            return $exclude;
         }
-        
-        return $query->posts;
+        foreach (array('cart', 'checkout', 'myaccount') as $wc_page) {
+            $page_id = wc_get_page_id($wc_page);
+            if ($page_id > 0) {
+                $exclude[(int) $page_id] = true;
+            }
+        }
+        return $exclude;
+    }
+
+    /**
+     * Published posts the post sitemap actually lists.
+     *
+     * @param string $post_type Post type.
+     * @return int
+     */
+    private function count_sitemap_posts($post_type) {
+        $args = $this->limit_sitemap_query($this->sitemap_post_args($post_type, 1), $post_type);
+        $args['posts_per_page'] = 1;
+        $args['fields'] = 'ids';
+        $args['no_found_rows'] = false;
+        $args['update_post_meta_cache'] = false;
+        $query = new WP_Query($args);
+        return (int) $query->found_posts;
+    }
+
+    /**
+     * Leave out cart, checkout, account, and posts whose canonical names another address.
+     *
+     * @param array  $args      Query arguments.
+     * @param string $post_type Post type.
+     * @return array
+     */
+    private function limit_sitemap_query($args, $post_type) {
+        $removed = $this->sitemap_unlisted_ids($post_type);
+        if ($removed) {
+            $args['post__not_in'] = $removed;
+        }
+        return $args;
+    }
+
+    /**
+     * Posts the sitemap file drops after the query: shop pages, and a foreign canonical.
+     *
+     * @param string $post_type Post type.
+     * @return int[]
+     */
+    private function sitemap_unlisted_ids($post_type) {
+        $ids = array_map('intval', array_keys($this->sitemap_excluded_ids($post_type)));
+        if (!class_exists('AISEO_Meta')) {
+            return array_values(array_filter($ids));
+        }
+        $query = new WP_Query(array(
+            'post_type' => $post_type,
+            'post_status' => 'publish',
+            'posts_per_page' => -1,
+            'fields' => 'ids',
+            'no_found_rows' => true,
+            'has_password' => false,
+            'update_post_meta_cache' => true,
+            'update_post_term_cache' => false,
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Posts with a custom canonical, cached with the sitemap.
+            'meta_query' => array(
+                array(
+                    'key' => '_aiseo_canonical_url',
+                    'compare' => 'EXISTS',
+                ),
+            ),
+        ));
+        $canonical_ids = is_array($query->posts) ? $query->posts : array();
+        foreach ($canonical_ids as $post_id) {
+            if (AISEO_Meta::canonical_points_elsewhere((int) $post_id)) {
+                $ids[] = (int) $post_id;
+            }
+        }
+        return array_values(array_unique(array_filter($ids)));
+    }
+
+    /**
+     * @return bool
+     */
+    private function noindex_out_of_stock_products() {
+        $robots = get_option('aiseo_robots_settings', array());
+        return is_array($robots) && !empty($robots['noindex_out_of_stock']);
+    }
+
+    /**
+     * Public address of one post-type sitemap page.
+     * Page 1 keeps the existing post-sitemap.xml address.
+     *
+     * @param string $post_type Post type.
+     * @param int    $page      Page number.
+     * @return string
+     */
+    private function post_sitemap_loc($post_type, $page) {
+        $page = max(1, (int) $page);
+        if ($page === 1) {
+            return home_url('/' . $post_type . '-sitemap.xml');
+        }
+        return home_url('/wp-sitemap-posts-' . $post_type . '-' . $page . '.xml');
+    }
+
+    /**
+     * Transient name. Saving a post bumps the version so every page is rebuilt.
+     *
+     * @param string $suffix Key suffix.
+     * @return string
+     */
+    private function cache_key($suffix) {
+        $version = get_option('aiseo_sitemap_cache_version', '1');
+        if (!is_string($version) || $version === '') {
+            $version = '1';
+        }
+        return self::CACHE_KEY . '_' . $version . '_' . $suffix;
     }
     
     /**
@@ -1003,8 +1700,9 @@ class AISEO_Sitemap {
     private function get_post_images($post) {
         $images = array();
         $seen = array();
-        $add = function ($url, $title, $caption) use (&$images, &$seen) {
-            if (count($images) >= 5) {
+        $image_limit = ($post->post_type === 'product') ? 50 : 5;
+        $add = function ($url, $title, $caption) use (&$images, &$seen, $image_limit) {
+            if (count($images) >= $image_limit) {
                 return;
             }
             $url = $this->absolute_image_url($url);
@@ -1026,6 +1724,9 @@ class AISEO_Sitemap {
                 $alt = get_post_meta($thumbnail_id, '_wp_attachment_image_alt', true);
                 $caption = is_string($alt) ? $alt : '';
             }
+            if ($caption === '' && class_exists('AISEO_Image_SEO')) {
+                $caption = AISEO_Image_SEO::name_alt($thumbnail_id);
+            }
             $add(wp_get_attachment_image_url($thumbnail_id, 'full'), get_the_title($thumbnail_id), $caption);
         }
 
@@ -1042,7 +1743,31 @@ class AISEO_Sitemap {
                         $alt = get_post_meta($gallery_id, '_wp_attachment_image_alt', true);
                         $caption = is_string($alt) ? $alt : '';
                     }
+                    if ($caption === '' && class_exists('AISEO_Image_SEO')) {
+                        $caption = AISEO_Image_SEO::name_alt($gallery_id);
+                    }
                     $add(wp_get_attachment_image_url($gallery_id, 'full'), get_the_title($gallery_id), $caption);
+                }
+            }
+            if ($product && $product->is_type('variable') && method_exists($product, 'get_children')) {
+                foreach ($product->get_children() as $child_id) {
+                    $child = wc_get_product($child_id);
+                    if (!$child || !method_exists($child, 'get_image_id')) {
+                        continue;
+                    }
+                    $image_id = (int) $child->get_image_id();
+                    if ($image_id < 1) {
+                        continue;
+                    }
+                    $caption = wp_get_attachment_caption($image_id);
+                    if (!is_string($caption) || $caption === '') {
+                        $alt = get_post_meta($image_id, '_wp_attachment_image_alt', true);
+                        $caption = is_string($alt) ? $alt : '';
+                    }
+                    if ($caption === '' && class_exists('AISEO_Image_SEO')) {
+                        $caption = AISEO_Image_SEO::name_alt($image_id);
+                    }
+                    $add(wp_get_attachment_image_url($image_id, 'full'), get_the_title($image_id), $caption);
                 }
             }
         }
@@ -1056,7 +1781,21 @@ class AISEO_Sitemap {
                 if (preg_match('/\balt=["\']([^"\']*)["\']/i', $tag, $alt_match)) {
                     $alt = $alt_match[1];
                 }
+                if ($alt === '' && class_exists('AISEO_Image_SEO')) {
+                    $content_url = $this->absolute_image_url($src[1]);
+                    $content_id = $content_url !== '' ? attachment_url_to_postid($content_url) : 0;
+                    if ($content_id) {
+                        $alt = AISEO_Image_SEO::name_alt($content_id);
+                    }
+                }
                 $add($src[1], '', $alt);
+            }
+        }
+
+        if (count($images) < 5 && class_exists('AISEO_Helpers')) {
+            $builder_image = AISEO_Helpers::builder_image_url($post->ID);
+            if ($builder_image !== '') {
+                $add($builder_image, '', '');
             }
         }
 
@@ -1148,16 +1887,7 @@ class AISEO_Sitemap {
      * Clear sitemap cache
      */
     public function clear_cache() {
-        $post_types = $this->get_enabled_post_types();
-        
-        foreach ($post_types as $post_type) {
-            delete_transient(self::CACHE_KEY . '_' . $post_type);
-            delete_transient(self::CACHE_KEY . '_' . $post_type . '_1');
-        }
-        foreach ($this->get_enabled_taxonomies() as $taxonomy) {
-            delete_transient(self::CACHE_KEY . '_tax_' . $taxonomy . '_1');
-        }
-        delete_transient(self::CACHE_KEY . '_users_1');
+        update_option('aiseo_sitemap_cache_version', (string) time(), false);
     }
     
     /**
@@ -1227,16 +1957,13 @@ class AISEO_Sitemap {
         $post_types = $this->get_enabled_post_types();
         
         foreach ($post_types as $post_type) {
-            $posts = $this->get_posts_for_sitemap($post_type);
-            $count = count($posts);
-            
+            $count = $this->count_sitemap_posts($post_type);
             $stats['post_types'][$post_type] = $count;
             $stats['total_urls'] += $count;
         }
         
-        // Check if cached
-        $cache_key = self::CACHE_KEY . '_' . $post_types[0];
-        $cached = get_transient($cache_key);
+        $cache_key = $post_types ? $this->cache_key($post_types[0] . '_1') : '';
+        $cached = $cache_key !== '' ? get_transient($cache_key) : false;
         
         if ($cached !== false) {
             $stats['last_generated'] = 'Cached';

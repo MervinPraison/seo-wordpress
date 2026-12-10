@@ -56,6 +56,10 @@ class AISEO_Llms {
      * Serve /llms.txt.
      */
     public function maybe_serve() {
+        $requested = isset($_SERVER['REQUEST_URI']) ? (string) wp_unslash($_SERVER['REQUEST_URI']) : '';
+        if (strpos($requested, 'llms') === false) {
+            return;
+        }
         $serve_full = $this->full_is_enabled() && $this->is_request('/llms-full.txt');
         if (!$this->is_enabled() || (!$this->is_request('/llms.txt') && !$serve_full)) {
             return;
@@ -75,6 +79,88 @@ class AISEO_Llms {
         $requested = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
         $current = wp_parse_url($requested, PHP_URL_PATH);
         return untrailingslashit((string) $current) === untrailingslashit($path);
+    }
+
+    /**
+     * Plain text, including Elementor, Divi, and Bricks.
+     *
+     * @param WP_Post $post Post.
+     * @return string
+     */
+    private function plain_text($post) {
+        if (class_exists('AISEO_Helpers')) {
+            return AISEO_Helpers::post_plain_text($post);
+        }
+        return $post instanceof WP_Post ? wp_strip_all_tags($post->post_content) : '';
+    }
+
+    /**
+     * Published posts that search and AI crawlers are allowed to use.
+     *
+     * @param string $post_type Post type.
+     * @param int    $limit     Maximum posts to return.
+     * @return WP_Post[]
+     */
+    private function listed_posts($post_type, $limit) {
+        $exclude = array();
+        if ($post_type === 'page' && function_exists('wc_get_page_id')) {
+            foreach (array('cart', 'checkout', 'myaccount') as $page) {
+                $page_id = (int) wc_get_page_id($page);
+                if ($page_id > 0) {
+                    $exclude[] = $page_id;
+                }
+            }
+        }
+        $posts = get_posts(array(
+            'post_type' => $post_type,
+            'post_status' => 'publish',
+            'posts_per_page' => min(500, max($limit, $limit * 4)),
+            'orderby' => 'modified',
+            'order' => 'DESC',
+            'has_password' => false,
+            'post__not_in' => $exclude,
+            'meta_query' => array(
+                'relation' => 'AND',
+                array(
+                    'relation' => 'OR',
+                    array(
+                        'key' => '_aiseo_noindex',
+                        'compare' => 'NOT EXISTS',
+                    ),
+                    array(
+                        'key' => '_aiseo_noindex',
+                        'value' => array('1', 'true'),
+                        'compare' => 'NOT IN',
+                    ),
+                ),
+                array(
+                    'relation' => 'OR',
+                    array(
+                        'key' => '_aiseo_robots_index',
+                        'compare' => 'NOT EXISTS',
+                    ),
+                    array(
+                        'key' => '_aiseo_robots_index',
+                        'value' => 'noindex',
+                        'compare' => '!=',
+                    ),
+                ),
+            ),
+        ));
+        $visible = array();
+        foreach ($posts as $post) {
+            if (!$post instanceof WP_Post) {
+                continue;
+            }
+            if ($this->is_noindex($post->ID) || (class_exists('AISEO_Meta') && AISEO_Meta::canonical_points_elsewhere($post))) {
+                continue;
+            }
+            $visible[] = $post;
+            if (count($visible) >= $limit) {
+                break;
+            }
+        }
+        return $visible;
     }
 
     /**
@@ -146,22 +232,12 @@ class AISEO_Llms {
                 continue;
             }
             $heading = wp_strip_all_tags($objects[$post_type]->labels->name);
-            $posts = get_posts(array(
-                'post_type' => $post_type,
-                'post_status' => 'publish',
-                'posts_per_page' => $limit,
-                'orderby' => 'modified',
-                'order' => 'DESC',
-                'has_password' => false,
-            ));
+            $posts = $this->listed_posts($post_type, $limit);
             $items = array();
             foreach ($posts as $post) {
-                if ($this->is_noindex($post->ID)) {
-                    continue;
-                }
                 $summary = get_post_meta($post->ID, '_aiseo_meta_description', true);
                 if (!is_string($summary) || $summary === '') {
-                    $summary = $post->post_excerpt !== '' ? $post->post_excerpt : wp_trim_words(wp_strip_all_tags($post->post_content), 30, '');
+                    $summary = $post->post_excerpt !== '' ? $post->post_excerpt : wp_trim_words($this->plain_text($post), 30, '');
                 }
                 $summary = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags((string) $summary)));
                 $line = '- [' . str_replace(array('[', ']'), '', wp_strip_all_tags($post->post_title)) . '](' . get_permalink($post) . ')';
@@ -194,20 +270,10 @@ class AISEO_Llms {
             if (!isset($objects[$post_type])) {
                 continue;
             }
-            $posts = get_posts(array(
-                'post_type' => $post_type,
-                'post_status' => 'publish',
-                'posts_per_page' => $limit,
-                'orderby' => 'modified',
-                'order' => 'DESC',
-                'has_password' => false,
-            ));
+            $posts = $this->listed_posts($post_type, $limit);
             $items = array();
             foreach ($posts as $post) {
-                if ($this->is_noindex($post->ID)) {
-                    continue;
-                }
-                $excerpt = wp_trim_words(wp_strip_all_tags($post->post_content), 120, '');
+                $excerpt = wp_trim_words($this->plain_text($post), 120, '');
                 $title = str_replace(array('[', ']'), '', wp_strip_all_tags($post->post_title));
                 $block = '### [' . $title . '](' . get_permalink($post) . ')';
                 if ($excerpt !== '') {

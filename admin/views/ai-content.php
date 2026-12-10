@@ -14,6 +14,7 @@ if (!defined('ABSPATH')) {
 function aiseo_render_ai_content_view() {
 
 $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_exists('AISEO_Helpers') && !empty(AISEO_Helpers::get_api_key()));
+$content_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
 ?>
 
 <div class="aiseo-ai-content">
@@ -22,17 +23,25 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
         <div class="aiseo-inline-callout aiseo-callout-info aiseo-mb-20">
             <div class="aiseo-callout-copy">
                 <strong><?php esc_html_e('Connect an AI provider to use AI Content Studio', 'seo-wordpress'); ?></strong>
-                <p><?php esc_html_e('Configure WordPress 7.0 Connectors (Settings → Connectors) or add an OpenAI API key in AISEO Settings. Core SEO features work without AI.', 'seo-wordpress'); ?></p>
+                <p>
+                    <?php
+                    if (function_exists('wp_ai_client_prompt') && current_user_can('manage_options')) {
+                        esc_html_e('Open WordPress Connectors and choose a provider. Core SEO features work without AI.', 'seo-wordpress');
+                    } else {
+                        esc_html_e('Add an OpenAI API key. Core SEO features work without AI.', 'seo-wordpress');
+                    }
+                    ?>
+                </p>
             </div>
             <div class="aiseo-callout-actions">
-                <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-api')); ?>" class="button button-primary">
-                    <?php esc_html_e('Configure AI', 'seo-wordpress'); ?>
+                <a href="<?php echo esc_url(class_exists('AISEO_Admin') ? AISEO_Admin::connect_ai_url() : admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-api')); ?>" class="button button-primary">
+                    <?php echo esc_html(class_exists('AISEO_Admin') ? AISEO_Admin::connect_ai_label() : __('Connect AI', 'seo-wordpress')); ?>
                 </a>
             </div>
         </div>
     <?php endif; ?>
 
-    <div class="aiseo-subtabs" role="tablist" aria-label="<?php esc_attr_e('AI Content tools', 'seo-wordpress'); ?>">
+    <div class="aiseo-subtabs aiseo-easy-hide" role="tablist" aria-label="<?php esc_attr_e('AI Content tools', 'seo-wordpress'); ?>">
         <button type="button" class="aiseo-subtab is-active" role="tab" aria-selected="true" data-panel="aiseo-tool-creator"><?php esc_html_e('Post Creator', 'seo-wordpress'); ?></button>
         <button type="button" class="aiseo-subtab" role="tab" aria-selected="false" data-panel="aiseo-tool-rewriter"><?php esc_html_e('Rewriter', 'seo-wordpress'); ?></button>
         <button type="button" class="aiseo-subtab" role="tab" aria-selected="false" data-panel="aiseo-tool-ideas"><?php esc_html_e('Content Ideas', 'seo-wordpress'); ?></button>
@@ -41,7 +50,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
     </div>
     
     <!-- AI Post Creator -->
-    <div class="aiseo-card aiseo-tool-panel is-active" id="aiseo-tool-creator" role="tabpanel">
+    <div class="aiseo-card aiseo-tool-panel is-active<?php echo ($content_easy && !$ai_ready) ? ' aiseo-easy-hide' : ''; ?>" id="aiseo-tool-creator" role="tabpanel">
         <div class="aiseo-card-header">
             <h3 class="aiseo-card-title">
                 <span class="dashicons dashicons-edit" aria-hidden="true"></span>
@@ -60,7 +69,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
                     <span class="aiseo-form-description"><?php esc_html_e('Describe what you want the post to cover', 'seo-wordpress'); ?></span>
                 </div>
                 
-                <div class="aiseo-form-row-3">
+                <div class="aiseo-form-row-3 aiseo-easy-hide">
                     <div class="aiseo-form-group">
                         <label class="aiseo-form-label"><?php esc_html_e('Focus Keyword (Optional)', 'seo-wordpress'); ?></label>
                         <input type="text" name="keyword" class="regular-text" placeholder="<?php esc_attr_e('e.g., wordpress core web vitals', 'seo-wordpress'); ?>" <?php disabled(!$ai_ready); ?>>
@@ -94,11 +103,11 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
                 </div>
             </form>
             
-            <div id="aiseo-post-creator-results" class="aiseo-result-box" style="display:none; margin-top:20px;">
+            <div id="aiseo-post-creator-results" class="aiseo-result-box aiseo-hidden-block">
                 <h4><?php esc_html_e('Generated Content:', 'seo-wordpress'); ?></h4>
-                <div class="aiseo-result-content" style="background:#f9f9f9;padding:20px;border-radius:5px;max-height:400px;overflow-y:auto;"></div>
-                <div class="aiseo-button-group" style="margin-top:15px;">
-                    <select class="aiseo-post-type-select">
+                <div class="aiseo-result-content aiseo-scroll-box"></div>
+                <div class="aiseo-button-group aiseo-mt-10">
+                    <select class="aiseo-post-type-select aiseo-easy-hide">
                         <option value="post"><?php esc_html_e('Post', 'seo-wordpress'); ?></option>
                         <option value="page"><?php esc_html_e('Page', 'seo-wordpress'); ?></option>
                     </select>
@@ -112,7 +121,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
     </div>
     
     <!-- Content Rewriter -->
-    <div class="aiseo-card aiseo-tool-panel" id="aiseo-tool-rewriter" role="tabpanel" hidden>
+    <div class="aiseo-card aiseo-tool-panel aiseo-easy-hide" id="aiseo-tool-rewriter" role="tabpanel" hidden>
         <div class="aiseo-card-header">
             <h3 class="aiseo-card-title">
                 <span class="dashicons dashicons-update"></span>
@@ -149,7 +158,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
                     </button>
                 </div>
                 
-                <div id="aiseo-rewrite-result" class="aiseo-result-box" style="display:none;">
+                <div id="aiseo-rewrite-result" class="aiseo-result-box aiseo-hidden-block">
                     <h4><?php esc_html_e('Rewritten Content:', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-result-content"></div>
                     <div class="aiseo-button-group aiseo-mt-20">
@@ -169,7 +178,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
     </div>
     
     <!-- Content Suggestions -->
-    <div class="aiseo-card aiseo-tool-panel" id="aiseo-tool-ideas" role="tabpanel" hidden>
+    <div class="aiseo-card aiseo-tool-panel aiseo-easy-hide" id="aiseo-tool-ideas" role="tabpanel" hidden>
         <div class="aiseo-card-header">
             <h3 class="aiseo-card-title">
                 <span class="dashicons dashicons-lightbulb"></span>
@@ -195,7 +204,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
                     </button>
                 </div>
                 
-                <div id="aiseo-suggestions-result" class="aiseo-result-box" style="display:none;">
+                <div id="aiseo-suggestions-result" class="aiseo-result-box aiseo-hidden-block">
                     <h4><?php esc_html_e('Content Ideas:', 'seo-wordpress'); ?></h4>
                     <ul class="aiseo-result-list"></ul>
                 </div>
@@ -204,7 +213,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
     </div>
     
     <!-- Outline Generator -->
-    <div class="aiseo-card aiseo-tool-panel" id="aiseo-tool-outline" role="tabpanel" hidden>
+    <div class="aiseo-card aiseo-tool-panel aiseo-easy-hide" id="aiseo-tool-outline" role="tabpanel" hidden>
         <div class="aiseo-card-header">
             <h3 class="aiseo-card-title">
                 <span class="dashicons dashicons-list-view"></span>
@@ -234,7 +243,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
                     </button>
                 </div>
                 
-                <div id="aiseo-outline-result" class="aiseo-result-box" style="display:none;">
+                <div id="aiseo-outline-result" class="aiseo-result-box aiseo-hidden-block">
                     <h4><?php esc_html_e('Content Outline:', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-result-content"></div>
                     <div class="aiseo-button-group aiseo-mt-20">
@@ -254,7 +263,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
     </div>
     
     <!-- FAQ Generator -->
-    <div class="aiseo-card aiseo-tool-panel" id="aiseo-tool-faq" role="tabpanel" hidden>
+    <div class="aiseo-card aiseo-tool-panel aiseo-easy-hide" id="aiseo-tool-faq" role="tabpanel" hidden>
         <div class="aiseo-card-header">
             <h3 class="aiseo-card-title">
                 <span class="dashicons dashicons-editor-help"></span>
@@ -288,7 +297,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
                     </button>
                 </div>
                 
-                <div id="aiseo-faq-result" class="aiseo-result-box" style="display:none;">
+                <div id="aiseo-faq-result" class="aiseo-result-box aiseo-hidden-block">
                     <h4><?php esc_html_e('Generated FAQs:', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-result-content"></div>
                     <div class="aiseo-button-group aiseo-mt-20">

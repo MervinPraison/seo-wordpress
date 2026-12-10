@@ -140,7 +140,7 @@ Format as JSON array with keys: title, keyword, intent, difficulty, description"
         }
         
         // Get post content and metadata
-        $content = $post->post_content;
+        $content = AISEO_Helpers::post_plain_text($post);
         $title = $post->post_title;
         $focus_keyword = $options['focus_keyword'] ?: get_post_meta($post_id, '_aiseo_focus_keyword', true);
         

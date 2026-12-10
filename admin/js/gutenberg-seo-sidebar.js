@@ -25,6 +25,8 @@
     var useEffect = wp.element.useEffect;
     var Fragment = wp.element.Fragment;
     var __ = wp.i18n.__;
+    var sprintf = wp.i18n.sprintf;
+    var _n = wp.i18n._n;
     var apiFetch = wp.apiFetch;
     var MediaUpload = (wp.blockEditor && wp.blockEditor.MediaUpload) || (wp.editor && wp.editor.MediaUpload);
 
@@ -86,6 +88,8 @@
                 content: editor.getEditedPostContent() || '',
                 postId: editor.getCurrentPostId(),
                 postTitle: editor.getEditedPostAttribute('title') || '',
+                excerpt: editor.getEditedPostAttribute('excerpt') || '',
+                postPassword: editor.getEditedPostAttribute('password') || '',
                 permalink: (editor.getPermalink && editor.getPermalink()) || ''
             };
         }, []);
@@ -95,6 +99,15 @@
         var related = useState([]);
         var relatedList = related[0];
         var setRelated = related[1];
+        var translationState = useState([]);
+        var translations = translationState[0];
+        var setTranslations = translationState[1];
+        var syncPair = useState({ busy: false, message: '' });
+        var syncState = syncPair[0];
+        var setSyncState = syncPair[1];
+        var suggestPair = useState({ busy: false, message: '' });
+        var suggestState = suggestPair[0];
+        var setSuggestState = suggestPair[1];
         useEffect(function () {
             if (!editorState.postId || !apiFetch) {
                 return;
@@ -105,12 +118,106 @@
             }).catch(function () {
                 setRelated([]);
             });
+            apiFetch({ path: '/aiseo/v1/multilingual/translations/' + editorState.postId }).then(function (response) {
+                var items = response && response.translations ? response.translations : [];
+                setTranslations(items.filter(function (item) {
+                    return item && parseInt(item.post_id, 10) && parseInt(item.post_id, 10) !== parseInt(editorState.postId, 10);
+                }));
+            }).catch(function () {
+                setTranslations([]);
+            });
         }, [editorState.postId]);
+
+        function copyToTranslations() {
+            if (!editorState.postId || !apiFetch || syncState.busy) {
+                return;
+            }
+            setSyncState({ busy: true, message: '' });
+            apiFetch({
+                path: '/aiseo/v1/multilingual/sync/' + editorState.postId,
+                method: 'POST',
+                data: { overwrite: false }
+            }).then(function (response) {
+                var count = response && response.data && response.data.synced_languages ? response.data.synced_languages : 0;
+                var message = count
+                    ? sprintf(_n('Copied SEO fields to %d translation. Existing values were kept.', 'Copied SEO fields to %d translations. Existing values were kept.', count, 'seo-wordpress'), count)
+                    : __('No translations were updated.', 'seo-wordpress');
+                setSyncState({ busy: false, message: message });
+            }).catch(function () {
+                setSyncState({ busy: false, message: __('Could not copy SEO fields.', 'seo-wordpress') });
+            });
+        }
 
         function updateMeta(key, value) {
             var next = {};
             next[key] = value;
             editPost({ meta: Object.assign({}, meta, next) });
+        }
+
+        function suggestSeoFields() {
+            if (!editorState.postId || suggestState.busy) {
+                return;
+            }
+            setSuggestState({ busy: true, message: '' });
+            var run = wp.abilities && typeof wp.abilities.runAbility === 'function' ? wp.abilities.runAbility : null;
+            if (!run && !apiFetch) {
+                setSuggestState({ busy: false, message: __('Could not suggest SEO fields.', 'seo-wordpress') });
+                return;
+            }
+            var needTitle = title.trim() === '' && (!easyMode || !postHasTitle);
+            var needDescription = description.trim() === '' && (!easyMode || !postHasText);
+            var fields = [];
+            if (needTitle) {
+                fields.push('title');
+            }
+            if (needDescription) {
+                fields.push('description');
+            }
+            if (!fields.length) {
+                setSuggestState({ busy: false, message: '' });
+                return;
+            }
+            var request = run
+                ? Promise.resolve(run('aiseo/generate-post-seo', {
+                    post_id: editorState.postId,
+                    fields: fields
+                }))
+                : apiFetch({
+                    path: '/aiseo/v1/generate/post/' + editorState.postId,
+                    method: 'POST',
+                    data: { meta_types: fields }
+                }).then(function (response) {
+                    var generated = response && response.generated ? response.generated : {};
+                    return {
+                        title: generated.title || '',
+                        description: generated.description || ''
+                    };
+                });
+            request.then(function (result) {
+                var next = Object.assign({}, meta);
+                var wrote = false;
+                if (needTitle && result && typeof result.title === 'string' && result.title !== '') {
+                    next._aiseo_meta_title = result.title;
+                    wrote = true;
+                }
+                if (needDescription && result && typeof result.description === 'string' && result.description !== '') {
+                    next._aiseo_meta_description = result.description;
+                    wrote = true;
+                }
+                if (!wrote) {
+                    throw new Error('empty');
+                }
+                editPost({ meta: next });
+                setSuggestState({
+                    busy: false,
+                    message: easyMode ? __('Update the post to keep this.', 'seo-wordpress') : __('Suggested title and description. Review them, then save.', 'seo-wordpress')
+                });
+            }).catch(function () {
+                setSuggestState({
+                    busy: false,
+                    message: __('Could not suggest SEO fields.', 'seo-wordpress')
+                });
+            });
         }
 
         var title = typeof meta._aiseo_meta_title === 'string' ? meta._aiseo_meta_title : '';
@@ -145,6 +252,12 @@
         var snippetUrl = canonical || editorState.permalink || '';
         snippetUrl = String(snippetUrl).replace(/^https?:\/\//, '').split('?')[0];
         var plain = htmlToPlainText(editorState.content);
+        var excerptText = htmlToPlainText(editorState.excerpt || '');
+        var previewDescription = String(description || '').replace(/\s+/g, ' ').trim();
+        if (!previewDescription) {
+            var fallbackText = excerptText || plain;
+            previewDescription = fallbackText.length > 160 ? fallbackText.slice(0, 157).trim() + '...' : fallbackText;
+        }
         var haystack = (snippetTitle + ' ' + plain).toLowerCase();
         var extraPhrases = extra.split(/[\n,]+/).map(function (item) {
             return item.trim();
@@ -155,7 +268,7 @@
             status: (titleLen >= 50 && titleLen <= 60) ? 'good' : 'warning',
             message: __('SEO title length is', 'seo-wordpress') + ' ' + titleLen + ' ' + __('characters. Aim for 50 to 60.', 'seo-wordpress')
         });
-        var descLen = description.length;
+        var descLen = previewDescription.length;
         checks.push({
             status: (descLen >= 120 && descLen <= 160) ? 'good' : 'warning',
             message: __('Meta description length is', 'seo-wordpress') + ' ' + descLen + ' ' + __('characters. Aim for 120 to 160.', 'seo-wordpress')
@@ -205,6 +318,31 @@
             return 'is-warn';
         }
 
+        var easyMode = !!(window.aiseoSidebar && aiseoSidebar.easyMode);
+        var aiReady = !window.aiseoSidebar || aiseoSidebar.aiReady !== false;
+        var postHasTitle = String(editorState.postTitle || '').trim() !== '';
+        var postHasText = plain.trim() !== '';
+        var titleCovered = title.trim() !== '' || postHasTitle;
+        var descriptionCovered = description.trim() !== '' || postHasText;
+        var hiddenFromSearch = meta._aiseo_noindex === '1' || meta._aiseo_noindex === 1 || meta._aiseo_noindex === true || String(editorState.postPassword || '').trim() !== '';
+        var showSuggest = easyMode && aiReady && !hiddenFromSearch && (!titleCovered || !descriptionCovered);
+        var easyMessage = '';
+        if (easyMode) {
+            if (hiddenFromSearch) {
+                easyMessage = __('This post is hidden from search.', 'seo-wordpress');
+            } else if (title.trim() !== '' && description.trim() !== '') {
+                easyMessage = __('The title and description are filled in.', 'seo-wordpress');
+            } else if (postHasTitle && postHasText) {
+                easyMessage = __('Search uses this post’s title and text.', 'seo-wordpress');
+            } else if (!postHasTitle && !postHasText) {
+                easyMessage = __('Add a title and some text to the post.', 'seo-wordpress');
+            } else if (!postHasTitle) {
+                easyMessage = __('Add a title to the post.', 'seo-wordpress');
+            } else {
+                easyMessage = __('Add some text to the post.', 'seo-wordpress');
+            }
+        }
+
         function renderMeter(len, min, max, hard) {
             var pct = Math.min(100, Math.round((len / hard) * 100));
             var tone = meterTone(len, min, max, hard);
@@ -223,37 +361,44 @@
                     title: __('AISEO', 'seo-wordpress'),
                     icon: 'search'
                 },
-                el('div', { className: 'aiseo-preview-content aiseo-gutenberg-snippet' },
+                easyMode ? null : el('div', { className: 'aiseo-preview-content aiseo-gutenberg-snippet' },
                     el('div', { className: 'aiseo-snippet-url' }, snippetUrl),
                     el('div', { className: 'aiseo-snippet-title' }, snippetTitle || __('Untitled', 'seo-wordpress')),
-                    el('div', { className: 'aiseo-snippet-description' }, description || __('Add a meta description to preview your search snippet.', 'seo-wordpress'))
+                    el('div', { className: 'aiseo-snippet-description' }, previewDescription || __('Add a meta description to preview your search snippet.', 'seo-wordpress'))
                 ),
-                el(TextControl, {
-                    label: __('SEO title', 'seo-wordpress'),
+                easyMode ? null : el(TextControl, {
+                    id: 'aiseo_meta_title',
+                    label: easyMode ? __('Title', 'seo-wordpress') : __('SEO title', 'seo-wordpress'),
                     value: title,
                     onChange: function (value) {
                         updateMeta('_aiseo_meta_title', value);
                     },
-                    help: title.length + ' / 60 ' + __('(recommended 50–60)', 'seo-wordpress')
+                    help: easyMode ? '' : title.length + ' / 60 ' + __('(recommended 50–60)', 'seo-wordpress')
                 }),
-                renderMeter(title.length, 50, 60, 65),
-                el(TextareaControl, {
-                    label: __('Meta description', 'seo-wordpress'),
+                easyMode ? null : renderMeter(title.length, 50, 60, 65),
+                easyMode ? null : el(TextareaControl, {
+                    label: easyMode ? __('Description', 'seo-wordpress') : __('Meta description', 'seo-wordpress'),
                     value: description,
                     onChange: function (value) {
                         updateMeta('_aiseo_meta_description', value);
                     },
-                    help: description.length + ' / 160 ' + __('(recommended 120–160)', 'seo-wordpress')
+                    help: easyMode ? '' : description.length + ' / 160 ' + __('(recommended 120–160)', 'seo-wordpress')
                 }),
-                renderMeter(description.length, 120, 160, 170),
-                el(TextControl, {
+                easyMode ? null : renderMeter(description.length, 120, 160, 170),
+                (showSuggest || !easyMode) ? el(Button, {
+                    variant: easyMode ? 'primary' : 'secondary',
+                    disabled: suggestState.busy || !editorState.postId,
+                    onClick: suggestSeoFields
+                }, suggestState.busy ? __('Suggesting…', 'seo-wordpress') : (easyMode ? (!titleCovered && !descriptionCovered ? __('Suggest title and description', 'seo-wordpress') : (!titleCovered ? __('Suggest a title', 'seo-wordpress') : __('Suggest a description', 'seo-wordpress'))) : __('Suggest title and description', 'seo-wordpress'))) : (suggestState.message ? null : el('p', { className: 'description' }, easyMessage)),
+                suggestState.message ? el('p', { className: 'description' }, suggestState.message) : null,
+                easyMode ? null : el(TextControl, {
                     label: __('Focus keyword', 'seo-wordpress'),
                     value: keyword,
                     onChange: function (value) {
                         updateMeta('_aiseo_focus_keyword', value);
                     }
                 }),
-                el(TextareaControl, {
+                easyMode ? null : el(TextareaControl, {
                     label: __('Secondary keywords', 'seo-wordpress'),
                     value: extra,
                     onChange: function (value) {
@@ -261,22 +406,39 @@
                     },
                     help: __('Up to four more phrases, separated by commas.', 'seo-wordpress')
                 }),
-                el('ul', { className: 'aiseo-gutenberg-checks' }, checks.map(checkItem)),
-                el(CheckboxControl, {
+                easyMode ? null : el('ul', { className: 'aiseo-gutenberg-checks' }, checks.map(checkItem)),
+                easyMode ? null : el(CheckboxControl, {
                     label: __('Noindex this post', 'seo-wordpress'),
                     checked: noindex,
                     onChange: function (checked) {
                         updateMeta('_aiseo_noindex', checked ? '1' : '0');
                     }
                 }),
-                el(CheckboxControl, {
+                easyMode ? null : el(CheckboxControl, {
                     label: __('Exclude from the XML sitemap', 'seo-wordpress'),
                     checked: excludeSitemap,
                     onChange: function (checked) {
                         updateMeta('_aiseo_exclude_sitemap', checked ? '1' : '0');
                     }
                 }),
-                relatedList.length ? el('div', { className: 'aiseo-related-links' },
+                !easyMode && translations.length ? el('div', { className: 'aiseo-translation-copy' },
+                    el(Button, {
+                        variant: 'secondary',
+                        disabled: syncState.busy,
+                        onClick: copyToTranslations
+                    }, syncState.busy ? __('Copying…', 'seo-wordpress') : __('Copy SEO fields to translations', 'seo-wordpress')),
+                    el('p', { className: 'description' }, sprintf(
+                        _n(
+                            'Copies the saved SEO fields onto %d translation. Save this post first. Existing values are kept.',
+                            'Copies the saved SEO fields onto %d translations. Save this post first. Existing values are kept.',
+                            translations.length,
+                            'seo-wordpress'
+                        ),
+                        translations.length
+                    )),
+                    syncState.message ? el('p', { className: 'aiseo-muted' }, syncState.message) : null
+                ) : null,
+                !easyMode && relatedList.length ? el('div', { className: 'aiseo-related-links' },
                     el('p', { className: 'aiseo-muted' }, __('Related posts to link', 'seo-wordpress')),
                     relatedList.map(function (item) {
                         return el('p', { key: String(item.post_id) },
@@ -285,7 +447,7 @@
                     })
                 ) : null
             ),
-            el(
+            easyMode ? null : el(
                 PluginDocumentSettingPanel,
                 {
                     name: 'aiseo-social',
@@ -339,7 +501,7 @@
                     }
                 }, __('Remove image', 'seo-wordpress')) : null
             ),
-            el(
+            easyMode ? null : el(
                 PluginDocumentSettingPanel,
                 {
                     name: 'aiseo-schema',
@@ -414,7 +576,7 @@
                     }
                 })
             ),
-            el(
+            easyMode ? null : el(
                 PluginDocumentSettingPanel,
                 {
                     name: 'aiseo-advanced',
@@ -496,4 +658,33 @@
         render: SEOFieldsPanel,
         icon: 'search'
     });
+
+    if (window.location.hash === '#aiseo_meta_title' && wp.domReady) {
+        wp.domReady(function () {
+            var tries = 0;
+            var timer = window.setInterval(function () {
+                tries += 1;
+                var editPost = wp.data && wp.data.dispatch ? wp.data.dispatch('core/edit-post') : null;
+                if (!editPost || !editPost.openGeneralSidebar) {
+                    if (tries > 20) {
+                        window.clearInterval(timer);
+                    }
+                    return;
+                }
+                window.clearInterval(timer);
+                editPost.openGeneralSidebar('edit-post/document');
+                var select = wp.data.select ? wp.data.select('core/edit-post') : null;
+                var panel = 'aiseo-seo-fields/aiseo-seo-fields';
+                if (select && select.isEditorPanelOpened && editPost.toggleEditorPanelOpened && !select.isEditorPanelOpened(panel)) {
+                    editPost.toggleEditorPanelOpened(panel);
+                }
+                window.setTimeout(function () {
+                    var field = document.getElementById('aiseo_meta_title');
+                    if (field && field.focus) {
+                        field.focus();
+                    }
+                }, 300);
+            }, 150);
+        });
+    }
 })(window.wp);

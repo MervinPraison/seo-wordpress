@@ -103,16 +103,16 @@ This plugin connects to the OpenAI API to provide AI-powered SEO features.
 
 = Configuration =
 
-1. Navigate to Settings → AISEO
-2. Enter your OpenAI API key (get one at https://platform.openai.com/api-keys)
-3. Click "Save Changes"
-4. Start optimizing your content!
+1. Open AISEO in the WordPress admin
+2. On WordPress 7.0 or later, connect an AI provider under Settings → Connectors. An OpenAI API key is only needed when Connectors are not available
+3. Follow the single action on the dashboard
+4. Open Settings only when you want to change the homepage, site identity, or sitemap
 
 == Frequently Asked Questions ==
 
 = Do I need an OpenAI API key? =
 
-Yes, you need an OpenAI API key to use the AI-powered features. You can get one at https://platform.openai.com/api-keys. The plugin uses the cost-efficient GPT-4o-mini model.
+Not if WordPress AI Connectors are already set up. On WordPress 7.0 or later the plugin uses those connectors first. Otherwise add an OpenAI API key from https://platform.openai.com/api-keys. The plugin uses the cost-efficient GPT-4o-mini model.
 
 = How much does it cost to use? =
 

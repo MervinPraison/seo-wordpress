@@ -91,6 +91,98 @@
         });
         
         // Bulk generate alt text
+        $('#aiseo-fill-alt-from-name').on('click', function () {
+            var $button = $(this);
+            var label = $button.text();
+            var anyFilled = false;
+            $button.prop('disabled', true).text(aiseoImageSeo.strings.saving || 'Saving...');
+            function run() {
+                $.ajax({
+                    url: aiseoImageSeo.ajaxUrl,
+                    type: 'POST',
+                    data: {
+                        action: 'aiseo_fill_alt_from_name',
+                        nonce: aiseoImageSeo.nonce
+                    },
+                    success: function (response) {
+                        if (!response.success || !response.data) {
+                            $button.prop('disabled', false).text(label);
+                            return;
+                        }
+                        if (response.data.filled > 0) {
+                            anyFilled = true;
+                        }
+                        if (response.data.more) {
+                            run();
+                            return;
+                        }
+                        if (anyFilled) {
+                            window.location.reload();
+                            return;
+                        }
+                        $button.text(aiseoImageSeo.strings.names || 'These image names cannot be used.');
+                    },
+                    error: function () {
+                        $button.prop('disabled', false).text(label);
+                    }
+                });
+            }
+            run();
+        });
+
+        $('#aiseo-fill-missing-alt').on('click', function () {
+            var $button = $(this);
+            $button.prop('disabled', true);
+            cancelBulk = false;
+            var grandSuccess = 0;
+            var grandErrors = 0;
+            var seen = 0;
+            var overall = parseInt($button.attr('data-missing'), 10) || 0;
+
+            function nextBatch() {
+                $.ajax({
+                    url: aiseoImageSeo.ajaxUrl,
+                    type: 'POST',
+                    data: {
+                        action: 'aiseo_get_missing_alt',
+                        nonce: aiseoImageSeo.nonce,
+                        per_page: 20,
+                        ids_only: 1
+                    },
+                    success: function (response) {
+                        var images = response && response.success && response.data ? response.data.images : [];
+                        var ids = [];
+                        if (images && images.length) {
+                            for (var i = 0; i < images.length; i++) {
+                                if (images[i] && images[i].ID) {
+                                    ids.push(images[i].ID);
+                                }
+                            }
+                        }
+                        if (!ids.length || cancelBulk) {
+                            finishBulk(grandSuccess, grandErrors, grandSuccess + grandErrors);
+                            return;
+                        }
+                        processBulkGeneration(ids, function (success, errors) {
+                            grandSuccess += success;
+                            grandErrors += errors;
+                            seen += ids.length;
+                            if (cancelBulk || success === 0 || ids.length < 20) {
+                                finishBulk(grandSuccess, grandErrors, grandSuccess + grandErrors);
+                                return;
+                            }
+                            nextBatch();
+                        }, seen, overall);
+                    },
+                    error: function () {
+                        finishBulk(grandSuccess, grandErrors, grandSuccess + grandErrors);
+                    }
+                });
+            }
+
+            nextBatch();
+        });
+
         $('#bulk-generate-alt').on('click', function() {
             const selectedIds = $('.image-checkbox:checked').map(function() {
                 return $(this).val();
@@ -126,17 +218,21 @@
     /**
      * Process bulk alt text generation
      */
-    function processBulkGeneration(imageIds) {
-        const total = imageIds.length;
+    function processBulkGeneration(imageIds, done, already, overall) {
+        const batch = imageIds.length;
+        const start = already || 0;
+        const total = overall || batch;
         let processed = 0;
         let success = 0;
         let errors = 0;
         
-        // Show progress bar
+        // Show progress bar. Later batches keep the count already on screen.
         $('.aiseo-progress').removeAttr('hidden').show();
-        $('.progress-text .total').text(total);
-        $('.progress-text .current').text(0);
-        $('.progress-fill').css('width', '0%');
+        if (!start) {
+            $('.progress-text .total').text(total);
+            $('.progress-text .current').text(0);
+            $('.progress-fill').css('width', '0%');
+        }
         $('#cancel-bulk').prop('disabled', false).text('Cancel');
         
         // Hide table
@@ -144,8 +240,12 @@
         $('.bulk-actions-bar').fadeTo(300, 0.3);
         
         function processNext() {
-            if (cancelBulk || processed >= total) {
-                finishBulk(success, errors, total);
+            if (cancelBulk || processed >= batch) {
+                if (typeof done === 'function') {
+                    done(success, errors, total);
+                } else {
+                    finishBulk(success, errors, total);
+                }
                 return;
             }
             
@@ -176,12 +276,12 @@
                     processed++;
                     
                     // Update progress
-                    const percentage = (processed / total) * 100;
+                    const soFar = start + processed;
+                    const percentage = total ? (soFar / total) * 100 : 0;
                     $('.progress-fill').css('width', percentage + '%');
-                    $('.progress-text .current').text(processed);
+                    $('.progress-text .current').text(soFar);
                     
-                    // Continue after delay (rate limiting)
-                    setTimeout(processNext, 2000);
+                    processNext();
                 }
             });
         }

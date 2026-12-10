@@ -32,6 +32,7 @@ class AISEO_Admin {
         $this->define_tabs();
 
         add_action('admin_menu', array($this, 'add_admin_menu'));
+        add_action('admin_menu', array($this, 'hide_easy_submenus'), 99);
         add_action('admin_enqueue_scripts', array($this, 'enqueue_admin_assets'));
         add_action('enqueue_block_editor_assets', array($this, 'enqueue_gutenberg_assets'));
         add_action('wp_ajax_aiseo_admin_action', array($this, 'handle_ajax_request'));
@@ -49,6 +50,10 @@ class AISEO_Admin {
         add_action('wp_ajax_aiseo_delete_redirect', array($this, 'ajax_delete_redirect'));
         add_action('admin_post_aiseo_export_redirects', array($this, 'handle_export_redirects'));
         add_action('admin_post_aiseo_import_redirects', array($this, 'handle_import_redirects'));
+        add_action('admin_post_aiseo_import_redirection', array($this, 'handle_import_redirection'));
+        add_action('admin_post_aiseo_monitor_backlink', array($this, 'handle_monitor_backlink'));
+        add_action('admin_post_aiseo_monitor_competitor', array($this, 'handle_monitor_competitor'));
+        add_action('admin_post_aiseo_404_notify', array($this, 'handle_404_notify'));
         add_action('wp_ajax_aiseo_optimize_permalinks', array($this, 'ajax_optimize_permalinks'));
         add_action('wp_ajax_aiseo_regenerate_sitemap', array($this, 'ajax_regenerate_sitemap'));
         add_action('wp_ajax_aiseo_generate_image_alt', array($this, 'ajax_generate_image_alt'));
@@ -80,6 +85,7 @@ class AISEO_Admin {
         
         // Bulk Operations
         add_action('wp_ajax_aiseo_import_seo', array($this, 'ajax_import_seo'));
+        add_action('wp_ajax_aiseo_fill_missing_format', array($this, 'ajax_fill_missing_format'));
         add_action('wp_ajax_aiseo_export_seo', array($this, 'ajax_export_seo'));
         add_action('wp_ajax_aiseo_save_title', array($this, 'ajax_save_title'));
         add_action('wp_ajax_aiseo_save_description', array($this, 'ajax_save_description'));
@@ -116,6 +122,30 @@ class AISEO_Admin {
             return true;
         }
         return class_exists('AISEO_Helpers') && !empty(AISEO_Helpers::get_api_key());
+    }
+
+    /**
+     * Where Easy mode sends someone who still needs an AI provider.
+     *
+     * @return string
+     */
+    public static function connect_ai_url() {
+        if (function_exists('wp_ai_client_prompt') && current_user_can('manage_options')) {
+            return admin_url('options-connectors.php');
+        }
+        return admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-api');
+    }
+
+    /**
+     * Label for the connect step.
+     *
+     * @return string
+     */
+    public static function connect_ai_label() {
+        if (function_exists('wp_ai_client_prompt') && current_user_can('manage_options')) {
+            return __('Open Connectors', 'seo-wordpress');
+        }
+        return __('Connect AI', 'seo-wordpress');
     }
 
     /**
@@ -171,33 +201,53 @@ class AISEO_Admin {
         if (!current_user_can('edit_posts') || !wp_script_is('wp-commands', 'registered')) {
             return;
         }
-        $commands = array(
-            array(
-                'name' => 'aiseo/dashboard',
-                'label' => __('AISEO: Dashboard', 'seo-wordpress'),
-                'searchLabel' => 'aiseo seo dashboard overview health score',
-                'url' => admin_url('admin.php?page=aiseo&tab=dashboard'),
-            ),
-            array(
-                'name' => 'aiseo/seo-tools',
-                'label' => __('AISEO: SEO Tools & Content Analysis', 'seo-wordpress'),
-                'searchLabel' => 'aiseo seo tools meta title description content analysis',
-                'url' => admin_url('admin.php?page=aiseo&tab=seo-tools'),
-            ),
-            array(
-                'name' => 'aiseo/ai-content',
-                'label' => __('AISEO: AI Content Studio', 'seo-wordpress'),
-                'searchLabel' => 'aiseo ai post creator rewrite outline faq',
-                'url' => admin_url('admin.php?page=aiseo&tab=ai-content'),
-            ),
-            array(
-                'name' => 'aiseo/bulk',
-                'label' => __('AISEO: Bulk Editor & Import/Export', 'seo-wordpress'),
-                'searchLabel' => 'aiseo bulk import yoast rank math aioseo seopress export',
-                'url' => admin_url('admin.php?page=aiseo&tab=bulk-operations'),
-            ),
-        );
-        if (current_user_can('upload_files')) {
+        $commands = array();
+        $commands_easy = self::get_ui_mode() === 'easy';
+        if ($commands_easy && current_user_can('aiseo_manage_settings')) {
+            $commands = array(
+                array(
+                    'name' => 'aiseo/dashboard',
+                    'label' => __('AISEO: Dashboard', 'seo-wordpress'),
+                    'searchLabel' => 'aiseo seo dashboard next step',
+                    'url' => admin_url('admin.php?page=aiseo&tab=dashboard'),
+                ),
+            );
+        } elseif (current_user_can('aiseo_manage_settings')) {
+            $commands = array(
+                array(
+                    'name' => 'aiseo/dashboard',
+                    'label' => __('AISEO: Dashboard', 'seo-wordpress'),
+                    'searchLabel' => 'aiseo seo dashboard overview health score',
+                    'url' => admin_url('admin.php?page=aiseo&tab=dashboard'),
+                ),
+                array(
+                    'name' => 'aiseo/seo-tools',
+                    'label' => __('AISEO: SEO Tools & Content Analysis', 'seo-wordpress'),
+                    'searchLabel' => 'aiseo seo tools meta title description content analysis',
+                    'url' => admin_url('admin.php?page=aiseo&tab=seo-tools'),
+                ),
+                array(
+                    'name' => 'aiseo/ai-content',
+                    'label' => __('AISEO: AI Content Studio', 'seo-wordpress'),
+                    'searchLabel' => 'aiseo ai post creator rewrite outline faq',
+                    'url' => admin_url('admin.php?page=aiseo&tab=ai-content'),
+                ),
+                array(
+                    'name' => 'aiseo/bulk',
+                    'label' => __('AISEO: Bulk Editor & Import/Export', 'seo-wordpress'),
+                    'searchLabel' => 'aiseo bulk import yoast rank math aioseo seopress export',
+                    'url' => admin_url('admin.php?page=aiseo&tab=bulk-operations'),
+                ),
+            );
+        } else {
+            $commands[] = array(
+                'name' => 'aiseo/edit-posts',
+                'label' => __('AISEO: Edit a post', 'seo-wordpress'),
+                'searchLabel' => 'aiseo seo title description edit post',
+                'url' => admin_url('edit.php'),
+            );
+        }
+        if (!$commands_easy && current_user_can('upload_files')) {
             $commands[] = array(
                 'name' => 'aiseo/image-seo',
                 'label' => __('AISEO: Image SEO & Alt Text', 'seo-wordpress'),
@@ -205,7 +255,7 @@ class AISEO_Admin {
                 'url' => admin_url('admin.php?page=aiseo-image-seo'),
             );
         }
-        if (current_user_can('aiseo_manage_settings')) {
+        if (!$commands_easy && current_user_can('aiseo_manage_settings')) {
             $commands[] = array(
                 'name' => 'aiseo/settings',
                 'label' => __('AISEO: Settings', 'seo-wordpress'),
@@ -260,7 +310,7 @@ class AISEO_Admin {
             'dashboard' => array(
                 'title' => __('Dashboard', 'seo-wordpress'),
                 'icon' => 'dashicons-dashboard',
-                'capability' => 'edit_posts',
+                'capability' => 'aiseo_manage_settings',
                 'callback' => array($this, 'render_dashboard_tab'),
             ),
             'settings' => array(
@@ -278,19 +328,19 @@ class AISEO_Admin {
             'seo-tools' => array(
                 'title' => __('SEO Tools', 'seo-wordpress'),
                 'icon' => 'dashicons-search',
-                'capability' => 'edit_posts',
+                'capability' => 'aiseo_manage_settings',
                 'callback' => array($this, 'render_seo_tools_tab'),
             ),
             'bulk-operations' => array(
                 'title' => __('Bulk Operations', 'seo-wordpress'),
                 'icon' => 'dashicons-admin-page',
-                'capability' => 'edit_posts',
+                'capability' => 'aiseo_manage_settings',
                 'callback' => array($this, 'render_bulk_operations_tab'),
             ),
             'monitoring' => array(
                 'title' => __('Monitoring', 'seo-wordpress'),
                 'icon' => 'dashicons-chart-line',
-                'capability' => 'edit_posts',
+                'capability' => 'aiseo_manage_settings',
                 'callback' => array($this, 'render_monitoring_tab'),
             ),
             'advanced' => array(
@@ -302,7 +352,7 @@ class AISEO_Admin {
             'ai-content' => array(
                 'title' => __('AI Content', 'seo-wordpress'),
                 'icon' => 'dashicons-edit',
-                'capability' => 'edit_posts',
+                'capability' => 'aiseo_manage_settings',
                 'callback' => array($this, 'render_ai_content_tab'),
             ),
         );
@@ -335,12 +385,25 @@ class AISEO_Admin {
         add_menu_page(
             __('Praison AI SEO', 'seo-wordpress'),
             __('AISEO', 'seo-wordpress'),
-            'edit_posts',
+            'aiseo_manage_settings',
             'aiseo',
             array($this, 'render_admin_page'),
             'dashicons-chart-line',
             30
         );
+    }
+
+    /**
+     * Keep the WordPress menu to one AISEO item in Easy mode.
+     * The screens stay available by their own address.
+     */
+    public function hide_easy_submenus() {
+        if (self::get_ui_mode() !== 'easy') {
+            return;
+        }
+        remove_submenu_page('aiseo', 'aiseo-image-seo');
+        remove_submenu_page('aiseo', 'aiseo-shop-seo');
+        remove_submenu_page('aiseo', 'aiseo-setup');
     }
     
     /**
@@ -395,6 +458,8 @@ class AISEO_Admin {
                 'unsavedChanges' => __('You have unsaved changes', 'seo-wordpress'),
                 'easyModeEnabled' => __('Easy mode active — showing essentials.', 'seo-wordpress'),
                 'advancedModeEnabled' => __('Advanced mode active — all power tools shown.', 'seo-wordpress'),
+                'showEveryControl' => __('Show every control', 'seo-wordpress'),
+                'useEasyMode' => __('Use Easy mode', 'seo-wordpress'),
             ),
         ));
 
@@ -450,6 +515,7 @@ class AISEO_Admin {
                 true
             );
             wp_localize_script('aiseo-technical', 'aiseoTechnical', array(
+                'easy' => self::get_ui_mode() === 'easy',
                 'i18n' => array(
                     'loading' => __('Loading redirects...', 'seo-wordpress'),
                     'from' => __('From URL', 'seo-wordpress'),
@@ -677,18 +743,41 @@ class AISEO_Admin {
             'ajaxUrl' => admin_url('admin-ajax.php')
         ));
 
+        $sidebar_deps = array('wp-plugins', 'wp-edit-post', 'wp-editor', 'wp-block-editor', 'wp-element', 'wp-components', 'wp-data', 'wp-core-data', 'wp-i18n', 'wp-api-fetch');
+        if (wp_script_is('wp-abilities', 'registered')) {
+            $sidebar_deps[] = 'wp-abilities';
+        }
         wp_enqueue_script(
             'aiseo-gutenberg-sidebar',
             AISEO_PLUGIN_URL . 'admin/js/gutenberg-seo-sidebar.js',
-            array('wp-plugins', 'wp-edit-post', 'wp-editor', 'wp-block-editor', 'wp-element', 'wp-components', 'wp-data', 'wp-core-data', 'wp-i18n', 'wp-api-fetch'),
+            $sidebar_deps,
             AISEO_VERSION,
             true
         );
         wp_localize_script('aiseo-gutenberg-sidebar', 'aiseoSidebar', array(
             'canRedirect' => current_user_can('aiseo_manage_redirects'),
+            'easyMode' => self::get_ui_mode() === 'easy',
+            'aiReady' => self::ai_is_ready(),
+            'connectUrl' => self::connect_ai_url(),
+            'connectLabel' => self::connect_ai_label(),
         ));
     }
     
+    /**
+     * Whether the current user can open any item in the More tools menu.
+     *
+     * @param array<string,array<string,string>> $advanced_nav Advanced navigation items.
+     * @return bool
+     */
+    private static function shell_has_advanced_nav($advanced_nav) {
+        foreach ($advanced_nav as $item) {
+            if (current_user_can($item['cap'])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Render unified WordPress-native shell header and navigation bar.
      *
@@ -704,19 +793,19 @@ class AISEO_Admin {
             'dashboard' => array(
                 'title' => __('Dashboard', 'seo-wordpress'),
                 'icon' => 'dashicons-dashboard',
-                'cap' => 'edit_posts',
+                'cap' => 'aiseo_manage_settings',
                 'url' => admin_url('admin.php?page=aiseo&tab=dashboard'),
             ),
             'seo-tools' => array(
                 'title' => __('SEO Tools', 'seo-wordpress'),
                 'icon' => 'dashicons-search',
-                'cap' => 'edit_posts',
+                'cap' => 'aiseo_manage_settings',
                 'url' => admin_url('admin.php?page=aiseo&tab=seo-tools'),
             ),
             'ai-content' => array(
                 'title' => __('AI Content', 'seo-wordpress'),
                 'icon' => 'dashicons-edit',
-                'cap' => 'edit_posts',
+                'cap' => 'aiseo_manage_settings',
                 'url' => admin_url('admin.php?page=aiseo&tab=ai-content'),
             ),
             'image-seo' => array(
@@ -743,13 +832,13 @@ class AISEO_Admin {
             'bulk-operations' => array(
                 'title' => __('Bulk & Import', 'seo-wordpress'),
                 'icon' => 'dashicons-admin-page',
-                'cap' => 'edit_posts',
+                'cap' => 'aiseo_manage_settings',
                 'url' => admin_url('admin.php?page=aiseo&tab=bulk-operations'),
             ),
             'monitoring' => array(
                 'title' => __('Monitoring', 'seo-wordpress'),
                 'icon' => 'dashicons-chart-line',
-                'cap' => 'edit_posts',
+                'cap' => 'aiseo_manage_settings',
                 'url' => admin_url('admin.php?page=aiseo&tab=monitoring'),
             ),
             'advanced' => array(
@@ -777,14 +866,26 @@ class AISEO_Admin {
                 </h1>
             </div>
             <div class="aiseo-topbar-actions">
-                <div class="aiseo-mode-switch" role="group" aria-label="<?php esc_attr_e('Interface mode', 'seo-wordpress'); ?>">
-                    <button type="button" class="aiseo-mode-btn<?php echo $ui_mode === 'easy' ? ' is-active' : ''; ?>" data-mode="easy" aria-pressed="<?php echo $ui_mode === 'easy' ? 'true' : 'false'; ?>">
-                        <?php esc_html_e('Easy', 'seo-wordpress'); ?>
-                    </button>
-                    <button type="button" class="aiseo-mode-btn<?php echo $ui_mode === 'advanced' ? ' is-active' : ''; ?>" data-mode="advanced" aria-pressed="<?php echo $ui_mode === 'advanced' ? 'true' : 'false'; ?>">
-                        <?php esc_html_e('Advanced', 'seo-wordpress'); ?>
-                    </button>
+                <?php if (current_user_can('aiseo_manage_settings')) : ?>
+                <div class="aiseo-mode-switch">
+                    <?php if ($ui_mode === 'easy') : ?>
+                        <button type="button" class="button-link aiseo-mode-btn" data-mode="advanced">
+                            <?php esc_html_e('Show every control', 'seo-wordpress'); ?>
+                        </button>
+                    <?php else : ?>
+                        <button type="button" class="button-link aiseo-mode-btn" data-mode="easy">
+                            <?php esc_html_e('Use Easy mode', 'seo-wordpress'); ?>
+                        </button>
+                    <?php endif; ?>
                 </div>
+                <?php else : ?>
+                    <p class="aiseo-author-next">
+                        <?php esc_html_e('To set a title and description, open a post and use the SEO box.', 'seo-wordpress'); ?>
+                        <a class="button button-primary" href="<?php echo esc_url(admin_url('edit.php')); ?>">
+                            <?php esc_html_e('Edit posts', 'seo-wordpress'); ?>
+                        </a>
+                    </p>
+                <?php endif; ?>
                 <?php if (current_user_can('aiseo_manage_settings')) : ?>
                     <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup')); ?>" class="button button-secondary aiseo-wizard-shortcut">
                         <span class="dashicons dashicons-welcome-learn-more" aria-hidden="true"></span>
@@ -802,8 +903,9 @@ class AISEO_Admin {
                         continue;
                     }
                     $is_current = ($key === $active_key);
+                    $hide_in_easy = !in_array($key, array('dashboard', 'settings'), true) && !$is_current;
                     ?>
-                    <a href="<?php echo esc_url($item['url']); ?>" class="aiseo-nav-link<?php echo $is_current ? ' is-active' : ''; ?>"<?php echo $is_current ? ' aria-current="page"' : ''; ?>>
+                    <a href="<?php echo esc_url($item['url']); ?>" class="aiseo-nav-link<?php echo $is_current ? ' is-active' : ''; ?><?php echo $hide_in_easy ? ' aiseo-nav-easy-extra' : ''; ?>"<?php echo $is_current ? ' aria-current="page"' : ''; ?>>
                         <span class="dashicons <?php echo esc_attr($item['icon']); ?>" aria-hidden="true"></span>
                         <span><?php echo esc_html($item['title']); ?></span>
                     </a>
@@ -822,6 +924,7 @@ class AISEO_Admin {
                     </a>
                 <?php endforeach; ?>
 
+                <?php if ($more_is_active || self::shell_has_advanced_nav($advanced_nav)) : ?>
                 <div class="aiseo-nav-more<?php echo $more_is_active ? ' is-active' : ''; ?>">
                     <button type="button" class="aiseo-nav-link aiseo-nav-more-toggle" aria-expanded="false" aria-haspopup="true">
                         <span class="dashicons dashicons-ellipsis" aria-hidden="true"></span>
@@ -843,8 +946,9 @@ class AISEO_Admin {
                         <?php endforeach; ?>
                     </div>
                 </div>
+                <?php endif; ?>
             </div>
-            <div class="aiseo-nav-status">
+            <div class="aiseo-nav-status<?php echo $ui_mode === 'easy' ? ' aiseo-easy-hide' : ''; ?>">
                 <span class="aiseo-status-pill <?php echo $ai_ready ? 'is-ready' : 'is-neutral'; ?>" title="<?php echo esc_attr($ai_ready ? __('AI generation is ready', 'seo-wordpress') : __('Core SEO active; connect an AI provider for AI writing', 'seo-wordpress')); ?>">
                     <span class="aiseo-status-dot" aria-hidden="true"></span>
                     <?php echo $ai_ready ? esc_html__('AI Ready', 'seo-wordpress') : esc_html__('Core SEO Active', 'seo-wordpress'); ?>
@@ -1085,11 +1189,12 @@ class AISEO_Admin {
         
         $api = new AISEO_API();
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
+        $plain = AISEO_Helpers::post_plain_text($post);
         
         if ($meta_type === 'title') {
-            $result = $api->generate_title($post->post_content, $keyword);
+            $result = $api->generate_title($plain, $keyword);
         } else {
-            $result = $api->generate_meta_description($post->post_content, $keyword);
+            $result = $api->generate_meta_description($plain, $keyword);
         }
         
         if (is_wp_error($result)) {
@@ -1123,11 +1228,12 @@ class AISEO_Admin {
             wp_send_json_error(array('message' => __('Post not found', 'seo-wordpress')));
         }
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
+        $plain = AISEO_Helpers::post_plain_text($post);
         
         $results = array(
-            'keyword_density' => $analysis->analyze_keyword_density($post->post_content, $keyword),
-            'readability' => $analysis->analyze_readability($post->post_content),
-            'content_length' => $analysis->analyze_content_length($post->post_content),
+            'keyword_density' => $analysis->analyze_keyword_density($plain, $keyword),
+            'readability' => $analysis->analyze_readability($plain),
+            'content_length' => $analysis->analyze_content_length($plain),
         );
         
         $overall_score = $analysis->generate_seo_score($results);
@@ -1277,7 +1383,7 @@ class AISEO_Admin {
         try {
             $api = new AISEO_API();
             $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
-            $title = $api->generate_title($post->post_content, $keyword);
+            $title = $api->generate_title(AISEO_Helpers::post_plain_text($post), $keyword);
             
             if (is_wp_error($title)) {
                 wp_send_json_error($title->get_error_message());
@@ -1326,7 +1432,7 @@ class AISEO_Admin {
         try {
             $api = new AISEO_API();
             $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
-            $description = $api->generate_meta_description($post->post_content, $keyword);
+            $description = $api->generate_meta_description(AISEO_Helpers::post_plain_text($post), $keyword);
             
             if (is_wp_error($description)) {
                 wp_send_json_error($description->get_error_message());
@@ -1336,7 +1442,7 @@ class AISEO_Admin {
             wp_send_json_success($description);
         } catch (Exception $e) {
             // Fallback: Generate a simple description
-            $content = wp_strip_all_tags($post->post_content);
+            $content = AISEO_Helpers::post_plain_text($post);
             $description = wp_trim_words($content, 20, '...');
             wp_send_json_success($description);
         }
@@ -1362,12 +1468,13 @@ class AISEO_Admin {
         }
         
         $post = get_post($post_id);
-        if (!$post || empty($post->post_content)) {
+        $plain = $post ? AISEO_Helpers::post_plain_text($post) : '';
+        if (!$post || $plain === '') {
             wp_send_json_error('Post content is required');
         }
         
         $api = new AISEO_API();
-        $prompt = "Analyze this content and suggest the single most important SEO keyword or key phrase (2-4 words maximum) that best represents the main topic. Return only the keyword phrase, nothing else.\n\nContent:\n" . wp_strip_all_tags($post->post_content);
+        $prompt = "Analyze this content and suggest the single most important SEO keyword or key phrase (2-4 words maximum) that best represents the main topic. Return only the keyword phrase, nothing else.\n\nContent:\n" . $plain;
         
         $keyword = $api->make_request($prompt, array(
             'max_tokens' => 20,
@@ -1412,11 +1519,12 @@ class AISEO_Admin {
         $analysis = new AISEO_Analysis();
         $post = get_post($post_id);
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
+        $plain = $post ? AISEO_Helpers::post_plain_text($post) : '';
         
         $results = array(
-            'keyword_density' => $analysis->analyze_keyword_density($post->post_content, $keyword),
-            'readability' => $analysis->analyze_readability($post->post_content),
-            'content_length' => $analysis->analyze_content_length($post->post_content),
+            'keyword_density' => $analysis->analyze_keyword_density($plain, $keyword),
+            'readability' => $analysis->analyze_readability($plain),
+            'content_length' => $analysis->analyze_content_length($plain),
         );
         
         $overall_score = $analysis->generate_seo_score($results);
@@ -1551,6 +1659,98 @@ class AISEO_Admin {
         $imported = isset($result['imported']) ? (int) $result['imported'] : 0;
         wp_safe_redirect(add_query_arg('aiseo_redirects', 'imported', add_query_arg('aiseo_imported', (string) $imported, $redirect)));
         exit;
+    }
+
+    /**
+     * Copy enabled redirects from the Redirection plugin.
+     */
+    public function handle_import_redirection() {
+        check_admin_referer('aiseo_import_redirection');
+        if (!current_user_can('aiseo_manage_redirects')) {
+            wp_die(esc_html__('Permission denied', 'seo-wordpress'), '', array('response' => 403));
+        }
+        $redirect = admin_url('admin.php?page=aiseo&tab=technical-seo');
+        $result = (new AISEO_Redirects())->import_redirection_plugin();
+        if (is_wp_error($result)) {
+            wp_safe_redirect(add_query_arg('aiseo_redirects', 'redirection_missing', $redirect));
+            exit;
+        }
+        $imported = isset($result['imported']) ? (int) $result['imported'] : 0;
+        wp_safe_redirect(add_query_arg('aiseo_redirects', 'imported', add_query_arg('aiseo_imported', (string) $imported, $redirect)));
+        exit;
+    }
+
+    /**
+     * Send the user back to Monitoring with a short result code.
+     *
+     * @param string $code Result key.
+     */
+    private function redirect_monitoring($code) {
+        wp_safe_redirect(add_query_arg('aiseo_monitor', sanitize_key($code), admin_url('admin.php?page=aiseo&tab=monitoring')));
+        exit;
+    }
+
+    /**
+     * Add or re-check a recorded backlink from the Monitoring tab.
+     */
+    public function handle_monitor_backlink() {
+        check_admin_referer('aiseo_monitor_backlink');
+        if (!current_user_can('aiseo_manage_settings') || !class_exists('AISEO_Backlink')) {
+            wp_die(esc_html__('Permission denied', 'seo-wordpress'), '', array('response' => 403));
+        }
+        $tracker = new AISEO_Backlink();
+        $action = isset($_POST['aiseo_backlink_action']) ? sanitize_key(wp_unslash($_POST['aiseo_backlink_action'])) : 'add';
+        if ($action === 'check') {
+            $id = isset($_POST['backlink_id']) ? sanitize_text_field(wp_unslash($_POST['backlink_id'])) : '';
+            $result = $tracker->check_backlink_status($id);
+            $this->redirect_monitoring(is_wp_error($result) ? 'backlink_error' : 'backlink_checked');
+        }
+        $source = isset($_POST['source_url']) ? esc_url_raw(wp_unslash($_POST['source_url'])) : '';
+        $target = isset($_POST['target_url']) ? esc_url_raw(wp_unslash($_POST['target_url'])) : '';
+        $anchor = isset($_POST['anchor_text']) ? sanitize_text_field(wp_unslash($_POST['anchor_text'])) : '';
+        $added = $tracker->add_backlink($source, $target, array('anchor_text' => $anchor));
+        $this->redirect_monitoring(is_wp_error($added) ? 'backlink_error' : 'backlink_added');
+    }
+
+    /**
+     * Save a competitor URL and fetch its public on-page SEO.
+     */
+    public function handle_monitor_competitor() {
+        check_admin_referer('aiseo_monitor_competitor');
+        if (!current_user_can('aiseo_manage_settings') || !class_exists('AISEO_Competitor')) {
+            wp_die(esc_html__('Permission denied', 'seo-wordpress'), '', array('response' => 403));
+        }
+        $analyzer = new AISEO_Competitor();
+        $action = isset($_POST['aiseo_competitor_action']) ? sanitize_key(wp_unslash($_POST['aiseo_competitor_action'])) : 'add';
+        $id = isset($_POST['competitor_id']) ? sanitize_text_field(wp_unslash($_POST['competitor_id'])) : '';
+        if ($action === 'fetch' && $id !== '') {
+            $result = $analyzer->analyze_competitor($id);
+            $this->redirect_monitoring(is_wp_error($result) ? 'competitor_error' : 'competitor_fetched');
+        }
+        $url = isset($_POST['competitor_url']) ? esc_url_raw(wp_unslash($_POST['competitor_url'])) : '';
+        $name = isset($_POST['competitor_name']) ? sanitize_text_field(wp_unslash($_POST['competitor_name'])) : '';
+        $added = $analyzer->add_competitor($url, $name);
+        if (is_wp_error($added)) {
+            $this->redirect_monitoring('competitor_error');
+        }
+        $fetched = $analyzer->analyze_competitor($added);
+        $this->redirect_monitoring(is_wp_error($fetched) ? 'competitor_saved' : 'competitor_fetched');
+    }
+
+    /**
+     * Save the optional address that is emailed the first time a missing URL is seen.
+     */
+    public function handle_404_notify() {
+        check_admin_referer('aiseo_404_notify');
+        if (!current_user_can('aiseo_manage_settings')) {
+            wp_die(esc_html__('Permission denied', 'seo-wordpress'), '', array('response' => 403));
+        }
+        $email = isset($_POST['aiseo_404_notify_email']) ? sanitize_email(wp_unslash($_POST['aiseo_404_notify_email'])) : '';
+        if ($email !== '' && !is_email($email)) {
+            $this->redirect_monitoring('notify_error');
+        }
+        update_option('aiseo_404_notify_email', $email);
+        $this->redirect_monitoring('notify_saved');
     }
     
     /**
@@ -1798,10 +1998,11 @@ class AISEO_Admin {
             
             foreach ($posts as $post) {
                 $keyword = get_post_meta($post->ID, '_aiseo_focus_keyword', true);
+                $plain = AISEO_Helpers::post_plain_text($post);
                 $results = array(
-                    'keyword_density' => $analysis->analyze_keyword_density($post->post_content, $keyword),
-                    'readability' => $analysis->analyze_readability($post->post_content),
-                    'content_length' => $analysis->analyze_content_length($post->post_content),
+                    'keyword_density' => $analysis->analyze_keyword_density($plain, $keyword),
+                    'readability' => $analysis->analyze_readability($plain),
+                    'content_length' => $analysis->analyze_content_length($plain),
                 );
                 $scores[] = array(
                     'post_id' => $post->ID,
@@ -2070,7 +2271,7 @@ class AISEO_Admin {
             wp_send_json_success($variations->title_options($post, $keyword));
         }
 
-        $result = $variations->generate($post->post_content, $keyword, 5);
+        $result = $variations->generate(AISEO_Helpers::post_plain_text($post), $keyword, 5);
         if (is_wp_error($result)) {
             wp_send_json_error($result->get_error_message());
         }
@@ -2115,8 +2316,102 @@ class AISEO_Admin {
         if (is_wp_error($result)) {
             wp_send_json_error($result->get_error_message());
         }
+
+        if (self::get_ui_mode() === 'easy') {
+            $imported = get_option('aiseo_easy_imported', array());
+            if (!is_array($imported)) {
+                $imported = array();
+            }
+            $imported[$source] = '1';
+            update_option('aiseo_easy_imported', $imported);
+        }
         
         wp_send_json_success($result);
+    }
+
+    /**
+     * Fill empty titles and descriptions from the title format. No AI call.
+     */
+    public function ajax_fill_missing_format() {
+        check_ajax_referer('aiseo_admin_nonce', 'nonce');
+        if (!current_user_can('edit_posts') || self::get_ui_mode() !== 'easy' || !class_exists('AISEO_Metabox')) {
+            wp_send_json_error(__('Permission denied', 'seo-wordpress'));
+        }
+        $only_id = isset($_POST['post_id']) ? absint(wp_unslash($_POST['post_id'])) : 0;
+        if ($only_id) {
+            $only_post = get_post($only_id);
+            if (!$only_post instanceof WP_Post || !current_user_can('edit_post', $only_id)) {
+                wp_send_json_error(__('Permission denied', 'seo-wordpress'));
+            }
+            $metabox = new AISEO_Metabox();
+            $metabox->fill_empty_seo_fields($only_id, $only_post);
+            wp_send_json_success(array(
+                'filled' => 1,
+                'batch' => 1,
+            ));
+        }
+        $types = get_post_types(array('public' => true), 'names');
+        unset($types['attachment']);
+        $args = array(
+            'numberposts' => 50,
+            'post_type' => array_values($types),
+            'post_status' => 'publish',
+            'has_password' => false,
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Easy mode fills posts that still need a title or description.
+            'meta_query' => array(
+                'relation' => 'OR',
+                array(
+                    'relation' => 'OR',
+                    array(
+                        'key' => '_aiseo_meta_title',
+                        'compare' => 'NOT EXISTS',
+                    ),
+                    array(
+                        'key' => '_aiseo_meta_title',
+                        'value' => '',
+                        'compare' => '=',
+                    ),
+                ),
+                array(
+                    'relation' => 'OR',
+                    array(
+                        'key' => '_aiseo_meta_description',
+                        'compare' => 'NOT EXISTS',
+                    ),
+                    array(
+                        'key' => '_aiseo_meta_description',
+                        'value' => '',
+                        'compare' => '=',
+                    ),
+                ),
+            ),
+        );
+        if (!current_user_can('edit_others_posts')) {
+            $args['author'] = get_current_user_id();
+        }
+        $posts = get_posts($args);
+        $metabox = new AISEO_Metabox();
+        $filled = 0;
+        foreach ($posts as $post) {
+            if (!$post instanceof WP_Post || !current_user_can('edit_post', $post->ID)) {
+                continue;
+            }
+            if (class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($post->ID) || AISEO_Meta::canonical_points_elsewhere($post))) {
+                continue;
+            }
+            $before_title = (string) get_post_meta($post->ID, '_aiseo_meta_title', true);
+            $before_description = (string) get_post_meta($post->ID, '_aiseo_meta_description', true);
+            $metabox->fill_empty_seo_fields($post->ID, $post);
+            $after_title = (string) get_post_meta($post->ID, '_aiseo_meta_title', true);
+            $after_description = (string) get_post_meta($post->ID, '_aiseo_meta_description', true);
+            if ($after_title !== $before_title || $after_description !== $before_description) {
+                $filled++;
+            }
+        }
+        wp_send_json_success(array(
+            'filled' => $filled,
+            'batch' => count($posts),
+        ));
     }
     
     /**
