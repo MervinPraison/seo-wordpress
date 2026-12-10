@@ -641,7 +641,9 @@ class AISEO_Metabox {
         }
         $has_metabox_nonce = isset($_POST['aiseo_metabox_nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['aiseo_metabox_nonce'])), 'aiseo_metabox_nonce');
         if (!$has_metabox_nonce) {
-            $this->fill_empty_seo_fields($post_id, $post);
+            if (!class_exists('AISEO_Admin') || AISEO_Admin::get_ui_mode() !== 'easy') {
+                $this->fill_empty_seo_fields($post_id, $post);
+            }
             return;
         }
         
@@ -680,8 +682,10 @@ class AISEO_Metabox {
             update_post_meta($post_id, '_aiseo_meta_description', sanitize_textarea_field(wp_unslash($_POST['aiseo_meta_description'])));
         }
 
-        $this->fill_empty_seo_fields($post_id, $post);
-        
+        if (!class_exists('AISEO_Admin') || AISEO_Admin::get_ui_mode() !== 'easy') {
+            $this->fill_empty_seo_fields($post_id, $post);
+        }
+
         // Save canonical URL
         if (isset($_POST['aiseo_canonical_url'])) {
             update_post_meta($post_id, '_aiseo_canonical_url', esc_url_raw(wp_unslash($_POST['aiseo_canonical_url'])));
@@ -842,8 +846,9 @@ class AISEO_Metabox {
     /**
      * Fill an empty title or description from the title format.
      *
-     * Easy mode does this on save. Advanced mode does it when the matching setting is on.
-     * A value that is already saved is left as it is.
+     * Setup and bulk tools call this directly. Easy mode does not call it on an
+     * ordinary save, so the live title and text stay in use. Advanced mode calls
+     * it on save when the matching setting is on. A saved value is left as it is.
      *
      * @param int          $post_id Post ID.
      * @param WP_Post|null $post    Post.
