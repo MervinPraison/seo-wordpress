@@ -385,7 +385,7 @@ $analytics_settings = $analytics->get_settings();
     }
     ?>
     <aside class="aiseo-settings-sidebar">
-        <div class="aiseo-settings-search-wrap">
+        <div class="aiseo-settings-search-wrap aiseo-easy-hide">
             <label for="aiseo-settings-search" class="screen-reader-text"><?php esc_html_e('Search settings', 'seo-wordpress'); ?></label>
             <input type="search" id="aiseo-settings-search" class="aiseo-settings-search" placeholder="<?php esc_attr_e('Search settings...', 'seo-wordpress'); ?>" autocomplete="off" />
         </div>
@@ -408,7 +408,7 @@ $analytics_settings = $analytics->get_settings();
                 $first_group = false;
             endforeach;
             ?>
-            <button type="button" class="aiseo-settings-show-all" id="aiseo-settings-show-all" aria-pressed="false">
+            <button type="button" class="aiseo-settings-show-all aiseo-easy-hide" id="aiseo-settings-show-all" aria-pressed="false">
                 <?php esc_html_e('Show all sections', 'seo-wordpress'); ?>
             </button>
         </nav>
@@ -558,27 +558,27 @@ $analytics_settings = $analytics->get_settings();
                 </label>
             </div>
             
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group aiseo-easy-hide">
                 <label>
                     <input type="checkbox" name="aiseo_auto_generate_description" value="1" <?php checked($auto_desc, '1'); ?> />
                     <?php esc_html_e('Fill empty meta descriptions from the description format when a post is saved', 'seo-wordpress'); ?>
                 </label>
             </div>
             
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group aiseo-easy-hide">
                 <label>
                     <input type="checkbox" name="aiseo_enable_schema" value="1" <?php checked($schema_enabled); ?> />
                     <?php esc_html_e('Enable Schema Markup (JSON-LD)', 'seo-wordpress'); ?>
                 </label>
             </div>
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group aiseo-easy-hide">
                 <label>
                     <input type="checkbox" name="aiseo_enable_schema_aggregation" value="1" <?php checked($schema_aggregation_enabled); ?> />
                     <?php esc_html_e('Publish a site-wide schema map at /aiseo-schema.json for AI systems', 'seo-wordpress'); ?>
                 </label>
                 <p class="description"><?php esc_html_e('Off by default. Only public, indexable posts are included, with Organisation and WebSite nodes deduplicated.', 'seo-wordpress'); ?></p>
             </div>
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group aiseo-easy-hide">
                 <label>
                     <input type="checkbox" name="aiseo_enable_social_tags" value="1" <?php checked($social_tags_enabled); ?> />
                     <?php esc_html_e('Output Open Graph and X card tags', 'seo-wordpress'); ?>
@@ -587,23 +587,28 @@ $analytics_settings = $analytics->get_settings();
             </div>
             
             <div class="aiseo-form-group aiseo-easy-keep">
+                <?php if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy' && $enable_sitemap === '1') : ?>
+                    <p><?php esc_html_e('The XML sitemap is on.', 'seo-wordpress'); ?></p>
+                    <input type="hidden" name="aiseo_enable_sitemap" value="1" />
+                <?php else : ?>
                 <label>
                     <input type="checkbox" name="aiseo_enable_sitemap" value="1" <?php checked($enable_sitemap, '1'); ?> />
                     <?php esc_html_e('Enable XML Sitemap', 'seo-wordpress'); ?>
                 </label>
-                <p class="description"><?php esc_html_e('Add an HTML sitemap to a page with the shortcode [aiseo_html_sitemap].', 'seo-wordpress'); ?></p>
+                <p class="description aiseo-easy-hide"><?php esc_html_e('Add an HTML sitemap to a page with the shortcode [aiseo_html_sitemap].', 'seo-wordpress'); ?></p>
+                <?php endif; ?>
             </div>
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group aiseo-easy-hide">
                 <label class="aiseo-form-label" for="aiseo_news_publication"><?php esc_html_e('Google News publication name', 'seo-wordpress'); ?></label>
                 <input type="text" name="aiseo_news_publication" id="aiseo_news_publication" class="regular-text" value="<?php echo esc_attr((string) get_option('aiseo_news_publication', '')); ?>" placeholder="<?php echo esc_attr(get_bloginfo('name')); ?>" />
             </div>
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group aiseo-easy-hide">
                 <label class="aiseo-form-label" for="aiseo_news_language"><?php esc_html_e('Google News language', 'seo-wordpress'); ?></label>
                 <input type="text" name="aiseo_news_language" id="aiseo_news_language" class="small-text" value="<?php echo esc_attr((string) get_option('aiseo_news_language', '')); ?>" placeholder="<?php echo esc_attr((string) get_bloginfo('language')); ?>" />
                 <p class="description"><?php esc_html_e('ISO language such as en or en-GB. Leave empty to use the site language.', 'seo-wordpress'); ?></p>
             </div>
 
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group aiseo-easy-hide">
                 <label>
                     <input type="checkbox" name="aiseo_enable_llms" value="1" <?php checked($llms_enabled); ?> />
                     <?php esc_html_e('Publish llms.txt for AI assistants', 'seo-wordpress'); ?>
@@ -622,7 +627,7 @@ $analytics_settings = $analytics->get_settings();
                 $llms_extra = '';
             }
             ?>
-            <div class="aiseo-form-group aiseo-llms-options">
+            <div class="aiseo-form-group aiseo-llms-options aiseo-easy-hide">
                 <p class="aiseo-form-label"><?php esc_html_e('Include in llms.txt', 'seo-wordpress'); ?></p>
                 <?php foreach ($llms_type_objects as $llms_type => $llms_object) : ?>
                     <label class="aiseo-checkbox-stack">
@@ -631,28 +636,28 @@ $analytics_settings = $analytics->get_settings();
                     </label>
                 <?php endforeach; ?>
             </div>
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group aiseo-easy-hide">
                 <label class="aiseo-form-label" for="aiseo_llms_limit"><?php esc_html_e('Maximum items per type', 'seo-wordpress'); ?></label>
                 <input type="number" name="aiseo_llms_limit" id="aiseo_llms_limit" value="<?php echo esc_attr((string) $llms_limit); ?>" min="1" max="500" class="small-text" />
             </div>
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group aiseo-easy-hide">
                 <label class="aiseo-form-label" for="aiseo_llms_extra"><?php esc_html_e('Extra text at the top of llms.txt', 'seo-wordpress'); ?></label>
                 <textarea name="aiseo_llms_extra" id="aiseo_llms_extra" class="large-text" rows="4"><?php echo esc_textarea($llms_extra); ?></textarea>
             </div>
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group aiseo-easy-hide">
                 <label>
                     <input type="checkbox" name="aiseo_enable_llms_full" value="1" <?php checked($llms_full_enabled); ?> />
                     <?php esc_html_e('Also publish llms-full.txt with longer excerpts', 'seo-wordpress'); ?>
                 </label>
             </div>
 
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group aiseo-easy-hide">
                 <label>
                     <input type="checkbox" name="aiseo_enable_indexnow" value="1" <?php checked($indexnow_enabled); ?> />
                     <?php esc_html_e('Notify IndexNow when a post or page is published', 'seo-wordpress'); ?>
                 </label>
             </div>
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group aiseo-easy-hide">
                 <p class="aiseo-form-label"><?php esc_html_e('AI assistants (MCP)', 'seo-wordpress'); ?></p>
                 <?php if (class_exists('AISEO_Abilities') && AISEO_Abilities::is_supported()) : ?>
                     <p class="description">
