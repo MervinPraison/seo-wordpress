@@ -48,7 +48,7 @@ class AISEO_Advanced_Analysis {
         // Content Quality (10 factors)
         $analyses['keyword_in_url'] = $this->check_keyword_in_url($post_id, $focus_keyword);
         $analyses['keyword_in_meta_description'] = $this->check_keyword_in_meta_description($post_id, $focus_keyword);
-        $analyses['keyword_in_first_paragraph'] = $this->check_keyword_in_first_paragraph($text, $focus_keyword);
+        $analyses['keyword_in_first_paragraph'] = $this->check_keyword_in_first_paragraph($html, $focus_keyword, $post_id);
         $analyses['keyword_in_subheadings'] = $this->check_keyword_in_subheadings($html, $focus_keyword, $post->ID);
         $analyses['keyword_density'] = $this->check_keyword_density($text, $focus_keyword);
         $analyses['content_length'] = $this->check_content_length($text);
@@ -157,24 +157,27 @@ class AISEO_Advanced_Analysis {
     }
     
     /**
-     * Check keyword in first paragraph
+     * Check keyword in the first paragraph from the post HTML and builder content.
+     *
+     * @param string $content Post HTML.
+     * @param string $keyword Focus keyword.
+     * @param int    $post_id Post ID.
      */
-    private function check_keyword_in_first_paragraph($content, $keyword) {
+    private function check_keyword_in_first_paragraph($content, $keyword, $post_id = 0) {
         if (empty($keyword)) {
             return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => __('No focus keyword set', 'seo-wordpress')];
         }
-        
-        $text = wp_strip_all_tags($content);
-        $paragraphs = preg_split('/\n\s*\n/', $text);
-        
-        if (empty($paragraphs[0])) {
+
+        $paragraphs = $this->content_paragraphs($content, $post_id);
+        $first = isset($paragraphs[0]) ? $paragraphs[0] : '';
+        if ($first === '') {
             return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('No content found', 'seo-wordpress')];
         }
-        
-        if (stripos($paragraphs[0], $keyword) !== false) {
+
+        if (stripos($first, $keyword) !== false) {
             return ['score' => 10, 'max_score' => 10, 'status' => 'good', 'message' => __('Focus keyword in first paragraph', 'seo-wordpress')];
         }
-        
+
         return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('Focus keyword not in first paragraph', 'seo-wordpress')];
     }
     
