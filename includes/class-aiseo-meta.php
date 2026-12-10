@@ -39,6 +39,78 @@ class AISEO_Meta {
         // Replace the canonical and the default robots tag. Leave the theme title tag in place.
         remove_action('wp_head', 'rel_canonical');
         remove_action('wp_head', 'noindex', 1);
+        add_action('template_redirect', array($this, 'redirect_reply_to_comment'), 1);
+    }
+
+    /**
+     * Send ?replytocom= to the comment itself so that address is not a second copy of the post.
+     */
+    public function redirect_reply_to_comment() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public comment-reply query parameter, redirected away.
+        if (is_admin() || wp_doing_ajax() || wp_doing_cron() || !isset($_GET['replytocom'])) {
+            return;
+        }
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public comment-reply query parameter, redirected away.
+        $raw = wp_unslash($_GET['replytocom']);
+        $comment_id = is_scalar($raw) ? absint($raw) : 0;
+        $target = '';
+        if ($comment_id) {
+            $comment = get_comment($comment_id);
+            if ($comment instanceof WP_Comment && (string) $comment->comment_approved === '1') {
+                $permalink = get_permalink((int) $comment->comment_post_ID);
+                if (is_string($permalink) && $permalink !== '') {
+                    $target = self::clean_canonical_url($permalink) . '#comment-' . $comment_id;
+                }
+            }
+        }
+        if ($target === '' && is_singular()) {
+            $permalink = get_permalink(get_queried_object_id());
+            $target = is_string($permalink) ? self::clean_canonical_url($permalink) : '';
+        }
+        if ($target === '') {
+            $target = self::clean_canonical_url(remove_query_arg('replytocom'));
+        }
+        if ($target === '') {
+            return;
+        }
+        wp_safe_redirect($target, 301);
+        exit;
+    }
+
+    /**
+     * Drop tracking parameters from a canonical or share URL.
+     *
+     * @param string $url URL.
+     * @return string
+     */
+    public static function clean_canonical_url($url) {
+        if (!is_string($url) || $url === '') {
+            return '';
+        }
+        return remove_query_arg(
+            array(
+                'replytocom',
+                'utm_source',
+                'utm_medium',
+                'utm_campaign',
+                'utm_term',
+                'utm_content',
+                'utm_id',
+                'fbclid',
+                'gclid',
+                'gbraid',
+                'wbraid',
+                'mc_cid',
+                'mc_eid',
+                'msclkid',
+                'yclid',
+                'twclid',
+                'igshid',
+                '_ga',
+                'dclid',
+            ),
+            $url
+        );
     }
 
     /**
@@ -471,7 +543,7 @@ class AISEO_Meta {
             $url = get_pagenum_link($paged);
         }
 
-        $url = esc_url($url);
+        $url = esc_url(self::clean_canonical_url($url));
         if ($url === '') {
             return;
         }
@@ -488,7 +560,7 @@ class AISEO_Meta {
         if ($canonical === '') {
             return;
         }
-        echo '<link rel="canonical" href="' . esc_url($canonical) . '">' . "\n";
+        echo '<link rel="canonical" href="' . esc_url(self::clean_canonical_url($canonical)) . '">' . "\n";
     }
 
     /**
@@ -504,13 +576,13 @@ class AISEO_Meta {
         }
         $custom = get_post_meta($post->ID, '_aiseo_canonical_url', true);
         if (is_string($custom) && $custom !== '') {
-            return esc_url($custom);
+            return esc_url(self::clean_canonical_url($custom));
         }
         $page = (int) get_query_var('page');
         if ($page > 1 && is_singular()) {
             $permalink = get_permalink($post->ID);
             if (get_option('permalink_structure') === '') {
-                return esc_url(add_query_arg('page', $page, $permalink));
+                return esc_url(self::clean_canonical_url(add_query_arg('page', $page, $permalink)));
             }
             global $wp_rewrite;
             if ('page' === get_option('show_on_front') && (int) get_option('page_on_front') === (int) $post->ID) {
@@ -518,9 +590,9 @@ class AISEO_Meta {
             } else {
                 $suffix = (string) $page;
             }
-            return esc_url(trailingslashit($permalink) . user_trailingslashit($suffix, 'single_paged'));
+            return esc_url(self::clean_canonical_url(trailingslashit($permalink) . user_trailingslashit($suffix, 'single_paged')));
         }
-        return esc_url(get_permalink($post->ID));
+        return esc_url(self::clean_canonical_url((string) get_permalink($post->ID)));
     }
     
     /**

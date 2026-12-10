@@ -482,6 +482,9 @@ class AISEO_Taxonomy_SEO {
                 $canonical = is_wp_error($term_link) ? '' : esc_url($term_link);
             }
         }
+        if (class_exists('AISEO_Meta')) {
+            $canonical = AISEO_Meta::clean_canonical_url($canonical);
+        }
         if ($canonical !== '') {
             echo '<link rel="canonical" href="' . esc_url($canonical) . '">' . "\n";
         }

@@ -79,6 +79,9 @@ class AISEO_Social {
                 $url = get_pagenum_link($paged);
             }
             if (class_exists('AISEO_Meta')) {
+                $url = AISEO_Meta::clean_canonical_url($url);
+            }
+            if (class_exists('AISEO_Meta')) {
                 $description = AISEO_Meta::description_for_page($description);
             }
             $this->output_website_social_tags($title, $description, $url, $image_post);
@@ -134,6 +137,9 @@ class AISEO_Social {
         $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
         if ($paged > 1 && $url !== '') {
             $url = get_pagenum_link($paged);
+        }
+        if (class_exists('AISEO_Meta')) {
+            $url = AISEO_Meta::clean_canonical_url($url);
         }
         if (class_exists('AISEO_Meta')) {
             $description = AISEO_Meta::description_for_page($description);

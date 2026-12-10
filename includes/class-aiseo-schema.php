@@ -746,6 +746,9 @@ class AISEO_Schema {
         if ($paged > 1) {
             $url = get_pagenum_link($paged);
         }
+        if (class_exists('AISEO_Meta')) {
+            $url = AISEO_Meta::clean_canonical_url($url);
+        }
         $url = esc_url($url);
         if ($name === '' || $url === '') {
             return;
