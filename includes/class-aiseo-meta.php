@@ -903,7 +903,7 @@ class AISEO_Meta {
 
     /**
      * Canonical for this view of a post. Later pages of a split post point at themselves.
-     * A saved canonical URL replaces that.
+     * A saved canonical that names a different URL still wins.
      *
      * @param WP_Post $post Post object.
      * @return string
@@ -913,12 +913,13 @@ class AISEO_Meta {
             return '';
         }
         $custom = get_post_meta($post->ID, '_aiseo_canonical_url', true);
-        if (is_string($custom) && $custom !== '') {
+        $permalink = get_permalink($post->ID);
+        $permalink = is_string($permalink) ? $permalink : '';
+        if (is_string($custom) && trim($custom) !== '' && ($permalink === '' || !self::urls_are_same($custom, $permalink))) {
             return esc_url(self::clean_canonical_url($custom));
         }
         $page = (int) get_query_var('page');
-        if ($page > 1 && is_singular()) {
-            $permalink = get_permalink($post->ID);
+        if ($page > 1 && is_singular() && $permalink !== '') {
             if (get_option('permalink_structure') === '') {
                 return esc_url(self::clean_canonical_url(add_query_arg('page', $page, $permalink)));
             }
@@ -930,7 +931,7 @@ class AISEO_Meta {
             }
             return esc_url(self::clean_canonical_url(trailingslashit($permalink) . user_trailingslashit($suffix, 'single_paged')));
         }
-        return esc_url(self::clean_canonical_url((string) get_permalink($post->ID)));
+        return esc_url(self::clean_canonical_url($permalink));
     }
 
     /**
