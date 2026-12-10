@@ -106,7 +106,8 @@ class AISEO_Sitemap {
      * Handle sitemap requests
      */
     public function handle_sitemap_request() {
-        if (!$this->is_enabled()) {
+        $requested = isset($_SERVER['REQUEST_URI']) ? (string) wp_unslash($_SERVER['REQUEST_URI']) : '';
+        if (strpos($requested, 'sitemap') === false || !$this->is_enabled()) {
             return;
         }
         $sitemap = $this->sitemap_var_from_request();

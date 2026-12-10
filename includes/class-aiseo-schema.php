@@ -64,6 +64,10 @@ class AISEO_Schema {
      * Serve /aiseo-schema.json.
      */
     public function maybe_serve_aggregation() {
+        $requested_early = isset($_SERVER['REQUEST_URI']) ? (string) wp_unslash($_SERVER['REQUEST_URI']) : '';
+        if (strpos($requested_early, 'aiseo-schema') === false) {
+            return;
+        }
         if (!$this->aggregation_is_enabled() || get_option('blog_public') === '0') {
             return;
         }

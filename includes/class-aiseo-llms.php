@@ -56,6 +56,10 @@ class AISEO_Llms {
      * Serve /llms.txt.
      */
     public function maybe_serve() {
+        $requested = isset($_SERVER['REQUEST_URI']) ? (string) wp_unslash($_SERVER['REQUEST_URI']) : '';
+        if (strpos($requested, 'llms') === false) {
+            return;
+        }
         $serve_full = $this->full_is_enabled() && $this->is_request('/llms-full.txt');
         if (!$this->is_enabled() || (!$this->is_request('/llms.txt') && !$serve_full)) {
             return;
