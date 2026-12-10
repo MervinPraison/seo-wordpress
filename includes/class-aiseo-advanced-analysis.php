@@ -777,13 +777,13 @@ class AISEO_Advanced_Analysis {
     }
 
     private function check_table_of_contents($content) {
-        if (preg_match('/id=["\']toc["\']|class=["\'][^"\']*table-of-contents|wp-block-yoast-seo-table-of-contents/i', (string) $content)) {
+        if (preg_match('/id=["\']toc["\']|class=["\'][^"\']*table-of-contents|wp-block-yoast-seo-table-of-contents|wp:aiseo\/toc|aiseo-table-of-contents/i', (string) $content)) {
             return $this->analysis_result(10, 'good', __('A table of contents is present', 'seo-wordpress'));
         }
         preg_match_all('/<h2\b/i', (string) $content, $matches);
         $h2 = isset($matches[0]) ? count($matches[0]) : 0;
         if ($h2 >= 3) {
-            return $this->analysis_result(6, 'ok', __('Long content with several H2s could use a table of contents', 'seo-wordpress'));
+            return $this->analysis_result(6, 'ok', __('This page has several headings. Insert the Table of contents block near the top.', 'seo-wordpress'));
         }
         return $this->analysis_result(8, 'ok', __('A table of contents is optional for this length', 'seo-wordpress'));
     }

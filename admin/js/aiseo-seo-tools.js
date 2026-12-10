@@ -29,6 +29,54 @@
     $(function () {
         sessionStorage.removeItem('aiseo_nonce_refresh_attempted');
 
+        $('#aiseo-suggest-meta').on('click', function () {
+            var btn = $(this);
+            var postId = $('#aiseo-meta-post-select').val();
+            if (!postId) {
+                $('#aiseo-meta-results').empty().append(noticeHtml('error', text('selectPost', 'Please select a post first'))).show();
+                return;
+            }
+            btn.prop('disabled', true).text(text('generating', 'Generating...'));
+            function request(field) {
+                return $.ajax({
+                    url: aiseoAdmin.ajaxUrl,
+                    type: 'POST',
+                    data: {
+                        action: 'aiseo_generate_' + field,
+                        post_id: postId,
+                        nonce: aiseoAdmin.nonce
+                    }
+                });
+            }
+            function finish() {
+                btn.prop('disabled', false).text(text('suggestMeta', 'Suggest title and description'));
+            }
+            request('title').done(function (titleResponse) {
+                request('description').always(function (descResponse) {
+                    var titleText = titleResponse && titleResponse.success ? String(titleResponse.data) : '';
+                    var descriptionText = descResponse && descResponse.success ? String(descResponse.data) : '';
+                    if (!titleText && !descriptionText) {
+                        $('#aiseo-meta-results').empty().append(noticeHtml('error', text('failed', 'Failed to generate'))).show();
+                        finish();
+                        return;
+                    }
+                    var box = $('<div></div>');
+                    if (titleText) {
+                        box.append($('<p></p>').append($('<strong></strong>').text(text('titleLabel', 'Title') + ': ')).append(document.createTextNode(titleText)));
+                    }
+                    if (descriptionText) {
+                        box.append($('<p></p>').append($('<strong></strong>').text(text('descriptionLabel', 'Description') + ': ')).append(document.createTextNode(descriptionText)));
+                    }
+                    $('#aiseo-meta-output').empty().append(box);
+                    $('#aiseo-meta-results').show();
+                    finish();
+                });
+            }).fail(function () {
+                $('#aiseo-meta-results').empty().append(noticeHtml('error', text('connectionError', 'Connection error'))).show();
+                finish();
+            });
+        });
+
         $('.aiseo-generate-meta').on('click', function () {
             var btn = $(this);
             var field = btn.data('field');

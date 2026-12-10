@@ -109,7 +109,7 @@ class AISEO_Metabox {
             $meta_description = $post->post_excerpt;
             // If no excerpt, use first 160 characters of content
             if (empty($meta_description)) {
-                $content = wp_strip_all_tags($post->post_content);
+                $content = AISEO_Helpers::post_plain_text($post);
                 $meta_description = wp_trim_words($content, 25, '...');
             }
         }
@@ -921,14 +921,15 @@ class AISEO_Metabox {
         
         $post = get_post($post_id);
         
-        if (!$post || empty($post->post_content)) {
+        $plain = $post ? AISEO_Helpers::post_plain_text($post) : '';
+        if (!$post || $plain === '') {
             wp_send_json_error('Post content is required to generate keywords');
         }
         
         // Use AI to extract main keyword from content
         $api = new AISEO_API();
         
-        $prompt = "Analyze this content and suggest the single most important SEO keyword or key phrase (2-4 words maximum) that best represents the main topic. Return only the keyword phrase, nothing else.\n\nContent:\n" . wp_strip_all_tags($post->post_content);
+        $prompt = "Analyze this content and suggest the single most important SEO keyword or key phrase (2-4 words maximum) that best represents the main topic. Return only the keyword phrase, nothing else.\n\nContent:\n" . $plain;
         
         $keyword = $api->make_request($prompt, array(
             'max_tokens' => 20,
@@ -969,7 +970,7 @@ class AISEO_Metabox {
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
         
         $api = new AISEO_API();
-        $title = $api->generate_title($post->post_content, $keyword);
+        $title = $api->generate_title(AISEO_Helpers::post_plain_text($post), $keyword);
         
         if (is_wp_error($title)) {
             wp_send_json_error($title->get_error_message());
@@ -1001,7 +1002,7 @@ class AISEO_Metabox {
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
         
         $api = new AISEO_API();
-        $description = $api->generate_meta_description($post->post_content, $keyword);
+        $description = $api->generate_meta_description(AISEO_Helpers::post_plain_text($post), $keyword);
         
         if (is_wp_error($description)) {
             wp_send_json_error($description->get_error_message());

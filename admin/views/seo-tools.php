@@ -21,7 +21,7 @@ $recent_posts = wp_get_recent_posts(array(
 ?>
 
 <div class="aiseo-seo-tools">
-    <div class="aiseo-subtabs" role="tablist" aria-label="<?php esc_attr_e('SEO Tools', 'seo-wordpress'); ?>">
+    <div class="aiseo-subtabs aiseo-easy-hide" role="tablist" aria-label="<?php esc_attr_e('SEO Tools', 'seo-wordpress'); ?>">
         <button type="button" class="aiseo-subtab is-active" role="tab" aria-selected="true" data-panel="aiseo-seotool-meta"><?php esc_html_e('Meta Generator', 'seo-wordpress'); ?></button>
         <button type="button" class="aiseo-subtab" role="tab" aria-selected="false" data-panel="aiseo-seotool-analysis"><?php esc_html_e('Content Analysis', 'seo-wordpress'); ?></button>
         <button type="button" class="aiseo-subtab" role="tab" aria-selected="false" data-panel="aiseo-seotool-linking"><?php esc_html_e('Internal Linking', 'seo-wordpress'); ?></button>
@@ -50,15 +50,18 @@ $recent_posts = wp_get_recent_posts(array(
                 </div>
                 
                 <div class="aiseo-button-group">
-                    <button type="button" class="button button-primary aiseo-generate-meta" data-field="title">
+                    <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-suggest-meta">
+                        <?php esc_html_e('Suggest title and description', 'seo-wordpress'); ?>
+                    </button>
+                    <button type="button" class="button button-primary aiseo-generate-meta aiseo-easy-hide" data-field="title">
                         <span class="dashicons dashicons-edit"></span>
                         <?php esc_html_e('Generate Title', 'seo-wordpress'); ?>
                     </button>
-                    <button type="button" class="button button-primary aiseo-generate-meta" data-field="description">
+                    <button type="button" class="button button-primary aiseo-generate-meta aiseo-easy-hide" data-field="description">
                         <span class="dashicons dashicons-edit"></span>
                         <?php esc_html_e('Generate Description', 'seo-wordpress'); ?>
                     </button>
-                    <button type="button" class="button button-secondary aiseo-generate-meta" data-field="keyword">
+                    <button type="button" class="button button-secondary aiseo-generate-meta aiseo-easy-hide" data-field="keyword">
                         <span class="dashicons dashicons-tag"></span>
                         <?php esc_html_e('Generate Keyword', 'seo-wordpress'); ?>
                     </button>
@@ -75,7 +78,7 @@ $recent_posts = wp_get_recent_posts(array(
     </div>
     
     <!-- Content Analysis Section -->
-    <div class="aiseo-form-section aiseo-tool-panel" id="aiseo-seotool-analysis" role="tabpanel" hidden>
+    <div class="aiseo-form-section aiseo-tool-panel aiseo-easy-hide" id="aiseo-seotool-analysis" role="tabpanel" hidden>
         <h2 class="aiseo-section-title"><?php esc_html_e('Content Analysis', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
@@ -122,7 +125,7 @@ $recent_posts = wp_get_recent_posts(array(
     </div>
     
     <!-- Internal Linking Section -->
-    <div class="aiseo-form-section aiseo-tool-panel" id="aiseo-seotool-linking" role="tabpanel" hidden>
+    <div class="aiseo-form-section aiseo-tool-panel aiseo-easy-hide" id="aiseo-seotool-linking" role="tabpanel" hidden>
         <h2 class="aiseo-section-title"><?php esc_html_e('Internal Linking', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
@@ -160,7 +163,7 @@ $recent_posts = wp_get_recent_posts(array(
     </div>
     
     <!-- Meta Variations Section -->
-    <div class="aiseo-form-section aiseo-tool-panel" id="aiseo-seotool-variations" role="tabpanel" hidden>
+    <div class="aiseo-form-section aiseo-tool-panel aiseo-easy-hide" id="aiseo-seotool-variations" role="tabpanel" hidden>
         <h2 class="aiseo-section-title"><?php esc_html_e('Meta Variations', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">

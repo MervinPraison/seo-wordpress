@@ -816,8 +816,9 @@ class AISEO_Admin {
                         continue;
                     }
                     $is_current = ($key === $active_key);
+                    $hide_in_easy = !in_array($key, array('dashboard', 'settings'), true) && !$is_current;
                     ?>
-                    <a href="<?php echo esc_url($item['url']); ?>" class="aiseo-nav-link<?php echo $is_current ? ' is-active' : ''; ?>"<?php echo $is_current ? ' aria-current="page"' : ''; ?>>
+                    <a href="<?php echo esc_url($item['url']); ?>" class="aiseo-nav-link<?php echo $is_current ? ' is-active' : ''; ?><?php echo $hide_in_easy ? ' aiseo-nav-easy-extra' : ''; ?>"<?php echo $is_current ? ' aria-current="page"' : ''; ?>>
                         <span class="dashicons <?php echo esc_attr($item['icon']); ?>" aria-hidden="true"></span>
                         <span><?php echo esc_html($item['title']); ?></span>
                     </a>
@@ -1099,11 +1100,12 @@ class AISEO_Admin {
         
         $api = new AISEO_API();
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
+        $plain = AISEO_Helpers::post_plain_text($post);
         
         if ($meta_type === 'title') {
-            $result = $api->generate_title($post->post_content, $keyword);
+            $result = $api->generate_title($plain, $keyword);
         } else {
-            $result = $api->generate_meta_description($post->post_content, $keyword);
+            $result = $api->generate_meta_description($plain, $keyword);
         }
         
         if (is_wp_error($result)) {
@@ -1137,11 +1139,12 @@ class AISEO_Admin {
             wp_send_json_error(array('message' => __('Post not found', 'seo-wordpress')));
         }
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
+        $plain = AISEO_Helpers::post_plain_text($post);
         
         $results = array(
-            'keyword_density' => $analysis->analyze_keyword_density($post->post_content, $keyword),
-            'readability' => $analysis->analyze_readability($post->post_content),
-            'content_length' => $analysis->analyze_content_length($post->post_content),
+            'keyword_density' => $analysis->analyze_keyword_density($plain, $keyword),
+            'readability' => $analysis->analyze_readability($plain),
+            'content_length' => $analysis->analyze_content_length($plain),
         );
         
         $overall_score = $analysis->generate_seo_score($results);
@@ -1291,7 +1294,7 @@ class AISEO_Admin {
         try {
             $api = new AISEO_API();
             $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
-            $title = $api->generate_title($post->post_content, $keyword);
+            $title = $api->generate_title(AISEO_Helpers::post_plain_text($post), $keyword);
             
             if (is_wp_error($title)) {
                 wp_send_json_error($title->get_error_message());
@@ -1340,7 +1343,7 @@ class AISEO_Admin {
         try {
             $api = new AISEO_API();
             $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
-            $description = $api->generate_meta_description($post->post_content, $keyword);
+            $description = $api->generate_meta_description(AISEO_Helpers::post_plain_text($post), $keyword);
             
             if (is_wp_error($description)) {
                 wp_send_json_error($description->get_error_message());
@@ -1350,7 +1353,7 @@ class AISEO_Admin {
             wp_send_json_success($description);
         } catch (Exception $e) {
             // Fallback: Generate a simple description
-            $content = wp_strip_all_tags($post->post_content);
+            $content = AISEO_Helpers::post_plain_text($post);
             $description = wp_trim_words($content, 20, '...');
             wp_send_json_success($description);
         }
@@ -1376,12 +1379,13 @@ class AISEO_Admin {
         }
         
         $post = get_post($post_id);
-        if (!$post || empty($post->post_content)) {
+        $plain = $post ? AISEO_Helpers::post_plain_text($post) : '';
+        if (!$post || $plain === '') {
             wp_send_json_error('Post content is required');
         }
         
         $api = new AISEO_API();
-        $prompt = "Analyze this content and suggest the single most important SEO keyword or key phrase (2-4 words maximum) that best represents the main topic. Return only the keyword phrase, nothing else.\n\nContent:\n" . wp_strip_all_tags($post->post_content);
+        $prompt = "Analyze this content and suggest the single most important SEO keyword or key phrase (2-4 words maximum) that best represents the main topic. Return only the keyword phrase, nothing else.\n\nContent:\n" . $plain;
         
         $keyword = $api->make_request($prompt, array(
             'max_tokens' => 20,
@@ -1426,11 +1430,12 @@ class AISEO_Admin {
         $analysis = new AISEO_Analysis();
         $post = get_post($post_id);
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
+        $plain = $post ? AISEO_Helpers::post_plain_text($post) : '';
         
         $results = array(
-            'keyword_density' => $analysis->analyze_keyword_density($post->post_content, $keyword),
-            'readability' => $analysis->analyze_readability($post->post_content),
-            'content_length' => $analysis->analyze_content_length($post->post_content),
+            'keyword_density' => $analysis->analyze_keyword_density($plain, $keyword),
+            'readability' => $analysis->analyze_readability($plain),
+            'content_length' => $analysis->analyze_content_length($plain),
         );
         
         $overall_score = $analysis->generate_seo_score($results);
@@ -1904,10 +1909,11 @@ class AISEO_Admin {
             
             foreach ($posts as $post) {
                 $keyword = get_post_meta($post->ID, '_aiseo_focus_keyword', true);
+                $plain = AISEO_Helpers::post_plain_text($post);
                 $results = array(
-                    'keyword_density' => $analysis->analyze_keyword_density($post->post_content, $keyword),
-                    'readability' => $analysis->analyze_readability($post->post_content),
-                    'content_length' => $analysis->analyze_content_length($post->post_content),
+                    'keyword_density' => $analysis->analyze_keyword_density($plain, $keyword),
+                    'readability' => $analysis->analyze_readability($plain),
+                    'content_length' => $analysis->analyze_content_length($plain),
                 );
                 $scores[] = array(
                     'post_id' => $post->ID,
@@ -2176,7 +2182,7 @@ class AISEO_Admin {
             wp_send_json_success($variations->title_options($post, $keyword));
         }
 
-        $result = $variations->generate($post->post_content, $keyword, 5);
+        $result = $variations->generate(AISEO_Helpers::post_plain_text($post), $keyword, 5);
         if (is_wp_error($result)) {
             wp_send_json_error($result->get_error_message());
         }

@@ -1551,6 +1551,7 @@ fieldset.aiseo-metabox-field > label {
 }
 
 /* Mode visibility (instant Easy / Advanced switching) */
+.aiseo-mode-easy .aiseo-nav-easy-extra,
 .aiseo-mode-easy .aiseo-nav-more,
 .aiseo-mode-easy .aiseo-wizard-shortcut,
 .aiseo-mode-easy .aiseo-nav-advanced-direct,
