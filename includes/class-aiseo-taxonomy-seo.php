@@ -155,14 +155,15 @@ class AISEO_Taxonomy_SEO {
         <tr class="form-field">
             <th colspan="2">
                 <h2 style="margin: 20px 0 10px; padding: 0; font-size: 1.3em;">
-                    <?php esc_html_e('AISEO SEO Settings', 'seo-wordpress'); ?>
+                    <?php echo $term_easy ? esc_html__('SEO', 'seo-wordpress') : esc_html__('AISEO SEO Settings', 'seo-wordpress'); ?>
                 </h2>
             </th>
         </tr>
         
+        <?php if (!($term_easy && $title_ready)) : ?>
         <tr class="form-field">
             <th scope="row">
-                <label for="aiseo_title"><?php esc_html_e('SEO Title', 'seo-wordpress'); ?></label>
+                <label for="aiseo_title"><?php echo $term_easy ? esc_html__('Title', 'seo-wordpress') : esc_html__('SEO Title', 'seo-wordpress'); ?></label>
             </th>
             <td>
                 <input type="text" 
@@ -184,10 +185,12 @@ class AISEO_Taxonomy_SEO {
                 <?php endif; ?>
             </td>
         </tr>
+        <?php endif; ?>
         
+        <?php if (!($term_easy && $description_ready)) : ?>
         <tr class="form-field">
             <th scope="row">
-                <label for="aiseo_description"><?php esc_html_e('SEO Description', 'seo-wordpress'); ?></label>
+                <label for="aiseo_description"><?php echo $term_easy ? esc_html__('Description', 'seo-wordpress') : esc_html__('SEO Description', 'seo-wordpress'); ?></label>
             </th>
             <td>
                 <textarea name="aiseo_description" 
@@ -208,6 +211,7 @@ class AISEO_Taxonomy_SEO {
                 <?php endif; ?>
             </td>
         </tr>
+        <?php endif; ?>
         
         <?php if ($term_easy) : ?>
         <tr class="form-field">
@@ -229,6 +233,12 @@ class AISEO_Taxonomy_SEO {
                         }
                         ?>
                     </button>
+                <?php endif; ?>
+                <?php if ($title_ready) : ?>
+                    <input type="hidden" name="aiseo_title" id="aiseo_title" value="<?php echo esc_attr($meta['title']); ?>" />
+                <?php endif; ?>
+                <?php if ($description_ready) : ?>
+                    <input type="hidden" name="aiseo_description" id="aiseo_description" value="<?php echo esc_attr($meta['description']); ?>" />
                 <?php endif; ?>
                 <input type="hidden" name="aiseo_keywords" value="<?php echo esc_attr($meta['keywords']); ?>" />
                 <input type="hidden" name="aiseo_canonical" value="<?php echo esc_url($meta['canonical']); ?>" />
