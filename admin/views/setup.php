@@ -241,7 +241,7 @@ function aiseo_render_setup_view($step) {
                     <div class="aiseo-setup-footer">
                         <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup&step=1')); ?>" class="button button-secondary">&larr; <?php esc_html_e('Back', 'seo-wordpress'); ?></a>
                         <button type="submit" name="aiseo_setup_action" value="save_representation" class="button button-primary button-large">
-                            <?php esc_html_e('Save & Continue', 'seo-wordpress'); ?> &rarr;
+                            <?php echo ($ui_mode === 'easy' && $setup_name_ready) ? esc_html__('Continue', 'seo-wordpress') : esc_html__('Save & Continue', 'seo-wordpress') . ' →'; ?>
                         </button>
                     </div>
 
@@ -382,7 +382,7 @@ function aiseo_render_setup_view($step) {
                     <?php endif; ?>
 
                     <div class="aiseo-setup-footer">
-                        <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup&step=' . ($ui_mode === 'easy' ? '2' : '3'))); ?>" class="button button-secondary">&larr; <?php esc_html_e('Back', 'seo-wordpress'); ?></a>
+                        <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup&step=' . ($ui_mode === 'easy' ? (trim((string) $org_name) === '' ? '2' : '1') : '3'))); ?>" class="button button-secondary">&larr; <?php esc_html_e('Back', 'seo-wordpress'); ?></a>
                         <?php if (!$setup_home_edit_only) : ?>
                         <button type="submit" name="aiseo_setup_action" value="save_homepage" class="button button-primary button-large">
                             <?php echo $ui_mode === 'easy' ? esc_html__('Finish', 'seo-wordpress') : esc_html__('Save & Continue', 'seo-wordpress') . ' →'; ?>
