@@ -756,10 +756,7 @@ class AISEO_Schema {
             }
             $type = 'ProfilePage';
             $name = $user->display_name;
-            $description = get_user_meta($user->ID, '_aiseo_description', true);
-            if (! is_string($description) || trim($description) === '') {
-                $description = get_user_meta($user->ID, 'description', true);
-            }
+            $description = class_exists('AISEO_Meta') ? AISEO_Meta::author_archive_description($user) : '';
             $url = get_author_posts_url($user->ID);
         } elseif (is_date() && class_exists('AISEO_Meta')) {
             $name = AISEO_Meta::date_archive_label();

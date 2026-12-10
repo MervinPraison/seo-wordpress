@@ -404,19 +404,39 @@ class AISEO_Meta {
         if (!$user instanceof WP_User) {
             return;
         }
-        $description = get_user_meta($user->ID, '_aiseo_description', true);
-        if (!is_string($description) || trim($description) === '') {
-            $description = get_user_meta($user->ID, 'description', true);
-        }
-        if (!is_string($description) || trim($description) === '') {
-            return;
-        }
-        $description = AISEO_Helpers::truncate_text(wp_strip_all_tags($description), 160);
-        $description = self::description_for_page($description);
+        $description = self::description_for_page(self::author_archive_description($user));
         if ($description === '') {
             return;
         }
         echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+    }
+
+    /**
+     * Author archive description: saved text, then the biography, then the name.
+     *
+     * @param WP_User $user Author.
+     * @return string
+     */
+    public static function author_archive_description($user) {
+        if (!$user instanceof WP_User) {
+            return '';
+        }
+        $description = get_user_meta($user->ID, '_aiseo_description', true);
+        if (!is_string($description) || trim(wp_strip_all_tags($description)) === '') {
+            $description = get_user_meta($user->ID, 'description', true);
+        }
+        if (!is_string($description) || trim(wp_strip_all_tags($description)) === '') {
+            $name = is_string($user->display_name) ? trim(wp_strip_all_tags($user->display_name)) : '';
+            if ($name === '') {
+                return '';
+            }
+            $description = sprintf(
+                /* translators: %s: author name. */
+                __('Posts by %s.', 'seo-wordpress'),
+                $name
+            );
+        }
+        return class_exists('AISEO_Helpers') ? AISEO_Helpers::truncate_text(wp_strip_all_tags($description), 160) : trim(wp_strip_all_tags($description));
     }
 
     /**
