@@ -201,7 +201,17 @@ class AISEO_Admin {
             return;
         }
         $commands = array();
-        if (current_user_can('aiseo_manage_settings')) {
+        $commands_easy = self::get_ui_mode() === 'easy';
+        if ($commands_easy && current_user_can('aiseo_manage_settings')) {
+            $commands = array(
+                array(
+                    'name' => 'aiseo/dashboard',
+                    'label' => __('AISEO: Dashboard', 'seo-wordpress'),
+                    'searchLabel' => 'aiseo seo dashboard next step',
+                    'url' => admin_url('admin.php?page=aiseo&tab=dashboard'),
+                ),
+            );
+        } elseif (current_user_can('aiseo_manage_settings')) {
             $commands = array(
                 array(
                     'name' => 'aiseo/dashboard',
@@ -236,7 +246,7 @@ class AISEO_Admin {
                 'url' => admin_url('edit.php'),
             );
         }
-        if (current_user_can('upload_files')) {
+        if (!$commands_easy && current_user_can('upload_files')) {
             $commands[] = array(
                 'name' => 'aiseo/image-seo',
                 'label' => __('AISEO: Image SEO & Alt Text', 'seo-wordpress'),
@@ -244,7 +254,7 @@ class AISEO_Admin {
                 'url' => admin_url('admin.php?page=aiseo-image-seo'),
             );
         }
-        if (current_user_can('aiseo_manage_settings')) {
+        if (!$commands_easy && current_user_can('aiseo_manage_settings')) {
             $commands[] = array(
                 'name' => 'aiseo/settings',
                 'label' => __('AISEO: Settings', 'seo-wordpress'),
@@ -936,7 +946,7 @@ class AISEO_Admin {
                 </div>
                 <?php endif; ?>
             </div>
-            <div class="aiseo-nav-status">
+            <div class="aiseo-nav-status<?php echo $ui_mode === 'easy' ? ' aiseo-easy-hide' : ''; ?>">
                 <span class="aiseo-status-pill <?php echo $ai_ready ? 'is-ready' : 'is-neutral'; ?>" title="<?php echo esc_attr($ai_ready ? __('AI generation is ready', 'seo-wordpress') : __('Core SEO active; connect an AI provider for AI writing', 'seo-wordpress')); ?>">
                     <span class="aiseo-status-dot" aria-hidden="true"></span>
                     <?php echo $ai_ready ? esc_html__('AI Ready', 'seo-wordpress') : esc_html__('Core SEO Active', 'seo-wordpress'); ?>
