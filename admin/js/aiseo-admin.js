@@ -738,7 +738,7 @@
             };
 
             // Determine initial group from URL hash if present
-            var initialGroup = 'general';
+            var initialGroup = $navItems.first().data('group') || 'general';
             if (window.location.hash) {
                 var $target = $(window.location.hash);
                 if ($target.length && $target.data('section-group')) {

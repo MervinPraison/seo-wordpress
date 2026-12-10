@@ -364,27 +364,47 @@ $analytics_settings = $analytics->get_settings();
             'anchor' => 'aiseo-settings-security',
         ),
     );
-    if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') {
-        $aiseo_settings_groups = array(
-            'general' => array(
-                'label' => __('AI', 'seo-wordpress'),
-                'icon' => 'dashicons-superhero-alt',
-                'anchor' => 'aiseo-settings-api',
-            ),
-            'appearance' => array(
-                'label' => __('Homepage', 'seo-wordpress'),
-                'icon' => 'dashicons-admin-home',
-                'anchor' => 'aiseo-settings-homepage',
-            ),
-            'social' => array(
-                'label' => __('Identity', 'seo-wordpress'),
-                'icon' => 'dashicons-admin-site',
-                'anchor' => 'aiseo-settings-organisation',
-            ),
-        );
+    $settings_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
+    $settings_focus = '';
+    if ($settings_easy) {
+        $settings_home_description = isset($homepage_settings['home_description']) ? (string) $homepage_settings['home_description'] : '';
+        $settings_front_id = (int) get_option('page_on_front');
+        $settings_page_description = ($settings_front_id && get_option('show_on_front') === 'page') ? get_post_meta($settings_front_id, '_aiseo_meta_description', true) : '';
+        $settings_page_needs = get_option('show_on_front') === 'page' && $settings_front_id && (!is_string($settings_page_description) || trim($settings_page_description) === '');
+        if (!AISEO_Admin::ai_is_ready()) {
+            $settings_focus = 'ai';
+        } elseif (get_option('show_on_front') !== 'page' && trim($settings_home_description) === '') {
+            $settings_focus = 'home';
+        } elseif ($settings_page_needs) {
+            $settings_focus = 'home';
+        } else {
+            $settings_focus = 'done';
+        }
+        if ($settings_focus === 'ai') {
+            $aiseo_settings_groups = array(
+                'general' => array(
+                    'label' => __('AI', 'seo-wordpress'),
+                    'icon' => 'dashicons-superhero-alt',
+                    'anchor' => 'aiseo-settings-api',
+                ),
+            );
+        } elseif ($settings_focus === 'home') {
+            $aiseo_settings_groups = array(
+                'appearance' => array(
+                    'label' => __('Homepage', 'seo-wordpress'),
+                    'icon' => 'dashicons-admin-home',
+                    'anchor' => 'aiseo-settings-homepage',
+                ),
+            );
+        } else {
+            $aiseo_settings_groups = array();
+        }
     }
     ?>
-    <aside class="aiseo-settings-sidebar">
+    <?php if ($settings_focus === 'done') : ?>
+        <p><?php esc_html_e('Settings are filled in.', 'seo-wordpress'); ?></p>
+    <?php endif; ?>
+    <aside class="aiseo-settings-sidebar<?php echo ($settings_focus === 'done' || count($aiseo_settings_groups) === 1) ? ' aiseo-easy-hide' : ''; ?>">
         <div class="aiseo-settings-search-wrap aiseo-easy-hide">
             <label for="aiseo-settings-search" class="screen-reader-text"><?php esc_html_e('Search settings', 'seo-wordpress'); ?></label>
             <input type="search" id="aiseo-settings-search" class="aiseo-settings-search" placeholder="<?php esc_attr_e('Search settings...', 'seo-wordpress'); ?>" autocomplete="off" />
@@ -413,7 +433,7 @@ $analytics_settings = $analytics->get_settings();
             </button>
         </nav>
     </aside>
-    <form method="post" action="" class="aiseo-settings-form" id="aiseo-settings-form">
+    <form method="post" action="" class="aiseo-settings-form<?php echo $settings_focus === 'done' ? ' aiseo-easy-hide' : ''; ?>" id="aiseo-settings-form">
         <?php wp_nonce_field('aiseo_settings_nonce', 'aiseo_settings_nonce'); ?>
         <p id="aiseo-settings-search-empty" class="aiseo-muted" hidden><?php esc_html_e('No matching settings found. Try another keyword.', 'seo-wordpress'); ?></p>
         
