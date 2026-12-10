@@ -32,7 +32,8 @@ class AISEO_Analysis {
             );
         }
         
-        $content = $post->post_content . "\n" . AISEO_Helpers::builder_plain_text($post->ID);
+        $html = (string) $post->post_content;
+        $text = AISEO_Helpers::post_plain_text($post);
         $saved_title = get_post_meta($post_id, '_aiseo_meta_title', true);
         if (is_string($saved_title) && trim($saved_title) !== '') {
             $title = $saved_title;
@@ -50,18 +51,18 @@ class AISEO_Analysis {
         
         // Perform individual analyses
         $analyses = array(
-            'keyword_density' => $this->analyze_keyword_density($content, $keyword),
-            'readability' => $this->analyze_readability($content),
-            'paragraph_structure' => $this->analyze_paragraph_structure($content),
-            'sentence_length' => $this->analyze_sentence_length($content),
-            'content_length' => $this->analyze_content_length($content),
+            'keyword_density' => $this->analyze_keyword_density($text, $keyword),
+            'readability' => $this->analyze_readability($text),
+            'paragraph_structure' => $this->analyze_paragraph_structure($text),
+            'sentence_length' => $this->analyze_sentence_length($text),
+            'content_length' => $this->analyze_content_length($text),
             'keyword_in_title' => $this->check_keyword_in_title($title, $keyword),
-            'keyword_in_headings' => $this->check_keyword_in_headings($content, $keyword, $post_id),
-            'keyword_in_intro' => $this->check_keyword_in_intro($content, $keyword),
-            'internal_links' => $this->check_internal_links($content, $post_id),
-            'external_links' => $this->check_external_links($content, $post_id),
-            'images' => $this->analyze_images($content, $post_id),
-            'additional_keywords' => $this->analyze_additional_keywords($content, $post_id, $keyword),
+            'keyword_in_headings' => $this->check_keyword_in_headings($html, $keyword, $post_id),
+            'keyword_in_intro' => $this->check_keyword_in_intro($text, $keyword),
+            'internal_links' => $this->check_internal_links($html, $post_id),
+            'external_links' => $this->check_external_links($html, $post_id),
+            'images' => $this->analyze_images($html, $post_id),
+            'additional_keywords' => $this->analyze_additional_keywords($text, $post_id, $keyword),
         );
         
         // Calculate overall score

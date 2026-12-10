@@ -242,16 +242,34 @@ class AISEO_Helpers {
         if (isset(self::$plain_text_cache[$cache_key])) {
             return self::$plain_text_cache[$cache_key];
         }
-        $text = self::strip_shortcodes_and_tags($content);
-        $builder = self::builder_plain_text((int) $post->ID);
-        if ($builder !== '') {
-            $text = trim($text . ' ' . $builder);
-        }
+        $text = self::merge_plain_text(self::strip_shortcodes_and_tags($content), self::builder_plain_text((int) $post->ID));
         if (strlen($text) > 20000) {
             $text = substr($text, 0, 20000);
         }
         self::$plain_text_cache[$cache_key] = $text;
         return $text;
+    }
+
+    /**
+     * One copy of the body. Builder text that is already in the post is not added again.
+     *
+     * @param string $text    Plain text from the post body.
+     * @param string $builder Plain text from Elementor or Bricks.
+     * @return string
+     */
+    private static function merge_plain_text($text, $builder) {
+        $text = trim((string) preg_replace('/\s+/', ' ', (string) $text));
+        $builder = trim((string) preg_replace('/\s+/', ' ', (string) $builder));
+        if ($builder === '') {
+            return $text;
+        }
+        if ($text === '' || strpos($builder, $text) !== false) {
+            return $builder;
+        }
+        if (strpos($text, $builder) !== false) {
+            return $text;
+        }
+        return trim($text . ' ' . $builder);
     }
 
     /**

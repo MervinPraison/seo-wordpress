@@ -27,7 +27,9 @@ class AISEO_Advanced_Analysis {
             return new WP_Error('invalid_post', __('Invalid post ID', 'seo-wordpress'));
         }
         
-        $content = $post->post_content . "\n" . AISEO_Helpers::builder_plain_text($post->ID);
+        $html = (string) $post->post_content;
+        $text = class_exists('AISEO_Helpers') ? AISEO_Helpers::post_plain_text($post) : $html;
+        $prose = trim(wp_strip_all_tags($html)) !== '' ? $html : $text;
         $saved_title = get_post_meta($post_id, '_aiseo_meta_title', true);
         if (is_string($saved_title) && $saved_title !== '') {
             $title = $saved_title;
@@ -46,50 +48,50 @@ class AISEO_Advanced_Analysis {
         // Content Quality (10 factors)
         $analyses['keyword_in_url'] = $this->check_keyword_in_url($post_id, $focus_keyword);
         $analyses['keyword_in_meta_description'] = $this->check_keyword_in_meta_description($post_id, $focus_keyword);
-        $analyses['keyword_in_first_paragraph'] = $this->check_keyword_in_first_paragraph($content, $focus_keyword);
-        $analyses['keyword_in_subheadings'] = $this->check_keyword_in_subheadings($content, $focus_keyword, $post->ID);
-        $analyses['keyword_density'] = $this->check_keyword_density($content, $focus_keyword);
-        $analyses['content_length'] = $this->check_content_length($content);
-        $analyses['paragraph_length'] = $this->check_paragraph_length($content);
-        $analyses['sentence_length'] = $this->check_sentence_length($content);
-        $analyses['subheading_distribution'] = $this->check_subheading_distribution($content, $post->ID);
-        $analyses['content_uniqueness'] = $this->check_content_uniqueness($content);
+        $analyses['keyword_in_first_paragraph'] = $this->check_keyword_in_first_paragraph($text, $focus_keyword);
+        $analyses['keyword_in_subheadings'] = $this->check_keyword_in_subheadings($html, $focus_keyword, $post->ID);
+        $analyses['keyword_density'] = $this->check_keyword_density($text, $focus_keyword);
+        $analyses['content_length'] = $this->check_content_length($text);
+        $analyses['paragraph_length'] = $this->check_paragraph_length($prose);
+        $analyses['sentence_length'] = $this->check_sentence_length($text);
+        $analyses['subheading_distribution'] = $this->check_subheading_distribution($html, $post->ID);
+        $analyses['content_uniqueness'] = $this->check_content_uniqueness($text);
         
         // Readability (10 factors)
-        $analyses['flesch_reading_ease'] = $this->check_flesch_reading_ease($content);
-        $analyses['flesch_kincaid_grade'] = $this->check_flesch_kincaid_grade($content);
-        $analyses['passive_voice'] = $this->check_passive_voice($content);
-        $analyses['transition_words'] = $this->check_transition_words($content);
-        $analyses['consecutive_sentences'] = $this->check_consecutive_sentences($content);
-        $analyses['paragraph_variation'] = $this->check_paragraph_variation($content);
-        $analyses['sentence_variation'] = $this->check_sentence_variation($content);
-        $analyses['complex_words'] = $this->check_complex_words($content);
-        $analyses['avg_words_per_sentence'] = $this->check_avg_words_per_sentence($content);
-        $analyses['text_to_html_ratio'] = $this->check_text_to_html_ratio($content);
+        $analyses['flesch_reading_ease'] = $this->check_flesch_reading_ease($text);
+        $analyses['flesch_kincaid_grade'] = $this->check_flesch_kincaid_grade($text);
+        $analyses['passive_voice'] = $this->check_passive_voice($text);
+        $analyses['transition_words'] = $this->check_transition_words($text);
+        $analyses['consecutive_sentences'] = $this->check_consecutive_sentences($text);
+        $analyses['paragraph_variation'] = $this->check_paragraph_variation($prose);
+        $analyses['sentence_variation'] = $this->check_sentence_variation($text);
+        $analyses['complex_words'] = $this->check_complex_words($text);
+        $analyses['avg_words_per_sentence'] = $this->check_avg_words_per_sentence($text);
+        $analyses['text_to_html_ratio'] = $this->check_text_to_html_ratio($html);
         
         // Technical SEO (10 factors)
         $analyses['title_tag_length'] = $this->check_title_tag_length($post_id);
         $analyses['meta_description_length'] = $this->check_meta_description_length($post_id);
         $analyses['url_length'] = $this->check_url_length($post_id);
-        $analyses['image_alt_text'] = $this->check_image_alt_text($content, $post->ID);
-        $analyses['internal_links'] = $this->check_internal_links($content, $post->ID);
-        $analyses['external_links'] = $this->check_external_links($content, $post->ID);
-        $analyses['nofollow_external'] = $this->check_nofollow_external($content, $post->ID);
+        $analyses['image_alt_text'] = $this->check_image_alt_text($html, $post->ID);
+        $analyses['internal_links'] = $this->check_internal_links($html, $post->ID);
+        $analyses['external_links'] = $this->check_external_links($html, $post->ID);
+        $analyses['nofollow_external'] = $this->check_nofollow_external($html, $post->ID);
         $analyses['canonical_url'] = $this->check_canonical_url($post_id);
         $analyses['schema_markup'] = $this->check_schema_markup($post_id);
-        $analyses['mobile_friendly'] = $this->check_mobile_friendly($content);
+        $analyses['mobile_friendly'] = $this->check_mobile_friendly($html);
         
         // User Experience (5 factors)
-        $analyses['table_of_contents'] = $this->check_table_of_contents($content, $post->ID);
-        $analyses['multimedia_content'] = $this->check_multimedia_content($content, $post->ID);
-        $analyses['list_formatting'] = $this->check_list_formatting($content, $post->ID);
-        $analyses['call_to_action'] = $this->check_call_to_action($content);
-        $analyses['reading_time'] = $this->check_reading_time($content);
+        $analyses['table_of_contents'] = $this->check_table_of_contents($html, $post->ID);
+        $analyses['multimedia_content'] = $this->check_multimedia_content($html, $post->ID);
+        $analyses['list_formatting'] = $this->check_list_formatting($html, $post->ID);
+        $analyses['call_to_action'] = $this->check_call_to_action($text);
+        $analyses['reading_time'] = $this->check_reading_time($text);
         
         // Advanced Checks (5 factors)
         $analyses['keyword_in_title'] = $this->check_keyword_in_title($title, $focus_keyword);
         $analyses['keyword_in_meta'] = $this->check_keyword_in_meta($post_id, $focus_keyword);
-        $analyses['lsi_keywords'] = $this->check_lsi_keywords($content, $focus_keyword);
+        $analyses['lsi_keywords'] = $this->check_lsi_keywords($text, $focus_keyword);
         $analyses['content_freshness'] = $this->check_content_freshness($post_id);
         $analyses['orphan_content'] = $this->check_orphan_content($post_id);
         
@@ -510,6 +512,12 @@ class AISEO_Advanced_Analysis {
 
     private function check_subheading_distribution($content, $post_id = 0) {
         $words = str_word_count($this->plain_text($content));
+        if ($post_id && class_exists('AISEO_Helpers')) {
+            $body = AISEO_Helpers::post_plain_text(get_post($post_id));
+            if ($body !== '') {
+                $words = str_word_count($body);
+            }
+        }
         preg_match_all('/<h[2-4][^>]*>/i', (string) $content, $matches);
         $headings = isset($matches[0]) ? count($matches[0]) : 0;
         if ($headings === 0) {
