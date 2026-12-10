@@ -549,16 +549,27 @@ class AISEO_Internal_Linking {
                 continue;
             }
             $permalink = get_permalink($post->ID);
+            $stored_permalink = str_replace('/', '\\/', (string) $permalink);
             
-            // Check if any other post links to this post
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table, no WP equivalent
+            // Check if any other post links to this post, including Elementor and Bricks data.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- No WP equivalent for a content search.
             $link_count = $wpdb->get_var($wpdb->prepare(
-                "SELECT COUNT(*) FROM {$wpdb->posts} 
-                WHERE post_status = 'publish' 
-                AND post_content LIKE %s 
-                AND ID != %d",
+                "SELECT COUNT(*) FROM {$wpdb->posts} p
+                WHERE p.post_status = 'publish'
+                AND p.ID != %d
+                AND (
+                    p.post_content LIKE %s
+                    OR EXISTS (
+                        SELECT 1 FROM {$wpdb->postmeta} m
+                        WHERE m.post_id = p.ID
+                        AND m.meta_key IN ('_elementor_data', '_bricks_page_content_2')
+                        AND (m.meta_value LIKE %s OR m.meta_value LIKE %s)
+                    )
+                )",
+                $post->ID,
                 '%' . $wpdb->esc_like($permalink) . '%',
-                $post->ID
+                '%' . $wpdb->esc_like($permalink) . '%',
+                '%' . $wpdb->esc_like($stored_permalink) . '%'
             ));
             
             if ($link_count == 0) {
