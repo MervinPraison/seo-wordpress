@@ -317,29 +317,29 @@
                     title: __('AISEO', 'seo-wordpress'),
                     icon: 'search'
                 },
-                el('div', { className: 'aiseo-preview-content aiseo-gutenberg-snippet' },
+                easyMode ? null : el('div', { className: 'aiseo-preview-content aiseo-gutenberg-snippet' },
                     el('div', { className: 'aiseo-snippet-url' }, snippetUrl),
                     el('div', { className: 'aiseo-snippet-title' }, snippetTitle || __('Untitled', 'seo-wordpress')),
                     el('div', { className: 'aiseo-snippet-description' }, description || __('Add a meta description to preview your search snippet.', 'seo-wordpress'))
                 ),
                 el(TextControl, {
-                    label: __('SEO title', 'seo-wordpress'),
+                    label: easyMode ? __('Title', 'seo-wordpress') : __('SEO title', 'seo-wordpress'),
                     value: title,
                     onChange: function (value) {
                         updateMeta('_aiseo_meta_title', value);
                     },
-                    help: title.length + ' / 60 ' + __('(recommended 50–60)', 'seo-wordpress')
+                    help: easyMode ? '' : title.length + ' / 60 ' + __('(recommended 50–60)', 'seo-wordpress')
                 }),
-                renderMeter(title.length, 50, 60, 65),
+                easyMode ? null : renderMeter(title.length, 50, 60, 65),
                 el(TextareaControl, {
-                    label: __('Meta description', 'seo-wordpress'),
+                    label: easyMode ? __('Description', 'seo-wordpress') : __('Meta description', 'seo-wordpress'),
                     value: description,
                     onChange: function (value) {
                         updateMeta('_aiseo_meta_description', value);
                     },
-                    help: description.length + ' / 160 ' + __('(recommended 120–160)', 'seo-wordpress')
+                    help: easyMode ? '' : description.length + ' / 160 ' + __('(recommended 120–160)', 'seo-wordpress')
                 }),
-                renderMeter(description.length, 120, 160, 170),
+                easyMode ? null : renderMeter(description.length, 120, 160, 170),
                 el(Button, {
                     variant: 'secondary',
                     disabled: suggestState.busy || !editorState.postId,
@@ -376,7 +376,7 @@
                         updateMeta('_aiseo_exclude_sitemap', checked ? '1' : '0');
                     }
                 }),
-                translations.length ? el('div', { className: 'aiseo-translation-copy' },
+                !easyMode && translations.length ? el('div', { className: 'aiseo-translation-copy' },
                     el(Button, {
                         variant: 'secondary',
                         disabled: syncState.busy,
