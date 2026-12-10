@@ -2379,6 +2379,13 @@ class AISEO_Schema {
                 return $home_description;
             }
         }
+
+        if (class_exists('AISEO_Title_Templates')) {
+            $formatted = (new AISEO_Title_Templates())->format_post_description($post);
+            if ($formatted !== '') {
+                return $formatted;
+            }
+        }
         
         // Fallback to excerpt or content
         if (!empty($post->post_excerpt)) {
