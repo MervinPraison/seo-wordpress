@@ -334,7 +334,12 @@
             var box = document.querySelector('.aiseo-preview-content');
             var separator = box ? String(box.getAttribute('data-separator') || '').trim() : '';
             var siteName = box ? String(box.getAttribute('data-site-name') || '').replace(/\s+/g, ' ').trim() : '';
+            var tagline = box ? String(box.getAttribute('data-tagline') || '').replace(/\s+/g, ' ').trim() : '';
+            var template = box ? String(box.getAttribute('data-title-template') || '') : '';
             postTitle = String(postTitle || '').replace(/\s+/g, ' ').trim();
+            if (template.indexOf('%') !== -1) {
+                return applyTitleTemplate(template, postTitle, siteName, separator, tagline);
+            }
             if (!postTitle) {
                 return siteName;
             }
@@ -342,6 +347,22 @@
                 return postTitle;
             }
             return (postTitle + ' ' + separator + ' ' + siteName).replace(/\s+/g, ' ').trim();
+        }
+
+        function applyTitleTemplate(template, postTitle, siteName, separator, tagline) {
+            var title = String(template)
+                .replace(/%title%/g, postTitle)
+                .replace(/%sitename%/g, siteName)
+                .replace(/%tagline%/g, tagline)
+                .replace(/%sep%/g, separator)
+                .replace(/%page%/g, '');
+            title = title.replace(/\s+/g, ' ').trim();
+            if (separator) {
+                var escaped = separator.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                title = title.replace(new RegExp('\\s*' + escaped + '(?:\\s*' + escaped + ')+\\s*', 'g'), ' ' + separator + ' ');
+                title = title.replace(new RegExp('^(?:\\s*' + escaped + '\\s*)+|(?:\\s*' + escaped + '\\s*)+$', 'g'), '');
+            }
+            return title.replace(/\s+/g, ' ').trim();
         }
 
         function refreshSnippet() {
