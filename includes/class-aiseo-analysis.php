@@ -545,8 +545,6 @@ class AISEO_Analysis {
      * @return array Analysis result
      */
     public function check_internal_links($content) {
-        $site_url = get_site_url();
-        
         // Count internal links
         preg_match_all('/<a[^>]+href=["\']([^"\']+)["\'][^>]*>/i', $content, $matches);
         $all_links = $matches[1];
@@ -554,7 +552,7 @@ class AISEO_Analysis {
         $internal_count = 0;
         foreach ($all_links as $link) {
             $link = html_entity_decode((string) $link);
-            if (strpos($link, $site_url) !== 0 && strpos($link, '/') !== 0) {
+            if (!$this->link_is_internal($link)) {
                 continue;
             }
             $target_id = url_to_postid($link);
@@ -595,21 +593,50 @@ class AISEO_Analysis {
     }
     
     /**
+     * A link on this site. Relative paths count. Hosts match without the scheme or a leading www.
+     *
+     * @param string $link Link address.
+     * @return bool
+     */
+    private function link_is_internal($link) {
+        $link = trim(html_entity_decode((string) $link));
+        if ($link === '') {
+            return false;
+        }
+        if ($link[0] === '/' && strpos($link, '//') !== 0) {
+            return true;
+        }
+        $host = wp_parse_url($link, PHP_URL_HOST);
+        $site_host = wp_parse_url(get_site_url(), PHP_URL_HOST);
+        if (!is_string($host) || $host === '' || !is_string($site_host) || $site_host === '') {
+            return false;
+        }
+        $host = strtolower($host);
+        $site_host = strtolower($site_host);
+        if (strpos($host, 'www.') === 0) {
+            $host = substr($host, 4);
+        }
+        if (strpos($site_host, 'www.') === 0) {
+            $site_host = substr($site_host, 4);
+        }
+        return $host !== '' && $host === $site_host;
+    }
+
+    /**
      * Check external links
      *
      * @param string $content Post content
      * @return array Analysis result
      */
     public function check_external_links($content) {
-        $site_url = get_site_url();
-        
         // Count external links
         preg_match_all('/<a[^>]+href=["\']([^"\']+)["\'][^>]*>/i', $content, $matches);
         $all_links = $matches[1];
         
         $external_count = 0;
         foreach ($all_links as $link) {
-            if (strpos($link, 'http') === 0 && strpos($link, $site_url) === false) {
+            $link = html_entity_decode((string) $link);
+            if (strpos($link, 'http') === 0 && !$this->link_is_internal($link)) {
                 $external_count++;
             }
         }
