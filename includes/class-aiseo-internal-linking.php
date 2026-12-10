@@ -92,7 +92,7 @@ class AISEO_Internal_Linking {
         }
         
         // Get post content and metadata
-        $content = $post->post_content;
+        $content = AISEO_Helpers::post_plain_text($post);
         $title = $post->post_title;
         $excerpt = $post->post_excerpt ?: wp_trim_words($content, 55);
         
@@ -225,7 +225,7 @@ class AISEO_Internal_Linking {
             $posts_data[] = [
                 'id' => $post->ID,
                 'title' => $post->post_title,
-                'excerpt' => wp_trim_words($post->post_content, 50)
+                'excerpt' => wp_trim_words(AISEO_Helpers::post_plain_text($post), 50)
             ];
         }
         
@@ -296,7 +296,7 @@ class AISEO_Internal_Linking {
         $scored_posts = [];
         foreach ($posts as $post) {
             $score = 0;
-            $post_content = strtolower($post->post_title . ' ' . $post->post_content);
+            $post_content = strtolower($post->post_title . ' ' . AISEO_Helpers::post_plain_text($post));
             
             foreach ($keywords as $keyword) {
                 if (stripos($post_content, $keyword) !== false) {
@@ -375,7 +375,7 @@ class AISEO_Internal_Linking {
         
         $prompt = "Suggest 3 natural anchor text variations for linking to this article:\n\n";
         $prompt .= "Target Article Title: {$related_post->post_title}\n";
-        $prompt .= "Target Article Excerpt: " . wp_trim_words($related_post->post_content, 30) . "\n\n";
+        $prompt .= "Target Article Excerpt: " . wp_trim_words(AISEO_Helpers::post_plain_text($related_post), 30) . "\n\n";
         $prompt .= "Context (current article): " . wp_trim_words($content, 50) . "\n\n";
         $prompt .= "Provide 3 anchor text suggestions that are:\n";
         $prompt .= "1. Natural and contextual\n";
@@ -687,7 +687,7 @@ class AISEO_Internal_Linking {
         }
         
         // Analyze current content for link placement opportunities
-        $content = $post->post_content;
+        $content = AISEO_Helpers::post_plain_text($post);
         $opportunities = [];
         
         foreach ($suggestions['suggestions'] as $suggestion) {
