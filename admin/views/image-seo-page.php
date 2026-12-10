@@ -10,7 +10,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-function aiseo_render_image_seo_page_view($images, $total_images) {
+function aiseo_render_image_seo_page_view($images, $total_images, $missing_total = null) {
     $ui_mode = class_exists('AISEO_Admin') ? AISEO_Admin::get_ui_mode() : 'easy';
     $ai_generated = get_transient('aiseo_image_seo_ai_count');
     if ($ai_generated === false) {
@@ -25,7 +25,7 @@ function aiseo_render_image_seo_page_view($images, $total_images) {
         );
         set_transient('aiseo_image_seo_ai_count', $ai_generated, 5 * MINUTE_IN_SECONDS);
     }
-    $missing_count = count($images);
+    $missing_count = $missing_total === null ? count($images) : (int) $missing_total;
     $covered_count = max(0, (int) $total_images - $missing_count);
     $coverage_pct = $total_images > 0 ? (int) round(($covered_count / $total_images) * 100) : 100;
 ?>
@@ -103,7 +103,23 @@ function aiseo_render_image_seo_page_view($images, $total_images) {
                         <p><?php esc_html_e('Every image in your media library is already accessible and ready for image search.', 'seo-wordpress'); ?></p>
                     </div>
                 <?php else : ?>
-                    <p class="aiseo-easy-only"><?php echo esc_html(sprintf(_n('%s image needs a description.', '%s images need a description.', count($images), 'seo-wordpress'), number_format_i18n(count($images)))); ?></p>
+                    <p class="aiseo-easy-only">
+                        <?php
+                        if ($missing_count > count($images)) {
+                            echo esc_html(sprintf(
+                                /* translators: 1: images on this screen, 2: images that still need a description */
+                                __('%1$s of %2$s images need a description. This fills the next %1$s.', 'seo-wordpress'),
+                                number_format_i18n(count($images)),
+                                number_format_i18n($missing_count)
+                            ));
+                        } else {
+                            echo esc_html(sprintf(
+                                _n('%s image needs a description.', '%s images need a description.', count($images), 'seo-wordpress'),
+                                number_format_i18n(count($images))
+                            ));
+                        }
+                        ?>
+                    </p>
                     <div class="aiseo-table-wrap aiseo-easy-hide">
                     <table class="wp-list-table widefat fixed striped">
                         <thead>

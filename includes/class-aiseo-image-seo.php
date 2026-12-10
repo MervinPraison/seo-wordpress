@@ -328,9 +328,7 @@ class AISEO_Image_SEO {
         $query = "
             SELECT p.ID, p.post_title, p.post_parent, p.guid, p.post_date
             FROM {$wpdb->posts} p
-            WHERE p.post_type = 'attachment'
-            AND p.post_mime_type LIKE 'image/%'
-            AND p.post_status = 'inherit'
+            WHERE {$this->missing_alt_where()}
             AND NOT EXISTS (
                 SELECT 1
                 FROM {$wpdb->postmeta} m
@@ -365,6 +363,37 @@ class AISEO_Image_SEO {
         }
         
         return $images;
+    }
+
+    /**
+     * How many images still need a description, not just the rows on this screen.
+     *
+     * @return int
+     */
+    public function count_missing_alt_text() {
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Count for the image screen.
+        return (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} p WHERE {$this->missing_alt_where()} AND NOT EXISTS (
+                SELECT 1
+                FROM {$wpdb->postmeta} m
+                WHERE m.post_id = p.ID
+                AND m.meta_key = '_wp_attachment_image_alt'
+                AND m.meta_value != ''
+                AND m.meta_value NOT REGEXP '^(img|image|photo|picture|dsc|dscn|pxl|wp)[-_ ]?[0-9]+([ ](scaled|rotated))?$'
+                AND m.meta_value NOT REGEXP '^(screenshot|screen shot)([-_ ]?[0-9].*)?$'
+                AND m.meta_value NOT REGEXP '^whatsapp image'
+                AND m.meta_value NOT REGEXP '^[a-fA-F0-9]{8,}$'
+                AND m.meta_value NOT REGEXP '^[0-9]{4,}$'
+            )");
+    }
+
+    /**
+     * Shared filter for image attachments.
+     *
+     * @return string
+     */
+    private function missing_alt_where() {
+        return "p.post_type = 'attachment' AND p.post_status = 'inherit' AND p.post_mime_type LIKE 'image/%%'";
     }
     
     /**
@@ -538,15 +567,19 @@ class AISEO_Image_SEO {
     public function render_admin_page() {
         try {
             $images = $this->detect_missing_alt_text(['posts_per_page' => 20]);
-            $total_images = wp_count_posts('attachment')->inherit;
+            $missing_total = $this->count_missing_alt_text();
+            global $wpdb;
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Image count for this screen.
+            $total_images = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'attachment' AND post_status = 'inherit' AND post_mime_type LIKE 'image/%'");
         } catch (Exception $e) {
             // If there's an error, set defaults to prevent blank page
             // Error logged via AISEO_Helpers::log()
             $images = [];
             $total_images = 0;
+            $missing_total = 0;
         }
         
         require_once AISEO_PLUGIN_DIR . 'admin/views/image-seo-page.php';
-        aiseo_render_image_seo_page_view($images, $total_images);
+        aiseo_render_image_seo_page_view($images, $total_images, $missing_total);
     }
 }
