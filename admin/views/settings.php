@@ -77,7 +77,9 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         $site_represents = 'organization';
     }
     update_option('aiseo_site_represents', $site_represents);
-    update_option('aiseo_schema_person_id', isset($_POST['aiseo_schema_person_id']) ? absint($_POST['aiseo_schema_person_id']) : 0);
+    if (isset($_POST['aiseo_schema_person_id'])) {
+        update_option('aiseo_schema_person_id', absint(wp_unslash($_POST['aiseo_schema_person_id'])));
+    }
     
     // Logging
     update_option('aiseo_enable_logging', isset($_POST['aiseo_enable_logging']) ? '1' : '0');
@@ -975,12 +977,14 @@ $analytics_settings = $analytics->get_settings();
             <?php
             $site_represents = get_option('aiseo_site_represents', 'organization');
             $schema_person_id = absint(get_option('aiseo_schema_person_id', 0));
-            $schema_people = get_users(array(
+            $settings_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
+            $schema_people = $settings_easy ? array() : get_users(array(
                 'capability' => 'edit_posts',
                 'orderby' => 'display_name',
                 'number' => 100,
             ));
             ?>
+            <?php if (!$settings_easy) : ?>
             <div class="aiseo-form-group aiseo-easy-hide">
                 <p class="aiseo-form-label"><?php esc_html_e('This site represents', 'seo-wordpress'); ?></p>
                 <label>
@@ -1003,6 +1007,9 @@ $analytics_settings = $analytics->get_settings();
                 </select>
                 <p class="description"><?php esc_html_e('Used when the site represents a person. Organisation details are used until you pick someone.', 'seo-wordpress'); ?></p>
             </div>
+            <?php else : ?>
+            <input type="hidden" name="aiseo_site_represents" value="<?php echo esc_attr($site_represents); ?>" />
+            <?php endif; ?>
             <p class="description aiseo-easy-hide"><?php esc_html_e('These addresses are added to the organisation or person schema. Only normal web addresses are saved.', 'seo-wordpress'); ?></p>
             <?php
             $org_details = get_option('aiseo_organization_details', array());
@@ -1010,7 +1017,7 @@ $analytics_settings = $analytics->get_settings();
                 $org_details = array();
             }
             $org_fields = array(
-                'name' => array('aiseo_org_name', __('Organisation name', 'seo-wordpress')),
+                'name' => array('aiseo_org_name', (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? __('Site name', 'seo-wordpress') : __('Organisation name', 'seo-wordpress')),
                 'legal_name' => array('aiseo_org_legal_name', __('Legal name', 'seo-wordpress')),
                 'phone' => array('aiseo_org_phone', __('Phone', 'seo-wordpress')),
                 'email' => array('aiseo_org_email', __('Email', 'seo-wordpress')),
@@ -1038,7 +1045,7 @@ $analytics_settings = $analytics->get_settings();
             $default_og_src = $default_og_id ? wp_get_attachment_image_url($default_og_id, 'medium') : '';
             ?>
             <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_org_logo_id"><?php esc_html_e('Organisation logo', 'seo-wordpress'); ?></label>
+                <label class="aiseo-form-label" for="aiseo_org_logo_id"><?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? esc_html__('Logo', 'seo-wordpress') : esc_html__('Organisation logo', 'seo-wordpress'); ?></label>
                 <input type="hidden" name="aiseo_org_logo_id" id="aiseo_org_logo_id" value="<?php echo esc_attr((string) $org_logo_id); ?>" />
                 <p>
                     <button type="button" class="button aiseo-media-select" data-target="aiseo_org_logo_id" data-preview="aiseo_org_logo_preview"><?php esc_html_e('Choose logo', 'seo-wordpress'); ?></button>
