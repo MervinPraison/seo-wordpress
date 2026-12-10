@@ -454,7 +454,7 @@ class AISEO_Sitemap {
             if (!is_string($loc) || $loc === '' || !is_string($video_url) || $video_url === '') {
                 continue;
             }
-            $title = wp_strip_all_tags(get_the_title($post));
+            $title = $this->video_title($post);
             $thumb = $this->video_thumbnail($post, $video_url);
             $description = $this->video_description($post, $title);
             if ($thumb === '' || $title === '' || $description === '') {
@@ -505,12 +505,29 @@ class AISEO_Sitemap {
     }
 
     /**
+     * @param WP_Post $post Post.
+     * @return string
+     */
+    private function video_title($post) {
+        $saved = get_post_meta($post->ID, '_aiseo_meta_title', true);
+        $title = (is_string($saved) && trim($saved) !== '') ? $saved : get_the_title($post);
+        return wp_strip_all_tags((string) $title);
+    }
+
+    /**
      * @param WP_Post $post  Post.
      * @param string  $title Video title used when the post has no description.
      * @return string
      */
     private function video_description($post, $title) {
-        $text = is_string($post->post_excerpt) ? $post->post_excerpt : '';
+        $saved = get_post_meta($post->ID, '_aiseo_meta_description', true);
+        $text = is_string($saved) ? trim(wp_strip_all_tags($saved)) : '';
+        if ($text === '' && class_exists('AISEO_Title_Templates')) {
+            $text = (new AISEO_Title_Templates())->format_post_description($post);
+        }
+        if ($text === '') {
+            $text = is_string($post->post_excerpt) ? $post->post_excerpt : '';
+        }
         if ($text === '' && class_exists('AISEO_Helpers')) {
             $text = AISEO_Helpers::post_plain_text($post);
         }
@@ -719,7 +736,7 @@ class AISEO_Sitemap {
             if (!is_string($loc) || $loc === '' || !is_string($video_url) || $video_url === '') {
                 continue;
             }
-            $title = wp_strip_all_tags(get_the_title($post));
+            $title = $this->video_title($post);
             if ($title === '' || $this->video_thumbnail($post, $video_url) === '' || $this->video_description($post, $title) === '') {
                 continue;
             }
