@@ -243,7 +243,7 @@ class AISEO_Llms {
                     $summary = $post->post_excerpt !== '' ? $post->post_excerpt : wp_trim_words($this->plain_text($post), 30, '');
                 }
                 $summary = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags((string) $summary)));
-                $line = '- [' . str_replace(array('[', ']'), '', wp_strip_all_tags($post->post_title)) . '](' . get_permalink($post) . ')';
+                $line = '- [' . $this->link_label($post) . '](' . get_permalink($post) . ')';
                 if ($summary !== '') {
                     $line .= ': ' . $summary;
                 }
@@ -277,7 +277,7 @@ class AISEO_Llms {
             $items = array();
             foreach ($posts as $post) {
                 $excerpt = wp_trim_words($this->plain_text($post), 120, '');
-                $title = str_replace(array('[', ']'), '', wp_strip_all_tags($post->post_title));
+                $title = $this->link_label($post);
                 $block = '### [' . $title . '](' . get_permalink($post) . ')';
                 if ($excerpt !== '') {
                     $block .= "\n\n" . $excerpt;
@@ -292,5 +292,17 @@ class AISEO_Llms {
             }
         }
         return implode("\n", $lines);
+    }
+
+    /**
+     * Link text for a post. A saved SEO title is used when the user set one.
+     *
+     * @param WP_Post $post Post.
+     * @return string
+     */
+    private function link_label($post) {
+        $saved = get_post_meta($post->ID, '_aiseo_meta_title', true);
+        $label = (is_string($saved) && trim($saved) !== '') ? $saved : $post->post_title;
+        return str_replace(array('[', ']'), '', wp_strip_all_tags((string) $label));
     }
 }
