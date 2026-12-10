@@ -771,7 +771,7 @@ $analytics_settings = $analytics->get_settings();
         
         <!-- Homepage SEO Settings -->
         <div class="aiseo-form-section" id="aiseo-settings-homepage" data-section-group="appearance">
-            <h2 class="aiseo-section-title"><?php esc_html_e('Homepage SEO', 'seo-wordpress'); ?></h2>
+            <h2 class="aiseo-section-title"><?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? esc_html__('Homepage', 'seo-wordpress') : esc_html__('Homepage SEO', 'seo-wordpress'); ?></h2>
             
             <?php
             $frontpage_id = get_option('page_on_front');
@@ -779,43 +779,49 @@ $analytics_settings = $analytics->get_settings();
             $show_on_front = get_option('show_on_front');
             
             if ($show_on_front === 'page' && ($frontpage_id || $blog_id)) {
+                $settings_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
                 echo '<div class="aiseo-card aiseo-callout">';
-                echo '<p><strong>' . esc_html__('Note:', 'seo-wordpress') . '</strong> ';
-                echo esc_html__('You are using a static front page. You can also edit SEO settings directly on:', 'seo-wordpress') . ' ';
-                if ($frontpage_id) {
-                    echo '<a href="' . esc_url(get_edit_post_link($frontpage_id)) . '">' . esc_html__('Front Page', 'seo-wordpress') . '</a>';
-                }
-                if ($frontpage_id && $blog_id) {
-                    echo ' | ';
-                }
-                if ($blog_id) {
-                    echo '<a href="' . esc_url(get_edit_post_link($blog_id)) . '">' . esc_html__('Blog Page', 'seo-wordpress') . '</a>';
+                echo '<p>';
+                if ($settings_easy && $frontpage_id) {
+                    echo '<a href="' . esc_url(get_edit_post_link($frontpage_id)) . '">' . esc_html__('Edit the homepage', 'seo-wordpress') . '</a>';
+                } else {
+                    echo '<strong>' . esc_html__('Note:', 'seo-wordpress') . '</strong> ';
+                    echo esc_html__('You are using a static front page. You can also edit SEO settings directly on:', 'seo-wordpress') . ' ';
+                    if ($frontpage_id) {
+                        echo '<a href="' . esc_url(get_edit_post_link($frontpage_id)) . '">' . esc_html__('Front Page', 'seo-wordpress') . '</a>';
+                    }
+                    if ($frontpage_id && $blog_id) {
+                        echo ' | ';
+                    }
+                    if ($blog_id) {
+                        echo '<a href="' . esc_url(get_edit_post_link($blog_id)) . '">' . esc_html__('Blog Page', 'seo-wordpress') . '</a>';
+                    }
                 }
                 echo '</p></div>';
             }
             ?>
             
-            <h3><?php esc_html_e('Homepage Settings', 'seo-wordpress'); ?></h3>
+            <h3 class="aiseo-easy-hide"><?php esc_html_e('Homepage Settings', 'seo-wordpress'); ?></h3>
             
             <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_home_title"><?php esc_html_e('Homepage Title', 'seo-wordpress'); ?></label>
+                <label class="aiseo-form-label" for="aiseo_home_title"><?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? esc_html__('Title', 'seo-wordpress') : esc_html__('Homepage Title', 'seo-wordpress'); ?></label>
                 <input type="text" 
                        name="aiseo_home_title" 
                        id="aiseo_home_title" 
                        value="<?php echo esc_attr($homepage_settings['home_title']); ?>" 
                        class="large-text"
                        placeholder="<?php echo esc_attr(get_bloginfo('name') . ' | ' . get_bloginfo('description')); ?>" />
-                <span class="aiseo-form-description"><?php esc_html_e('Custom title for your homepage. Leave empty to use default.', 'seo-wordpress'); ?></span>
+                <span class="aiseo-form-description aiseo-easy-hide"><?php esc_html_e('Custom title for your homepage. Leave empty to use default.', 'seo-wordpress'); ?></span>
             </div>
             
             <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_home_description"><?php esc_html_e('Homepage Meta Description', 'seo-wordpress'); ?></label>
+                <label class="aiseo-form-label" for="aiseo_home_description"><?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? esc_html__('Description', 'seo-wordpress') : esc_html__('Homepage Meta Description', 'seo-wordpress'); ?></label>
                 <textarea name="aiseo_home_description" 
                           id="aiseo_home_description" 
                           class="large-text" 
                           rows="3"
-                          placeholder="<?php esc_attr_e('Enter a compelling description for your homepage (155-160 characters recommended)', 'seo-wordpress'); ?>"><?php echo esc_textarea($homepage_settings['home_description']); ?></textarea>
-                <span class="aiseo-form-description">
+                          placeholder="<?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? esc_attr__('What this site is about', 'seo-wordpress') : esc_attr__('Enter a compelling description for your homepage (155-160 characters recommended)', 'seo-wordpress'); ?>"><?php echo esc_textarea($homepage_settings['home_description']); ?></textarea>
+                <span class="aiseo-form-description aiseo-easy-hide">
                     <?php esc_html_e('Meta description for your homepage. Recommended: 155-160 characters.', 'seo-wordpress'); ?>
                     <span class="aiseo-char-count" data-target="aiseo_home_description"><?php echo esc_html((string) strlen($homepage_settings['home_description'])); ?>/160</span>
                 </span>
