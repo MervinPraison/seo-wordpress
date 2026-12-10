@@ -29,17 +29,26 @@ if ($tools_post_ids) {
     update_meta_cache('post', $tools_post_ids);
 }
 $tools_selected = 0;
+$tools_selected_name = '';
+$tools_need_title = false;
+$tools_need_description = false;
 foreach ($recent_posts as $tools_post) {
     $tools_id = (int) $tools_post['ID'];
     $tools_title = get_post_meta($tools_id, '_aiseo_meta_title', true);
     $tools_description = get_post_meta($tools_id, '_aiseo_meta_description', true);
-    if (!is_string($tools_title) || $tools_title === '' || !is_string($tools_description) || $tools_description === '') {
+    $missing_title = !is_string($tools_title) || trim($tools_title) === '';
+    $missing_description = !is_string($tools_description) || trim($tools_description) === '';
+    if ($missing_title || $missing_description) {
         $tools_selected = $tools_id;
+        $tools_selected_name = isset($tools_post['post_title']) ? (string) $tools_post['post_title'] : '';
+        $tools_need_title = $missing_title;
+        $tools_need_description = $missing_description;
         break;
     }
 }
 if (!$tools_selected && $recent_posts) {
     $tools_selected = (int) $recent_posts[0]['ID'];
+    $tools_selected_name = isset($recent_posts[0]['post_title']) ? (string) $recent_posts[0]['post_title'] : '';
 }
 ?>
 
@@ -53,14 +62,36 @@ if (!$tools_selected && $recent_posts) {
 
     <!-- Meta Generation Section -->
     <div class="aiseo-form-section aiseo-tool-panel is-active" id="aiseo-seotool-meta" role="tabpanel">
-        <h2 class="aiseo-section-title"><?php echo $tools_easy ? esc_html__('Suggest a title and description', 'seo-wordpress') : esc_html__('Meta Generation', 'seo-wordpress'); ?></h2>
+        <h2 class="aiseo-section-title"><?php
+            if ($tools_easy && !$tools_need_title && !$tools_need_description) {
+                esc_html_e('Titles and descriptions', 'seo-wordpress');
+            } elseif ($tools_easy) {
+                esc_html_e('Suggest a title and description', 'seo-wordpress');
+            } else {
+                esc_html_e('Meta Generation', 'seo-wordpress');
+            }
+        ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
                 <h3 class="aiseo-card-title"><?php echo $tools_easy ? esc_html__('This post', 'seo-wordpress') : esc_html__('Generate SEO Metadata', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <div class="aiseo-form-group">
+                <?php if ($tools_easy && !$tools_need_title && !$tools_need_description) : ?>
+                    <p><?php esc_html_e('Titles and descriptions are filled in.', 'seo-wordpress'); ?></p>
+                    <p><a class="button button-primary" href="<?php echo esc_url(admin_url('edit.php')); ?>"><?php esc_html_e('Edit posts', 'seo-wordpress'); ?></a></p>
+                <?php elseif ($tools_easy) : ?>
+                    <p>
+                        <?php
+                        echo esc_html(sprintf(
+                            /* translators: %s: post title */
+                            __('Next: %s', 'seo-wordpress'),
+                            $tools_selected_name
+                        ));
+                        ?>
+                    </p>
+                <?php endif; ?>
+                <div class="aiseo-form-group<?php echo $tools_easy ? ' aiseo-easy-hide' : ''; ?>">
                     <label class="aiseo-form-label" for="aiseo-meta-post-select"><?php echo $tools_easy ? esc_html__('Post', 'seo-wordpress') : esc_html__('Select Post', 'seo-wordpress'); ?></label>
                     <select id="aiseo-meta-post-select" class="regular-text">
                         <?php if (!$tools_easy) : ?>
@@ -75,12 +106,22 @@ if (!$tools_selected && $recent_posts) {
                 </div>
                 
                 <div class="aiseo-button-group">
-                    <?php if ($tools_easy && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
+                    <?php if ($tools_easy && ($tools_need_title || $tools_need_description) && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
                     <?php else : ?>
-                    <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-suggest-meta">
-                        <?php esc_html_e('Suggest title and description', 'seo-wordpress'); ?>
+                    <?php if (!$tools_easy || $tools_need_title || $tools_need_description) : ?>
+                    <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-suggest-meta" data-need-title="<?php echo $tools_need_title ? '1' : '0'; ?>" data-need-description="<?php echo $tools_need_description ? '1' : '0'; ?>">
+                        <?php
+                        if ($tools_need_title && $tools_need_description) {
+                            esc_html_e('Suggest title and description', 'seo-wordpress');
+                        } elseif ($tools_need_title) {
+                            esc_html_e('Suggest a title', 'seo-wordpress');
+                        } else {
+                            esc_html_e('Suggest a description', 'seo-wordpress');
+                        }
+                        ?>
                     </button>
+                    <?php endif; ?>
                     <?php endif; ?>
                     <button type="button" class="button button-primary aiseo-generate-meta aiseo-easy-hide" data-field="title">
                         <span class="dashicons dashicons-edit"></span>

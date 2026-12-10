@@ -36,6 +36,9 @@
                 $('#aiseo-meta-results').empty().append(noticeHtml('error', text('selectPost', 'Please select a post first'))).show();
                 return;
             }
+            var needTitle = btn.attr('data-need-title') !== '0';
+            var needDescription = btn.attr('data-need-description') !== '0';
+            var label = btn.text();
             btn.prop('disabled', true).text(text('generating', 'Generating...'));
             function request(field) {
                 return $.ajax({
@@ -49,12 +52,14 @@
                 });
             }
             function finish() {
-                btn.prop('disabled', false).text(text('suggestMeta', 'Suggest title and description'));
+                btn.prop('disabled', false).text(label);
             }
-            request('title').done(function (titleResponse) {
-                request('description').always(function (descResponse) {
-                    var titleText = titleResponse && titleResponse.success ? String(titleResponse.data) : '';
-                    var descriptionText = descResponse && descResponse.success ? String(descResponse.data) : '';
+            var titleChain = needTitle ? request('title') : $.Deferred().resolve({ skipped: true }).promise();
+            titleChain.done(function (titleResponse) {
+                var descChain = needDescription ? request('description') : $.Deferred().resolve({ skipped: true }).promise();
+                descChain.always(function (descResponse) {
+                    var titleText = needTitle && titleResponse && titleResponse.success ? String(titleResponse.data) : '';
+                    var descriptionText = needDescription && descResponse && descResponse.success ? String(descResponse.data) : '';
                     if (!titleText && !descriptionText) {
                         $('#aiseo-meta-results').empty().append(noticeHtml('error', text('failed', 'Failed to generate'))).show();
                         finish();
