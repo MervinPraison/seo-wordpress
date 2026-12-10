@@ -281,6 +281,22 @@ class AISEO_Schema {
     }
 
     /**
+     * Page 2 or later of this same post.
+     *
+     * @param WP_Post $post Post.
+     * @return bool
+     */
+    private function view_is_later_page_of_post($post) {
+        if (! $post instanceof WP_Post || ! is_singular()) {
+            return false;
+        }
+        if ((int) get_queried_object_id() !== (int) $post->ID) {
+            return false;
+        }
+        return (int) get_query_var('page') > 1;
+    }
+
+    /**
      * WebPage, article, breadcrumb and FAQ nodes with matching @id links.
      *
      * @param WP_Post $post      Post.
@@ -319,6 +335,9 @@ class AISEO_Schema {
         $org_id = $this->site_entity_id();
         $website_id = $home . '#website';
         $type = isset($main['@type']) ? $main['@type'] : '';
+        if (in_array($type, array('Article', 'Product', 'HowTo', 'Recipe', 'Event', 'Course', 'JobPosting'), true) && $this->view_is_later_page_of_post($post)) {
+            $main['url'] = $permalink;
+        }
         if ($type !== 'Product') {
             $main['publisher'] = array('@id' => $org_id);
         }
