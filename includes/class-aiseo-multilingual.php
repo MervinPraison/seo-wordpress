@@ -40,7 +40,7 @@ class AISEO_Multilingual {
      * Front-end hreflang tags for the queried post, term, or archive.
      */
     public function print_hreflang() {
-        if (is_admin() || is_feed() || is_404() || is_search()) {
+        if (is_admin() || is_feed() || is_404() || is_search() || $this->view_is_hidden()) {
             return;
         }
         if (is_singular()) {
@@ -51,6 +51,43 @@ class AISEO_Multilingual {
             return;
         }
         $this->inject_archive_hreflang_tags();
+    }
+
+    /**
+     * A hidden post should not be offered as a language alternate.
+     *
+     * @param int $post_id Post ID.
+     * @return bool
+     */
+    private function translation_is_public($post_id) {
+        $post_id = absint($post_id);
+        $post = get_post($post_id);
+        if (!$post instanceof WP_Post || $post->post_status !== 'publish') {
+            return false;
+        }
+        return !(class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post_id));
+    }
+
+    /**
+     * Skip language links when this view is already hidden from search.
+     *
+     * @return bool
+     */
+    private function view_is_hidden() {
+        if ('0' === (string) get_option('blog_public')) {
+            return true;
+        }
+        if (is_singular()) {
+            return !$this->translation_is_public(get_queried_object_id());
+        }
+        $robots = array();
+        if (class_exists('AISEO_Robots')) {
+            $robots = (new AISEO_Robots())->filter_wp_robots($robots);
+        }
+        if (class_exists('AISEO_Taxonomy_SEO')) {
+            $robots = (new AISEO_Taxonomy_SEO())->filter_term_robots($robots);
+        }
+        return is_array($robots) && !empty($robots['noindex']);
     }
     
     /**
@@ -223,11 +260,19 @@ class AISEO_Multilingual {
         
         $translations = [];
         foreach ($translations_data as $lang_code => $translation) {
+            $translated_id = isset($translation->element_id) ? (int) $translation->element_id : 0;
+            if (!$this->translation_is_public($translated_id)) {
+                continue;
+            }
+            $permalink = get_permalink($translated_id);
+            if (!is_string($permalink) || $permalink === '') {
+                continue;
+            }
             $translations[] = [
                 'language' => $lang_code,
-                'post_id' => $translation->element_id,
-                'url' => get_permalink($translation->element_id),
-                'title' => get_the_title($translation->element_id)
+                'post_id' => $translated_id,
+                'url' => $permalink,
+                'title' => get_the_title($translated_id)
             ];
         }
         
@@ -249,10 +294,18 @@ class AISEO_Multilingual {
         $translations = [];
         
         foreach ($pll_translations as $lang_code => $translated_post_id) {
+            $translated_post_id = (int) $translated_post_id;
+            if (!$this->translation_is_public($translated_post_id)) {
+                continue;
+            }
+            $permalink = get_permalink($translated_post_id);
+            if (!is_string($permalink) || $permalink === '') {
+                continue;
+            }
             $translations[] = [
                 'language' => $lang_code,
                 'post_id' => $translated_post_id,
-                'url' => get_permalink($translated_post_id),
+                'url' => $permalink,
                 'title' => get_the_title($translated_post_id)
             ];
         }
