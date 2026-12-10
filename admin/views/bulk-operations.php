@@ -70,6 +70,13 @@ foreach ($bulk_detected as $bulk_source) {
     }
 }
 $bulk_first = ($bulk_easy && $bulk_detected && is_array($bulk_detected[0])) ? $bulk_detected[0] : null;
+$bulk_imported = get_option('aiseo_easy_imported', array());
+if (!is_array($bulk_imported)) {
+    $bulk_imported = array();
+}
+if ($bulk_first && !empty($bulk_imported[$bulk_first['slug']])) {
+    $bulk_first = null;
+}
 ?>
 
 <div class="aiseo-bulk-operations">
@@ -147,14 +154,6 @@ $bulk_first = ($bulk_easy && $bulk_detected && is_array($bulk_detected[0])) ? $b
                             ));
                             ?>
                         </button>
-                        <?php if (class_exists('AISEO_Admin') && AISEO_Admin::ai_is_ready()) : ?>
-                        <button type="button" class="button" id="aiseo-bulk-fix-missing">
-                            <?php esc_html_e('Fix the ones still missing', 'seo-wordpress'); ?>
-                        </button>
-                        <button type="button" class="button aiseo-hidden-block" id="aiseo-bulk-stop">
-                            <?php esc_html_e('Stop', 'seo-wordpress'); ?>
-                        </button>
-                        <?php endif; ?>
                     <?php elseif ($bulk_easy && !$all_posts) : ?>
                         <?php if (!$bulk_first) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('edit.php')); ?>"><?php esc_html_e('Edit posts', 'seo-wordpress'); ?></a>
@@ -208,7 +207,7 @@ $bulk_first = ($bulk_easy && $bulk_detected && is_array($bulk_detected[0])) ? $b
     </div>
     
     <!-- Import/Export Section -->
-    <div class="aiseo-form-section<?php echo ($bulk_easy && (!$bulk_detected_slugs || $all_posts)) ? ' aiseo-easy-hide' : ''; ?>" id="aiseo-import-section">
+    <div class="aiseo-form-section<?php echo $bulk_easy ? ' aiseo-easy-hide' : ''; ?>" id="aiseo-import-section">
         <h2 class="aiseo-section-title"><?php echo $bulk_easy ? esc_html__('Import your SEO data', 'seo-wordpress') : esc_html__('Import / Export', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">

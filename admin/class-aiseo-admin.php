@@ -2314,6 +2314,15 @@ class AISEO_Admin {
         if (is_wp_error($result)) {
             wp_send_json_error($result->get_error_message());
         }
+
+        if (self::get_ui_mode() === 'easy') {
+            $imported = get_option('aiseo_easy_imported', array());
+            if (!is_array($imported)) {
+                $imported = array();
+            }
+            $imported[$source] = '1';
+            update_option('aiseo_easy_imported', $imported);
+        }
         
         wp_send_json_success($result);
     }

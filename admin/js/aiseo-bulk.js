@@ -378,7 +378,8 @@
         $('.aiseo-import-btn').on('click', function () {
             var btn = $(this);
             var source = btn.data('source');
-            if (!window.confirm(text('importConfirm', 'Import SEO data from this plugin? This may take a few minutes.'))) {
+            var easy = $('.aiseo-mode-easy').length > 0;
+            if (!easy && !window.confirm(text('importConfirm', 'Import SEO data from this plugin? This may take a few minutes.'))) {
                 return;
             }
             btn.prop('disabled', true).text(text('importing', 'Importing...'));
@@ -392,6 +393,10 @@
                 },
                 success: function (response) {
                     if (response.success) {
+                        if (easy) {
+                            window.location.reload();
+                            return;
+                        }
                         $('#aiseo-import-result').show().find('.aiseo-result-content').html(
                             '<p><strong>' + text('success', 'Success!') + '</strong> ' + text('imported', 'Imported') + ' ' + response.data.count + ' ' + text('itemsFrom', 'items from') + ' ' + String(source).toUpperCase() + '</p>'
                         );
