@@ -31,22 +31,25 @@ function aiseo_render_technical_seo_view() {
                         <label class="aiseo-form-label" for="aiseo_to_url"><?php esc_html_e('To URL', 'seo-wordpress'); ?></label>
                         <input type="text" id="aiseo_to_url" name="to_url" class="large-text" placeholder="/new-page">
                     </div>
-                    <div class="aiseo-form-group">
-                        <label class="aiseo-form-label" for="aiseo_redirect_type"><?php esc_html_e('Type', 'seo-wordpress'); ?></label>
-                        <select id="aiseo_redirect_type" name="redirect_type" class="regular-text">
-                            <option value="301">301 (Permanent)</option>
-                            <option value="302">302 (Temporary)</option>
-                            <option value="307">307 (Temporary Redirect)</option>
-                            <option value="308">308 (Permanent Redirect)</option>
-                            <option value="410">410 (Gone)</option>
-                        </select>
-                    </div>
-                    <div class="aiseo-form-group">
-                        <label>
-                            <input type="checkbox" name="is_regex" id="aiseo_is_regex" value="1" />
-                            <?php esc_html_e('From URL is a regular expression', 'seo-wordpress'); ?>
-                        </label>
-                    </div>
+                    <details class="aiseo-cli-hint">
+                        <summary><?php esc_html_e('More options', 'seo-wordpress'); ?></summary>
+                        <div class="aiseo-form-group">
+                            <label class="aiseo-form-label" for="aiseo_redirect_type"><?php esc_html_e('Type', 'seo-wordpress'); ?></label>
+                            <select id="aiseo_redirect_type" name="redirect_type" class="regular-text">
+                                <option value="301">301 (Permanent)</option>
+                                <option value="302">302 (Temporary)</option>
+                                <option value="307">307 (Temporary Redirect)</option>
+                                <option value="308">308 (Permanent Redirect)</option>
+                                <option value="410">410 (Gone)</option>
+                            </select>
+                        </div>
+                        <div class="aiseo-form-group">
+                            <label>
+                                <input type="checkbox" name="is_regex" id="aiseo_is_regex" value="1" />
+                                <?php esc_html_e('From URL is a regular expression', 'seo-wordpress'); ?>
+                            </label>
+                        </div>
+                    </details>
                     <button type="submit" class="button button-primary">
                         <span class="dashicons dashicons-plus"></span>
                         <?php esc_html_e('Add Redirect', 'seo-wordpress'); ?>
@@ -176,18 +179,12 @@ function aiseo_render_technical_seo_view() {
                 <h3 class="aiseo-card-title"><?php esc_html_e('Bulk Alt Text Generation', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p><?php esc_html_e('Generate AI-powered alt text for all images:', 'seo-wordpress'); ?></p>
-                <div class="aiseo-button-group">
-                    <button type="button" class="button button-primary" id="aiseo-generate-all-alt">
-                        <span class="dashicons dashicons-images-alt2"></span>
-                        <?php esc_html_e('Generate Alt Text for All Images', 'seo-wordpress'); ?>
-                    </button>
-                    <button type="button" class="button button-secondary" id="aiseo-find-missing-alt">
-                        <span class="dashicons dashicons-search"></span>
-                        <?php esc_html_e('Find Images Missing Alt Text', 'seo-wordpress'); ?>
-                    </button>
-                </div>
-                <div id="aiseo-image-results" class="aiseo-mt-20"></div>
+                <p><?php esc_html_e('New images get alt text from the file name. Fill the rest on the Image SEO screen.', 'seo-wordpress'); ?></p>
+                <p>
+                    <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo-image-seo')); ?>">
+                        <?php esc_html_e('Open Image SEO', 'seo-wordpress'); ?>
+                    </a>
+                </p>
                 <details class="aiseo-cli-hint">
                     <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
                     <code>wp aiseo image generate-alt --all</code><br>
