@@ -694,6 +694,7 @@ class AISEO_Schema {
         if (function_exists('parse_blocks') && is_string($post->post_content) && $post->post_content !== '') {
             $faqs = array_merge($faqs, $this->faqs_from_blocks(parse_blocks($post->post_content)));
         }
+        $faqs = array_merge($faqs, $this->builder_faq_items($post));
         $unique = array();
         $seen = array();
         foreach ($faqs as $faq) {
@@ -770,6 +771,154 @@ class AISEO_Schema {
             }
         }
         return $faqs;
+    }
+
+    /**
+     * Visible questions from an Elementor accordion or Divi toggles.
+     * A single toggle, a menu, or an image is not an FAQ.
+     *
+     * @param WP_Post $post Post.
+     * @return array<int,array{question:string,answer:string}>
+     */
+    private function builder_faq_items($post) {
+        $items = array();
+        $raw = get_post_meta($post->ID, '_elementor_data', true);
+        $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+        if (! is_array($decoded) && is_string($raw)) {
+            $decoded = json_decode(str_replace('\\/', '/', $raw), true);
+        }
+        if (is_array($decoded)) {
+            $this->collect_elementor_faqs($decoded, $items);
+        }
+        $content = is_string($post->post_content) ? $post->post_content : '';
+        $items = array_merge($items, $this->divi_toggle_faqs($content));
+        if (count($items) < 2) {
+            return array();
+        }
+        return $items;
+    }
+
+    /**
+     * @param mixed $value Builder JSON.
+     * @param array $items Collected questions.
+     */
+    private function collect_elementor_faqs($value, &$items) {
+        if (! is_array($value)) {
+            return;
+        }
+        $type = (isset($value['widgetType']) && is_string($value['widgetType'])) ? $value['widgetType'] : '';
+        $settings = (isset($value['settings']) && is_array($value['settings'])) ? $value['settings'] : array();
+        $pairs = array();
+        if ($type === 'accordion' || $type === 'toggle') {
+            $tabs = (isset($settings['tabs']) && is_array($settings['tabs'])) ? $settings['tabs'] : array();
+            foreach ($tabs as $tab) {
+                if (! is_array($tab)) {
+                    continue;
+                }
+                $question = isset($tab['tab_title']) ? trim(wp_strip_all_tags((string) $tab['tab_title'])) : '';
+                $answer = isset($tab['tab_content']) ? trim(wp_strip_all_tags((string) $tab['tab_content'])) : '';
+                if ($question === '' || $answer === '') {
+                    continue;
+                }
+                $pairs[] = array(
+                    'question' => $question,
+                    'answer' => $answer,
+                );
+            }
+        } elseif ($type === 'nested-accordion') {
+            $titles = (isset($settings['items']) && is_array($settings['items'])) ? $settings['items'] : array();
+            $children = (isset($value['elements']) && is_array($value['elements'])) ? array_values($value['elements']) : array();
+            foreach ($titles as $index => $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+                $title = isset($item['item_title']) ? $item['item_title'] : (isset($item['title']) ? $item['title'] : '');
+                $question = trim(wp_strip_all_tags((string) $title));
+                $answer = isset($children[$index]) ? $this->element_visible_text($children[$index]) : '';
+                if ($question === '' || $answer === '') {
+                    continue;
+                }
+                $pairs[] = array(
+                    'question' => $question,
+                    'answer' => $answer,
+                );
+            }
+        }
+        foreach ($pairs as $pair) {
+            $items[] = $pair;
+        }
+        foreach ($value as $child) {
+            if (is_array($child)) {
+                $this->collect_elementor_faqs($child, $items);
+            }
+        }
+    }
+
+    /**
+     * Visible text inside a nested accordion item. Images and menus are skipped.
+     *
+     * @param mixed $value Builder element.
+     * @return string
+     */
+    private function element_visible_text($value) {
+        if (! is_array($value)) {
+            return '';
+        }
+        $type = (isset($value['widgetType']) && is_string($value['widgetType'])) ? $value['widgetType'] : '';
+        if (in_array($type, array('image', 'image-box', 'image-carousel', 'video', 'nav-menu', 'icon', 'divider', 'spacer', 'button'), true)) {
+            return '';
+        }
+        $parts = array();
+        $settings = (isset($value['settings']) && is_array($value['settings'])) ? $value['settings'] : array();
+        $field = '';
+        if ($type === 'text-editor' && isset($settings['editor'])) {
+            $field = $settings['editor'];
+        } elseif ($type === 'heading' && isset($settings['title'])) {
+            $field = $settings['title'];
+        } elseif ($type === 'html' && isset($settings['html'])) {
+            $field = $settings['html'];
+        }
+        if (is_string($field)) {
+            $text = trim(wp_strip_all_tags($field));
+            if ($text !== '') {
+                $parts[] = $text;
+            }
+        }
+        if (isset($value['elements']) && is_array($value['elements'])) {
+            foreach ($value['elements'] as $child) {
+                $text = $this->element_visible_text($child);
+                if ($text !== '') {
+                    $parts[] = $text;
+                }
+            }
+        }
+        return trim(implode(' ', $parts));
+    }
+
+    /**
+     * @param string $content Post content.
+     * @return array<int,array{question:string,answer:string}>
+     */
+    private function divi_toggle_faqs($content) {
+        $items = array();
+        if (! preg_match_all('/\[et_pb_toggle\b([^\]]*)\](.*?)\[\/et_pb_toggle\]/is', (string) $content, $matches, PREG_SET_ORDER)) {
+            return $items;
+        }
+        foreach ($matches as $match) {
+            if (! preg_match('/\btitle=["\']([^"\']*)["\']/i', $match[1], $title)) {
+                continue;
+            }
+            $question = trim(wp_strip_all_tags(html_entity_decode($title[1])));
+            $answer = trim(wp_strip_all_tags(strip_shortcodes($match[2])));
+            if ($question === '' || $answer === '') {
+                continue;
+            }
+            $items[] = array(
+                'question' => $question,
+                'answer' => $answer,
+            );
+        }
+        return $items;
     }
 
     /**
