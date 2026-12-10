@@ -49,6 +49,8 @@ class AISEO_RSS {
     public function init() {
         add_filter('posts_clauses', array($this, 'feed_clauses'), 10, 2);
         add_filter('the_posts', array($this, 'drop_hidden_posts'), 10, 2);
+        add_filter('the_title_rss', array($this, 'feed_title'));
+        add_filter('the_excerpt_rss', array($this, 'feed_excerpt'), 5);
 
         $settings = $this->get_settings();
         
@@ -157,6 +159,54 @@ class AISEO_RSS {
             $visible[] = $post;
         }
         return $visible;
+    }
+
+    /**
+     * Feed title matches the title search uses.
+     *
+     * @param string $title Feed title.
+     * @return string
+     */
+    public function feed_title($title) {
+        $post = get_post();
+        if (!$post instanceof WP_Post) {
+            return $title;
+        }
+        $saved = get_post_meta($post->ID, '_aiseo_meta_title', true);
+        if (is_string($saved) && trim($saved) !== '') {
+            return $saved;
+        }
+        if (class_exists('AISEO_Title_Templates')) {
+            $formatted = (new AISEO_Title_Templates())->format_post_title($post);
+            if ($formatted !== '') {
+                return $formatted;
+            }
+        }
+        return $title;
+    }
+
+    /**
+     * Feed excerpt matches the description search uses.
+     *
+     * @param string $excerpt Feed excerpt.
+     * @return string
+     */
+    public function feed_excerpt($excerpt) {
+        $post = get_post();
+        if (!$post instanceof WP_Post) {
+            return $excerpt;
+        }
+        $saved = get_post_meta($post->ID, '_aiseo_meta_description', true);
+        if (is_string($saved) && trim(wp_strip_all_tags($saved)) !== '') {
+            return esc_html(trim(wp_strip_all_tags($saved)));
+        }
+        if (class_exists('AISEO_Title_Templates')) {
+            $formatted = (new AISEO_Title_Templates())->format_post_description($post);
+            if ($formatted !== '') {
+                return esc_html($formatted);
+            }
+        }
+        return $excerpt;
     }
 
     /**
