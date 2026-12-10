@@ -295,7 +295,7 @@ if ($dashboard_easy) {
     foreach ($site_audit['duplicates'] as $duplicate_group) {
         $duplicate_count += count($duplicate_group['ids']);
     }
-    $missing_description_count = count($site_audit['missing_description']);
+    $missing_description_count = isset($counts['missing_description']) ? (int) $counts['missing_description'] : 0;
     $missing_keyword_count = count($site_audit['missing_keyword']);
 }
 $gsc = class_exists('AISEO_Search_Console') ? new AISEO_Search_Console() : null;
@@ -622,8 +622,8 @@ $module_cards = array(
                 <p class="aiseo-muted">
                     <?php
                     echo esc_html(sprintf(
-                        /* translators: %d: number of published posts checked */
-                        __('Scanned %d recent published posts on your site.', 'seo-wordpress'),
+                        /* translators: %d: number of recent published posts checked for duplicate titles */
+                        __('Duplicate titles are from the latest %d published posts. Missing descriptions are counted across the site.', 'seo-wordpress'),
                         (int) $site_audit['checked']
                     ));
                     ?>
