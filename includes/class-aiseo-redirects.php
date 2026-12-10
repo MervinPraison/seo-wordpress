@@ -29,17 +29,21 @@ class AISEO_Redirects {
      * Create the redirect tables when an older install does not have them.
      */
     public function ensure_tables() {
-        if (wp_cache_get('aiseo_redirect_tables_ready', 'aiseo') === '1') {
+        if (get_option('aiseo_redirect_tables_ready') === '1') {
             return;
         }
         global $wpdb;
         $table = $wpdb->prefix . 'aiseo_redirects';
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in object cache below; checks custom redirect table existence.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time check, then stored in an autoloaded option.
         $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
         if ($found !== $table && function_exists('aiseo_create_tables')) {
             aiseo_create_tables();
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Confirms the table exists before remembering it.
+            $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
         }
-        wp_cache_set('aiseo_redirect_tables_ready', '1', 'aiseo', HOUR_IN_SECONDS);
+        if ($found === $table) {
+            update_option('aiseo_redirect_tables_ready', '1', true);
+        }
     }
 
     /**
