@@ -158,7 +158,7 @@ class AISEO_Setup {
             }
             $details['name'] = isset($_POST['aiseo_org_name']) ? sanitize_text_field(wp_unslash($_POST['aiseo_org_name'])) : '';
             update_option('aiseo_organization_details', $details);
-            $step = 3;
+            $step = (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? 4 : 3;
         } elseif ($action === 'save_features') {
             update_option('aiseo_enable_schema', isset($_POST['aiseo_enable_schema']) ? '1' : '0');
             update_option('aiseo_enable_sitemap', isset($_POST['aiseo_enable_sitemap']) ? '1' : '0');
@@ -195,6 +195,10 @@ class AISEO_Setup {
         $step = isset($_GET['step']) ? absint($_GET['step']) : 1;
         if ($step < 1 || $step > 5) {
             $step = 1;
+        }
+        if ($step === 3 && class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') {
+            wp_safe_redirect(admin_url('admin.php?page=aiseo-setup&step=4'));
+            exit;
         }
         $view = AISEO_PLUGIN_DIR . 'admin/views/setup.php';
         if (file_exists($view)) {

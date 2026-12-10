@@ -15,14 +15,17 @@ function aiseo_render_setup_view($step) {
     if ($step < 1 || $step > 5) {
         $step = 1;
     }
+    $ui_mode = class_exists('AISEO_Admin') ? AISEO_Admin::get_ui_mode() : 'easy';
     $steps = array(
         1 => __('Welcome', 'seo-wordpress'),
-        2 => __('Site Identity', 'seo-wordpress'),
+        2 => $ui_mode === 'easy' ? __('Site name', 'seo-wordpress') : __('Site Identity', 'seo-wordpress'),
         3 => __('Core Features', 'seo-wordpress'),
         4 => __('Homepage', 'seo-wordpress'),
         5 => __('Ready', 'seo-wordpress'),
     );
-    $ui_mode = class_exists('AISEO_Admin') ? AISEO_Admin::get_ui_mode() : 'easy';
+    if ($ui_mode === 'easy') {
+        unset($steps[3]);
+    }
     $details = get_option('aiseo_organization_details', array());
     if (!is_array($details)) {
         $details = array();
@@ -41,7 +44,12 @@ function aiseo_render_setup_view($step) {
     $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : false;
     $wp_connectors = class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready();
     $detected_plugins = class_exists('AISEO_Setup') ? AISEO_Setup::detect_other_seo_plugins() : array();
-    $progress_pct = (int) round(($step / count($steps)) * 100);
+    $progress_keys = array_values(array_keys($steps));
+    $progress_pos = array_search($step, $progress_keys, true);
+    if ($progress_pos === false) {
+        $progress_pos = 0;
+    }
+    $progress_pct = (int) round((($progress_pos + 1) / max(1, count($progress_keys))) * 100);
     $display_host = (string) wp_parse_url(home_url('/'), PHP_URL_HOST);
     ?>
     <div class="wrap aiseo-setup-wrap aiseo-mode-<?php echo esc_attr($ui_mode); ?>">
@@ -135,7 +143,7 @@ function aiseo_render_setup_view($step) {
                 <?php elseif ($step === 2) : ?>
                     <?php if ($ui_mode === 'easy') : ?>
                         <h2><?php esc_html_e('What should search engines call this site?', 'seo-wordpress'); ?></h2>
-                        <p class="aiseo-setup-lead"><?php esc_html_e('This name is used in structured data. The site is treated as an organization until you show every control.', 'seo-wordpress'); ?></p>
+                        <p class="aiseo-setup-lead"><?php esc_html_e('Use the name people should see for this site.', 'seo-wordpress'); ?></p>
                     <?php else : ?>
                         <h2><?php esc_html_e('Who does this site represent?', 'seo-wordpress'); ?></h2>
                         <p class="aiseo-setup-lead"><?php esc_html_e('Helps search engines build accurate Knowledge Graph and Organization/Person schema markup.', 'seo-wordpress'); ?></p>
@@ -159,9 +167,9 @@ function aiseo_render_setup_view($step) {
                     </div>
 
                     <div class="aiseo-form-group aiseo-mt-20">
-                        <label class="aiseo-form-label" for="aiseo_org_name"><?php esc_html_e('Organization or Person Name', 'seo-wordpress'); ?></label>
+                        <label class="aiseo-form-label" for="aiseo_org_name"><?php echo $ui_mode === 'easy' ? esc_html__('Site name', 'seo-wordpress') : esc_html__('Organization or Person Name', 'seo-wordpress'); ?></label>
                         <input type="text" class="large-text" id="aiseo_org_name" name="aiseo_org_name" value="<?php echo esc_attr(is_string($org_name) ? $org_name : ''); ?>" placeholder="<?php echo esc_attr($site_name); ?>" />
-                        <span class="aiseo-form-description"><?php esc_html_e('Shown in structured data and social metadata. You can add a logo and social links in Settings later.', 'seo-wordpress'); ?></span>
+                        <span class="aiseo-form-description<?php echo $ui_mode === 'easy' ? ' aiseo-easy-hide' : ''; ?>"><?php esc_html_e('Shown in structured data and social metadata. You can add a logo and social links in Settings later.', 'seo-wordpress'); ?></span>
                     </div>
 
                     <div class="aiseo-setup-footer">
@@ -232,10 +240,10 @@ function aiseo_render_setup_view($step) {
                     </div>
 
                 <?php elseif ($step === 4) : ?>
-                    <h2><?php esc_html_e('Homepage search preview', 'seo-wordpress'); ?></h2>
-                    <p class="aiseo-setup-lead"><?php esc_html_e('See how your homepage appears in Google search results. Leave blank to use your WordPress site title and tagline.', 'seo-wordpress'); ?></p>
+                    <h2><?php echo $ui_mode === 'easy' ? esc_html__('Homepage', 'seo-wordpress') : esc_html__('Homepage search preview', 'seo-wordpress'); ?></h2>
+                    <p class="aiseo-setup-lead<?php echo $ui_mode === 'easy' ? ' aiseo-easy-hide' : ''; ?>"><?php esc_html_e('See how your homepage appears in Google search results. Leave blank to use your WordPress site title and tagline.', 'seo-wordpress'); ?></p>
 
-                    <div class="aiseo-serp-card aiseo-mb-20">
+                    <div class="aiseo-serp-card aiseo-mb-20 aiseo-easy-hide">
                         <div class="aiseo-serp-eyebrow"><?php esc_html_e('Live Search Preview', 'seo-wordpress'); ?></div>
                         <div class="aiseo-snippet-url"><?php echo esc_html($display_host); ?></div>
                         <div class="aiseo-snippet-title" id="aiseo-wizard-preview-title" data-fallback="<?php echo esc_attr($site_name); ?>">
@@ -248,24 +256,24 @@ function aiseo_render_setup_view($step) {
 
                     <div class="aiseo-form-group">
                         <div class="aiseo-label-row">
-                            <label class="aiseo-form-label" for="aiseo_home_title"><?php esc_html_e('Homepage SEO Title', 'seo-wordpress'); ?></label>
-                            <span class="aiseo-meter-count" id="aiseo-wizard-title-count">0 / 60</span>
+                            <label class="aiseo-form-label" for="aiseo_home_title"><?php echo $ui_mode === 'easy' ? esc_html__('Title', 'seo-wordpress') : esc_html__('Homepage SEO Title', 'seo-wordpress'); ?></label>
+                            <span class="aiseo-meter-count aiseo-easy-hide" id="aiseo-wizard-title-count">0 / 60</span>
                         </div>
                         <input type="text" class="large-text" id="aiseo_home_title" name="aiseo_home_title" value="<?php echo esc_attr($home_title); ?>" placeholder="<?php echo esc_attr($site_name); ?>" maxlength="70" />
-                        <div class="aiseo-meter-track"><div class="aiseo-meter-fill" id="aiseo-wizard-title-bar"></div></div>
+                        <div class="aiseo-meter-track aiseo-easy-hide"><div class="aiseo-meter-fill" id="aiseo-wizard-title-bar"></div></div>
                     </div>
 
                     <div class="aiseo-form-group">
                         <div class="aiseo-label-row">
-                            <label class="aiseo-form-label" for="aiseo_home_description"><?php esc_html_e('Homepage Meta Description', 'seo-wordpress'); ?></label>
-                            <span class="aiseo-meter-count" id="aiseo-wizard-desc-count">0 / 160</span>
+                            <label class="aiseo-form-label" for="aiseo_home_description"><?php echo $ui_mode === 'easy' ? esc_html__('Description', 'seo-wordpress') : esc_html__('Homepage Meta Description', 'seo-wordpress'); ?></label>
+                            <span class="aiseo-meter-count aiseo-easy-hide" id="aiseo-wizard-desc-count">0 / 160</span>
                         </div>
                         <textarea class="large-text" rows="3" id="aiseo_home_description" name="aiseo_home_description" placeholder="<?php echo esc_attr($site_tagline); ?>" maxlength="200"><?php echo esc_textarea($home_desc); ?></textarea>
-                        <div class="aiseo-meter-track"><div class="aiseo-meter-fill" id="aiseo-wizard-desc-bar"></div></div>
+                        <div class="aiseo-meter-track aiseo-easy-hide"><div class="aiseo-meter-fill" id="aiseo-wizard-desc-bar"></div></div>
                     </div>
 
                     <div class="aiseo-setup-footer">
-                        <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup&step=3')); ?>" class="button button-secondary">&larr; <?php esc_html_e('Back', 'seo-wordpress'); ?></a>
+                        <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup&step=' . ($ui_mode === 'easy' ? '2' : '3'))); ?>" class="button button-secondary">&larr; <?php esc_html_e('Back', 'seo-wordpress'); ?></a>
                         <button type="submit" name="aiseo_setup_action" value="save_homepage" class="button button-primary button-large">
                             <?php esc_html_e('Save & Continue', 'seo-wordpress'); ?> &rarr;
                         </button>
