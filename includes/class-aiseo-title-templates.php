@@ -287,7 +287,8 @@ class AISEO_Title_Templates {
             if ($author instanceof WP_User) {
                 $custom = get_user_meta($author->ID, '_aiseo_title', true);
                 if (is_string($custom) && $custom !== '') {
-                    return array('title' => $custom);
+                    $author_title = class_exists('AISEO_Meta') ? AISEO_Meta::title_for_later_page($custom) : $custom;
+                    return array('title' => $author_title);
                 }
             }
         }

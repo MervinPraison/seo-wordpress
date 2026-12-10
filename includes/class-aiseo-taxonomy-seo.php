@@ -561,7 +561,7 @@ class AISEO_Taxonomy_SEO {
         $meta = $this->get_term_meta($term->term_id, $term->taxonomy);
         
         if (!empty($meta['title'])) {
-            return $meta['title'];
+            return class_exists('AISEO_Meta') ? AISEO_Meta::title_for_later_page($meta['title']) : $meta['title'];
         }
         
         return $title;
@@ -587,8 +587,8 @@ class AISEO_Taxonomy_SEO {
         $meta = $this->get_term_meta($term->term_id, $term->taxonomy);
         
         if (!empty($meta['title'])) {
-            // Replace entire title
-            return array('title' => $meta['title']);
+            $term_title = class_exists('AISEO_Meta') ? AISEO_Meta::title_for_later_page($meta['title']) : $meta['title'];
+            return array('title' => $term_title);
         }
         
         return $title_parts;

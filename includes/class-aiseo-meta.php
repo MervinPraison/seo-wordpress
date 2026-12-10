@@ -379,6 +379,36 @@ class AISEO_Meta {
     }
 
     /**
+     * A saved title skips the normal title parts, so a later page has to name itself here.
+     *
+     * @param string $title Title.
+     * @return string
+     */
+    public static function title_for_later_page($title) {
+        $title = is_string($title) ? trim($title) : '';
+        $page = max((int) get_query_var('paged'), (int) get_query_var('page'));
+        if ($page < 2 || $title === '') {
+            return $title;
+        }
+        $suffix = sprintf(
+            /* translators: %d: page number. */
+            __('Page %d', 'seo-wordpress'),
+            $page
+        );
+        if (stripos($title, $suffix) !== false) {
+            return $title;
+        }
+        $separator = '|';
+        if (class_exists('AISEO_Title_Templates')) {
+            $templates = (new AISEO_Title_Templates())->get_templates();
+            if (!empty($templates['separator']) && is_string($templates['separator'])) {
+                $separator = $templates['separator'];
+            }
+        }
+        return $title . ' ' . $separator . ' ' . $suffix;
+    }
+
+    /**
      * Output meta description
      *
      * @param WP_Post $post Post object
@@ -938,10 +968,10 @@ class AISEO_Meta {
 
         $custom = get_post_meta($post->ID, '_aiseo_meta_title', true);
         if (is_string($custom) && $custom !== '') {
-            return $custom;
+            return self::title_for_later_page($custom);
         }
 
-        return $title;
+        return self::title_for_later_page($title);
     }
     
     /**
@@ -965,10 +995,10 @@ class AISEO_Meta {
         
         $custom = get_post_meta($post->ID, '_aiseo_meta_title', true);
         if (is_string($custom) && $custom !== '') {
-            return $custom;
+            return self::title_for_later_page($custom);
         }
 
-        return $title;
+        return self::title_for_later_page($title);
     }
     
     /**

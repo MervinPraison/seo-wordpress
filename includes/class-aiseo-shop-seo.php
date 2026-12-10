@@ -246,7 +246,10 @@ class AISEO_Shop_SEO {
             return $title;
         }
         $custom = $this->resolved_title();
-        return $custom !== '' ? $custom : $title;
+        if ($custom === '') {
+            return $title;
+        }
+        return class_exists('AISEO_Meta') ? AISEO_Meta::title_for_later_page($custom) : $custom;
     }
 
     /**

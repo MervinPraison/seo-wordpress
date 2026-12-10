@@ -267,7 +267,7 @@ class AISEO_Homepage_SEO {
         // Front page with latest posts
         if (is_front_page() && is_home()) {
             if (!empty($settings['home_title'])) {
-                return $settings['home_title'];
+                return class_exists('AISEO_Meta') ? AISEO_Meta::title_for_later_page($settings['home_title']) : $settings['home_title'];
             }
         }
         // Static front page
@@ -276,9 +276,9 @@ class AISEO_Homepage_SEO {
             $page_title = get_post_meta($front_page_id, '_aiseo_meta_title', true);
             
             if (!empty($page_title)) {
-                return $page_title;
+                return class_exists('AISEO_Meta') ? AISEO_Meta::title_for_later_page($page_title) : $page_title;
             } elseif (!empty($settings['home_title'])) {
-                return $settings['home_title'];
+                return class_exists('AISEO_Meta') ? AISEO_Meta::title_for_later_page($settings['home_title']) : $settings['home_title'];
             }
         }
         // Blog page
@@ -287,9 +287,9 @@ class AISEO_Homepage_SEO {
             $page_title = get_post_meta($blog_page_id, '_aiseo_meta_title', true);
             
             if (!empty($page_title)) {
-                return $page_title;
+                return class_exists('AISEO_Meta') ? AISEO_Meta::title_for_later_page($page_title) : $page_title;
             } elseif (!empty($settings['blog_title'])) {
-                return $settings['blog_title'];
+                return class_exists('AISEO_Meta') ? AISEO_Meta::title_for_later_page($settings['blog_title']) : $settings['blog_title'];
             }
         }
         
@@ -308,8 +308,7 @@ class AISEO_Homepage_SEO {
         // Front page with latest posts
         if (is_front_page() && is_home()) {
             if (!empty($settings['home_title'])) {
-                // Replace entire title
-                return array('title' => $settings['home_title']);
+                return array('title' => class_exists('AISEO_Meta') ? AISEO_Meta::title_for_later_page($settings['home_title']) : $settings['home_title']);
             }
         }
         // Blog page
