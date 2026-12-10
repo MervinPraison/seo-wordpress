@@ -11,109 +11,156 @@ if (!defined('ABSPATH')) {
 }
 
 function aiseo_render_image_seo_page_view($images, $total_images) {
+    $ui_mode = class_exists('AISEO_Admin') ? AISEO_Admin::get_ui_mode() : 'easy';
+    $ai_generated = get_transient('aiseo_image_seo_ai_count');
+    if ($ai_generated === false) {
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in 5-minute transient below.
+        $ai_generated = (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %s",
+                '_aiseo_ai_generated_alt',
+                '1'
+            )
+        );
+        set_transient('aiseo_image_seo_ai_count', $ai_generated, 5 * MINUTE_IN_SECONDS);
+    }
+    $missing_count = count($images);
+    $covered_count = max(0, (int) $total_images - $missing_count);
+    $coverage_pct = $total_images > 0 ? (int) round(($covered_count / $total_images) * 100) : 100;
 ?>
 
-<div class="wrap aiseo-image-seo-page">
-    <h1><?php esc_html_e('Image SEO & Alt Text Optimization', 'seo-wordpress'); ?></h1>
-    
-    <!-- Statistics Dashboard -->
-    <div class="aiseo-image-stats">
-        <div class="stat-box">
-            <h3><?php esc_html_e('Total Images', 'seo-wordpress'); ?></h3>
-            <p class="stat-number"><?php echo esc_html(number_format_i18n($total_images)); ?></p>
-        </div>
-        <div class="stat-box">
-            <h3><?php esc_html_e('Missing Alt Text', 'seo-wordpress'); ?></h3>
-            <p class="stat-number warning"><?php echo esc_html(number_format_i18n(count($images))); ?></p>
-        </div>
-        <div class="stat-box">
-            <h3><?php esc_html_e('AI Generated', 'seo-wordpress'); ?></h3>
-            <p class="stat-number success">
-                <?php
-                global $wpdb;
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Counting AI-generated alt texts
-                $ai_generated = $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = '_aiseo_ai_generated_alt' AND meta_value = '1'");
-                echo esc_html(number_format_i18n((int) $ai_generated));
-                ?>
-            </p>
-        </div>
-    </div>
-    
-    <!-- Missing Alt Text Table -->
-    <div class="aiseo-missing-alt-section">
-        <h2><?php esc_html_e('Images Missing Alt Text', 'seo-wordpress'); ?></h2>
-        
-        <?php if (empty($images)): ?>
-            <div class="notice notice-success">
-                <p><?php esc_html_e('Great! All images have alt text.', 'seo-wordpress'); ?></p>
+<div class="wrap aiseo-admin-wrap aiseo-image-seo-page aiseo-mode-<?php echo esc_attr($ui_mode); ?>" data-aiseo-mode="<?php echo esc_attr($ui_mode); ?>">
+    <?php
+    if (class_exists('AISEO_Admin')) {
+        AISEO_Admin::render_shell_header('image-seo');
+    }
+    ?>
+
+    <div class="aiseo-tab-content aiseo-tab-content-dashboard">
+        <div class="aiseo-page-intro">
+            <div>
+                <h2 class="aiseo-page-heading"><?php esc_html_e('Image SEO & Alt Text', 'seo-wordpress'); ?></h2>
+                <p class="aiseo-muted"><?php esc_html_e('Keep every image accessible and indexable. Generate descriptive alt text in one click or in bulk.', 'seo-wordpress'); ?></p>
             </div>
-        <?php else: ?>
-            <table class="wp-list-table widefat fixed striped">
-                <thead>
-                    <tr>
-                        <th style="width: 40px;"><input type="checkbox" id="select-all-images"></th>
-                        <th style="width: 80px;"><?php esc_html_e('Image', 'seo-wordpress'); ?></th>
-                        <th><?php esc_html_e('Filename', 'seo-wordpress'); ?></th>
-                        <th><?php esc_html_e('Used In', 'seo-wordpress'); ?></th>
-                        <th><?php esc_html_e('Size', 'seo-wordpress'); ?></th>
-                        <th><?php esc_html_e('Actions', 'seo-wordpress'); ?></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($images as $image): ?>
-                    <tr data-image-id="<?php echo esc_attr($image->ID); ?>">
-                        <td>
-                            <input type="checkbox" class="image-checkbox" value="<?php echo esc_attr($image->ID); ?>">
-                        </td>
-                        <td>
-                            <?php if ($image->thumbnail): ?>
-                                <img src="<?php echo esc_url($image->thumbnail); ?>" alt="" style="width: 60px; height: 60px; object-fit: cover;">
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <strong><?php echo esc_html(basename($image->guid)); ?></strong>
-                        </td>
-                        <td>
-                            <?php if ($image->post_parent > 0): ?>
-                                <a href="<?php echo esc_url($image->parent_url); ?>" target="_blank">
-                                    <?php echo esc_html($image->parent_title); ?>
-                                </a>
-                            <?php else: ?>
-                                <em><?php esc_html_e('Not attached', 'seo-wordpress'); ?></em>
-                            <?php endif; ?>
-                        </td>
-                        <td><?php echo esc_html($image->filesize); ?></td>
-                        <td>
-                            <button class="button aiseo-generate-single-alt" data-image-id="<?php echo esc_attr($image->ID); ?>">
-                                <?php esc_html_e('Generate Alt Text', 'seo-wordpress'); ?>
-                            </button>
-                            <span class="spinner"></span>
-                            <span class="alt-text-result"></span>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-            
-            <div class="bulk-actions-bar">
-                <button class="button button-primary" id="bulk-generate-alt" disabled>
-                    <?php esc_html_e('Generate Alt Text for Selected', 'seo-wordpress'); ?>
-                </button>
-                <span class="selected-count">0 <?php esc_html_e('selected', 'seo-wordpress'); ?></span>
+            <div class="aiseo-page-intro-stat">
+                <span class="aiseo-badge <?php echo $coverage_pct >= 90 ? 'aiseo-badge-success' : ($coverage_pct >= 60 ? 'aiseo-badge-warning' : 'aiseo-badge-error'); ?>">
+                    <?php
+                    echo esc_html(sprintf(
+                        /* translators: %d: percentage of images with alt text */
+                        __('%d%% alt text coverage', 'seo-wordpress'),
+                        $coverage_pct
+                    ));
+                    ?>
+                </span>
             </div>
-        <?php endif; ?>
-    </div>
-    
-    <!-- Progress Bar -->
-    <div class="aiseo-progress" style="display:none;">
-        <h3><?php esc_html_e('Generating Alt Text...', 'seo-wordpress'); ?></h3>
-        <div class="progress-bar">
-            <div class="progress-fill" style="width:0%"></div>
         </div>
-        <p class="progress-text">
-            <span class="current">0</span> / <span class="total">0</span> <?php esc_html_e('completed', 'seo-wordpress'); ?>
-        </p>
-        <button class="button" id="cancel-bulk"><?php esc_html_e('Cancel', 'seo-wordpress'); ?></button>
+
+        <!-- Statistics Dashboard -->
+        <div class="aiseo-kpi-grid aiseo-kpi-grid-3">
+            <div class="aiseo-kpi-card">
+                <span class="aiseo-kpi-label"><?php esc_html_e('Total Images', 'seo-wordpress'); ?></span>
+                <strong class="aiseo-kpi-value"><?php echo esc_html(number_format_i18n($total_images)); ?></strong>
+            </div>
+            <div class="aiseo-kpi-card<?php echo $missing_count > 0 ? ' is-warn' : ' is-good'; ?>">
+                <span class="aiseo-kpi-label"><?php esc_html_e('Missing Alt Text', 'seo-wordpress'); ?></span>
+                <strong class="aiseo-kpi-value"><?php echo esc_html(number_format_i18n($missing_count)); ?></strong>
+            </div>
+            <div class="aiseo-kpi-card is-good">
+                <span class="aiseo-kpi-label"><?php esc_html_e('AI Generated', 'seo-wordpress'); ?></span>
+                <strong class="aiseo-kpi-value"><?php echo esc_html(number_format_i18n((int) $ai_generated)); ?></strong>
+            </div>
+        </div>
+
+        <!-- Missing Alt Text Table -->
+        <div class="aiseo-card aiseo-missing-alt-section">
+            <div class="aiseo-card-header aiseo-card-header-flex">
+                <h3 class="aiseo-card-title">
+                    <span class="dashicons dashicons-format-image" aria-hidden="true"></span>
+                    <?php esc_html_e('Images Missing Alt Text', 'seo-wordpress'); ?>
+                </h3>
+                <?php if (!empty($images)) : ?>
+                    <div class="aiseo-inline-actions">
+                        <span class="selected-count aiseo-muted">0 <?php esc_html_e('selected', 'seo-wordpress'); ?></span>
+                        <button type="button" class="button button-primary" id="bulk-generate-alt" disabled>
+                            <?php esc_html_e('Generate Alt Text for Selected', 'seo-wordpress'); ?>
+                        </button>
+                    </div>
+                <?php endif; ?>
+            </div>
+            <div class="aiseo-card-body">
+                <?php if (empty($images)) : ?>
+                    <div class="aiseo-empty-state">
+                        <span class="dashicons dashicons-yes-alt" aria-hidden="true"></span>
+                        <h3><?php esc_html_e('All images have alt text', 'seo-wordpress'); ?></h3>
+                        <p><?php esc_html_e('Every image in your media library is already accessible and ready for image search.', 'seo-wordpress'); ?></p>
+                    </div>
+                <?php else : ?>
+                    <div class="aiseo-table-wrap">
+                    <table class="wp-list-table widefat fixed striped">
+                        <thead>
+                            <tr>
+                                <th class="aiseo-col-check"><input type="checkbox" id="select-all-images" aria-label="<?php esc_attr_e('Select all images', 'seo-wordpress'); ?>"></th>
+                                <th class="aiseo-col-thumb"><?php esc_html_e('Image', 'seo-wordpress'); ?></th>
+                                <th><?php esc_html_e('Filename', 'seo-wordpress'); ?></th>
+                                <th><?php esc_html_e('Used In', 'seo-wordpress'); ?></th>
+                                <th class="aiseo-col-size"><?php esc_html_e('Size', 'seo-wordpress'); ?></th>
+                                <th class="aiseo-col-action"><?php esc_html_e('Actions', 'seo-wordpress'); ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($images as $image) : ?>
+                            <tr data-image-id="<?php echo esc_attr($image->ID); ?>">
+                                <td>
+                                    <input type="checkbox" class="image-checkbox" value="<?php echo esc_attr($image->ID); ?>" aria-label="<?php echo esc_attr(basename($image->guid)); ?>">
+                                </td>
+                                <td>
+                                    <?php if ($image->thumbnail) : ?>
+                                        <img src="<?php echo esc_url($image->thumbnail); ?>" alt="" class="aiseo-img-thumb" loading="lazy">
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <strong><?php echo esc_html(basename($image->guid)); ?></strong>
+                                </td>
+                                <td>
+                                    <?php if ($image->post_parent > 0) : ?>
+                                        <a href="<?php echo esc_url($image->parent_url); ?>" target="_blank" rel="noopener noreferrer">
+                                            <?php echo esc_html($image->parent_title); ?>
+                                        </a>
+                                    <?php else : ?>
+                                        <span class="aiseo-muted"><?php esc_html_e('Not attached', 'seo-wordpress'); ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="aiseo-num"><?php echo esc_html($image->filesize); ?></td>
+                                <td>
+                                    <button type="button" class="button aiseo-generate-single-alt" data-image-id="<?php echo esc_attr($image->ID); ?>">
+                                        <?php esc_html_e('Generate Alt Text', 'seo-wordpress'); ?>
+                                    </button>
+                                    <span class="spinner"></span>
+                                    <span class="alt-text-result"></span>
+                                </td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="aiseo-card aiseo-progress" hidden>
+            <div class="aiseo-card-body">
+                <h3><?php esc_html_e('Generating Alt Text...', 'seo-wordpress'); ?></h3>
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width:0%"></div>
+                </div>
+                <p class="progress-text">
+                    <span class="current">0</span> / <span class="total">0</span> <?php esc_html_e('completed', 'seo-wordpress'); ?>
+                </p>
+                <button type="button" class="button" id="cancel-bulk"><?php esc_html_e('Cancel', 'seo-wordpress'); ?></button>
+            </div>
+        </div>
     </div>
 </div>
 <?php

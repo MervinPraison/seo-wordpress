@@ -56,9 +56,11 @@ if (class_exists('AISEO_Redirects')) {
             </div>
             <div class="aiseo-card-body">
                 <p><?php esc_html_e('You can record a source URL and target URL, then re-fetch the source page to see whether the link is still there. Domain authority, spam score, and “new backlinks across the web” are not invented here.', 'seo-wordpress'); ?></p>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI:', 'seo-wordpress'); ?></strong><br>
-                <code>wp aiseo backlink add --source="https://example.com" --target="<?php echo esc_html(home_url('/')); ?>"</code><br>
-                <code>wp aiseo backlink check --id=ID</code></p>
+                <details class="aiseo-cli-hint">
+                    <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
+                    <code>wp aiseo backlink add --source="https://example.com" --target="<?php echo esc_html(home_url('/')); ?>"</code><br>
+                    <code>wp aiseo backlink check --id=ID</code>
+                </details>
             </div>
         </div>
     </div>
@@ -73,9 +75,11 @@ if (class_exists('AISEO_Redirects')) {
             </div>
             <div class="aiseo-card-body">
                 <p><?php esc_html_e('404s recorded on the site are listed below. Add a 301 redirect here, or manage the full list on Technical SEO.', 'seo-wordpress'); ?></p>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'seo-wordpress'); ?></strong><br>
-                <code>wp aiseo 404 list</code><br>
-                <code>wp aiseo 404 suggest-redirects</code></p>
+                <details class="aiseo-cli-hint">
+                    <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
+                    <code>wp aiseo 404 list</code><br>
+                    <code>wp aiseo 404 suggest-redirects</code>
+                </details>
                 <?php if (!empty($monitoring['top_404s'])) : ?>
                     <table class="aiseo-table">
                         <thead>
@@ -125,8 +129,10 @@ if (class_exists('AISEO_Redirects')) {
             </div>
             <div class="aiseo-card-body">
                 <p><?php esc_html_e('Competitor analysis fetches a public URL and compares on-page SEO (title, meta, headings). It does not estimate traffic, ranks, or backlink counts.', 'seo-wordpress'); ?></p>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI:', 'seo-wordpress'); ?></strong><br>
-                <code>wp aiseo competitor analyze "https://example.com"</code></p>
+                <details class="aiseo-cli-hint">
+                    <summary><?php esc_html_e('WP-CLI command', 'seo-wordpress'); ?></summary>
+                    <code>wp aiseo competitor analyze "https://example.com"</code>
+                </details>
             </div>
         </div>
     </div>

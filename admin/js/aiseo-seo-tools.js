@@ -117,7 +117,7 @@
             var btn = $(this);
             var postId = $('#aiseo-linking-post-select').val();
             if (!postId) {
-                window.alert(text('selectPost', 'Please select a post first'));
+                if (typeof window.aiseoNotify === 'function') window.aiseoNotify(text('selectPost', 'Please select a post first'), 'warning');
                 return;
             }
             btn.prop('disabled', true).text(text('gettingSuggestions', 'Getting suggestions...'));

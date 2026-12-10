@@ -52,9 +52,11 @@ function aiseo_render_technical_seo_view() {
                         <?php esc_html_e('Add Redirect', 'seo-wordpress'); ?>
                     </button>
                 </form>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'seo-wordpress'); ?></strong><br>
-                <code>wp aiseo redirects add /old-page /new-page --type=301</code><br>
-                <code>wp aiseo redirects list</code></p>
+                <details class="aiseo-cli-hint">
+                    <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
+                    <code>wp aiseo redirects add /old-page /new-page --type=301</code><br>
+                    <code>wp aiseo redirects list</code>
+                </details>
             </div>
         </div>
 
@@ -178,9 +180,11 @@ function aiseo_render_technical_seo_view() {
                     </button>
                 </div>
                 <div id="aiseo-image-results" style="margin-top:20px;"></div>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'seo-wordpress'); ?></strong><br>
-                <code>wp aiseo image generate-alt --all</code><br>
-                <code>wp aiseo image missing-alt</code></p>
+                <details class="aiseo-cli-hint">
+                    <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
+                    <code>wp aiseo image generate-alt --all</code><br>
+                    <code>wp aiseo image missing-alt</code>
+                </details>
             </div>
         </div>
     </div>

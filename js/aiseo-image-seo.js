@@ -97,11 +97,9 @@
             }).get();
             
             if (selectedIds.length === 0) {
-                alert('Please select images to process.');
-                return;
-            }
-            
-            if (!confirm(`Generate alt text for ${selectedIds.length} images?`)) {
+                if (typeof window.aiseoNotify === 'function') {
+                    window.aiseoNotify('Please select images to process.', 'warning');
+                }
                 return;
             }
             
@@ -135,7 +133,7 @@
         let errors = 0;
         
         // Show progress bar
-        $('.aiseo-progress').show();
+        $('.aiseo-progress').removeAttr('hidden').show();
         $('.progress-text .total').text(total);
         $('.progress-text .current').text(0);
         $('.progress-fill').css('width', '0%');
@@ -195,7 +193,7 @@
      * Finish bulk operation
      */
     function finishBulk(success, errors, total) {
-        $('.aiseo-progress').hide();
+        $('.aiseo-progress').attr('hidden', 'hidden').hide();
         $('.aiseo-missing-alt-section table').fadeTo(300, 1);
         $('.bulk-actions-bar').fadeTo(300, 1);
         
@@ -204,10 +202,12 @@
             message += `, ${errors} errors`;
         }
         
-        alert(message);
+        if (typeof window.aiseoNotify === 'function') {
+            window.aiseoNotify(message, errors > 0 ? 'warning' : 'success');
+        }
         
         // Reload page to update stats
-        location.reload();
+        setTimeout(function() { location.reload(); }, 1200);
     }
     
     /**

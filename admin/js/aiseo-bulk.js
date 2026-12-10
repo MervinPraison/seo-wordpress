@@ -274,11 +274,11 @@
                             '<p><strong>' + text('success', 'Success!') + '</strong> ' + text('imported', 'Imported') + ' ' + response.data.count + ' ' + text('itemsFrom', 'items from') + ' ' + String(source).toUpperCase() + '</p>'
                         );
                     } else {
-                        window.alert(text('error', 'Error') + ': ' + (response.data || text('importFailed', 'Import failed')));
+                        if (typeof window.aiseoNotify === 'function') window.aiseoNotify(text('error', 'Error') + ': ' + (response.data || text('importFailed', 'Import failed')), 'error');
                     }
                 },
                 error: function () {
-                    window.alert(text('connectionError', 'Connection error'));
+                    if (typeof window.aiseoNotify === 'function') window.aiseoNotify(text('connectionError', 'Connection error'), 'error');
                 },
                 complete: function () {
                     btn.prop('disabled', false);

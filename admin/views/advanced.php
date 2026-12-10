@@ -93,9 +93,11 @@ if (!is_array($enabled_taxes)) {
                         <?php esc_html_e('Save sitemap inclusion', 'seo-wordpress'); ?>
                     </button>
                 </form>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'seo-wordpress'); ?></strong><br>
-                <code>wp aiseo cpt list</code><br>
-                <code>wp aiseo cpt generate --post-type=product --all</code></p>
+                <details class="aiseo-cli-hint">
+                    <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
+                    <code>wp aiseo cpt list</code><br>
+                    <code>wp aiseo cpt generate --post-type=product --all</code>
+                </details>
             </div>
         </div>
     </div>
@@ -127,9 +129,11 @@ if (!is_array($enabled_taxes)) {
                     <li><?php esc_html_e('Hreflang tag generation', 'seo-wordpress'); ?></li>
                     <li><?php esc_html_e('Hreflang on posts, pages, and translated archives', 'seo-wordpress'); ?></li>
                 </ul>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'seo-wordpress'); ?></strong><br>
-                <code>wp aiseo multilingual status</code><br>
-                <code>wp aiseo multilingual sync</code></p>
+                <details class="aiseo-cli-hint">
+                    <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
+                    <code>wp aiseo multilingual status</code><br>
+                    <code>wp aiseo multilingual sync</code>
+                </details>
             </div>
         </div>
     </div>
@@ -166,9 +170,11 @@ if (!is_array($enabled_taxes)) {
                     <?php esc_html_e('Note: HTML export is available. For PDF export, use WP-CLI:', 'seo-wordpress'); ?> <code>wp aiseo report export report.pdf</code>
                 </p>
                 <div id="aiseo-report-results" style="margin-top:20px;"></div>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'seo-wordpress'); ?></strong><br>
-                <code>wp aiseo report generate --format=json</code><br>
-                <code>wp aiseo report export report.pdf</code></p>
+                <details class="aiseo-cli-hint">
+                    <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
+                    <code>wp aiseo report generate --format=json</code><br>
+                    <code>wp aiseo report export report.pdf</code>
+                </details>
             </div>
         </div>
     </div>

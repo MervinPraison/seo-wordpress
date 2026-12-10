@@ -335,24 +335,69 @@ $analytics_settings = $analytics->get_settings();
 
 <div class="aiseo-settings">
     <?php
-    $aiseo_settings_nav = array(
-        'aiseo-settings-api' => __('General', 'seo-wordpress'),
-        'aiseo-settings-appearance' => __('Search appearance', 'seo-wordpress'),
-        'aiseo-settings-organisation' => __('Social & schema', 'seo-wordpress'),
-        'aiseo-settings-gsc' => __('Connections', 'seo-wordpress'),
-        'aiseo-settings-security' => __('Security', 'seo-wordpress'),
+    $aiseo_settings_groups = array(
+        'general' => array(
+            'label' => __('General & AI', 'seo-wordpress'),
+            'icon' => 'dashicons-admin-settings',
+            'anchor' => 'aiseo-settings-api',
+        ),
+        'appearance' => array(
+            'label' => __('Search Appearance', 'seo-wordpress'),
+            'icon' => 'dashicons-visibility',
+            'anchor' => 'aiseo-settings-appearance',
+        ),
+        'social' => array(
+            'label' => __('Social & Schema', 'seo-wordpress'),
+            'icon' => 'dashicons-share',
+            'anchor' => 'aiseo-settings-organisation',
+        ),
+        'connections' => array(
+            'label' => __('Connections', 'seo-wordpress'),
+            'icon' => 'dashicons-admin-plugins',
+            'anchor' => 'aiseo-settings-gsc',
+        ),
+        'security' => array(
+            'label' => __('Security & Access', 'seo-wordpress'),
+            'icon' => 'dashicons-shield',
+            'anchor' => 'aiseo-settings-security',
+        ),
     );
     ?>
-    <nav class="aiseo-settings-nav" aria-label="<?php esc_attr_e('Settings sections', 'seo-wordpress'); ?>">
-        <?php foreach ($aiseo_settings_nav as $aiseo_nav_id => $aiseo_nav_label) : ?>
-            <a href="<?php echo esc_url('#' . $aiseo_nav_id); ?>"><?php echo esc_html($aiseo_nav_label); ?></a>
-        <?php endforeach; ?>
-    </nav>
-    <form method="post" action="" class="aiseo-settings-form">
+    <aside class="aiseo-settings-sidebar">
+        <div class="aiseo-settings-search-wrap">
+            <label for="aiseo-settings-search" class="screen-reader-text"><?php esc_html_e('Search settings', 'seo-wordpress'); ?></label>
+            <input type="search" id="aiseo-settings-search" class="aiseo-settings-search" placeholder="<?php esc_attr_e('Search settings...', 'seo-wordpress'); ?>" autocomplete="off" />
+        </div>
+        <nav class="aiseo-settings-nav" role="tablist" aria-label="<?php esc_attr_e('Settings sections', 'seo-wordpress'); ?>">
+            <?php
+            $first_group = true;
+            foreach ($aiseo_settings_groups as $group_key => $group) :
+                ?>
+                <a
+                    href="<?php echo esc_url('#' . $group['anchor']); ?>"
+                    class="aiseo-settings-nav-item<?php echo $first_group ? ' is-active' : ''; ?>"
+                    data-group="<?php echo esc_attr($group_key); ?>"
+                    role="tab"
+                    aria-selected="<?php echo $first_group ? 'true' : 'false'; ?>"
+                >
+                    <span class="dashicons <?php echo esc_attr($group['icon']); ?>" aria-hidden="true"></span>
+                    <span><?php echo esc_html($group['label']); ?></span>
+                </a>
+                <?php
+                $first_group = false;
+            endforeach;
+            ?>
+            <button type="button" class="aiseo-settings-show-all" id="aiseo-settings-show-all" aria-pressed="false">
+                <?php esc_html_e('Show all sections', 'seo-wordpress'); ?>
+            </button>
+        </nav>
+    </aside>
+    <form method="post" action="" class="aiseo-settings-form" id="aiseo-settings-form">
         <?php wp_nonce_field('aiseo_settings_nonce', 'aiseo_settings_nonce'); ?>
+        <p id="aiseo-settings-search-empty" class="aiseo-muted" hidden><?php esc_html_e('No matching settings found. Try another keyword.', 'seo-wordpress'); ?></p>
         
         <!-- API Settings -->
-        <div class="aiseo-form-section" id="aiseo-settings-api">
+        <div class="aiseo-form-section" id="aiseo-settings-api" data-section-group="general">
             <h2 class="aiseo-section-title"><?php esc_html_e('API Settings', 'seo-wordpress'); ?></h2>
             
             <div class="aiseo-form-group">
@@ -390,7 +435,7 @@ $analytics_settings = $analytics->get_settings();
                 <span class="aiseo-form-description"><?php esc_html_e('GPT-4o-mini offers the best balance of speed and quality', 'seo-wordpress'); ?></span>
             </div>
             
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group aiseo-advanced-only">
                 <label class="aiseo-form-label" for="aiseo_max_tokens"><?php esc_html_e('Max Tokens', 'seo-wordpress'); ?></label>
                 <input type="number" 
                        id="aiseo_max_tokens"
@@ -402,7 +447,7 @@ $analytics_settings = $analytics->get_settings();
                 <span class="aiseo-form-description"><?php esc_html_e('Maximum tokens per API request (100-4000)', 'seo-wordpress'); ?></span>
             </div>
             
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group aiseo-advanced-only">
                 <label class="aiseo-form-label" for="aiseo_temperature"><?php esc_html_e('Temperature', 'seo-wordpress'); ?></label>
                 <input type="number" 
                        id="aiseo_temperature"
@@ -417,7 +462,7 @@ $analytics_settings = $analytics->get_settings();
         </div>
         
         <!-- Performance Settings -->
-        <div class="aiseo-form-section" id="aiseo-settings-performance">
+        <div class="aiseo-form-section aiseo-advanced-only" id="aiseo-settings-performance" data-section-group="general">
             <h2 class="aiseo-section-title"><?php esc_html_e('Performance', 'seo-wordpress'); ?></h2>
             
             <div class="aiseo-form-group">
@@ -452,7 +497,7 @@ $analytics_settings = $analytics->get_settings();
         </div>
         
         <!-- Feature Toggles -->
-        <div class="aiseo-form-section" id="aiseo-settings-features">
+        <div class="aiseo-form-section" id="aiseo-settings-features" data-section-group="general">
             <h2 class="aiseo-section-title"><?php esc_html_e('Features', 'seo-wordpress'); ?></h2>
             
             <div class="aiseo-form-group">
@@ -585,7 +630,7 @@ $analytics_settings = $analytics->get_settings();
         
         <!-- RSS -->
         <?php $rss_settings = (new AISEO_RSS())->get_settings(); ?>
-        <div class="aiseo-form-section" id="aiseo-settings-rss">
+        <div class="aiseo-form-section aiseo-advanced-only" id="aiseo-settings-rss" data-section-group="appearance">
             <h2 class="aiseo-section-title"><?php esc_html_e('RSS feed', 'seo-wordpress'); ?></h2>
             <input type="hidden" name="aiseo_rss_form" value="1" />
             <div class="aiseo-form-group">
@@ -610,7 +655,7 @@ $analytics_settings = $analytics->get_settings();
         $robots_controller = new AISEO_Robots();
         $robots_settings = $robots_controller->get_settings();
         ?>
-        <div class="aiseo-form-section" id="aiseo-settings-appearance">
+        <div class="aiseo-form-section" id="aiseo-settings-appearance" data-section-group="appearance">
             <h2 class="aiseo-section-title"><?php esc_html_e('Search appearance', 'seo-wordpress'); ?></h2>
             <input type="hidden" name="aiseo_robots_form" value="1" />
             <p class="description"><?php esc_html_e('Search results and date archives stay out of the index unless you change that here. A category or tag can still override this on its own edit screen.', 'seo-wordpress'); ?></p>
@@ -658,7 +703,7 @@ $analytics_settings = $analytics->get_settings();
         </div>
 
         <!-- Security & Logging -->
-        <div class="aiseo-form-section" id="aiseo-settings-security">
+        <div class="aiseo-form-section" id="aiseo-settings-security" data-section-group="security">
             <h2 class="aiseo-section-title"><?php esc_html_e('Security & Logging', 'seo-wordpress'); ?></h2>
             
             <div class="aiseo-card aiseo-callout">
@@ -687,7 +732,7 @@ $analytics_settings = $analytics->get_settings();
         </div>
         
         <!-- Homepage SEO Settings -->
-        <div class="aiseo-form-section" id="aiseo-settings-homepage">
+        <div class="aiseo-form-section" id="aiseo-settings-homepage" data-section-group="appearance">
             <h2 class="aiseo-section-title"><?php esc_html_e('Homepage SEO', 'seo-wordpress'); ?></h2>
             
             <?php
@@ -801,7 +846,7 @@ $analytics_settings = $analytics->get_settings();
             '404_title' => __('404 pages', 'seo-wordpress'),
         );
         ?>
-        <div class="aiseo-form-section" id="aiseo-settings-titles">
+        <div class="aiseo-form-section" id="aiseo-settings-titles" data-section-group="appearance">
             <h2 class="aiseo-section-title"><?php esc_html_e('Title formats', 'seo-wordpress'); ?></h2>
             <input type="hidden" name="aiseo_title_templates_form" value="1" />
             <p class="description"><?php echo esc_html__('Placeholders:', 'seo-wordpress'); ?> %title%, %term%, %author%, %search%, %sitename%, %sep%, %page%, %excerpt%. <?php esc_html_e('A SEO title saved on a post or category replaces that format. These formats also fill Open Graph titles when a post has no custom SEO title.', 'seo-wordpress'); ?></p>
@@ -835,7 +880,7 @@ $analytics_settings = $analytics->get_settings();
 
         <!-- Breadcrumbs -->
         <?php $breadcrumb_settings = (new AISEO_Breadcrumbs())->get_settings(); ?>
-        <div class="aiseo-form-section" id="aiseo-settings-breadcrumbs">
+        <div class="aiseo-form-section" id="aiseo-settings-breadcrumbs" data-section-group="appearance">
             <h2 class="aiseo-section-title"><?php esc_html_e('Breadcrumbs', 'seo-wordpress'); ?></h2>
             <input type="hidden" name="aiseo_breadcrumbs_form" value="1" />
             <div class="aiseo-form-group">
@@ -870,7 +915,7 @@ $analytics_settings = $analytics->get_settings();
         );
         $twitter_site = get_option('aiseo_twitter_site', '');
         ?>
-        <div class="aiseo-form-section" id="aiseo-settings-organisation">
+        <div class="aiseo-form-section" id="aiseo-settings-organisation" data-section-group="social">
             <h2 class="aiseo-section-title"><?php esc_html_e('Organisation profiles', 'seo-wordpress'); ?></h2>
             <input type="hidden" name="aiseo_organization_profiles" value="1" />
             <?php
@@ -978,7 +1023,7 @@ $analytics_settings = $analytics->get_settings();
             <?php endforeach; ?>
         </div>
 
-        <div class="aiseo-form-section" id="aiseo-settings-gsc">
+        <div class="aiseo-form-section" id="aiseo-settings-gsc" data-section-group="connections">
             <h2 class="aiseo-section-title"><?php esc_html_e('Google Search Console', 'seo-wordpress'); ?></h2>
             <p class="description"><?php esc_html_e('Connect your own Google Cloud OAuth client to show clicks and impressions from Search Analytics. This plugin does not invent ranking numbers.', 'seo-wordpress'); ?></p>
             <?php
@@ -1025,7 +1070,7 @@ $analytics_settings = $analytics->get_settings();
         </div>
 
         <!-- Webmaster Verification -->
-        <div class="aiseo-form-section" id="aiseo-settings-webmaster">
+        <div class="aiseo-form-section" id="aiseo-settings-webmaster" data-section-group="connections">
             <h2 class="aiseo-section-title"><?php esc_html_e('Webmaster Verification', 'seo-wordpress'); ?></h2>
             <p class="description"><?php esc_html_e('Enter verification codes from search engines and webmaster tools. You can paste the full meta tag or just the verification code.', 'seo-wordpress'); ?></p>
             
@@ -1096,7 +1141,7 @@ $analytics_settings = $analytics->get_settings();
         </div>
         
         <!-- Google Analytics -->
-        <div class="aiseo-form-section" id="aiseo-settings-analytics">
+        <div class="aiseo-form-section" id="aiseo-settings-analytics" data-section-group="connections">
             <h2 class="aiseo-section-title"><?php esc_html_e('Google Analytics', 'seo-wordpress'); ?></h2>
             
             <div class="aiseo-form-group">
@@ -1158,8 +1203,12 @@ $analytics_settings = $analytics->get_settings();
         
         <!-- Submit Button -->
         <div class="aiseo-settings-save">
+            <span class="aiseo-unsaved-badge" id="aiseo-unsaved-badge" hidden>
+                <span class="aiseo-status-dot" aria-hidden="true"></span>
+                <?php esc_html_e('Unsaved changes', 'seo-wordpress'); ?>
+            </span>
             <button type="submit" name="aiseo_settings_submit" class="button button-primary button-large">
-                <span class="dashicons dashicons-saved"></span>
+                <span class="dashicons dashicons-saved" aria-hidden="true"></span>
                 <?php esc_html_e('Save Settings', 'seo-wordpress'); ?>
             </button>
         </div>

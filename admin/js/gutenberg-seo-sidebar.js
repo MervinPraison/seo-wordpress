@@ -198,6 +198,21 @@
             return el('li', { key: 'check-' + index, className: 'aiseo-check-' + item.status }, item.message);
         }
 
+        function meterTone(len, min, max, hard) {
+            if (!len) return '';
+            if (len >= min && len <= max) return 'is-good';
+            if (len > hard) return 'is-poor';
+            return 'is-warn';
+        }
+
+        function renderMeter(len, min, max, hard) {
+            var pct = Math.min(100, Math.round((len / hard) * 100));
+            var tone = meterTone(len, min, max, hard);
+            return el('div', { className: 'aiseo-meter-track aiseo-sidebar-meter', 'aria-hidden': 'true' },
+                el('div', { className: 'aiseo-meter-fill ' + tone, style: { width: pct + '%' } })
+            );
+        }
+
         return el(
             Fragment,
             null,
@@ -208,22 +223,29 @@
                     title: __('AISEO', 'seo-wordpress'),
                     icon: 'search'
                 },
+                el('div', { className: 'aiseo-preview-content aiseo-gutenberg-snippet' },
+                    el('div', { className: 'aiseo-snippet-url' }, snippetUrl),
+                    el('div', { className: 'aiseo-snippet-title' }, snippetTitle || __('Untitled', 'seo-wordpress')),
+                    el('div', { className: 'aiseo-snippet-description' }, description || __('Add a meta description to preview your search snippet.', 'seo-wordpress'))
+                ),
                 el(TextControl, {
                     label: __('SEO title', 'seo-wordpress'),
                     value: title,
                     onChange: function (value) {
                         updateMeta('_aiseo_meta_title', value);
                     },
-                    help: title.length + ' / 60'
+                    help: title.length + ' / 60 ' + __('(recommended 50–60)', 'seo-wordpress')
                 }),
+                renderMeter(title.length, 50, 60, 65),
                 el(TextareaControl, {
                     label: __('Meta description', 'seo-wordpress'),
                     value: description,
                     onChange: function (value) {
                         updateMeta('_aiseo_meta_description', value);
                     },
-                    help: description.length + ' / 160'
+                    help: description.length + ' / 160 ' + __('(recommended 120–160)', 'seo-wordpress')
                 }),
+                renderMeter(description.length, 120, 160, 170),
                 el(TextControl, {
                     label: __('Focus keyword', 'seo-wordpress'),
                     value: keyword,
@@ -232,18 +254,13 @@
                     }
                 }),
                 el(TextareaControl, {
-                    label: __('Extra keywords', 'seo-wordpress'),
+                    label: __('Secondary keywords', 'seo-wordpress'),
                     value: extra,
                     onChange: function (value) {
                         updateMeta('_aiseo_additional_keywords', value);
                     },
                     help: __('Up to four more phrases, separated by commas.', 'seo-wordpress')
                 }),
-                el('div', { className: 'aiseo-preview-content aiseo-gutenberg-snippet' },
-                    el('div', { className: 'aiseo-snippet-title' }, snippetTitle || __('Untitled', 'seo-wordpress')),
-                    el('div', { className: 'aiseo-snippet-url' }, snippetUrl),
-                    el('div', { className: 'aiseo-snippet-description' }, description)
-                ),
                 el('ul', { className: 'aiseo-gutenberg-checks' }, checks.map(checkItem)),
                 el(CheckboxControl, {
                     label: __('Noindex this post', 'seo-wordpress'),

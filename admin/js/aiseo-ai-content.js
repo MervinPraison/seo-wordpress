@@ -89,7 +89,7 @@
             var $results = $('#aiseo-post-creator-results');
 
             if (!topic) {
-                window.alert(text('enterTopic', 'Please enter a topic'));
+                if (typeof window.aiseoNotify === 'function') window.aiseoNotify(text('enterTopic', 'Please enter a topic'), 'warning');
                 return;
             }
 
@@ -134,7 +134,7 @@
             var postType = $('#aiseo-post-creator-results .aiseo-post-type-select').val();
 
             if (!content) {
-                window.alert(text('noContent', 'No content to create post from'));
+                if (typeof window.aiseoNotify === 'function') window.aiseoNotify(text('noContent', 'No content to create post from'), 'warning');
                 return;
             }
 

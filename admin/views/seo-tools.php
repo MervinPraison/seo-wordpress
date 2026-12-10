@@ -21,9 +21,15 @@ $recent_posts = wp_get_recent_posts(array(
 ?>
 
 <div class="aiseo-seo-tools">
-    
+    <div class="aiseo-subtabs" role="tablist" aria-label="<?php esc_attr_e('SEO Tools', 'seo-wordpress'); ?>">
+        <button type="button" class="aiseo-subtab is-active" role="tab" aria-selected="true" data-panel="aiseo-seotool-meta"><?php esc_html_e('Meta Generator', 'seo-wordpress'); ?></button>
+        <button type="button" class="aiseo-subtab" role="tab" aria-selected="false" data-panel="aiseo-seotool-analysis"><?php esc_html_e('Content Analysis', 'seo-wordpress'); ?></button>
+        <button type="button" class="aiseo-subtab" role="tab" aria-selected="false" data-panel="aiseo-seotool-linking"><?php esc_html_e('Internal Linking', 'seo-wordpress'); ?></button>
+        <button type="button" class="aiseo-subtab" role="tab" aria-selected="false" data-panel="aiseo-seotool-variations"><?php esc_html_e('Meta Variations', 'seo-wordpress'); ?></button>
+    </div>
+
     <!-- Meta Generation Section -->
-    <div class="aiseo-form-section">
+    <div class="aiseo-form-section aiseo-tool-panel is-active" id="aiseo-seotool-meta" role="tabpanel">
         <h2 class="aiseo-section-title"><?php esc_html_e('Meta Generation', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
@@ -69,7 +75,7 @@ $recent_posts = wp_get_recent_posts(array(
     </div>
     
     <!-- Content Analysis Section -->
-    <div class="aiseo-form-section">
+    <div class="aiseo-form-section aiseo-tool-panel" id="aiseo-seotool-analysis" role="tabpanel" hidden>
         <h2 class="aiseo-section-title"><?php esc_html_e('Content Analysis', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
@@ -116,7 +122,7 @@ $recent_posts = wp_get_recent_posts(array(
     </div>
     
     <!-- Internal Linking Section -->
-    <div class="aiseo-form-section">
+    <div class="aiseo-form-section aiseo-tool-panel" id="aiseo-seotool-linking" role="tabpanel" hidden>
         <h2 class="aiseo-section-title"><?php esc_html_e('Internal Linking', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
@@ -154,7 +160,7 @@ $recent_posts = wp_get_recent_posts(array(
     </div>
     
     <!-- Meta Variations Section -->
-    <div class="aiseo-form-section">
+    <div class="aiseo-form-section aiseo-tool-panel" id="aiseo-seotool-variations" role="tabpanel" hidden>
         <h2 class="aiseo-section-title"><?php esc_html_e('Meta Variations', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
@@ -198,7 +204,7 @@ $recent_posts = wp_get_recent_posts(array(
     </div>
     
     <!-- Schema & Tags Section -->
-    <div class="aiseo-form-section">
+    <div class="aiseo-form-section aiseo-advanced-only">
         <h2 class="aiseo-section-title"><?php esc_html_e('Schema & Social Tags', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
@@ -244,7 +250,7 @@ $recent_posts = wp_get_recent_posts(array(
             </div>
         </div>
     </div>
-
+</div>
 <?php
 }
 aiseo_render_seo_tools_view();

@@ -277,490 +277,439 @@ if ($gsc && $gsc->is_connected()) {
         $gsc_summary = $gsc_result;
     }
 }
+$ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : !empty($api_key);
+$wp_connectors_ready = class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready();
+$can_manage = current_user_can('aiseo_manage_settings');
+$score_tone = $setup_score >= 80 ? 'good' : ($setup_score >= 50 ? 'warn' : 'poor');
+$stroke_dash = round(($setup_score / 100) * 213.6, 1);
+
+$module_cards = array(
+    array(
+        'option' => 'aiseo_enable_schema',
+        'title' => __('Schema Markup', 'seo-wordpress'),
+        'desc' => __('Automatic JSON-LD for articles, pages, FAQs, and products.', 'seo-wordpress'),
+        'icon' => 'dashicons-editor-code',
+        'on' => $feature_on('aiseo_enable_schema'),
+        'link_url' => $feature_on('aiseo_enable_schema') && !in_array(get_option('aiseo_enable_schema_aggregation', '0'), array(false, 0, '0', ''), true) ? home_url('/aiseo-schema.json') : admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-organisation'),
+        'link_label' => __('Configure', 'seo-wordpress'),
+    ),
+    array(
+        'option' => 'aiseo_enable_sitemap',
+        'title' => __('XML Sitemaps', 'seo-wordpress'),
+        'desc' => __('Auto-updated sitemaps for posts, pages, taxonomies, and media.', 'seo-wordpress'),
+        'icon' => 'dashicons-networking',
+        'on' => $feature_on('aiseo_enable_sitemap'),
+        'link_url' => home_url('/sitemap_index.xml'),
+        'link_label' => __('View sitemap', 'seo-wordpress'),
+        'external' => true,
+    ),
+    array(
+        'option' => 'aiseo_enable_llms',
+        'title' => __('llms.txt Discovery', 'seo-wordpress'),
+        'desc' => __('Publishes a clean /llms.txt index for AI assistants and crawlers.', 'seo-wordpress'),
+        'icon' => 'dashicons-media-text',
+        'on' => $feature_on('aiseo_enable_llms'),
+        'link_url' => home_url('/llms.txt'),
+        'link_label' => __('View llms.txt', 'seo-wordpress'),
+        'external' => true,
+    ),
+    array(
+        'option' => 'aiseo_enable_indexnow',
+        'title' => __('IndexNow', 'seo-wordpress'),
+        'desc' => __('Pings search engines immediately when you publish or update.', 'seo-wordpress'),
+        'icon' => 'dashicons-megaphone',
+        'on' => $feature_on('aiseo_enable_indexnow'),
+        'link_url' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-appearance'),
+        'link_label' => __('Settings', 'seo-wordpress'),
+    ),
+    array(
+        'option' => 'aiseo_enable_social_tags',
+        'title' => __('Social Meta Tags', 'seo-wordpress'),
+        'desc' => __('Open Graph and X/Twitter cards for rich link sharing.', 'seo-wordpress'),
+        'icon' => 'dashicons-share',
+        'on' => $feature_on('aiseo_enable_social_tags'),
+        'link_url' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-organisation'),
+        'link_label' => __('Configure', 'seo-wordpress'),
+    ),
+);
 ?>
 
 <div class="aiseo-dashboard">
     <?php if (!$site_is_public) : ?>
-        <div class="notice notice-error inline aiseo-search-engines-notice">
-            <p>
-                <strong><?php esc_html_e('Search engines are discouraged.', 'seo-wordpress'); ?></strong>
-                <?php esc_html_e('WordPress is set not to let search engines index this site. Nothing this plugin publishes will change that until you allow them in Reading settings.', 'seo-wordpress'); ?>
-                <a href="<?php echo esc_url(admin_url('options-reading.php')); ?>"><?php esc_html_e('Open Reading settings', 'seo-wordpress'); ?></a>
-            </p>
+        <div class="aiseo-inline-callout aiseo-callout-error aiseo-mb-20">
+            <div class="aiseo-callout-copy">
+                <strong><?php esc_html_e('Search engines are currently blocked from indexing this site', 'seo-wordpress'); ?></strong>
+                <p><?php esc_html_e('WordPress Reading settings have "Discourage search engines" enabled. Turn it off when your site is ready to rank.', 'seo-wordpress'); ?></p>
+            </div>
+            <div class="aiseo-callout-actions">
+                <a class="button button-primary" href="<?php echo esc_url(admin_url('options-reading.php')); ?>"><?php esc_html_e('Open Reading Settings', 'seo-wordpress'); ?></a>
+            </div>
         </div>
     <?php endif; ?>
 
-    <section class="aiseo-dashboard-hero">
-        <div class="aiseo-hero-score" aria-label="<?php echo esc_attr(sprintf(/* translators: %d: percentage of setup checks that are on */ __('Setup score %d percent', 'seo-wordpress'), $setup_score)); ?>">
-            <div class="aiseo-hero-score-value"><?php echo esc_html((string) $setup_score); ?></div>
-            <div class="aiseo-hero-score-label"><?php esc_html_e('Setup', 'seo-wordpress'); ?></div>
-        </div>
-        <div class="aiseo-hero-copy">
-            <h2><?php esc_html_e('Praison AI SEO', 'seo-wordpress'); ?></h2>
-            <p><?php echo esc_html(sprintf(
-                /* translators: 1: passing checks, 2: total checks */
-                __('%1$d of %2$d site setup checks are in place. This is configuration, not a search ranking.', 'seo-wordpress'),
-                $setup_pass,
-                count($setup_checks)
-            )); ?></p>
-            <ul class="aiseo-hero-checks">
-                <?php foreach ($setup_checks as $setup_check) : ?>
-                    <li class="<?php echo esc_attr(!empty($setup_check['pass']) ? 'is-on' : 'is-off'); ?>">
-                        <span class="dashicons <?php echo esc_attr(!empty($setup_check['pass']) ? 'dashicons-yes-alt' : 'dashicons-warning'); ?>" aria-hidden="true"></span>
-                        <?php echo esc_html($setup_check['label']); ?>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-            <?php
-            $setup_next = null;
-            foreach ($setup_checks as $setup_check) {
-                if (empty($setup_check['pass'])) {
-                    $setup_next = $setup_check;
-                    break;
+    <!-- Clean WordPress-Native Overview Banner -->
+    <section class="aiseo-overview-card">
+        <div class="aiseo-overview-main">
+            <div class="aiseo-score-ring-lg is-<?php echo esc_attr($score_tone); ?>" aria-label="<?php echo esc_attr(sprintf(/* translators: %d: percentage of setup checks that are on */ __('Setup score %d percent', 'seo-wordpress'), $setup_score)); ?>">
+                <svg viewBox="0 0 80 80" width="84" height="84" aria-hidden="true">
+                    <circle cx="40" cy="40" r="34" fill="none" stroke="#e2e4e7" stroke-width="6"/>
+                    <circle class="aiseo-ring-progress" cx="40" cy="40" r="34" fill="none" stroke-width="6" stroke-linecap="round" stroke-dasharray="<?php echo esc_attr((string) $stroke_dash); ?> 213.6" transform="rotate(-90 40 40)"/>
+                </svg>
+                <div class="aiseo-ring-center">
+                    <strong class="aiseo-num"><?php echo esc_html((string) $setup_score); ?>%</strong>
+                    <span><?php esc_html_e('Setup', 'seo-wordpress'); ?></span>
+                </div>
+            </div>
+
+            <div class="aiseo-overview-copy">
+                <h2><?php esc_html_e('Site SEO Overview', 'seo-wordpress'); ?></h2>
+                <p class="aiseo-muted">
+                    <?php
+                    echo esc_html(sprintf(
+                        /* translators: 1: passing checks, 2: total checks */
+                        __('%1$d of %2$d essential site checks are configured.', 'seo-wordpress'),
+                        $setup_pass,
+                        count($setup_checks)
+                    ));
+                    ?>
+                </p>
+                <ul class="aiseo-check-chips">
+                    <?php foreach ($setup_checks as $setup_check) : ?>
+                        <li class="<?php echo esc_attr(!empty($setup_check['pass']) ? 'is-pass' : 'is-pending'); ?>">
+                            <span class="dashicons <?php echo esc_attr(!empty($setup_check['pass']) ? 'dashicons-yes-alt' : 'dashicons-marker'); ?>" aria-hidden="true"></span>
+                            <span><?php echo esc_html($setup_check['label']); ?></span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+                <?php
+                $setup_next = null;
+                foreach ($setup_checks as $setup_check) {
+                    if (empty($setup_check['pass'])) {
+                        $setup_next = $setup_check;
+                        break;
+                    }
                 }
-            }
-            ?>
-            <?php
-            $wizard_done = class_exists('AISEO_Setup') ? (new AISEO_Setup())->is_complete() : true;
-            if (!$wizard_done && current_user_can('aiseo_manage_settings')) :
+                $wizard_done = class_exists('AISEO_Setup') ? (new AISEO_Setup())->is_complete() : true;
                 ?>
-                <a class="button button-primary aiseo-hero-cta" href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup')); ?>"><?php esc_html_e('Open setup wizard', 'seo-wordpress'); ?></a>
-            <?php elseif ($setup_next) : ?>
-                <a class="button button-primary aiseo-hero-cta" href="<?php echo esc_url($setup_next['href']); ?>"><?php echo esc_html($setup_next['cta']); ?></a>
-            <?php else : ?>
-                <a class="button aiseo-hero-cta" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings')); ?>"><?php esc_html_e('Review settings', 'seo-wordpress'); ?></a>
-                <?php if (current_user_can('aiseo_manage_settings')) : ?>
-                    <a class="button aiseo-hero-cta" href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup')); ?>"><?php esc_html_e('Run setup wizard', 'seo-wordpress'); ?></a>
-                <?php endif; ?>
-            <?php endif; ?>
+                <div class="aiseo-overview-actions">
+                    <?php if (!$wizard_done && $can_manage) : ?>
+                        <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup')); ?>"><?php esc_html_e('Start 60-Second Setup Wizard', 'seo-wordpress'); ?></a>
+                    <?php elseif ($setup_next) : ?>
+                        <a class="button button-primary" href="<?php echo esc_url($setup_next['href']); ?>"><?php echo esc_html($setup_next['cta']); ?></a>
+                    <?php else : ?>
+                        <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=seo-tools')); ?>"><?php esc_html_e('Optimize Content', 'seo-wordpress'); ?></a>
+                    <?php endif; ?>
+                    <?php if (!empty($counts['missing_title']) || $missing_description_count > 0) : ?>
+                        <a class="button button-secondary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>"><?php esc_html_e('Fix Missing Metadata', 'seo-wordpress'); ?></a>
+                    <?php endif; ?>
+                </div>
+            </div>
         </div>
-        <div class="aiseo-stat-grid aiseo-hero-stats">
-            <div class="aiseo-stat-item">
-                <div class="aiseo-stat-value"><?php echo esc_html(number_format_i18n($counts['analyzed'])); ?></div>
-                <div class="aiseo-stat-label"><?php esc_html_e('Focus keyword', 'seo-wordpress'); ?></div>
-            </div>
-            <div class="aiseo-stat-item">
-                <div class="aiseo-stat-value"><?php echo esc_html(number_format_i18n($counts['metadata'])); ?></div>
-                <div class="aiseo-stat-label"><?php esc_html_e('SEO title', 'seo-wordpress'); ?></div>
-            </div>
-            <div class="aiseo-stat-item<?php echo esc_attr(!empty($counts['missing_title']) ? ' is-warn' : ''); ?>">
-                <div class="aiseo-stat-value"><?php echo esc_html(number_format_i18n(isset($counts['missing_title']) ? $counts['missing_title'] : 0)); ?></div>
-                <div class="aiseo-stat-label"><?php esc_html_e('Missing title', 'seo-wordpress'); ?></div>
-            </div>
-            <div class="aiseo-stat-item<?php echo esc_attr($missing_description_count ? ' is-warn' : ''); ?>">
-                <div class="aiseo-stat-value"><?php echo esc_html(number_format_i18n($missing_description_count)); ?></div>
-                <div class="aiseo-stat-label"><?php esc_html_e('Missing description', 'seo-wordpress'); ?></div>
-            </div>
+
+        <div class="aiseo-overview-kpis">
+            <a class="aiseo-kpi-tile" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=seo-tools')); ?>">
+                <strong class="aiseo-num"><?php echo esc_html(number_format_i18n($counts['analyzed'])); ?></strong>
+                <span><?php esc_html_e('Focus Keywords', 'seo-wordpress'); ?></span>
+            </a>
+            <a class="aiseo-kpi-tile" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=seo-tools')); ?>">
+                <strong class="aiseo-num"><?php echo esc_html(number_format_i18n($counts['metadata'])); ?></strong>
+                <span><?php esc_html_e('SEO Titles Set', 'seo-wordpress'); ?></span>
+            </a>
+            <a class="aiseo-kpi-tile<?php echo !empty($counts['missing_title']) ? ' is-warn' : ''; ?>" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>">
+                <strong class="aiseo-num"><?php echo esc_html(number_format_i18n(isset($counts['missing_title']) ? $counts['missing_title'] : 0)); ?></strong>
+                <span><?php esc_html_e('Missing Title', 'seo-wordpress'); ?></span>
+            </a>
+            <a class="aiseo-kpi-tile<?php echo $missing_description_count ? ' is-warn' : ''; ?>" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>">
+                <strong class="aiseo-num"><?php echo esc_html(number_format_i18n($missing_description_count)); ?></strong>
+                <span><?php esc_html_e('Missing Description', 'seo-wordpress'); ?></span>
+            </a>
         </div>
     </section>
 
-    <div class="aiseo-card">
-        <div class="aiseo-card-header">
-            <h3 class="aiseo-card-title">
-                <span class="dashicons dashicons-yes-alt" aria-hidden="true"></span>
-                <?php esc_html_e('Site features', 'seo-wordpress'); ?>
-            </h3>
+    <!-- Interactive Core Modules Grid -->
+    <section class="aiseo-section-block">
+        <div class="aiseo-section-head">
+            <div>
+                <h2 class="aiseo-page-heading"><?php esc_html_e('Core SEO Modules', 'seo-wordpress'); ?></h2>
+                <p class="aiseo-muted"><?php esc_html_e('Toggle essential site-wide SEO features directly—changes take effect immediately.', 'seo-wordpress'); ?></p>
+            </div>
+            <?php if ($can_manage) : ?>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings')); ?>" class="button button-secondary"><?php esc_html_e('All Settings', 'seo-wordpress'); ?></a>
+            <?php endif; ?>
         </div>
-        <div class="aiseo-card-body">
-            <ul class="aiseo-seo-checks">
-                <?php foreach ($features as $feature) : ?>
-                    <li>
-                        <span class="aiseo-badge aiseo-badge-<?php echo esc_attr($feature['on'] ? 'success' : 'warning'); ?>">
-                            <?php echo esc_html($feature['on'] ? __('On', 'seo-wordpress') : __('Off', 'seo-wordpress')); ?>
+
+        <div class="aiseo-module-grid">
+            <?php foreach ($module_cards as $mod) : ?>
+                <div class="aiseo-module-card<?php echo $mod['on'] ? ' is-active' : ''; ?>">
+                    <div class="aiseo-module-top">
+                        <span class="aiseo-module-icon" aria-hidden="true">
+                            <span class="dashicons <?php echo esc_attr($mod['icon']); ?>"></span>
                         </span>
-                        <?php if ($feature['on'] && $feature['url'] !== '') : ?>
-                            <a href="<?php echo esc_url($feature['url']); ?>"><?php echo esc_html($feature['label']); ?></a>
-                        <?php else : ?>
-                            <?php echo esc_html($feature['label']); ?>
-                        <?php endif; ?>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-            <?php if ($feature_on('aiseo_enable_sitemap')) : ?>
-                <?php
-                $sitemap_links = array(
-                    __('Index', 'seo-wordpress') => home_url('/sitemap_index.xml'),
-                );
-                if (class_exists('AISEO_Sitemap')) {
-                    foreach ((new AISEO_Sitemap())->get_populated_post_types() as $sitemap_type) {
-                        $sitemap_object = get_post_type_object($sitemap_type);
-                        $sitemap_label = ($sitemap_object && !empty($sitemap_object->labels->name)) ? $sitemap_object->labels->name : $sitemap_type;
-                        $sitemap_links[$sitemap_label] = home_url('/' . $sitemap_type . '-sitemap.xml');
+                        <label class="aiseo-switch" aria-label="<?php echo esc_attr($mod['title']); ?>">
+                            <input
+                                type="checkbox"
+                                class="aiseo-feature-toggle"
+                                data-option="<?php echo esc_attr($mod['option']); ?>"
+                                <?php checked($mod['on']); ?>
+                                <?php disabled(!$can_manage); ?>
+                            />
+                            <span class="aiseo-switch-track" aria-hidden="true"></span>
+                        </label>
+                    </div>
+                    <h3 class="aiseo-module-title"><?php echo esc_html($mod['title']); ?></h3>
+                    <p class="aiseo-module-desc"><?php echo esc_html($mod['desc']); ?></p>
+                    <div class="aiseo-module-footer">
+                        <span class="aiseo-module-state"><?php echo $mod['on'] ? esc_html__('Active', 'seo-wordpress') : esc_html__('Off', 'seo-wordpress'); ?></span>
+                        <a href="<?php echo esc_url($mod['link_url']); ?>"<?php echo !empty($mod['external']) ? ' target="_blank" rel="noopener noreferrer"' : ''; ?>>
+                            <?php echo esc_html($mod['link_label']); ?> &rarr;
+                        </a>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+
+            <!-- AI Assistant & Connectors Status Module -->
+            <div class="aiseo-module-card<?php echo $ai_ready ? ' is-active' : ''; ?>">
+                <div class="aiseo-module-top">
+                    <span class="aiseo-module-icon" aria-hidden="true">
+                        <span class="dashicons dashicons-superhero-alt"></span>
+                    </span>
+                    <span class="aiseo-badge <?php echo $ai_ready ? 'aiseo-badge-success' : 'aiseo-badge-info'; ?>">
+                        <?php echo $ai_ready ? esc_html__('Ready', 'seo-wordpress') : esc_html__('Optional', 'seo-wordpress'); ?>
+                    </span>
+                </div>
+                <h3 class="aiseo-module-title"><?php esc_html_e('AI Writing & Alt Text', 'seo-wordpress'); ?></h3>
+                <p class="aiseo-module-desc">
+                    <?php
+                    if ($wp_connectors_ready) {
+                        esc_html_e('Connected via WordPress 7.0 AI Connectors. Titles, descriptions, and alt text generation are ready.', 'seo-wordpress');
+                    } elseif (!empty($api_key)) {
+                        echo esc_html(sprintf(
+                            /* translators: %s: AI model name */
+                            __('OpenAI API connected using %s.', 'seo-wordpress'),
+                            $model
+                        ));
+                    } else {
+                        esc_html_e('Core SEO works without AI. Connect WordPress Connectors or an OpenAI key for AI writing.', 'seo-wordpress');
                     }
+                    ?>
+                </p>
+                <div class="aiseo-module-footer">
+                    <span class="aiseo-module-state">
+                        <?php
+                        if (class_exists('AISEO_Abilities') && AISEO_Abilities::is_supported()) {
+                            esc_html_e('MCP Abilities On', 'seo-wordpress');
+                        } else {
+                            echo $ai_ready ? esc_html__('Connected', 'seo-wordpress') : esc_html__('Not configured', 'seo-wordpress');
+                        }
+                        ?>
+                    </span>
+                    <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-api')); ?>">
+                        <?php echo $ai_ready ? esc_html__('Manage AI', 'seo-wordpress') : esc_html__('Connect AI', 'seo-wordpress'); ?> &rarr;
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <?php if ($feature_on('aiseo_enable_sitemap')) : ?>
+            <?php
+            $sitemap_links = array(
+                __('Index', 'seo-wordpress') => home_url('/sitemap_index.xml'),
+            );
+            if (class_exists('AISEO_Sitemap')) {
+                foreach ((new AISEO_Sitemap())->get_populated_post_types() as $sitemap_type) {
+                    $sitemap_object = get_post_type_object($sitemap_type);
+                    $sitemap_label = ($sitemap_object && !empty($sitemap_object->labels->name)) ? $sitemap_object->labels->name : $sitemap_type;
+                    $sitemap_links[$sitemap_label] = home_url('/' . $sitemap_type . '-sitemap.xml');
                 }
-                $sitemap_links[__('Categories', 'seo-wordpress')] = home_url('/category-sitemap.xml');
-                $sitemap_links[__('Tags', 'seo-wordpress')] = home_url('/post_tag-sitemap.xml');
-                $author_robots = class_exists('AISEO_Robots') ? (new AISEO_Robots())->get_settings() : array();
-                if (empty($author_robots['noindex_author_archives'])) {
-                    $sitemap_links[__('Authors', 'seo-wordpress')] = home_url('/author-sitemap.xml');
-                }
-                if (class_exists('AISEO_Sitemap') && (new AISEO_Sitemap())->news_post_type() !== '') {
-                    $sitemap_links[__('Google News', 'seo-wordpress')] = home_url('/google-news-sitemap.xml');
-                }
-                $sitemap_links[__('Videos', 'seo-wordpress')] = home_url('/video-sitemap.xml');
-                $sitemap_links[__('Images', 'seo-wordpress')] = home_url('/image-sitemap.xml');
-                ?>
+            }
+            $sitemap_links[__('Categories', 'seo-wordpress')] = home_url('/category-sitemap.xml');
+            $sitemap_links[__('Tags', 'seo-wordpress')] = home_url('/post_tag-sitemap.xml');
+            $sitemap_links[__('Images', 'seo-wordpress')] = home_url('/image-sitemap.xml');
+            ?>
+            <div class="aiseo-sitemap-bar">
+                <span class="aiseo-sitemap-bar-label"><?php esc_html_e('Live Sitemaps:', 'seo-wordpress'); ?></span>
                 <ul class="aiseo-sitemap-links">
                     <?php foreach ($sitemap_links as $sitemap_label => $sitemap_url) : ?>
-                        <li><a href="<?php echo esc_url($sitemap_url); ?>"><?php echo esc_html($sitemap_label); ?></a></li>
+                        <li><a href="<?php echo esc_url($sitemap_url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($sitemap_label); ?></a></li>
                     <?php endforeach; ?>
                 </ul>
-            <?php endif; ?>
-            <p class="description aiseo-card-footer">
-                <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings')); ?>"><?php esc_html_e('Change these in Settings', 'seo-wordpress'); ?></a>
-            </p>
-            <p class="description">
-                <?php esc_html_e('Breadcrumbs:', 'seo-wordpress'); ?>
-                <code>[aiseo_breadcrumbs]</code>
-                <?php esc_html_e('or the Gutenberg block “AISEO Breadcrumbs”.', 'seo-wordpress'); ?>
-            </p>
-        </div>
-    </div>
-
-    <div class="aiseo-dashboard-grid">
-
-        <?php
-        $robots_settings = class_exists('AISEO_Robots') ? (new AISEO_Robots())->get_settings() : array();
-        $breadcrumb_settings = class_exists('AISEO_Breadcrumbs') ? (new AISEO_Breadcrumbs())->get_settings() : array();
-        $home_settings = class_exists('AISEO_Homepage_SEO') ? (new AISEO_Homepage_SEO())->get_settings() : array();
-        $indexing_rows = array(
-            array(
-                'label' => __('Search engines', 'seo-wordpress'),
-                'value' => $site_is_public ? __('Allowed', 'seo-wordpress') : __('Discouraged', 'seo-wordpress'),
-                'warn' => !$site_is_public,
-            ),
-            array(
-                'label' => __('Search results', 'seo-wordpress'),
-                'value' => !empty($robots_settings['noindex_search_results']) ? __('Noindex', 'seo-wordpress') : __('Index', 'seo-wordpress'),
-                'warn' => empty($robots_settings['noindex_search_results']),
-            ),
-            array(
-                'label' => __('Date archives', 'seo-wordpress'),
-                'value' => !empty($robots_settings['noindex_date_archives']) ? __('Noindex', 'seo-wordpress') : __('Index', 'seo-wordpress'),
-                'warn' => false,
-            ),
-            array(
-                'label' => __('Attachment pages', 'seo-wordpress'),
-                'value' => !empty($robots_settings['noindex_attachment_pages']) ? __('Redirected', 'seo-wordpress') : __('Left in place', 'seo-wordpress'),
-                'warn' => empty($robots_settings['noindex_attachment_pages']),
-            ),
-            array(
-                'label' => __('AI crawlers', 'seo-wordpress'),
-                'value' => !empty($robots_settings['block_ai_crawlers']) ? __('Blocked', 'seo-wordpress') : __('Allowed', 'seo-wordpress'),
-                'warn' => false,
-            ),
-            array(
-                'label' => __('Breadcrumbs in posts', 'seo-wordpress'),
-                'value' => !empty($breadcrumb_settings['show_in_content']) ? __('Shown', 'seo-wordpress') : __('Shortcode only', 'seo-wordpress'),
-                'warn' => false,
-            ),
-            array(
-                'label' => __('Homepage description', 'seo-wordpress'),
-                'value' => !empty($home_settings['home_description']) ? __('Set', 'seo-wordpress') : __('Site tagline', 'seo-wordpress'),
-                'warn' => empty($home_settings['home_description']),
-            ),
-            array(
-                'label' => __('Social tags', 'seo-wordpress'),
-                'value' => $feature_on('aiseo_enable_social_tags') ? __('On', 'seo-wordpress') : __('Off', 'seo-wordpress'),
-                'warn' => false,
-            ),
-        );
-        ?>
-        <div class="aiseo-card aiseo-widget">
-            <h3 class="aiseo-widget-title">
-                <span class="dashicons dashicons-shield" aria-hidden="true"></span>
-                <?php esc_html_e('Indexing', 'seo-wordpress'); ?>
-            </h3>
-            <ul class="aiseo-index-list">
-                <?php foreach ($indexing_rows as $indexing_row) : ?>
-                    <li>
-                        <span class="aiseo-index-label"><?php echo esc_html($indexing_row['label']); ?></span>
-                        <span class="<?php echo esc_attr(!empty($indexing_row['warn']) ? 'aiseo-index-warn' : ''); ?>"><?php echo esc_html($indexing_row['value']); ?></span>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-            <p class="description">
-                <a href="<?php echo esc_url(admin_url('options-reading.php')); ?>"><?php esc_html_e('Reading settings', 'seo-wordpress'); ?></a>
-                ·
-                <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings')); ?>"><?php esc_html_e('Change indexing in Settings', 'seo-wordpress'); ?></a>
-            </p>
-        </div>
-
-        <div class="aiseo-card aiseo-widget">
-            <h3 class="aiseo-widget-title">
-                <span class="dashicons dashicons-admin-plugins" aria-hidden="true"></span>
-                <?php esc_html_e('AI writing', 'seo-wordpress'); ?>
-            </h3>
-            <div class="aiseo-widget-body">
-                <?php if (!empty($api_key)) : ?>
-                    <p class="aiseo-alert aiseo-alert-success">
-                        <strong><?php esc_html_e('OpenAI key saved', 'seo-wordpress'); ?></strong><br>
-                        <?php esc_html_e('Model:', 'seo-wordpress'); ?> <code><?php echo esc_html($model); ?></code>
-                    </p>
-                <?php else : ?>
-                    <p class="aiseo-alert aiseo-alert-warning">
-                        <strong><?php esc_html_e('No OpenAI key', 'seo-wordpress'); ?></strong><br>
-                        <?php esc_html_e('Optional. Core SEO works without it. Add a key in Settings only for AI writing.', 'seo-wordpress'); ?>
-                    </p>
-                <?php endif; ?>
             </div>
-        </div>
-
-    </div>
+        <?php endif; ?>
+    </section>
 
     <div class="aiseo-dashboard-split">
-    <div class="aiseo-card">
-        <div class="aiseo-card-header">
-            <h3 class="aiseo-card-title">
-                <span class="dashicons dashicons-google" aria-hidden="true"></span>
-                <?php esc_html_e('Search Console', 'seo-wordpress'); ?>
-            </h3>
-        </div>
-        <div class="aiseo-card-body">
-            <?php if (!$gsc || !$gsc->is_connected()) : ?>
-                <p><?php esc_html_e('Connect Google Search Console in Settings to show clicks and impressions from your property. This plugin does not estimate rankings.', 'seo-wordpress'); ?></p>
-                <p><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings')); ?>"><?php esc_html_e('Open Settings', 'seo-wordpress'); ?></a></p>
-            <?php elseif ($gsc_error !== '') : ?>
-                <p class="aiseo-muted"><?php echo esc_html($gsc_error); ?></p>
-            <?php elseif (is_array($gsc_summary)) : ?>
+        <!-- Site Audit & Orphans -->
+        <?php
+        $orphan_report = array('orphans' => array(), 'checked' => 0);
+        if (class_exists('AISEO_Internal_Linking')) {
+            $linker = new AISEO_Internal_Linking();
+            $found = $linker->detect_orphans(array(
+                'limit' => 20,
+                'use_cache' => true,
+            ));
+            if (is_array($found)) {
+                $orphan_report = $found;
+            }
+        }
+        $orphans = array_slice($orphan_report['orphans'], 0, 5);
+        ?>
+        <div class="aiseo-card">
+            <div class="aiseo-card-header aiseo-card-header-flex">
+                <h3 class="aiseo-card-title">
+                    <span class="dashicons dashicons-chart-bar" aria-hidden="true"></span>
+                    <?php esc_html_e('Content Health Audit', 'seo-wordpress'); ?>
+                </h3>
+                <a class="button button-small" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>"><?php esc_html_e('Bulk Fix', 'seo-wordpress'); ?></a>
+            </div>
+            <div class="aiseo-card-body">
                 <p class="aiseo-muted">
-                    <?php echo esc_html(sprintf(
-                        /* translators: 1: start date, 2: end date */
-                        __('Google Search Analytics from %1$s to %2$s. These figures come from Google, not from this plugin.', 'seo-wordpress'),
-                        $gsc_summary['start'],
-                        $gsc_summary['end']
-                    )); ?>
+                    <?php
+                    echo esc_html(sprintf(
+                        /* translators: %d: number of published posts checked */
+                        __('Scanned %d recent published posts on your site.', 'seo-wordpress'),
+                        (int) $site_audit['checked']
+                    ));
+                    ?>
                 </p>
                 <div class="aiseo-audit-summary">
-                    <div class="aiseo-audit-chip">
-                        <strong><?php echo esc_html(number_format_i18n((int) $gsc_summary['clicks'])); ?></strong>
-                        <span><?php esc_html_e('Clicks', 'seo-wordpress'); ?></span>
+                    <div class="aiseo-audit-chip<?php echo $duplicate_count ? ' is-alert' : ''; ?>">
+                        <strong class="aiseo-num"><?php echo esc_html((string) $duplicate_count); ?></strong>
+                        <span><?php esc_html_e('Duplicate titles', 'seo-wordpress'); ?></span>
                     </div>
-                    <div class="aiseo-audit-chip">
-                        <strong><?php echo esc_html(number_format_i18n((int) $gsc_summary['impressions'])); ?></strong>
-                        <span><?php esc_html_e('Impressions', 'seo-wordpress'); ?></span>
+                    <div class="aiseo-audit-chip<?php echo $missing_description_count ? ' is-alert' : ''; ?>">
+                        <strong class="aiseo-num"><?php echo esc_html((string) $missing_description_count); ?></strong>
+                        <span><?php esc_html_e('Missing descriptions', 'seo-wordpress'); ?></span>
                     </div>
-                    <div class="aiseo-audit-chip">
-                        <strong><?php echo esc_html(number_format_i18n($gsc_summary['ctr'] * 100, 1)); ?>%</strong>
-                        <span><?php esc_html_e('CTR', 'seo-wordpress'); ?></span>
+                    <div class="aiseo-audit-chip<?php echo $missing_keyword_count ? ' is-alert' : ''; ?>">
+                        <strong class="aiseo-num"><?php echo esc_html((string) $missing_keyword_count); ?></strong>
+                        <span><?php esc_html_e('Missing keywords', 'seo-wordpress'); ?></span>
                     </div>
-                    <div class="aiseo-audit-chip">
-                        <strong><?php echo esc_html(number_format_i18n($gsc_summary['position'], 1)); ?></strong>
-                        <span><?php esc_html_e('Average position', 'seo-wordpress'); ?></span>
+                    <div class="aiseo-audit-chip<?php echo count($orphans) ? ' is-alert' : ''; ?>">
+                        <strong class="aiseo-num"><?php echo esc_html((string) count($orphan_report['orphans'])); ?></strong>
+                        <span><?php esc_html_e('Orphan pages', 'seo-wordpress'); ?></span>
                     </div>
                 </div>
+                <?php if ($site_audit['missing_description']) : ?>
+                    <h4 class="aiseo-subhead"><?php esc_html_e('Quick wins — add meta descriptions', 'seo-wordpress'); ?></h4>
+                    <ul class="aiseo-list-compact">
+                        <?php foreach (array_slice($site_audit['missing_description'], 0, 5) as $missing_id) : ?>
+                            <li>
+                                <?php if (current_user_can('edit_post', $missing_id) && get_edit_post_link($missing_id, 'raw')) : ?>
+                                    <a href="<?php echo esc_url(get_edit_post_link($missing_id, 'raw')); ?>"><?php echo esc_html(get_the_title($missing_id)); ?></a>
+                                <?php else : ?>
+                                    <?php echo esc_html(get_the_title($missing_id)); ?>
+                                <?php endif; ?>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+                <?php if ($site_audit['duplicates']) : ?>
+                    <h4 class="aiseo-subhead"><?php esc_html_e('Duplicate titles to resolve', 'seo-wordpress'); ?></h4>
+                    <ul class="aiseo-list-compact">
+                        <?php foreach (array_slice($site_audit['duplicates'], 0, 3) as $duplicate_group) : ?>
+                            <li>
+                                <?php echo esc_html($duplicate_group['title']); ?>
+                                <span class="aiseo-muted">(<?php echo esc_html((string) count($duplicate_group['ids'])); ?>)</span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <!-- Search Console & Indexing -->
+        <div class="aiseo-card">
+            <div class="aiseo-card-header aiseo-card-header-flex">
+                <h3 class="aiseo-card-title">
+                    <span class="dashicons dashicons-shield" aria-hidden="true"></span>
+                    <?php esc_html_e('Indexing & Search Console', 'seo-wordpress'); ?>
+                </h3>
+                <?php if ($can_manage) : ?>
+                    <a class="button button-small" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-gsc')); ?>"><?php esc_html_e('Configure', 'seo-wordpress'); ?></a>
+                <?php endif; ?>
+            </div>
+            <div class="aiseo-card-body">
+                <?php if ($gsc && $gsc->is_connected() && is_array($gsc_summary)) : ?>
+                    <div class="aiseo-audit-summary">
+                        <div class="aiseo-audit-chip">
+                            <strong class="aiseo-num"><?php echo esc_html(number_format_i18n((int) $gsc_summary['clicks'])); ?></strong>
+                            <span><?php esc_html_e('Clicks', 'seo-wordpress'); ?></span>
+                        </div>
+                        <div class="aiseo-audit-chip">
+                            <strong class="aiseo-num"><?php echo esc_html(number_format_i18n((int) $gsc_summary['impressions'])); ?></strong>
+                            <span><?php esc_html_e('Impressions', 'seo-wordpress'); ?></span>
+                        </div>
+                        <div class="aiseo-audit-chip">
+                            <strong class="aiseo-num"><?php echo esc_html(number_format_i18n($gsc_summary['ctr'] * 100, 1)); ?>%</strong>
+                            <span><?php esc_html_e('CTR', 'seo-wordpress'); ?></span>
+                        </div>
+                        <div class="aiseo-audit-chip">
+                            <strong class="aiseo-num"><?php echo esc_html(number_format_i18n($gsc_summary['position'], 1)); ?></strong>
+                            <span><?php esc_html_e('Avg. position', 'seo-wordpress'); ?></span>
+                        </div>
+                    </div>
+                <?php elseif ($gsc_error !== '') : ?>
+                    <p class="aiseo-muted"><?php echo esc_html($gsc_error); ?></p>
+                <?php else : ?>
+                    <div class="aiseo-compact-cta aiseo-mb-15">
+                        <div>
+                            <strong><?php esc_html_e('Google Search Console', 'seo-wordpress'); ?></strong>
+                            <p class="aiseo-muted"><?php esc_html_e('Connect to view real clicks, impressions, and top queries here.', 'seo-wordpress'); ?></p>
+                        </div>
+                        <a class="button button-secondary button-small" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-gsc')); ?>"><?php esc_html_e('Connect', 'seo-wordpress'); ?></a>
+                    </div>
+                <?php endif; ?>
+
                 <?php
-                $gsc_queries = isset($gsc_summary['queries']) && is_array($gsc_summary['queries']) ? $gsc_summary['queries'] : array();
-                $gsc_pages = isset($gsc_summary['pages']) && is_array($gsc_summary['pages']) ? $gsc_summary['pages'] : array();
-                if ($gsc_queries) :
-                    ?>
-                    <h4><?php esc_html_e('Top queries', 'seo-wordpress'); ?></h4>
-                    <table class="aiseo-gsc-table">
-                        <thead>
-                            <tr>
-                                <th><?php esc_html_e('Query', 'seo-wordpress'); ?></th>
-                                <th><?php esc_html_e('Clicks', 'seo-wordpress'); ?></th>
-                                <th><?php esc_html_e('Impressions', 'seo-wordpress'); ?></th>
-                                <th><?php esc_html_e('Position', 'seo-wordpress'); ?></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($gsc_queries as $gsc_row) : ?>
-                                <tr>
-                                    <td><?php echo esc_html($gsc_row['label']); ?></td>
-                                    <td><?php echo esc_html(number_format_i18n((int) $gsc_row['clicks'])); ?></td>
-                                    <td><?php echo esc_html(number_format_i18n((int) $gsc_row['impressions'])); ?></td>
-                                    <td><?php echo esc_html(number_format_i18n((float) $gsc_row['position'], 1)); ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                <?php endif; ?>
-                <?php if ($gsc_pages) : ?>
-                    <h4><?php esc_html_e('Top pages', 'seo-wordpress'); ?></h4>
-                    <table class="aiseo-gsc-table">
-                        <thead>
-                            <tr>
-                                <th><?php esc_html_e('Page', 'seo-wordpress'); ?></th>
-                                <th><?php esc_html_e('Clicks', 'seo-wordpress'); ?></th>
-                                <th><?php esc_html_e('Impressions', 'seo-wordpress'); ?></th>
-                                <th><?php esc_html_e('Position', 'seo-wordpress'); ?></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($gsc_pages as $gsc_row) : ?>
-                                <tr>
-                                    <td><?php echo esc_html($gsc_row['label']); ?></td>
-                                    <td><?php echo esc_html(number_format_i18n((int) $gsc_row['clicks'])); ?></td>
-                                    <td><?php echo esc_html(number_format_i18n((int) $gsc_row['impressions'])); ?></td>
-                                    <td><?php echo esc_html(number_format_i18n((float) $gsc_row['position'], 1)); ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                <?php endif; ?>
-                <p>
-                    <a class="button" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=aiseo_gsc_refresh'), 'aiseo_gsc_refresh')); ?>"><?php esc_html_e('Refresh from Google', 'seo-wordpress'); ?></a>
-                </p>
-            <?php endif; ?>
-        </div>
-    </div>
-
-    <div class="aiseo-card">
-        <div class="aiseo-card-header">
-            <h3 class="aiseo-card-title">
-                <span class="dashicons dashicons-chart-bar" aria-hidden="true"></span>
-                <?php esc_html_e('Site audit', 'seo-wordpress'); ?>
-            </h3>
-        </div>
-        <div class="aiseo-card-body">
-            <p class="aiseo-muted">
-                <?php echo esc_html(sprintf(
-                    /* translators: %d: number of published posts checked */
-                    __('Checked the %d most recently updated published posts. Counts are from your content, not from search engines.', 'seo-wordpress'),
-                    (int) $site_audit['checked']
-                )); ?>
-            </p>
-            <div class="aiseo-audit-summary">
-                <div class="aiseo-audit-chip<?php echo $duplicate_count ? ' is-alert' : ''; ?>">
-                    <strong><?php echo esc_html((string) $duplicate_count); ?></strong>
-                    <span><?php esc_html_e('Duplicate titles', 'seo-wordpress'); ?></span>
-                </div>
-                <div class="aiseo-audit-chip<?php echo $missing_description_count ? ' is-alert' : ''; ?>">
-                    <strong><?php echo esc_html((string) $missing_description_count); ?></strong>
-                    <span><?php esc_html_e('Missing descriptions', 'seo-wordpress'); ?></span>
-                </div>
-                <div class="aiseo-audit-chip<?php echo $missing_keyword_count ? ' is-alert' : ''; ?>">
-                    <strong><?php echo esc_html((string) $missing_keyword_count); ?></strong>
-                    <span><?php esc_html_e('Missing keywords', 'seo-wordpress'); ?></span>
-                </div>
-            </div>
-            <?php if ($site_audit['duplicates']) : ?>
-                <h4><?php esc_html_e('Duplicate titles', 'seo-wordpress'); ?></h4>
-                <ul class="aiseo-list-compact">
-                    <?php foreach (array_slice($site_audit['duplicates'], 0, 5) as $duplicate_group) : ?>
+                $robots_settings = class_exists('AISEO_Robots') ? (new AISEO_Robots())->get_settings() : array();
+                $home_settings = class_exists('AISEO_Homepage_SEO') ? (new AISEO_Homepage_SEO())->get_settings() : array();
+                $indexing_rows = array(
+                    array(
+                        'label' => __('Search engines', 'seo-wordpress'),
+                        'value' => $site_is_public ? __('Allowed', 'seo-wordpress') : __('Discouraged', 'seo-wordpress'),
+                        'warn' => !$site_is_public,
+                    ),
+                    array(
+                        'label' => __('Search result pages', 'seo-wordpress'),
+                        'value' => !empty($robots_settings['noindex_search_results']) ? __('Noindex', 'seo-wordpress') : __('Index', 'seo-wordpress'),
+                        'warn' => empty($robots_settings['noindex_search_results']),
+                    ),
+                    array(
+                        'label' => __('Attachment pages', 'seo-wordpress'),
+                        'value' => !empty($robots_settings['noindex_attachment_pages']) ? __('Redirected', 'seo-wordpress') : __('Left in place', 'seo-wordpress'),
+                        'warn' => empty($robots_settings['noindex_attachment_pages']),
+                    ),
+                    array(
+                        'label' => __('AI crawlers', 'seo-wordpress'),
+                        'value' => !empty($robots_settings['block_ai_crawlers']) ? __('Blocked', 'seo-wordpress') : __('Allowed', 'seo-wordpress'),
+                        'warn' => false,
+                    ),
+                    array(
+                        'label' => __('Homepage description', 'seo-wordpress'),
+                        'value' => !empty($home_settings['home_description']) ? __('Set', 'seo-wordpress') : __('Using tagline', 'seo-wordpress'),
+                        'warn' => empty($home_settings['home_description']),
+                    ),
+                );
+                ?>
+                <ul class="aiseo-index-list">
+                    <?php foreach ($indexing_rows as $indexing_row) : ?>
                         <li>
-                            <?php echo esc_html($duplicate_group['title']); ?>
-                            <span class="aiseo-muted">(<?php echo esc_html((string) count($duplicate_group['ids'])); ?>)</span>
-                            <?php
-                            $shown = 0;
-                            foreach ($duplicate_group['ids'] as $dup_id) {
-                                if ($shown >= 3) {
-                                    break;
-                                }
-                                if (!current_user_can('edit_post', $dup_id)) {
-                                    continue;
-                                }
-                                $edit = get_edit_post_link($dup_id, 'raw');
-                                if (!$edit) {
-                                    continue;
-                                }
-                                $shown++;
-                                echo ' <a href="' . esc_url($edit) . '">' . esc_html(get_the_title($dup_id)) . '</a>';
-                            }
-                            ?>
+                            <span class="aiseo-index-label"><?php echo esc_html($indexing_row['label']); ?></span>
+                            <span class="<?php echo esc_attr(!empty($indexing_row['warn']) ? 'aiseo-index-warn' : 'aiseo-index-ok'); ?>"><?php echo esc_html($indexing_row['value']); ?></span>
                         </li>
                     <?php endforeach; ?>
                 </ul>
-            <?php endif; ?>
-            <?php if ($site_audit['missing_description']) : ?>
-                <h4><?php esc_html_e('Missing descriptions', 'seo-wordpress'); ?></h4>
-                <ul class="aiseo-list-compact">
-                    <?php foreach (array_slice($site_audit['missing_description'], 0, 5) as $missing_id) : ?>
-                        <li>
-                            <?php if (current_user_can('edit_post', $missing_id) && get_edit_post_link($missing_id, 'raw')) : ?>
-                                <a href="<?php echo esc_url(get_edit_post_link($missing_id, 'raw')); ?>"><?php echo esc_html(get_the_title($missing_id)); ?></a>
-                            <?php else : ?>
-                                <?php echo esc_html(get_the_title($missing_id)); ?>
-                            <?php endif; ?>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
-            <?php endif; ?>
-        </div>
-    </div>
-    </div>
-    <?php
-    $orphan_report = array('orphans' => array(), 'checked' => 0);
-    if (class_exists('AISEO_Internal_Linking')) {
-        $linker = new AISEO_Internal_Linking();
-        $found = $linker->detect_orphans(array(
-            'limit' => 20,
-            'use_cache' => true,
-        ));
-        if (is_array($found)) {
-            $orphan_report = $found;
-        }
-    }
-    $orphans = array_slice($orphan_report['orphans'], 0, 5);
-    ?>
-    <div class="aiseo-card">
-        <div class="aiseo-card-header">
-            <h3 class="aiseo-card-title">
-                <span class="dashicons dashicons-admin-links" aria-hidden="true"></span>
-                <?php esc_html_e('Pages with no internal links', 'seo-wordpress'); ?>
-            </h3>
-        </div>
-        <div class="aiseo-card-body">
-            <?php if ($orphans) : ?>
-                <ul class="aiseo-list-compact">
-                    <?php foreach ($orphans as $orphan) : ?>
-                        <li>
-                            <?php if (current_user_can('edit_post', $orphan['post_id']) && get_edit_post_link($orphan['post_id'], 'raw')) : ?>
-                                <a href="<?php echo esc_url(get_edit_post_link($orphan['post_id'], 'raw')); ?>"><?php echo esc_html($orphan['post_title'] !== '' ? $orphan['post_title'] : __('(no title)', 'seo-wordpress')); ?></a>
-                            <?php else : ?>
-                                <?php echo esc_html($orphan['post_title']); ?>
-                            <?php endif; ?>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
-            <?php else : ?>
-                <p><?php esc_html_e('Every checked post is linked from another published post.', 'seo-wordpress'); ?></p>
-            <?php endif; ?>
-        </div>
-    </div>
-
-    <div class="aiseo-card">
-        <div class="aiseo-card-header">
-            <h3 class="aiseo-card-title">
-                <span class="dashicons dashicons-admin-tools" aria-hidden="true"></span>
-                <?php esc_html_e('Quick Actions', 'seo-wordpress'); ?>
-            </h3>
-        </div>
-        <div class="aiseo-card-body">
-            <div class="aiseo-button-group">
-                <?php if (current_user_can('aiseo_manage_settings')) : ?>
-                    <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings')); ?>" class="button button-primary">
-                        <span class="dashicons dashicons-admin-settings" aria-hidden="true"></span>
-                        <?php esc_html_e('Settings', 'seo-wordpress'); ?>
-                    </a>
-                    <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=technical-seo')); ?>" class="button">
-                        <span class="dashicons dashicons-admin-links" aria-hidden="true"></span>
-                        <?php esc_html_e('Redirects', 'seo-wordpress'); ?>
-                    </a>
-                <?php endif; ?>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=seo-tools')); ?>" class="button">
-                    <span class="dashicons dashicons-search" aria-hidden="true"></span>
-                    <?php esc_html_e('SEO Tools', 'seo-wordpress'); ?>
-                </a>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>" class="button">
-                    <span class="dashicons dashicons-admin-page" aria-hidden="true"></span>
-                    <?php esc_html_e('Bulk Operations', 'seo-wordpress'); ?>
-                </a>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=ai-content')); ?>" class="button">
-                    <span class="dashicons dashicons-edit" aria-hidden="true"></span>
-                    <?php esc_html_e('Create AI Post', 'seo-wordpress'); ?>
-                </a>
             </div>
         </div>
     </div>
 
     <div class="aiseo-card">
-        <div class="aiseo-card-header">
+        <div class="aiseo-card-header aiseo-card-header-flex">
             <h3 class="aiseo-card-title">
                 <span class="dashicons dashicons-clock" aria-hidden="true"></span>
-                <?php esc_html_e('Recent Posts', 'seo-wordpress'); ?>
+                <?php esc_html_e('Recent Content', 'seo-wordpress'); ?>
             </h3>
+            <a href="<?php echo esc_url(admin_url('edit.php')); ?>" class="button button-small"><?php esc_html_e('All Posts', 'seo-wordpress'); ?></a>
         </div>
         <div class="aiseo-card-body">
             <?php if (!empty($recent_posts)) : ?>
@@ -771,8 +720,8 @@ if ($gsc && $gsc->is_connected()) {
                             <th scope="col"><?php esc_html_e('Title', 'seo-wordpress'); ?></th>
                             <th scope="col"><?php esc_html_e('Type', 'seo-wordpress'); ?></th>
                             <th scope="col"><?php esc_html_e('Status', 'seo-wordpress'); ?></th>
-                            <th scope="col"><?php esc_html_e('Focus keyword', 'seo-wordpress'); ?></th>
-                            <th scope="col"><?php esc_html_e('Date', 'seo-wordpress'); ?></th>
+                            <th scope="col"><?php esc_html_e('Focus Keyword', 'seo-wordpress'); ?></th>
+                            <th scope="col"><?php esc_html_e('Updated', 'seo-wordpress'); ?></th>
                             <th scope="col"><?php esc_html_e('Actions', 'seo-wordpress'); ?></th>
                         </tr>
                     </thead>
@@ -810,14 +759,14 @@ if ($gsc && $gsc->is_connected()) {
                                         <span class="aiseo-badge aiseo-badge-warning"><?php esc_html_e('Missing', 'seo-wordpress'); ?></span>
                                     <?php endif; ?>
                                 </td>
-                                <td><?php echo esc_html(get_the_modified_date(get_option('date_format'), $recent_post)); ?></td>
+                                <td class="aiseo-num"><?php echo esc_html(get_the_modified_date(get_option('date_format'), $recent_post)); ?></td>
                                 <td class="aiseo-table-actions">
                                     <?php if ($edit_link) : ?>
                                         <a href="<?php echo esc_url($edit_link); ?>"><?php esc_html_e('Edit', 'seo-wordpress'); ?></a>
                                     <?php endif; ?>
                                     <?php if ($view_link && $recent_post->post_status === 'publish') : ?>
-                                        <?php if ($edit_link) : ?> | <?php endif; ?>
-                                        <a href="<?php echo esc_url($view_link); ?>"><?php esc_html_e('View', 'seo-wordpress'); ?></a>
+                                        <?php if ($edit_link) : ?> &middot; <?php endif; ?>
+                                        <a href="<?php echo esc_url($view_link); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('View', 'seo-wordpress'); ?></a>
                                     <?php endif; ?>
                                 </td>
                             </tr>
@@ -828,9 +777,9 @@ if ($gsc && $gsc->is_connected()) {
             <?php else : ?>
                 <div class="aiseo-empty-state">
                     <span class="dashicons dashicons-admin-post" aria-hidden="true"></span>
-                    <h3><?php esc_html_e('No Recent Posts', 'seo-wordpress'); ?></h3>
-                    <p><?php esc_html_e('Create your first post to see it here.', 'seo-wordpress'); ?></p>
-                    <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=ai-content')); ?>"><?php esc_html_e('Create AI Post', 'seo-wordpress'); ?></a>
+                    <h3><?php esc_html_e('No posts yet', 'seo-wordpress'); ?></h3>
+                    <p><?php esc_html_e('Publish your first post or generate a draft with AI Content Studio.', 'seo-wordpress'); ?></p>
+                    <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=ai-content')); ?>"><?php esc_html_e('Open AI Content', 'seo-wordpress'); ?></a>
                 </div>
             <?php endif; ?>
         </div>

@@ -23,39 +23,88 @@
                 .siblings('.aiseo-metabox-panel').attr('hidden', 'hidden').removeClass('is-active');
         });
         
-        // Character counter
-        function updateCharCount(input, counter) {
-            var count = input.val().length;
+        function showMetaboxNotice(message, tone) {
+            var $notice = $('.aiseo-metabox-notice');
+            if (!$notice.length) {
+                return;
+            }
+            $notice.removeClass('is-error is-success is-info')
+                .addClass('is-' + (tone || 'info'))
+                .text(String(message || ''))
+                .removeAttr('hidden');
+        }
+
+        function setButtonLabel(btn, iconClass, labelText) {
+            var el = btn[0];
+            if (!el) {
+                return;
+            }
+            el.textContent = '';
+            var icon = document.createElement('span');
+            icon.className = 'dashicons ' + iconClass;
+            icon.setAttribute('aria-hidden', 'true');
+            el.appendChild(icon);
+            el.appendChild(document.createTextNode(' ' + labelText));
+        }
+
+        // Desktop / Mobile SERP preview switcher
+        $('.aiseo-device-btn').on('click', function() {
+            var $btn = $(this);
+            var device = $btn.data('device') === 'mobile' ? 'mobile' : 'desktop';
+            $btn.addClass('is-active').attr('aria-pressed', 'true')
+                .siblings('.aiseo-device-btn').removeClass('is-active').attr('aria-pressed', 'false');
+            $('.aiseo-preview-content').attr('data-device', device);
+        });
+
+        // Character counter + color-coded progress meter
+        function updateCharCount(input, counter, meter, idealMin, idealMax, hardMax) {
+            var count = (input.val() || '').length;
             counter.find('.aiseo-current-count').text(count);
-            
-            var maxChars = input.attr('maxlength') || 160;
-            if (count > maxChars * 0.9) {
-                counter.addClass('warning');
-            } else {
-                counter.removeClass('warning');
+
+            var tone = '';
+            if (count > 0) {
+                if (count >= idealMin && count <= idealMax) {
+                    tone = 'is-good';
+                } else if (count > hardMax) {
+                    tone = 'is-poor';
+                } else {
+                    tone = 'is-warn';
+                }
+            }
+            counter.removeClass('warning is-good is-warn is-poor');
+            if (tone === 'is-poor') {
+                counter.addClass('warning is-poor');
+            } else if (tone) {
+                counter.addClass(tone);
+            }
+            if (meter && meter.length) {
+                var pct = Math.min(100, Math.round((count / hardMax) * 100));
+                meter.css('width', pct + '%').removeClass('is-good is-warn is-poor');
+                if (tone) {
+                    meter.addClass(tone);
+                }
             }
         }
-        
+
         // Initialize character counters
         $('.aiseo-title-input').on('input', function() {
-            updateCharCount($(this), $(this).parent().parent().find('.aiseo-char-count'));
+            var $field = $(this).closest('.aiseo-metabox-field');
+            updateCharCount($(this), $field.find('.aiseo-char-count'), $field.find('.aiseo-title-meter'), 50, 60, 65);
         }).trigger('input');
-        
+
         $('.aiseo-description-input').on('input', function() {
-            updateCharCount($(this), $(this).parent().find('.aiseo-char-count'));
+            var $field = $(this).closest('.aiseo-metabox-field');
+            updateCharCount($(this), $field.find('.aiseo-char-count'), $field.find('.aiseo-desc-meter'), 120, 160, 170);
         }).trigger('input');
-        
-        // Advanced settings - native details/summary element handles toggle automatically
-        
+
         // Generate with AI button
         $('.aiseo-generate-btn').on('click', function(e) {
             e.preventDefault();
-            
+
             var btn = $(this);
             var field = btn.data('field');
             var input;
-            
-            // Determine which input field to update
+
             if (field === 'keyword') {
                 input = $('#aiseo_focus_keyword');
             } else if (field === 'title') {
@@ -63,16 +112,16 @@
             } else {
                 input = $('#aiseo_meta_description');
             }
-            
+
             var postId = $('#post_ID').val();
-            
+
             if (!postId) {
-                alert('Please save the post first before generating AI content.');
+                showMetaboxNotice('Please save a draft first before generating AI content.', 'info');
                 return;
             }
-            
+
             btn.prop('disabled', true).text('Generating...');
-            
+
             $.ajax({
                 url: ajaxurl,
                 type: 'POST',
@@ -84,36 +133,37 @@
                 success: function(response) {
                     if (response.success) {
                         input.val(response.data).trigger('input');
+                        showMetaboxNotice('Generated with AI. Review and save your post.', 'success');
                     } else {
-                        alert('Error: ' + (response.data || 'Failed to generate'));
+                        showMetaboxNotice(response.data || 'Failed to generate.', 'error');
                     }
                 },
-                error: function(xhr, status, error) {
-                    console.error('AISEO Generate Error:', error);
-                    alert('Error: Failed to connect to server');
+                error: function() {
+                    showMetaboxNotice('Could not reach the server. Please try again.', 'error');
                 },
                 complete: function() {
-                    btn.prop('disabled', false).html('<span class="dashicons dashicons-admin-generic"></span> Generate with AI');
+                    btn.prop('disabled', false);
+                    setButtonLabel(btn, 'dashicons-superhero-alt', 'Generate with AI');
                 }
             });
         });
-        
+
         // Analyze content button
         $('.aiseo-analyze-btn').on('click', function(e) {
             e.preventDefault();
-            
+
             var btn = $(this);
             var postId = $('#post_ID').val();
             var resultsDiv = $('.aiseo-analysis-results');
-            
+
             if (!postId) {
-                alert('Please save the post first before analyzing content.');
+                showMetaboxNotice('Please save a draft first before analyzing content.', 'info');
                 return;
             }
-            
-            btn.prop('disabled', true).text('Analysing...');
+
+            btn.prop('disabled', true).text('Analyzing...');
             resultsDiv.attr('hidden', 'hidden');
-            
+
             $.ajax({
                 url: ajaxurl,
                 type: 'POST',
@@ -124,9 +174,6 @@
                 },
                 success: function(response) {
                     if (response.success) {
-                        var html = '<ul>';
-                        
-                        // Map of analysis keys to readable labels
                         var labels = {
                             'keyword_density': 'Keyword Density',
                             'readability': 'Readability',
@@ -140,31 +187,46 @@
                             'external_links': 'External Links',
                             'images': 'Images'
                         };
-                        
-                        $.each(response.data.analyses, function(key, analysis) {
-                            var label = labels[key] || key;
-                            var statusClass = analysis.status === 'good' ? 'good' : (analysis.status === 'ok' ? 'warning' : 'poor');
-                            var score = parseInt(analysis.score, 10);
-                            if (isNaN(score)) {
-                                score = 0;
-                            }
-                            html += '<li class="aiseo-check-' + statusClass + '"><strong>' + $('<div>').text(label).html() + ':</strong> ' + score + '/100 — ' + $('<div>').text(analysis.message || '').html() + '</li>';
-                        });
-                        html += '</ul>';
-                        html += '<p><strong>Overall score: ' + response.data.overall_score + '/100</strong></p>';
-                        
-                        resultsDiv.find('.aiseo-analysis-content').html(html);
+
+                        var container = resultsDiv.find('.aiseo-analysis-content')[0];
+                        if (container) {
+                            var ul = document.createElement('ul');
+                            ul.className = 'aiseo-analysis-list';
+
+                            $.each(response.data.analyses, function(key, analysis) {
+                                var label = labels[key] || key;
+                                var statusClass = analysis.status === 'good' ? 'good' : (analysis.status === 'ok' ? 'warning' : 'poor');
+                                var score = parseInt(analysis.score, 10);
+                                if (isNaN(score)) {
+                                    score = 0;
+                                }
+                                var li = document.createElement('li');
+                                li.className = 'aiseo-check-' + statusClass;
+                                var strong = document.createElement('strong');
+                                strong.textContent = label + ': ';
+                                li.appendChild(strong);
+                                li.appendChild(document.createTextNode(score + '/100 \u2014 ' + String(analysis.message || '')));
+                                ul.appendChild(li);
+                            });
+
+                            var summary = document.createElement('p');
+                            var summaryStrong = document.createElement('strong');
+                            summaryStrong.textContent = 'Overall score: ' + String(response.data.overall_score || 0) + '/100';
+                            summary.appendChild(summaryStrong);
+
+                            container.replaceChildren(ul, summary);
+                        }
                         resultsDiv.removeAttr('hidden');
                     } else {
-                        alert('Error: ' + (response.data || 'Failed to analyze'));
+                        showMetaboxNotice(response.data || 'Failed to analyze content.', 'error');
                     }
                 },
-                error: function(xhr, status, error) {
-                    console.error('AISEO Analyze Error:', error);
-                    alert('Error: Failed to connect to server');
+                error: function() {
+                    showMetaboxNotice('Could not reach the server. Please try again.', 'error');
                 },
                 complete: function() {
-                    btn.prop('disabled', false).html('<span class="dashicons dashicons-chart-bar"></span> Analyze Content');
+                    btn.prop('disabled', false);
+                    setButtonLabel(btn, 'dashicons-chart-bar', 'Analyze Content');
                 }
             });
         });

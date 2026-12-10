@@ -34,7 +34,7 @@
                 type: 'POST',
                 data: $form.serialize() + '&action=aiseo_save_cpt_settings&nonce=' + aiseoAdmin.nonce,
                 success: function (response) {
-                    window.alert(response.success ? text('saved', 'Settings saved successfully!') : (text('error', 'Error') + ': ' + response.data));
+                    if (typeof window.aiseoNotify === 'function') window.aiseoNotify(response.success ? text('saved', 'Settings saved successfully!') : (text('error', 'Error') + ': ' + response.data), response.success ? 'success' : 'error');
                 },
                 complete: function () {
                     $btn.prop('disabled', false).text(text('saveSettings', 'Save Post Type Settings'));
@@ -157,7 +157,7 @@
             var topic = $form.find('[name="topic"]').val();
             var keyword = $form.find('[name="keyword"]').val();
             if (!topic) {
-                window.alert(text('enterTopic', 'Please enter a topic'));
+                if (typeof window.aiseoNotify === 'function') window.aiseoNotify(text('enterTopic', 'Please enter a topic'), 'warning');
                 return;
             }
             $btn.prop('disabled', true).html('<span class="dashicons dashicons-update dashicons-spin"></span> ' + text('generatingBrief', 'Generating Brief...'));
@@ -222,7 +222,7 @@
             var briefContent = $('#aiseo-brief-results .aiseo-result-content').html();
             var topic = $('#aiseo-brief-form [name="topic"]').val();
             if (!briefContent) {
-                window.alert(text('noBrief', 'No brief content to create post from'));
+                if (typeof window.aiseoNotify === 'function') window.aiseoNotify(text('noBrief', 'No brief content to create post from'), 'warning');
                 return;
             }
             $btn.prop('disabled', true).text(text('creating', 'Creating Post...'));

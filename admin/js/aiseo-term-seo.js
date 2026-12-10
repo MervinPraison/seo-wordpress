@@ -36,12 +36,15 @@
                     if (response && response.success && response.data) {
                         var $field = field === 'title' ? $('#aiseo_title') : $('#aiseo_description');
                         $field.val(response.data);
+                        $btn.siblings('.aiseo-term-notice').remove();
                     } else {
-                        window.alert(String((response && response.data) || text('failed', 'Failed to generate')));
+                        $btn.siblings('.aiseo-term-notice').remove();
+                        $btn.after($('<span class="aiseo-term-notice" role="alert"></span>').text(' ' + String((response && response.data) || text('failed', 'Failed to generate'))));
                     }
                 },
                 error: function () {
-                    window.alert(text('connectionError', 'Connection error'));
+                    $btn.siblings('.aiseo-term-notice').remove();
+                    $btn.after($('<span class="aiseo-term-notice" role="alert"></span>').text(' ' + text('connectionError', 'Connection error')));
                 },
                 complete: function () {
                     var label = field === 'title' ? text('generateTitle', 'Generate title') : text('generateDescription', 'Generate description');

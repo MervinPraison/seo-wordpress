@@ -83,6 +83,158 @@ class AISEO_Admin {
         add_action('wp_ajax_aiseo_export_seo', array($this, 'ajax_export_seo'));
         add_action('wp_ajax_aiseo_save_title', array($this, 'ajax_save_title'));
         add_action('wp_ajax_aiseo_save_description', array($this, 'ajax_save_description'));
+
+        // UI Mode & Quick Feature Toggles
+        add_action('wp_ajax_aiseo_set_ui_mode', array($this, 'ajax_set_ui_mode'));
+        add_action('wp_ajax_aiseo_toggle_feature', array($this, 'ajax_toggle_feature'));
+
+        // WordPress 7.x Command Palette navigation
+        add_action('admin_enqueue_scripts', array($this, 'enqueue_command_palette'), 20);
+    }
+
+    /**
+     * Get the current user's preferred UI complexity mode ('easy' or 'advanced').
+     *
+     * @return string
+     */
+    public static function get_ui_mode() {
+        $user_id = get_current_user_id();
+        $mode = $user_id ? get_user_meta($user_id, 'aiseo_ui_mode', true) : '';
+        if ($mode !== 'easy' && $mode !== 'advanced') {
+            $mode = get_option('aiseo_ui_mode', 'easy');
+        }
+        return ($mode === 'advanced') ? 'advanced' : 'easy';
+    }
+
+    /**
+     * Check whether an AI provider is ready via WordPress 7.0+ Connectors or OpenAI API key.
+     *
+     * @return bool
+     */
+    public static function ai_is_ready() {
+        if (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) {
+            return true;
+        }
+        return class_exists('AISEO_Helpers') && !empty(AISEO_Helpers::get_api_key());
+    }
+
+    /**
+     * AJAX: Persist Easy / Advanced UI mode per user.
+     */
+    public function ajax_set_ui_mode() {
+        check_ajax_referer('aiseo_admin_nonce', 'nonce');
+        if (!current_user_can('edit_posts')) {
+            wp_send_json_error(__('Permission denied.', 'seo-wordpress'), 403);
+        }
+        $mode = isset($_POST['mode']) ? sanitize_key(wp_unslash($_POST['mode'])) : 'easy';
+        if (!in_array($mode, array('easy', 'advanced'), true)) {
+            $mode = 'easy';
+        }
+        update_user_meta(get_current_user_id(), 'aiseo_ui_mode', $mode);
+        wp_send_json_success(array('mode' => $mode));
+    }
+
+    /**
+     * AJAX: Toggle one of the core SEO feature modules directly from Dashboard.
+     */
+    public function ajax_toggle_feature() {
+        check_ajax_referer('aiseo_admin_nonce', 'nonce');
+        if (!current_user_can('aiseo_manage_settings')) {
+            wp_send_json_error(__('Permission denied.', 'seo-wordpress'), 403);
+        }
+        $allowed = array(
+            'aiseo_enable_schema',
+            'aiseo_enable_sitemap',
+            'aiseo_enable_llms',
+            'aiseo_enable_indexnow',
+            'aiseo_enable_social_tags',
+        );
+        $option = isset($_POST['option']) ? sanitize_key(wp_unslash($_POST['option'])) : '';
+        if (!in_array($option, $allowed, true)) {
+            wp_send_json_error(__('Invalid feature option.', 'seo-wordpress'), 400);
+        }
+        $enabled = !empty($_POST['enabled']) && sanitize_text_field(wp_unslash($_POST['enabled'])) !== '0';
+        update_option($option, $enabled ? '1' : '0');
+        if (in_array($option, array('aiseo_enable_sitemap', 'aiseo_enable_llms'), true)) {
+            flush_rewrite_rules(false);
+        }
+        wp_send_json_success(array(
+            'option' => $option,
+            'enabled' => $enabled,
+        ));
+    }
+
+    /**
+     * Register lightweight WordPress Command Palette (Cmd+K / Ctrl+K) commands.
+     */
+    public function enqueue_command_palette() {
+        if (!current_user_can('edit_posts') || !wp_script_is('wp-commands', 'registered')) {
+            return;
+        }
+        $commands = array(
+            array(
+                'name' => 'aiseo/dashboard',
+                'label' => __('AISEO: Dashboard', 'seo-wordpress'),
+                'searchLabel' => 'aiseo seo dashboard overview health score',
+                'url' => admin_url('admin.php?page=aiseo&tab=dashboard'),
+            ),
+            array(
+                'name' => 'aiseo/seo-tools',
+                'label' => __('AISEO: SEO Tools & Content Analysis', 'seo-wordpress'),
+                'searchLabel' => 'aiseo seo tools meta title description content analysis',
+                'url' => admin_url('admin.php?page=aiseo&tab=seo-tools'),
+            ),
+            array(
+                'name' => 'aiseo/ai-content',
+                'label' => __('AISEO: AI Content Studio', 'seo-wordpress'),
+                'searchLabel' => 'aiseo ai post creator rewrite outline faq',
+                'url' => admin_url('admin.php?page=aiseo&tab=ai-content'),
+            ),
+            array(
+                'name' => 'aiseo/bulk',
+                'label' => __('AISEO: Bulk Editor & Import/Export', 'seo-wordpress'),
+                'searchLabel' => 'aiseo bulk import yoast rank math aioseo seopress export',
+                'url' => admin_url('admin.php?page=aiseo&tab=bulk-operations'),
+            ),
+        );
+        if (current_user_can('upload_files')) {
+            $commands[] = array(
+                'name' => 'aiseo/image-seo',
+                'label' => __('AISEO: Image SEO & Alt Text', 'seo-wordpress'),
+                'searchLabel' => 'aiseo image seo alt text missing images',
+                'url' => admin_url('admin.php?page=aiseo-image-seo'),
+            );
+        }
+        if (current_user_can('aiseo_manage_settings')) {
+            $commands[] = array(
+                'name' => 'aiseo/settings',
+                'label' => __('AISEO: Settings', 'seo-wordpress'),
+                'searchLabel' => 'aiseo settings openai connectors schema sitemap robots',
+                'url' => admin_url('admin.php?page=aiseo&tab=settings'),
+            );
+            $commands[] = array(
+                'name' => 'aiseo/technical-seo',
+                'label' => __('AISEO: Redirects & Sitemaps', 'seo-wordpress'),
+                'searchLabel' => 'aiseo technical seo redirects 301 sitemap canonical',
+                'url' => admin_url('admin.php?page=aiseo&tab=technical-seo'),
+            );
+            $commands[] = array(
+                'name' => 'aiseo/setup',
+                'label' => __('AISEO: Setup Wizard', 'seo-wordpress'),
+                'searchLabel' => 'aiseo setup wizard onboarding quick start',
+                'url' => admin_url('admin.php?page=aiseo-setup'),
+            );
+        }
+        wp_enqueue_script(
+            'aiseo-commands',
+            AISEO_PLUGIN_URL . 'admin/js/aiseo-commands.js',
+            array('wp-commands', 'wp-data'),
+            AISEO_VERSION,
+            true
+        );
+        wp_localize_script('aiseo-commands', 'aiseoCommands', array(
+            'commands' => $commands,
+        ));
     }
     
     /**
@@ -208,8 +360,13 @@ class AISEO_Admin {
             AISEO_VERSION
         );
         
-        // Scripts
-        wp_enqueue_media();
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin tab selection for conditional asset enqueue.
+        $tab = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : 'dashboard';
+
+        // Only load the heavy WordPress Media Library on Settings where logo/social pickers live.
+        if ($tab === 'settings') {
+            wp_enqueue_media();
+        }
         wp_enqueue_script(
             'aiseo-admin',
             AISEO_PLUGIN_URL . 'admin/js/aiseo-admin.js',
@@ -224,18 +381,23 @@ class AISEO_Admin {
             'nonce' => wp_create_nonce('aiseo_admin_nonce'),
             'refreshNonce' => wp_create_nonce('aiseo_refresh_nonce'),
             'nonceRefreshAction' => 'aiseo_refresh_nonce',
+            'uiMode' => self::get_ui_mode(),
             'strings' => array(
                 'generating' => __('Generating...', 'seo-wordpress'),
                 'success' => __('Success!', 'seo-wordpress'),
                 'error' => __('Error occurred', 'seo-wordpress'),
                 'confirm' => __('Are you sure?', 'seo-wordpress'),
-                'sessionExpired' => __('Session expired. Refreshing...', 'seo-wordpress'),
+                'sessionExpired' => __('Session expired. Please refresh the page.', 'seo-wordpress'),
                 'redirectAdded' => __('Redirect added.', 'seo-wordpress'),
+                'featureOn' => __('On', 'seo-wordpress'),
+                'featureOff' => __('Off', 'seo-wordpress'),
+                'saved' => __('Saved', 'seo-wordpress'),
+                'unsavedChanges' => __('You have unsaved changes', 'seo-wordpress'),
+                'easyModeEnabled' => __('Easy mode active — showing essentials.', 'seo-wordpress'),
+                'advancedModeEnabled' => __('Advanced mode active — all power tools shown.', 'seo-wordpress'),
             ),
         ));
 
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin tab selection for conditional asset enqueue.
-        $tab = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : 'dashboard';
         if ($tab === 'bulk-operations') {
             wp_enqueue_script(
                 'aiseo-bulk',
@@ -479,9 +641,10 @@ class AISEO_Admin {
      * Enqueue Gutenberg block editor assets
      */
     public function enqueue_gutenberg_assets() {
+        // Load lean editor/sidebar styles instead of the full admin dashboard stylesheet.
         wp_enqueue_style(
-            'aiseo-admin',
-            AISEO_PLUGIN_URL . 'admin/css/aiseo-admin.css',
+            'aiseo-metabox',
+            AISEO_PLUGIN_URL . 'css/aiseo-admin.css',
             array(),
             AISEO_VERSION
         );
@@ -527,6 +690,172 @@ class AISEO_Admin {
     }
     
     /**
+     * Render unified WordPress-native shell header and navigation bar.
+     *
+     * Shared across all AISEO admin screens (including Image SEO).
+     *
+     * @param string $active_key Active tab slug or 'image-seo'.
+     */
+    public static function render_shell_header($active_key = 'dashboard') {
+        $ui_mode = self::get_ui_mode();
+        $ai_ready = self::ai_is_ready();
+
+        $primary_nav = array(
+            'dashboard' => array(
+                'title' => __('Dashboard', 'seo-wordpress'),
+                'icon' => 'dashicons-dashboard',
+                'cap' => 'edit_posts',
+                'url' => admin_url('admin.php?page=aiseo&tab=dashboard'),
+            ),
+            'seo-tools' => array(
+                'title' => __('SEO Tools', 'seo-wordpress'),
+                'icon' => 'dashicons-search',
+                'cap' => 'edit_posts',
+                'url' => admin_url('admin.php?page=aiseo&tab=seo-tools'),
+            ),
+            'ai-content' => array(
+                'title' => __('AI Content', 'seo-wordpress'),
+                'icon' => 'dashicons-edit',
+                'cap' => 'edit_posts',
+                'url' => admin_url('admin.php?page=aiseo&tab=ai-content'),
+            ),
+            'image-seo' => array(
+                'title' => __('Image SEO', 'seo-wordpress'),
+                'icon' => 'dashicons-format-image',
+                'cap' => 'upload_files',
+                'url' => admin_url('admin.php?page=aiseo-image-seo'),
+            ),
+            'settings' => array(
+                'title' => __('Settings', 'seo-wordpress'),
+                'icon' => 'dashicons-admin-settings',
+                'cap' => 'aiseo_manage_settings',
+                'url' => admin_url('admin.php?page=aiseo&tab=settings'),
+            ),
+        );
+
+        $advanced_nav = array(
+            'technical-seo' => array(
+                'title' => __('Redirects & Sitemaps', 'seo-wordpress'),
+                'icon' => 'dashicons-admin-tools',
+                'cap' => 'aiseo_manage_settings',
+                'url' => admin_url('admin.php?page=aiseo&tab=technical-seo'),
+            ),
+            'bulk-operations' => array(
+                'title' => __('Bulk & Import', 'seo-wordpress'),
+                'icon' => 'dashicons-admin-page',
+                'cap' => 'edit_posts',
+                'url' => admin_url('admin.php?page=aiseo&tab=bulk-operations'),
+            ),
+            'monitoring' => array(
+                'title' => __('Monitoring', 'seo-wordpress'),
+                'icon' => 'dashicons-chart-line',
+                'cap' => 'edit_posts',
+                'url' => admin_url('admin.php?page=aiseo&tab=monitoring'),
+            ),
+            'advanced' => array(
+                'title' => __('Advanced', 'seo-wordpress'),
+                'icon' => 'dashicons-admin-generic',
+                'cap' => 'manage_options',
+                'url' => admin_url('admin.php?page=aiseo&tab=advanced'),
+            ),
+        );
+
+        $more_is_active = isset($advanced_nav[$active_key]);
+        ?>
+        <header class="aiseo-topbar">
+            <div class="aiseo-topbar-brand">
+                <span class="aiseo-brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="10.5" cy="10.5" r="6.5"></circle>
+                        <line x1="15.5" y1="15.5" x2="20" y2="20"></line>
+                        <polyline points="7.5 12 9.5 10 11 11 13.5 8.5"></polyline>
+                    </svg>
+                </span>
+                <h1 class="aiseo-admin-title">
+                    <?php esc_html_e('Praison AI SEO', 'seo-wordpress'); ?>
+                    <span class="aiseo-version">v<?php echo esc_html(AISEO_VERSION); ?></span>
+                </h1>
+            </div>
+            <div class="aiseo-topbar-actions">
+                <div class="aiseo-mode-switch" role="group" aria-label="<?php esc_attr_e('Interface mode', 'seo-wordpress'); ?>">
+                    <button type="button" class="aiseo-mode-btn<?php echo $ui_mode === 'easy' ? ' is-active' : ''; ?>" data-mode="easy" aria-pressed="<?php echo $ui_mode === 'easy' ? 'true' : 'false'; ?>">
+                        <?php esc_html_e('Easy', 'seo-wordpress'); ?>
+                    </button>
+                    <button type="button" class="aiseo-mode-btn<?php echo $ui_mode === 'advanced' ? ' is-active' : ''; ?>" data-mode="advanced" aria-pressed="<?php echo $ui_mode === 'advanced' ? 'true' : 'false'; ?>">
+                        <?php esc_html_e('Advanced', 'seo-wordpress'); ?>
+                    </button>
+                </div>
+                <?php if (current_user_can('aiseo_manage_settings')) : ?>
+                    <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup')); ?>" class="button button-secondary aiseo-wizard-shortcut">
+                        <span class="dashicons dashicons-welcome-learn-more" aria-hidden="true"></span>
+                        <?php esc_html_e('Setup Wizard', 'seo-wordpress'); ?>
+                    </a>
+                <?php endif; ?>
+            </div>
+        </header>
+
+        <nav class="aiseo-primary-nav" aria-label="<?php esc_attr_e('Praison AI SEO navigation', 'seo-wordpress'); ?>">
+            <div class="aiseo-nav-items">
+                <?php
+                foreach ($primary_nav as $key => $item) :
+                    if (!current_user_can($item['cap'])) {
+                        continue;
+                    }
+                    $is_current = ($key === $active_key);
+                    ?>
+                    <a href="<?php echo esc_url($item['url']); ?>" class="aiseo-nav-link<?php echo $is_current ? ' is-active' : ''; ?>"<?php echo $is_current ? ' aria-current="page"' : ''; ?>>
+                        <span class="dashicons <?php echo esc_attr($item['icon']); ?>" aria-hidden="true"></span>
+                        <span><?php echo esc_html($item['title']); ?></span>
+                    </a>
+                <?php endforeach; ?>
+
+                <?php
+                foreach ($advanced_nav as $key => $item) :
+                    if (!current_user_can($item['cap'])) {
+                        continue;
+                    }
+                    $is_current = ($key === $active_key);
+                    ?>
+                    <a href="<?php echo esc_url($item['url']); ?>" class="aiseo-nav-link aiseo-nav-advanced-direct<?php echo $is_current ? ' is-active' : ''; ?>"<?php echo $is_current ? ' aria-current="page"' : ''; ?>>
+                        <span class="dashicons <?php echo esc_attr($item['icon']); ?>" aria-hidden="true"></span>
+                        <span><?php echo esc_html($item['title']); ?></span>
+                    </a>
+                <?php endforeach; ?>
+
+                <div class="aiseo-nav-more<?php echo $more_is_active ? ' is-active' : ''; ?>">
+                    <button type="button" class="aiseo-nav-link aiseo-nav-more-toggle" aria-expanded="false" aria-haspopup="true">
+                        <span class="dashicons dashicons-ellipsis" aria-hidden="true"></span>
+                        <span><?php echo $more_is_active ? esc_html($advanced_nav[$active_key]['title']) : esc_html__('More tools', 'seo-wordpress'); ?></span>
+                        <span class="dashicons dashicons-arrow-down-alt2 aiseo-caret" aria-hidden="true"></span>
+                    </button>
+                    <div class="aiseo-nav-more-menu" hidden>
+                        <?php
+                        foreach ($advanced_nav as $key => $item) :
+                            if (!current_user_can($item['cap'])) {
+                                continue;
+                            }
+                            $is_current = ($key === $active_key);
+                            ?>
+                            <a href="<?php echo esc_url($item['url']); ?>" class="aiseo-nav-dropdown-item<?php echo $is_current ? ' is-active' : ''; ?>"<?php echo $is_current ? ' aria-current="page"' : ''; ?>>
+                                <span class="dashicons <?php echo esc_attr($item['icon']); ?>" aria-hidden="true"></span>
+                                <span><?php echo esc_html($item['title']); ?></span>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
+            <div class="aiseo-nav-status">
+                <span class="aiseo-status-pill <?php echo $ai_ready ? 'is-ready' : 'is-neutral'; ?>" title="<?php echo esc_attr($ai_ready ? __('AI generation is ready', 'seo-wordpress') : __('Core SEO active; connect an AI provider for AI writing', 'seo-wordpress')); ?>">
+                    <span class="aiseo-status-dot" aria-hidden="true"></span>
+                    <?php echo $ai_ready ? esc_html__('AI Ready', 'seo-wordpress') : esc_html__('Core SEO Active', 'seo-wordpress'); ?>
+                </span>
+            </div>
+        </nav>
+        <div id="aiseo-toast-region" class="aiseo-toast-region" aria-live="polite" aria-atomic="true"></div>
+        <?php
+    }
+
+    /**
      * Render main admin page
      */
     public function render_admin_page() {
@@ -536,51 +865,39 @@ class AISEO_Admin {
         if (!current_user_can('edit_posts')) {
             wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'seo-wordpress'));
         }
-        
+
+        $ui_mode = self::get_ui_mode();
         ?>
-        <div class="wrap aiseo-admin-wrap">
-            <h1 class="aiseo-admin-title">
-                <span class="dashicons dashicons-chart-line"></span>
-                <?php echo esc_html__('Praison AI SEO', 'seo-wordpress'); ?>
-                <span class="aiseo-version">v<?php echo esc_html(AISEO_VERSION); ?></span>
-            </h1>
-            
-            <?php
-            if ($this->active_tab === 'ai-content') {
-                $this->render_api_status_banner();
-            }
-            ?>
-            
-            <nav class="nav-tab-wrapper aiseo-tab-wrapper">
-                <?php $this->render_tabs(); ?>
-            </nav>
-            
-            <div class="aiseo-tab-content<?php echo esc_attr(in_array($this->active_tab, array('dashboard', 'settings'), true) ? ' aiseo-tab-content-dashboard' : ''); ?>">
+        <div class="wrap aiseo-admin-wrap aiseo-mode-<?php echo esc_attr($ui_mode); ?>" data-aiseo-mode="<?php echo esc_attr($ui_mode); ?>">
+            <?php self::render_shell_header($this->active_tab); ?>
+
+            <div class="aiseo-tab-content aiseo-tab-content-<?php echo esc_attr($this->active_tab); ?><?php echo esc_attr(in_array($this->active_tab, array('dashboard', 'settings'), true) ? ' aiseo-tab-content-dashboard' : ''); ?>">
                 <?php $this->render_active_tab_content(); ?>
             </div>
         </div>
         <?php
     }
-    
+
     /**
      * Render API status banner
      */
     private function render_api_status_banner() {
-        $api_key = AISEO_Helpers::get_api_key();
-        
-        if (empty($api_key)) {
-            ?>
-            <div class="notice notice-warning aiseo-api-warning">
-                <p>
-                    <strong><?php esc_html_e('OpenAI API key is optional', 'seo-wordpress'); ?></strong>
-                    <?php esc_html_e('Titles, sitemaps, schema and analysis work without it. Add a key only if you want AI writing.', 'seo-wordpress'); ?>
-                    <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings')); ?>" class="button button-primary button-small">
-                        <?php esc_html_e('Configure Now', 'seo-wordpress'); ?>
-                    </a>
-                </p>
-            </div>
-            <?php
+        if (self::ai_is_ready()) {
+            return;
         }
+        ?>
+        <div class="aiseo-inline-callout aiseo-callout-info">
+            <div class="aiseo-callout-copy">
+                <strong><?php esc_html_e('Connect an AI provider to unlock AI writing', 'seo-wordpress'); ?></strong>
+                <p><?php esc_html_e('All core SEO features (titles, sitemaps, schema, redirects, analysis) work without an API key. Add an OpenAI key or enable WordPress Connectors when you want AI-generated content.', 'seo-wordpress'); ?></p>
+            </div>
+            <div class="aiseo-callout-actions">
+                <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-api')); ?>" class="button button-primary">
+                    <?php esc_html_e('Configure AI', 'seo-wordpress'); ?>
+                </a>
+            </div>
+        </div>
+        <?php
     }
     
     /**

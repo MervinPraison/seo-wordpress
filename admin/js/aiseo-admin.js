@@ -92,8 +92,10 @@
                         options.data.nonce = newNonce;
                         $.ajax(options);
                     } else {
-                        // Refresh failed, show error
-                        alert(aiseoAdmin.strings.sessionExpired || 'Session expired. Please refresh the page.');
+                        // Refresh failed, show non-blocking notice
+                        if (typeof window.aiseoNotify === 'function') {
+                            window.aiseoNotify(aiseoAdmin.strings.sessionExpired || 'Session expired. Please refresh the page.', 'error');
+                        }
                         if (originalError) {
                             originalError(null, 'error', 'Nonce refresh failed');
                         }
@@ -119,7 +121,9 @@
                         options.data.nonce = newNonce;
                         $.ajax(options);
                     } else {
-                        alert(aiseoAdmin.strings.sessionExpired || 'Session expired. Please refresh the page.');
+                        if (typeof window.aiseoNotify === 'function') {
+                            window.aiseoNotify(aiseoAdmin.strings.sessionExpired || 'Session expired. Please refresh the page.', 'error');
+                        }
                         if (originalError) {
                             originalError(xhr, status, error);
                         }
@@ -562,6 +566,273 @@
                 btn.prop('disabled', false);
             });
         });
+
+        // Accessible, non-blocking toast notifications (replaces window.alert)
+        window.aiseoNotify = function (message, type) {
+            var region = document.getElementById('aiseo-toast-region');
+            if (!region) {
+                region = document.createElement('div');
+                region.id = 'aiseo-toast-region';
+                region.className = 'aiseo-toast-region';
+                region.setAttribute('aria-live', 'polite');
+                document.body.appendChild(region);
+            }
+            var toast = document.createElement('div');
+            var tone = (type === 'error' || type === 'warning' || type === 'success') ? type : 'info';
+            toast.className = 'aiseo-toast aiseo-toast-' + tone;
+            toast.setAttribute('role', tone === 'error' ? 'alert' : 'status');
+
+            var textSpan = document.createElement('span');
+            textSpan.textContent = String(message || '');
+            toast.appendChild(textSpan);
+
+            var closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'aiseo-toast-close';
+            closeBtn.setAttribute('aria-label', 'Dismiss');
+            closeBtn.textContent = '\u00d7';
+            closeBtn.addEventListener('click', function () {
+                toast.remove();
+            });
+            toast.appendChild(closeBtn);
+            region.appendChild(toast);
+
+            window.setTimeout(function () {
+                toast.classList.add('is-leaving');
+                window.setTimeout(function () {
+                    toast.remove();
+                }, 220);
+            }, 4200);
+        };
+
+        // Easy / Advanced mode toggle
+        $(document).on('click', '.aiseo-mode-btn', function () {
+            var $btn = $(this);
+            var mode = $btn.data('mode') === 'advanced' ? 'advanced' : 'easy';
+            var $wrap = $('.aiseo-admin-wrap');
+            $wrap.removeClass('aiseo-mode-easy aiseo-mode-advanced').addClass('aiseo-mode-' + mode).attr('data-aiseo-mode', mode);
+            $('.aiseo-mode-btn').removeClass('is-active').attr('aria-pressed', 'false');
+            $btn.addClass('is-active').attr('aria-pressed', 'true');
+            window.aiseoAjax({
+                url: aiseoAdmin.ajaxUrl,
+                type: 'POST',
+                data: {
+                    action: 'aiseo_set_ui_mode',
+                    mode: mode
+                },
+                success: function (res) {
+                    if (res && res.success) {
+                        var msg = mode === 'advanced'
+                            ? ((aiseoAdmin.strings && aiseoAdmin.strings.advancedModeEnabled) || 'Advanced mode active.')
+                            : ((aiseoAdmin.strings && aiseoAdmin.strings.easyModeEnabled) || 'Easy mode active.');
+                        window.aiseoNotify(msg, 'success');
+                    }
+                }
+            });
+        });
+
+        // "More tools" dropdown in Easy mode
+        $(document).on('click', '.aiseo-nav-more-toggle', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var $btn = $(this);
+            var $menu = $btn.siblings('.aiseo-nav-more-menu');
+            var open = $menu.is('[hidden]');
+            if (open) {
+                $menu.removeAttr('hidden');
+                $btn.attr('aria-expanded', 'true');
+            } else {
+                $menu.attr('hidden', 'hidden');
+                $btn.attr('aria-expanded', 'false');
+            }
+        });
+        $(document).on('click', function (e) {
+            if (!$(e.target).closest('.aiseo-nav-more').length) {
+                $('.aiseo-nav-more-menu').attr('hidden', 'hidden');
+                $('.aiseo-nav-more-toggle').attr('aria-expanded', 'false');
+            }
+        });
+        $(document).on('keydown', function (e) {
+            if (e.key === 'Escape') {
+                $('.aiseo-nav-more-menu').attr('hidden', 'hidden');
+                $('.aiseo-nav-more-toggle').attr('aria-expanded', 'false');
+            }
+        });
+
+        // Dashboard 1-click core feature toggles
+        $(document).on('change', '.aiseo-feature-toggle', function () {
+            var $input = $(this);
+            var option = $input.data('option');
+            var enabled = $input.is(':checked');
+            var $card = $input.closest('.aiseo-module-card');
+            var $state = $card.find('.aiseo-module-state');
+            $input.prop('disabled', true);
+            window.aiseoAjax({
+                url: aiseoAdmin.ajaxUrl,
+                type: 'POST',
+                data: {
+                    action: 'aiseo_toggle_feature',
+                    option: option,
+                    enabled: enabled ? '1' : '0'
+                },
+                success: function (res) {
+                    if (res && res.success) {
+                        $card.toggleClass('is-active', enabled);
+                        $state.text(enabled ? ((aiseoAdmin.strings && aiseoAdmin.strings.featureOn) || 'Active') : ((aiseoAdmin.strings && aiseoAdmin.strings.featureOff) || 'Off'));
+                        window.aiseoNotify((aiseoAdmin.strings && aiseoAdmin.strings.saved) || 'Saved', 'success');
+                    } else {
+                        $input.prop('checked', !enabled);
+                        window.aiseoNotify((res && res.data) || 'Could not update feature.', 'error');
+                    }
+                },
+                error: function () {
+                    $input.prop('checked', !enabled);
+                    window.aiseoNotify((aiseoAdmin.strings && aiseoAdmin.strings.error) || 'Error occurred', 'error');
+                },
+                complete: function () {
+                    $input.prop('disabled', false);
+                }
+            });
+        });
+
+        // Sub-tab tool switcher (AI Content & SEO Tools)
+        $(document).on('click', '.aiseo-subtab', function () {
+            var $tab = $(this);
+            var panelId = $tab.data('panel');
+            if (!panelId) {
+                return;
+            }
+            var $container = $tab.closest('.aiseo-ai-content, .aiseo-seo-tools');
+            $tab.addClass('is-active').attr('aria-selected', 'true')
+                .siblings('.aiseo-subtab').removeClass('is-active').attr('aria-selected', 'false');
+            $container.find('.aiseo-tool-panel').attr('hidden', 'hidden').removeClass('is-active');
+            $('#' + panelId).removeAttr('hidden').addClass('is-active');
+        });
+
+        // Settings section tabs, quick search, show-all toggle, and unsaved indicator
+        var $settingsForm = $('#aiseo-settings-form');
+        if ($settingsForm.length) {
+            var $sections = $settingsForm.find('.aiseo-form-section[data-section-group]');
+            var $navItems = $('.aiseo-settings-nav-item');
+            var $showAllBtn = $('#aiseo-settings-show-all');
+            var $searchInput = $('#aiseo-settings-search');
+            var $searchEmpty = $('#aiseo-settings-search-empty');
+            var showAllMode = false;
+
+            var activateGroup = function (groupKey) {
+                showAllMode = false;
+                $showAllBtn.attr('aria-pressed', 'false').removeClass('is-active');
+                $navItems.removeClass('is-active').attr('aria-selected', 'false');
+                $navItems.filter('[data-group="' + groupKey + '"]').addClass('is-active').attr('aria-selected', 'true');
+                $sections.each(function () {
+                    var $sec = $(this);
+                    if ($sec.data('section-group') === groupKey) {
+                        $sec.removeAttr('hidden');
+                    } else {
+                        $sec.attr('hidden', 'hidden');
+                    }
+                });
+                $sections.find('.aiseo-form-group').removeAttr('hidden');
+                $searchEmpty.attr('hidden', 'hidden');
+            };
+
+            // Determine initial group from URL hash if present
+            var initialGroup = 'general';
+            if (window.location.hash) {
+                var $target = $(window.location.hash);
+                if ($target.length && $target.data('section-group')) {
+                    initialGroup = $target.data('section-group');
+                }
+            }
+            activateGroup(initialGroup);
+
+            $navItems.on('click', function (e) {
+                e.preventDefault();
+                $searchInput.val('');
+                var groupKey = $(this).data('group');
+                activateGroup(groupKey);
+                var href = $(this).attr('href');
+                if (href && window.history && window.history.replaceState) {
+                    window.history.replaceState(null, '', href);
+                }
+            });
+
+            $showAllBtn.on('click', function () {
+                showAllMode = !showAllMode;
+                $searchInput.val('');
+                if (showAllMode) {
+                    $showAllBtn.attr('aria-pressed', 'true').addClass('is-active');
+                    $navItems.removeClass('is-active').attr('aria-selected', 'false');
+                    $sections.removeAttr('hidden');
+                    $sections.find('.aiseo-form-group').removeAttr('hidden');
+                    $searchEmpty.attr('hidden', 'hidden');
+                } else {
+                    activateGroup('general');
+                }
+            });
+
+            $searchInput.on('input', function () {
+                var q = ($(this).val() || '').toString().trim().toLowerCase();
+                if (!q) {
+                    activateGroup($navItems.filter('.is-active').data('group') || 'general');
+                    return;
+                }
+                var matches = 0;
+                $sections.each(function () {
+                    var $sec = $(this);
+                    var secTitle = ($sec.find('.aiseo-section-title').text() || '').toLowerCase();
+                    var secHit = secTitle.indexOf(q) !== -1;
+                    var groupHits = 0;
+                    $sec.find('.aiseo-form-group').each(function () {
+                        var $grp = $(this);
+                        var text = ($grp.text() || '').toLowerCase();
+                        if (secHit || text.indexOf(q) !== -1) {
+                            $grp.removeAttr('hidden');
+                            groupHits++;
+                        } else {
+                            $grp.attr('hidden', 'hidden');
+                        }
+                    });
+                    if (secHit || groupHits > 0) {
+                        $sec.removeAttr('hidden');
+                        matches++;
+                    } else {
+                        $sec.attr('hidden', 'hidden');
+                    }
+                });
+                if (matches === 0) {
+                    $searchEmpty.removeAttr('hidden');
+                } else {
+                    $searchEmpty.attr('hidden', 'hidden');
+                }
+            });
+
+            $settingsForm.on('input change', 'input, select, textarea', function () {
+                $('#aiseo-unsaved-badge').removeAttr('hidden');
+            });
+        }
+
+        // Bulk Operations live filter & selected counter
+        var $bulkFilter = $('#aiseo-bulk-filter');
+        if ($bulkFilter.length) {
+            var updateBulkCount = function () {
+                var n = $('.aiseo-bulk-post:checked').length;
+                $('#aiseo-bulk-selected-count').text(n + ' selected');
+            };
+            $bulkFilter.on('input', function () {
+                var q = ($(this).val() || '').toString().trim().toLowerCase();
+                $('.aiseo-scroll-box .aiseo-checkbox-stack').each(function () {
+                    var $row = $(this);
+                    var txt = ($row.text() || '').toLowerCase();
+                    if (!q || txt.indexOf(q) !== -1) {
+                        $row.removeAttr('hidden');
+                    } else {
+                        $row.attr('hidden', 'hidden');
+                    }
+                });
+            });
+            $(document).on('change', '.aiseo-bulk-post, #aiseo-select-all-posts', updateBulkCount);
+        }
     });
     
 })(jQuery);

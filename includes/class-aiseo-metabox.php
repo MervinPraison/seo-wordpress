@@ -135,21 +135,38 @@ class AISEO_Metabox {
             </div>
 
             <div class="aiseo-metabox-panel is-active" id="aiseo-panel-seo" role="tabpanel" aria-labelledby="aiseo-tab-seo">
+                <div class="aiseo-metabox-notice" role="status" aria-live="polite" hidden></div>
+
+                <div class="aiseo-preview-results">
+                    <div class="aiseo-preview-head">
+                        <h3><?php esc_html_e('Search snippet preview', 'seo-wordpress'); ?></h3>
+                        <div class="aiseo-preview-device" role="group" aria-label="<?php esc_attr_e('Preview device', 'seo-wordpress'); ?>">
+                            <button type="button" class="aiseo-device-btn is-active" data-device="desktop" aria-pressed="true"><?php esc_html_e('Desktop', 'seo-wordpress'); ?></button>
+                            <button type="button" class="aiseo-device-btn" data-device="mobile" aria-pressed="false"><?php esc_html_e('Mobile', 'seo-wordpress'); ?></button>
+                        </div>
+                    </div>
+                    <div class="aiseo-preview-content" data-device="desktop">
+                        <div class="aiseo-snippet-url"><?php echo esc_html((string) wp_parse_url(get_permalink($post), PHP_URL_HOST) . (string) wp_parse_url(get_permalink($post), PHP_URL_PATH)); ?></div>
+                        <div class="aiseo-snippet-title"><?php echo esc_html($meta_title); ?></div>
+                        <div class="aiseo-snippet-description"><?php echo esc_html($meta_description); ?></div>
+                    </div>
+                </div>
+
                 <div class="aiseo-metabox-field">
                     <label for="aiseo_focus_keyword"><?php esc_html_e('Focus keyword', 'seo-wordpress'); ?></label>
                     <div class="aiseo-metabox-field-row">
                         <input type="text" id="aiseo_focus_keyword" name="aiseo_focus_keyword" value="<?php echo esc_attr($focus_keyword); ?>" class="regular-text" placeholder="<?php esc_attr_e('e.g. wordpress seo', 'seo-wordpress'); ?>" />
                         <button type="button" class="button button-secondary aiseo-generate-btn" data-field="keyword">
-                            <span class="dashicons dashicons-admin-generic" aria-hidden="true"></span>
+                            <span class="dashicons dashicons-superhero-alt" aria-hidden="true"></span>
                             <?php esc_html_e('Generate with AI', 'seo-wordpress'); ?>
                         </button>
                     </div>
-                    <p class="description"><?php esc_html_e('Main keyword to optimise for.', 'seo-wordpress'); ?></p>
+                    <p class="description"><?php esc_html_e('Primary keyword to optimize this post for.', 'seo-wordpress'); ?></p>
                 </div>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_additional_keywords"><?php esc_html_e('Extra keywords', 'seo-wordpress'); ?></label>
+                    <label for="aiseo_additional_keywords"><?php esc_html_e('Secondary keywords', 'seo-wordpress'); ?></label>
                     <textarea id="aiseo_additional_keywords" name="aiseo_additional_keywords" class="large-text" rows="2"><?php echo esc_textarea(implode(', ', AISEO_Helpers::get_additional_keywords($post->ID))); ?></textarea>
-                    <p class="description"><?php esc_html_e('Up to four more phrases, separated by commas. Rank Math allows five keywords in total on the free plan; the first field stays the primary.', 'seo-wordpress'); ?></p>
+                    <p class="description"><?php esc_html_e('Add up to four secondary phrases, separated by commas. The focus keyword above stays primary.', 'seo-wordpress'); ?></p>
                 </div>
                 <?php if (is_object_in_taxonomy($post->post_type, 'category')) : ?>
                     <?php
@@ -176,48 +193,44 @@ class AISEO_Metabox {
                     </div>
                 <?php endif; ?>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_meta_title"><?php esc_html_e('SEO title', 'seo-wordpress'); ?></label>
+                    <div class="aiseo-metabox-label-row">
+                        <label for="aiseo_meta_title"><?php esc_html_e('SEO title', 'seo-wordpress'); ?></label>
+                        <span class="aiseo-char-count" data-ideal-min="50" data-ideal-max="60"><span class="aiseo-current-count">0</span> / 60</span>
+                    </div>
                     <div class="aiseo-metabox-field-row">
                         <input type="text" id="aiseo_meta_title" name="aiseo_meta_title" value="<?php echo esc_attr($meta_title); ?>" class="aiseo-title-input" placeholder="<?php esc_attr_e('Auto-generated if empty', 'seo-wordpress'); ?>" maxlength="70" />
                         <button type="button" class="button button-secondary aiseo-generate-btn" data-field="title">
-                            <span class="dashicons dashicons-admin-generic" aria-hidden="true"></span>
+                            <span class="dashicons dashicons-superhero-alt" aria-hidden="true"></span>
                             <?php esc_html_e('Generate with AI', 'seo-wordpress'); ?>
                         </button>
                     </div>
-                    <p class="description">
-                        <span class="aiseo-char-count"><span class="aiseo-current-count">0</span> / 60</span>
-                        <span class="aiseo-metabox-hint"><?php esc_html_e('Recommended: 50–60 characters', 'seo-wordpress'); ?></span>
-                    </p>
+                    <div class="aiseo-meter-track"><div class="aiseo-meter-fill aiseo-title-meter"></div></div>
+                    <p class="description"><?php esc_html_e('Recommended: 50–60 characters', 'seo-wordpress'); ?></p>
                 </div>
                 <div class="aiseo-metabox-field">
-                    <label for="aiseo_meta_description"><?php esc_html_e('Meta description', 'seo-wordpress'); ?></label>
+                    <div class="aiseo-metabox-label-row">
+                        <label for="aiseo_meta_description"><?php esc_html_e('Meta description', 'seo-wordpress'); ?></label>
+                        <span class="aiseo-char-count" data-ideal-min="120" data-ideal-max="160"><span class="aiseo-current-count">0</span> / 160</span>
+                    </div>
                     <textarea id="aiseo_meta_description" name="aiseo_meta_description" class="aiseo-description-input large-text" rows="3" placeholder="<?php esc_attr_e('Auto-generated if empty', 'seo-wordpress'); ?>" maxlength="200"><?php echo esc_textarea($meta_description); ?></textarea>
-                    <button type="button" class="button button-secondary aiseo-generate-btn" data-field="description">
-                        <span class="dashicons dashicons-admin-generic" aria-hidden="true"></span>
-                        <?php esc_html_e('Generate with AI', 'seo-wordpress'); ?>
-                    </button>
-                    <p class="description">
-                        <span class="aiseo-char-count"><span class="aiseo-current-count">0</span> / 160</span>
-                        <span class="aiseo-metabox-hint"><?php esc_html_e('Recommended: 150–160 characters', 'seo-wordpress'); ?></span>
-                    </p>
+                    <div class="aiseo-meter-track"><div class="aiseo-meter-fill aiseo-desc-meter"></div></div>
+                    <div class="aiseo-metabox-desc-footer">
+                        <p class="description"><?php esc_html_e('Recommended: 120–160 characters', 'seo-wordpress'); ?></p>
+                        <button type="button" class="button button-secondary aiseo-generate-btn" data-field="description">
+                            <span class="dashicons dashicons-superhero-alt" aria-hidden="true"></span>
+                            <?php esc_html_e('Generate with AI', 'seo-wordpress'); ?>
+                        </button>
+                    </div>
                 </div>
                 <div class="aiseo-metabox-actions">
                     <button type="button" class="button aiseo-analyze-btn">
                         <span class="dashicons dashicons-chart-bar" aria-hidden="true"></span>
-                        <?php esc_html_e('Analyse content', 'seo-wordpress'); ?>
+                        <?php esc_html_e('Analyze Content', 'seo-wordpress'); ?>
                     </button>
                 </div>
                 <div class="aiseo-analysis-results" hidden>
                     <h3><?php esc_html_e('Content analysis', 'seo-wordpress'); ?></h3>
                     <div class="aiseo-analysis-content"></div>
-                </div>
-                <div class="aiseo-preview-results">
-                    <h3><?php esc_html_e('Search snippet', 'seo-wordpress'); ?></h3>
-                    <div class="aiseo-preview-content">
-                        <div class="aiseo-snippet-title"><?php echo esc_html($meta_title); ?></div>
-                        <div class="aiseo-snippet-url"><?php echo esc_html((string) wp_parse_url(get_permalink($post), PHP_URL_HOST) . (string) wp_parse_url(get_permalink($post), PHP_URL_PATH)); ?></div>
-                        <div class="aiseo-snippet-description"><?php echo esc_html($meta_description); ?></div>
-                    </div>
                 </div>
             </div>
 
@@ -739,10 +752,10 @@ class AISEO_Metabox {
         // Enqueue WordPress media library
         wp_enqueue_media();
         
-        // Enqueue metabox JavaScript (external file instead of inline)
+        // Enqueue lean metabox & sidebar styles (avoids loading full admin dashboard CSS)
         wp_enqueue_style(
-            'aiseo-admin',
-            AISEO_PLUGIN_URL . 'admin/css/aiseo-admin.css',
+            'aiseo-metabox',
+            AISEO_PLUGIN_URL . 'css/aiseo-admin.css',
             array(),
             AISEO_VERSION
         );

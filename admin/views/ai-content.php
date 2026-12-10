@@ -13,26 +13,38 @@ if (!defined('ABSPATH')) {
 
 function aiseo_render_ai_content_view() {
 
-$api_key = '';
-if (class_exists('AISEO_Helpers')) {
-    $api_key = AISEO_Helpers::get_api_key();
-}
+$ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_exists('AISEO_Helpers') && !empty(AISEO_Helpers::get_api_key()));
 ?>
 
 <div class="aiseo-ai-content">
     
-    <?php if (empty($api_key)): ?>
-        <div class="aiseo-alert aiseo-alert-warning">
-            <strong><?php esc_html_e('API Key Required', 'seo-wordpress'); ?></strong>
-            <?php esc_html_e('Please configure your OpenAI API key in Settings to use AI features.', 'seo-wordpress'); ?>
+    <?php if (!$ai_ready) : ?>
+        <div class="aiseo-inline-callout aiseo-callout-info aiseo-mb-20">
+            <div class="aiseo-callout-copy">
+                <strong><?php esc_html_e('Connect an AI provider to use AI Content Studio', 'seo-wordpress'); ?></strong>
+                <p><?php esc_html_e('Configure WordPress 7.0 Connectors (Settings → Connectors) or add an OpenAI API key in AISEO Settings. Core SEO features work without AI.', 'seo-wordpress'); ?></p>
+            </div>
+            <div class="aiseo-callout-actions">
+                <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-api')); ?>" class="button button-primary">
+                    <?php esc_html_e('Configure AI', 'seo-wordpress'); ?>
+                </a>
+            </div>
         </div>
     <?php endif; ?>
+
+    <div class="aiseo-subtabs" role="tablist" aria-label="<?php esc_attr_e('AI Content tools', 'seo-wordpress'); ?>">
+        <button type="button" class="aiseo-subtab is-active" role="tab" aria-selected="true" data-panel="aiseo-tool-creator"><?php esc_html_e('Post Creator', 'seo-wordpress'); ?></button>
+        <button type="button" class="aiseo-subtab" role="tab" aria-selected="false" data-panel="aiseo-tool-rewriter"><?php esc_html_e('Rewriter', 'seo-wordpress'); ?></button>
+        <button type="button" class="aiseo-subtab" role="tab" aria-selected="false" data-panel="aiseo-tool-ideas"><?php esc_html_e('Content Ideas', 'seo-wordpress'); ?></button>
+        <button type="button" class="aiseo-subtab" role="tab" aria-selected="false" data-panel="aiseo-tool-outline"><?php esc_html_e('Outline', 'seo-wordpress'); ?></button>
+        <button type="button" class="aiseo-subtab" role="tab" aria-selected="false" data-panel="aiseo-tool-faq"><?php esc_html_e('FAQ Generator', 'seo-wordpress'); ?></button>
+    </div>
     
     <!-- AI Post Creator -->
-    <div class="aiseo-card">
+    <div class="aiseo-card aiseo-tool-panel is-active" id="aiseo-tool-creator" role="tabpanel">
         <div class="aiseo-card-header">
             <h3 class="aiseo-card-title">
-                <span class="dashicons dashicons-edit"></span>
+                <span class="dashicons dashicons-edit" aria-hidden="true"></span>
                 <?php esc_html_e('AI Post Creator', 'seo-wordpress'); ?>
                 <span class="aiseo-badge aiseo-badge-ai"><?php esc_html_e('AI-Powered', 'seo-wordpress'); ?></span>
             </h3>
@@ -40,43 +52,43 @@ if (class_exists('AISEO_Helpers')) {
         <div class="aiseo-card-body">
             <form id="aiseo-create-post-form" class="aiseo-form">
                 <div class="aiseo-form-group">
-                    <label class="aiseo-form-label">
+                    <label class="aiseo-form-label" for="aiseo-content-topic">
                         <?php esc_html_e('Topic or Subject', 'seo-wordpress'); ?>
                         <span class="required">*</span>
                     </label>
-                    <textarea name="topic" rows="3" class="large-text" placeholder="<?php esc_attr_e('e.g., 10 Best SEO Practices for 2024', 'seo-wordpress'); ?>" <?php disabled(empty($api_key)); ?>></textarea>
-                    <span class="aiseo-form-description"><?php esc_html_e('Describe what you want the post to be about', 'seo-wordpress'); ?></span>
+                    <textarea id="aiseo-content-topic" name="topic" rows="3" class="large-text" placeholder="<?php esc_attr_e('e.g., Complete Guide to WordPress Core Web Vitals', 'seo-wordpress'); ?>" <?php disabled(!$ai_ready); ?>></textarea>
+                    <span class="aiseo-form-description"><?php esc_html_e('Describe what you want the post to cover', 'seo-wordpress'); ?></span>
                 </div>
                 
-                <div class="aiseo-form-group">
-                    <label class="aiseo-form-label"><?php esc_html_e('Focus Keyword (Optional)', 'seo-wordpress'); ?></label>
-                    <input type="text" name="keyword" class="regular-text" placeholder="<?php esc_attr_e('e.g., SEO best practices', 'seo-wordpress'); ?>" <?php disabled(empty($api_key)); ?>>
-                    <span class="aiseo-form-description"><?php esc_html_e('Main keyword to optimize for', 'seo-wordpress'); ?></span>
-                </div>
-                
-                <div class="aiseo-form-group">
-                    <label class="aiseo-form-label"><?php esc_html_e('Post Type', 'seo-wordpress'); ?></label>
-                    <select name="post_type" class="regular-text" <?php disabled(empty($api_key)); ?>>
-                        <option value="post" selected><?php esc_html_e('Post', 'seo-wordpress'); ?></option>
-                        <option value="page"><?php esc_html_e('Page', 'seo-wordpress'); ?></option>
-                    </select>
-                    <span class="aiseo-form-description"><?php esc_html_e('Select the type of content to create', 'seo-wordpress'); ?></span>
-                </div>
-                
-                <div class="aiseo-form-group">
-                    <label class="aiseo-form-label"><?php esc_html_e('Content Length', 'seo-wordpress'); ?></label>
-                    <select name="content_length" class="regular-text" <?php disabled(empty($api_key)); ?>>
-                        <option value="tiny"><?php esc_html_e('Tiny (~100 words)', 'seo-wordpress'); ?></option>
-                        <option value="brief"><?php esc_html_e('Brief (~200 words)', 'seo-wordpress'); ?></option>
-                        <option value="short"><?php esc_html_e('Short (~500 words)', 'seo-wordpress'); ?></option>
-                        <option value="medium" selected><?php esc_html_e('Medium (~1000 words)', 'seo-wordpress'); ?></option>
-                        <option value="long"><?php esc_html_e('Long (~2000 words)', 'seo-wordpress'); ?></option>
-                    </select>
+                <div class="aiseo-form-row-3">
+                    <div class="aiseo-form-group">
+                        <label class="aiseo-form-label"><?php esc_html_e('Focus Keyword (Optional)', 'seo-wordpress'); ?></label>
+                        <input type="text" name="keyword" class="regular-text" placeholder="<?php esc_attr_e('e.g., wordpress core web vitals', 'seo-wordpress'); ?>" <?php disabled(!$ai_ready); ?>>
+                    </div>
+                    
+                    <div class="aiseo-form-group">
+                        <label class="aiseo-form-label"><?php esc_html_e('Post Type', 'seo-wordpress'); ?></label>
+                        <select name="post_type" class="regular-text" <?php disabled(!$ai_ready); ?>>
+                            <option value="post" selected><?php esc_html_e('Post', 'seo-wordpress'); ?></option>
+                            <option value="page"><?php esc_html_e('Page', 'seo-wordpress'); ?></option>
+                        </select>
+                    </div>
+                    
+                    <div class="aiseo-form-group">
+                        <label class="aiseo-form-label"><?php esc_html_e('Content Length', 'seo-wordpress'); ?></label>
+                        <select name="content_length" class="regular-text" <?php disabled(!$ai_ready); ?>>
+                            <option value="tiny"><?php esc_html_e('Tiny (~100 words)', 'seo-wordpress'); ?></option>
+                            <option value="brief"><?php esc_html_e('Brief (~200 words)', 'seo-wordpress'); ?></option>
+                            <option value="short"><?php esc_html_e('Short (~500 words)', 'seo-wordpress'); ?></option>
+                            <option value="medium" selected><?php esc_html_e('Medium (~1000 words)', 'seo-wordpress'); ?></option>
+                            <option value="long"><?php esc_html_e('Long (~2000 words)', 'seo-wordpress'); ?></option>
+                        </select>
+                    </div>
                 </div>
                 
                 <div class="aiseo-button-group">
-                    <button type="button" class="button button-primary button-large aiseo-generate-post" <?php disabled(empty($api_key)); ?>>
-                        <span class="dashicons dashicons-edit"></span>
+                    <button type="button" id="aiseo-generate-content" class="button button-primary button-large aiseo-generate-post" <?php disabled(!$ai_ready); ?>>
+                        <span class="dashicons dashicons-edit" aria-hidden="true"></span>
                         <?php esc_html_e('Generate Post', 'seo-wordpress'); ?>
                     </button>
                 </div>
@@ -100,7 +112,7 @@ if (class_exists('AISEO_Helpers')) {
     </div>
     
     <!-- Content Rewriter -->
-    <div class="aiseo-card">
+    <div class="aiseo-card aiseo-tool-panel" id="aiseo-tool-rewriter" role="tabpanel" hidden>
         <div class="aiseo-card-header">
             <h3 class="aiseo-card-title">
                 <span class="dashicons dashicons-update"></span>
@@ -115,12 +127,12 @@ if (class_exists('AISEO_Helpers')) {
                         <?php esc_html_e('Content to Rewrite', 'seo-wordpress'); ?>
                         <span class="required">*</span>
                     </label>
-                    <textarea name="content" rows="6" class="large-text" placeholder="<?php esc_attr_e('Paste your content here...', 'seo-wordpress'); ?>" <?php disabled(empty($api_key)); ?>></textarea>
+                    <textarea name="content" rows="6" class="large-text" placeholder="<?php esc_attr_e('Paste your content here...', 'seo-wordpress'); ?>" <?php disabled(!$ai_ready); ?>></textarea>
                 </div>
                 
                 <div class="aiseo-form-group">
                     <label class="aiseo-form-label"><?php esc_html_e('Rewrite Mode', 'seo-wordpress'); ?></label>
-                    <select name="mode" class="regular-text" <?php disabled(empty($api_key)); ?>>
+                    <select name="mode" class="regular-text" <?php disabled(!$ai_ready); ?>>
                         <option value="improve"><?php esc_html_e('Improve - Enhance quality and clarity', 'seo-wordpress'); ?></option>
                         <option value="simplify"><?php esc_html_e('Simplify - Make it easier to understand', 'seo-wordpress'); ?></option>
                         <option value="expand"><?php esc_html_e('Expand - Add more details and depth', 'seo-wordpress'); ?></option>
@@ -131,7 +143,7 @@ if (class_exists('AISEO_Helpers')) {
                 </div>
                 
                 <div class="aiseo-button-group">
-                    <button type="button" class="button button-primary aiseo-rewrite-btn" <?php disabled(empty($api_key)); ?>>
+                    <button type="button" class="button button-primary aiseo-rewrite-btn" <?php disabled(!$ai_ready); ?>>
                         <span class="dashicons dashicons-update"></span>
                         <?php esc_html_e('Rewrite Content', 'seo-wordpress'); ?>
                     </button>
@@ -157,7 +169,7 @@ if (class_exists('AISEO_Helpers')) {
     </div>
     
     <!-- Content Suggestions -->
-    <div class="aiseo-card">
+    <div class="aiseo-card aiseo-tool-panel" id="aiseo-tool-ideas" role="tabpanel" hidden>
         <div class="aiseo-card-header">
             <h3 class="aiseo-card-title">
                 <span class="dashicons dashicons-lightbulb"></span>
@@ -172,12 +184,12 @@ if (class_exists('AISEO_Helpers')) {
                         <?php esc_html_e('Topic or Niche', 'seo-wordpress'); ?>
                         <span class="required">*</span>
                     </label>
-                    <input type="text" name="topic" class="regular-text" placeholder="<?php esc_attr_e('e.g., Digital Marketing', 'seo-wordpress'); ?>" <?php disabled(empty($api_key)); ?>>
+                    <input type="text" name="topic" class="regular-text" placeholder="<?php esc_attr_e('e.g., Digital Marketing', 'seo-wordpress'); ?>" <?php disabled(!$ai_ready); ?>>
                     <span class="aiseo-form-description"><?php esc_html_e('Get 5 AI-powered content ideas', 'seo-wordpress'); ?></span>
                 </div>
                 
                 <div class="aiseo-button-group">
-                    <button type="button" class="button button-primary aiseo-suggestions-btn" <?php disabled(empty($api_key)); ?>>
+                    <button type="button" class="button button-primary aiseo-suggestions-btn" <?php disabled(!$ai_ready); ?>>
                         <span class="dashicons dashicons-lightbulb"></span>
                         <?php esc_html_e('Get Suggestions', 'seo-wordpress'); ?>
                     </button>
@@ -192,7 +204,7 @@ if (class_exists('AISEO_Helpers')) {
     </div>
     
     <!-- Outline Generator -->
-    <div class="aiseo-card">
+    <div class="aiseo-card aiseo-tool-panel" id="aiseo-tool-outline" role="tabpanel" hidden>
         <div class="aiseo-card-header">
             <h3 class="aiseo-card-title">
                 <span class="dashicons dashicons-list-view"></span>
@@ -207,16 +219,16 @@ if (class_exists('AISEO_Helpers')) {
                         <?php esc_html_e('Topic', 'seo-wordpress'); ?>
                         <span class="required">*</span>
                     </label>
-                    <input type="text" name="topic" class="regular-text" placeholder="<?php esc_attr_e('e.g., Complete Guide to WordPress SEO', 'seo-wordpress'); ?>" <?php disabled(empty($api_key)); ?>>
+                    <input type="text" name="topic" class="regular-text" placeholder="<?php esc_attr_e('e.g., Complete Guide to WordPress SEO', 'seo-wordpress'); ?>" <?php disabled(!$ai_ready); ?>>
                 </div>
                 
                 <div class="aiseo-form-group">
                     <label class="aiseo-form-label"><?php esc_html_e('Focus Keyword (Optional)', 'seo-wordpress'); ?></label>
-                    <input type="text" name="keyword" class="regular-text" placeholder="<?php esc_attr_e('e.g., WordPress SEO', 'seo-wordpress'); ?>" <?php disabled(empty($api_key)); ?>>
+                    <input type="text" name="keyword" class="regular-text" placeholder="<?php esc_attr_e('e.g., WordPress SEO', 'seo-wordpress'); ?>" <?php disabled(!$ai_ready); ?>>
                 </div>
                 
                 <div class="aiseo-button-group">
-                    <button type="button" class="button button-primary aiseo-outline-btn" <?php disabled(empty($api_key)); ?>>
+                    <button type="button" class="button button-primary aiseo-outline-btn" <?php disabled(!$ai_ready); ?>>
                         <span class="dashicons dashicons-list-view"></span>
                         <?php esc_html_e('Generate Outline', 'seo-wordpress'); ?>
                     </button>
@@ -242,7 +254,7 @@ if (class_exists('AISEO_Helpers')) {
     </div>
     
     <!-- FAQ Generator -->
-    <div class="aiseo-card">
+    <div class="aiseo-card aiseo-tool-panel" id="aiseo-tool-faq" role="tabpanel" hidden>
         <div class="aiseo-card-header">
             <h3 class="aiseo-card-title">
                 <span class="dashicons dashicons-editor-help"></span>
@@ -257,12 +269,12 @@ if (class_exists('AISEO_Helpers')) {
                         <?php esc_html_e('Content', 'seo-wordpress'); ?>
                         <span class="required">*</span>
                     </label>
-                    <textarea name="content" rows="6" class="large-text" placeholder="<?php esc_attr_e('Paste your content to generate FAQs from...', 'seo-wordpress'); ?>" <?php disabled(empty($api_key)); ?>></textarea>
+                    <textarea name="content" rows="6" class="large-text" placeholder="<?php esc_attr_e('Paste your content to generate FAQs from...', 'seo-wordpress'); ?>" <?php disabled(!$ai_ready); ?>></textarea>
                 </div>
                 
                 <div class="aiseo-form-group">
                     <label class="aiseo-form-label"><?php esc_html_e('Number of FAQs', 'seo-wordpress'); ?></label>
-                    <select name="count" class="regular-text" <?php disabled(empty($api_key)); ?>>
+                    <select name="count" class="regular-text" <?php disabled(!$ai_ready); ?>>
                         <option value="3">3</option>
                         <option value="5" selected>5</option>
                         <option value="10">10</option>
@@ -270,7 +282,7 @@ if (class_exists('AISEO_Helpers')) {
                 </div>
                 
                 <div class="aiseo-button-group">
-                    <button type="button" class="button button-primary aiseo-faq-btn" <?php disabled(empty($api_key)); ?>>
+                    <button type="button" class="button button-primary aiseo-faq-btn" <?php disabled(!$ai_ready); ?>>
                         <span class="dashicons dashicons-editor-help"></span>
                         <?php esc_html_e('Generate FAQs', 'seo-wordpress'); ?>
                     </button>

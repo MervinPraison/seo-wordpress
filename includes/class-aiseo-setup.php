@@ -78,6 +78,50 @@ class AISEO_Setup {
             array(),
             AISEO_VERSION
         );
+        wp_enqueue_script(
+            'aiseo-setup',
+            AISEO_PLUGIN_URL . 'admin/js/aiseo-setup.js',
+            array(),
+            AISEO_VERSION,
+            true
+        );
+    }
+
+    /**
+     * Detect if SEO metadata from another plugin is present for 1-click migration.
+     *
+     * @return array<int,array{slug:string,label:string}>
+     */
+    public static function detect_other_seo_plugins() {
+        $cached = get_transient('aiseo_detected_seo_plugins');
+        if (is_array($cached)) {
+            return $cached;
+        }
+        global $wpdb;
+        $sources = array(
+            array('slug' => 'yoast', 'label' => 'Yoast SEO', 'field' => '_yoast_wpseo_title'),
+            array('slug' => 'rankmath', 'label' => 'Rank Math', 'field' => 'rank_math_title'),
+            array('slug' => 'aioseo', 'label' => 'All in One SEO', 'field' => '_aioseo_title'),
+            array('slug' => 'seopress', 'label' => 'SEOPress', 'field' => '_seopress_titles_title'),
+        );
+        $found = array();
+        foreach ($sources as $src) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in 10-minute transient below.
+            $exists = $wpdb->get_var(
+                $wpdb->prepare(
+                    "SELECT 1 FROM {$wpdb->postmeta} WHERE meta_key = %s LIMIT 1",
+                    $src['field']
+                )
+            );
+            if ($exists) {
+                $found[] = array(
+                    'slug' => $src['slug'],
+                    'label' => $src['label'],
+                );
+            }
+        }
+        set_transient('aiseo_detected_seo_plugins', $found, 10 * MINUTE_IN_SECONDS);
+        return $found;
     }
 
     /**
@@ -97,7 +141,15 @@ class AISEO_Setup {
             exit;
         }
         $step = isset($_POST['aiseo_setup_step']) ? absint($_POST['aiseo_setup_step']) : 1;
-        if ($action === 'save_representation') {
+        if ($action === 'save_mode') {
+            $mode = isset($_POST['aiseo_ui_mode']) ? sanitize_key(wp_unslash($_POST['aiseo_ui_mode'])) : 'easy';
+            if (!in_array($mode, array('easy', 'advanced'), true)) {
+                $mode = 'easy';
+            }
+            update_option('aiseo_ui_mode', $mode);
+            update_user_meta(get_current_user_id(), 'aiseo_ui_mode', $mode);
+            $step = 2;
+        } elseif ($action === 'save_representation') {
             $represents = isset($_POST['aiseo_site_represents']) ? sanitize_key(wp_unslash($_POST['aiseo_site_represents'])) : 'organization';
             if (!in_array($represents, array('organization', 'person'), true)) {
                 $represents = 'organization';
@@ -115,6 +167,7 @@ class AISEO_Setup {
             update_option('aiseo_enable_sitemap', isset($_POST['aiseo_enable_sitemap']) ? '1' : '0');
             update_option('aiseo_enable_llms', isset($_POST['aiseo_enable_llms']) ? '1' : '0');
             update_option('aiseo_enable_indexnow', isset($_POST['aiseo_enable_indexnow']) ? '1' : '0');
+            update_option('aiseo_enable_social_tags', isset($_POST['aiseo_enable_social_tags']) ? '1' : '0');
             $step = 4;
         } elseif ($action === 'save_homepage') {
             $home = new AISEO_Homepage_SEO();

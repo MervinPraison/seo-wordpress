@@ -35,11 +35,13 @@ $all_posts = array_values(array_filter(get_posts($bulk_args), function ($post) {
                 <h3 class="aiseo-card-title"><?php esc_html_e('Select Posts for Bulk Editing', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <div class="aiseo-form-group">
-                    <label>
+                <div class="aiseo-bulk-toolbar">
+                    <label class="aiseo-inline-check">
                         <input type="checkbox" id="aiseo-select-all-posts"> 
-                        <?php esc_html_e('Select All Posts', 'seo-wordpress'); ?>
+                        <strong><?php esc_html_e('Select All', 'seo-wordpress'); ?></strong>
                     </label>
+                    <input type="search" id="aiseo-bulk-filter" class="aiseo-inline-search" placeholder="<?php esc_attr_e('Filter posts by title or type...', 'seo-wordpress'); ?>" aria-label="<?php esc_attr_e('Filter posts', 'seo-wordpress'); ?>" />
+                    <span class="aiseo-muted aiseo-num" id="aiseo-bulk-selected-count">0 <?php esc_html_e('selected', 'seo-wordpress'); ?></span>
                 </div>
                 
                 <div class="aiseo-scroll-box">
@@ -92,7 +94,7 @@ $all_posts = array_values(array_filter(get_posts($bulk_args), function ($post) {
     </div>
     
     <!-- Import/Export Section -->
-    <div class="aiseo-form-section">
+    <div class="aiseo-form-section" id="aiseo-import-section">
         <h2 class="aiseo-section-title"><?php esc_html_e('Import / Export', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
@@ -123,8 +125,10 @@ $all_posts = array_values(array_filter(get_posts($bulk_args), function ($post) {
                     <h4><?php esc_html_e('Import Results:', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-result-content"></div>
                 </div>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Command:', 'seo-wordpress'); ?></strong><br>
-                <code>wp aiseo import --from=yoast</code></p>
+                <details class="aiseo-cli-hint">
+                    <summary><?php esc_html_e('WP-CLI command', 'seo-wordpress'); ?></summary>
+                    <code>wp aiseo import --from=yoast</code>
+                </details>
             </div>
         </div>
         
@@ -144,9 +148,11 @@ $all_posts = array_values(array_filter(get_posts($bulk_args), function ($post) {
                         <?php esc_html_e('Export to CSV', 'seo-wordpress'); ?>
                     </button>
                 </div>
-                <p class="aiseo-mt-20"><strong><?php esc_html_e('CLI Commands:', 'seo-wordpress'); ?></strong><br>
-                <code>wp aiseo export --format=json > export.json</code><br>
-                <code>wp aiseo export --format=csv > export.csv</code></p>
+                <details class="aiseo-cli-hint">
+                    <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
+                    <code>wp aiseo export --format=json > export.json</code><br>
+                    <code>wp aiseo export --format=csv > export.csv</code>
+                </details>
             </div>
         </div>
     </div>

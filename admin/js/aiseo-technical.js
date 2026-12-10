@@ -145,7 +145,7 @@
                     if (response.success) {
                         loadRedirects(currentPage);
                     } else {
-                        window.alert(text('error', 'Error') + ': ' + response.data);
+                        if (typeof window.aiseoNotify === 'function') window.aiseoNotify(text('error', 'Error') + ': ' + response.data, 'error');
                         $btn.prop('disabled', false).html('<span class="dashicons dashicons-trash"></span> ' + text('delete', 'Delete'));
                     }
                 }
@@ -165,7 +165,7 @@
                     nonce: aiseoAdmin.nonce
                 },
                 success: function (response) {
-                    window.alert(response.success ? text('sitemapOk', 'Sitemap regenerated successfully!') : (text('error', 'Error') + ': ' + response.data));
+                    if (typeof window.aiseoNotify === 'function') window.aiseoNotify(response.success ? text('sitemapOk', 'Sitemap regenerated successfully!') : (text('error', 'Error') + ': ' + response.data), response.success ? 'success' : 'error');
                 },
                 complete: function () {
                     $btn.prop('disabled', false).html('<span class="dashicons dashicons-update"></span> ' + text('regenerate', 'Regenerate Sitemap'));

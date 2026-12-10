@@ -56,8 +56,14 @@
         } else {
             textContent = String(content).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
         }
+        function notifyEditor(msg, status) {
+            var notices = dispatch('core/notices');
+            if (notices && typeof notices.createNotice === 'function') {
+                notices.createNotice(status || 'warning', msg, { type: 'snackbar' });
+            }
+        }
         if (!textContent) {
-            window.alert(__('This block has no text to rewrite.', 'seo-wordpress'));
+            notifyEditor(__('This block has no text to rewrite.', 'seo-wordpress'), 'warning');
             return;
         }
         var originalContent = content;
@@ -80,12 +86,12 @@
                     dispatch('core/block-editor').updateBlockAttributes(clientId, { content: response.data });
                 } else {
                     dispatch('core/block-editor').updateBlockAttributes(clientId, { content: originalContent });
-                    window.alert(__('Could not rewrite this block.', 'seo-wordpress'));
+                    notifyEditor(__('Could not rewrite this block.', 'seo-wordpress'), 'error');
                 }
             },
             error: function () {
                 dispatch('core/block-editor').updateBlockAttributes(clientId, { content: originalContent });
-                window.alert(__('Connection error. Please try again.', 'seo-wordpress'));
+                notifyEditor(__('Connection error. Please try again.', 'seo-wordpress'), 'error');
             }
         });
     }
