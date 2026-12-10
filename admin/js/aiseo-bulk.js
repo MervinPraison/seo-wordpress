@@ -139,6 +139,78 @@
         processNext();
     }
 
+    function generatedText(result) {
+        if (typeof result.generated === 'string') {
+            return result.generated;
+        }
+        if (result.generated && result.generated.title) {
+            return result.generated.title;
+        }
+        if (result.generated && result.generated.description) {
+            return result.generated.description;
+        }
+        if (result.generated && result.generated.content) {
+            return result.generated.content;
+        }
+        if (result.generated && result.generated.text) {
+            return result.generated.text;
+        }
+        return '';
+    }
+
+    function saveGenerated(results) {
+        var approved = [];
+        $.each(results, function (i, result) {
+            var value = generatedText(result);
+            if (!result.success || !value || (result.fieldType !== 'title' && result.fieldType !== 'description')) {
+                return;
+            }
+            approved.push({
+                post_id: result.postId,
+                field: result.fieldType,
+                value: value
+            });
+        });
+        if (!approved.length) {
+            displayResults('description');
+            return;
+        }
+        var saved = 0;
+        var index = 0;
+        $('#aiseo-bulk-status').text(text('saving', 'Saving...'));
+        function saveNext() {
+            if (index >= approved.length) {
+                $('#aiseo-bulk-generate-titles, #aiseo-bulk-generate-descriptions, #aiseo-bulk-analyze, #aiseo-bulk-fix-missing').prop('disabled', false).removeClass('disabled');
+                $('#aiseo-bulk-status').html('<strong>' + text('saved', 'Saved') + ' ' + saved + ' ' + text('changes', 'changes successfully!') + '</strong>');
+                $('.aiseo-progress-fill').css('width', '100%').text('100%');
+                return;
+            }
+            var item = approved[index];
+            var action = item.field === 'title' ? 'aiseo_save_title' : 'aiseo_save_description';
+            $.ajax({
+                url: aiseoAdmin.ajaxUrl,
+                type: 'POST',
+                data: {
+                    action: action,
+                    post_id: item.post_id,
+                    value: item.value,
+                    nonce: bulkNonce
+                },
+                success: function (response) {
+                    if (response.success) {
+                        saved += 1;
+                    }
+                },
+                complete: function () {
+                    index += 1;
+                    $('#aiseo-bulk-status').text(text('saving', 'Saving') + ' ' + index + '/' + approved.length + '...');
+                    saveNext();
+                }
+            });
+        }
+        saveNext();
+    }
+
     function displayResults(fieldType) {
         var html = '';
         var fieldLabel = fieldType === 'title' ? text('title', 'Title') : (fieldType === 'description' ? text('description', 'Description') : text('analysis', 'Analysis'));
@@ -146,27 +218,17 @@
         $.each(bulkResults, function (i, result) {
             if (result.success) {
                 var itemLabel = result.fieldType === 'title' ? text('title', 'Title') : (result.fieldType === 'description' ? text('description', 'Description') : text('analysis', 'Analysis'));
-                var generatedText = '';
-                if (typeof result.generated === 'string') {
-                    generatedText = result.generated;
-                } else if (result.generated && result.generated.title) {
-                    generatedText = result.generated.title;
-                } else if (result.generated && result.generated.description) {
-                    generatedText = result.generated.description;
-                } else if (result.generated && result.generated.content) {
-                    generatedText = result.generated.content;
-                } else if (result.generated && result.generated.text) {
-                    generatedText = result.generated.text;
-                } else if (typeof result.generated === 'object') {
-                    generatedText = JSON.stringify(result.generated);
+                var generatedValue = generatedText(result);
+                if (!generatedValue && typeof result.generated === 'object') {
+                    generatedValue = JSON.stringify(result.generated);
                 }
-                var escapedValue = generatedText.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                var escapedValue = generatedValue.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
                 html += '<div class="aiseo-result-item">';
                 html += '<label class="aiseo-result-label">';
                 html += '<input type="checkbox" class="aiseo-approve-checkbox" data-post-id="' + result.postId + '" data-field="' + result.fieldType + '" data-value="' + escapedValue + '" checked />';
                 html += '<div><strong>' + $('<div>').text(result.postTitle).html() + '</strong><br>';
                 html += '<span class="aiseo-muted">' + text('newField', 'New') + ' ' + itemLabel + ':</span><br>';
-                html += '<span class="aiseo-result-value">' + $('<div>').text(generatedText).html() + '</span></div>';
+                html += '<span class="aiseo-result-value">' + $('<div>').text(generatedValue).html() + '</span></div>';
                 html += '</label></div>';
             } else {
                 html += '<div class="aiseo-result-item is-error">';
@@ -204,12 +266,14 @@
             }
             function runDescriptions() {
                 if (!descriptions.length) {
-                    displayResults('description');
+                    saveGenerated(bulkResults);
                     return;
                 }
                 $('.aiseo-bulk-post').prop('checked', false);
                 descriptions.prop('checked', true);
-                bulkOperation('aiseo_generate_description', 'description', null, true);
+                bulkOperation('aiseo_generate_description', 'description', function () {
+                    saveGenerated(bulkResults);
+                }, true);
             }
             if (!titles.length) {
                 runDescriptions();
