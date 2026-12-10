@@ -304,6 +304,35 @@ class AISEO_Helpers {
     }
 
     /**
+     * Alt text for each Divi image module that is not already an img tag.
+     * An empty string means that image has no alt.
+     *
+     * @param string $content Post content.
+     * @return array<int,string>
+     */
+    public static function divi_image_alts($content) {
+        $content = (string) $content;
+        $alts = array();
+        if (!preg_match_all('/\[et_pb_(?:fullwidth_)?image\b([^\]]*)\]/i', $content, $matches)) {
+            return $alts;
+        }
+        foreach ($matches[1] as $attrs) {
+            if (!preg_match('/\bsrc=["\']([^"\']+)["\']/i', $attrs, $src) || $src[1] === '') {
+                continue;
+            }
+            if (preg_match('/<img\b[^>]*\bsrc=["\']' . preg_quote($src[1], '/') . '["\']/i', $content)) {
+                continue;
+            }
+            $alt = '';
+            if (preg_match('/\balt=["\']([^"\']*)["\']/i', $attrs, $alt_match)) {
+                $alt = trim(html_entity_decode($alt_match[1]));
+            }
+            $alts[] = $alt;
+        }
+        return $alts;
+    }
+
+    /**
      * @param mixed  $value      Builder JSON.
      * @param array  $alts       Alt text for each image found.
      * @param string $parent_alt Alt stored beside this value.

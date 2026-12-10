@@ -872,6 +872,14 @@ class AISEO_Analysis {
                 }
             }
         }
+        if (class_exists('AISEO_Helpers')) {
+            foreach (AISEO_Helpers::divi_image_alts($content) as $divi_alt) {
+                $image_count++;
+                if (is_string($divi_alt) && trim($divi_alt) !== '') {
+                    $images_with_alt++;
+                }
+            }
+        }
         if ($post_id) {
             $thumbnail_id = (int) get_post_thumbnail_id($post_id);
             if ($thumbnail_id > 0) {

@@ -737,6 +737,14 @@ class AISEO_Advanced_Analysis {
                 }
             }
         }
+        if (class_exists('AISEO_Helpers')) {
+            foreach (AISEO_Helpers::divi_image_alts($content) as $divi_alt) {
+                $total++;
+                if (!is_string($divi_alt) || trim($divi_alt) === '') {
+                    $missing++;
+                }
+            }
+        }
         if ($post_id) {
             $thumbnail_id = (int) get_post_thumbnail_id($post_id);
             $thumbnail_url = $thumbnail_id > 0 ? wp_get_attachment_url($thumbnail_id) : '';
@@ -1040,6 +1048,10 @@ class AISEO_Advanced_Analysis {
         if (!$has_media && $post_id && class_exists('AISEO_Helpers')) {
             $builder_images = AISEO_Helpers::builder_image_alts($post_id);
             $has_media = is_array($builder_images) && $builder_images !== array();
+        }
+        if (!$has_media && class_exists('AISEO_Helpers')) {
+            $divi_images = AISEO_Helpers::divi_image_alts($content);
+            $has_media = is_array($divi_images) && $divi_images !== array();
         }
         if (!$has_media && $post_id && get_post_thumbnail_id($post_id)) {
             $has_media = true;
