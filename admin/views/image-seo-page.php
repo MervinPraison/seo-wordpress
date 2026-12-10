@@ -40,10 +40,16 @@ function aiseo_render_image_seo_page_view($images, $total_images, $missing_total
     <div class="aiseo-tab-content aiseo-tab-content-dashboard">
         <div class="aiseo-page-intro">
             <div>
-                <h2 class="aiseo-page-heading"><?php esc_html_e('Image SEO & Alt Text', 'seo-wordpress'); ?></h2>
-                <p class="aiseo-muted"><?php esc_html_e('Keep every image accessible and indexable. Generate descriptive alt text in one click or in bulk.', 'seo-wordpress'); ?></p>
+                <?php if ($ui_mode === 'easy' && $missing_count > 0) : ?>
+                    <h2 class="aiseo-page-heading"><?php esc_html_e('Images need a description', 'seo-wordpress'); ?></h2>
+                <?php elseif ($ui_mode === 'easy') : ?>
+                    <h2 class="aiseo-page-heading"><?php esc_html_e('Image descriptions are filled in', 'seo-wordpress'); ?></h2>
+                <?php else : ?>
+                    <h2 class="aiseo-page-heading"><?php esc_html_e('Image SEO & Alt Text', 'seo-wordpress'); ?></h2>
+                    <p class="aiseo-muted"><?php esc_html_e('Keep every image accessible and indexable. Generate descriptive alt text in one click or in bulk.', 'seo-wordpress'); ?></p>
+                <?php endif; ?>
             </div>
-            <div class="aiseo-page-intro-stat">
+            <div class="aiseo-page-intro-stat aiseo-easy-hide">
                 <span class="aiseo-badge <?php echo $coverage_pct >= 90 ? 'aiseo-badge-success' : ($coverage_pct >= 60 ? 'aiseo-badge-warning' : 'aiseo-badge-error'); ?>">
                     <?php
                     echo esc_html(sprintf(
@@ -73,9 +79,9 @@ function aiseo_render_image_seo_page_view($images, $total_images, $missing_total
         </div>
 
         <!-- Missing Alt Text Table -->
-        <div class="aiseo-card aiseo-missing-alt-section">
+        <div class="aiseo-card aiseo-missing-alt-section<?php echo ($ui_mode === 'easy' && empty($images)) ? ' aiseo-easy-hide' : ''; ?>">
             <div class="aiseo-card-header aiseo-card-header-flex">
-                <h3 class="aiseo-card-title">
+                <h3 class="aiseo-card-title aiseo-easy-hide">
                     <span class="dashicons dashicons-format-image" aria-hidden="true"></span>
                     <?php esc_html_e('Images Missing Alt Text', 'seo-wordpress'); ?>
                 </h3>
@@ -97,7 +103,7 @@ function aiseo_render_image_seo_page_view($images, $total_images, $missing_total
             </div>
             <div class="aiseo-card-body">
                 <?php if (empty($images)) : ?>
-                    <div class="aiseo-empty-state">
+                    <div class="aiseo-empty-state<?php echo $ui_mode === 'easy' ? ' aiseo-easy-hide' : ''; ?>">
                         <span class="dashicons dashicons-yes-alt" aria-hidden="true"></span>
                         <h3><?php esc_html_e('All images have alt text', 'seo-wordpress'); ?></h3>
                         <p><?php esc_html_e('Every image in your media library is already accessible and ready for image search.', 'seo-wordpress'); ?></p>
