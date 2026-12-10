@@ -166,6 +166,26 @@ class AISEO_Title_Templates {
     }
 
     /**
+     * Title format for an author archive.
+     *
+     * @param WP_User $user Author.
+     * @return string
+     */
+    public function format_author_title($user) {
+        if (!$user instanceof WP_User) {
+            return '';
+        }
+        $templates = $this->get_templates();
+        $name = is_string($user->display_name) ? $user->display_name : '';
+        return $this->parse_template(
+            $templates['author_title'],
+            array('title' => $name),
+            $templates,
+            array('%author%' => $name)
+        );
+    }
+
+    /**
      * Title format for a category, tag or custom taxonomy archive.
      *
      * @param WP_Term $term Term.

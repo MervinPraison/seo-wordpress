@@ -1139,6 +1139,8 @@ class AISEO_Meta {
         $description_ready = is_string($description) && trim($description) !== '';
         $author_bio = trim(wp_strip_all_tags((string) $user->description));
         $noindex_on = in_array($noindex, array(true, 1, '1'), true);
+        $default_title = class_exists('AISEO_Title_Templates') ? (new AISEO_Title_Templates())->format_author_title($user) : '';
+        $default_description = self::author_archive_description($user);
         wp_nonce_field('aiseo_author_seo', 'aiseo_author_seo_nonce');
         ?>
         <h2><?php echo $author_easy ? esc_html__('Author archive', 'seo-wordpress') : esc_html__('AISEO author archive', 'seo-wordpress'); ?></h2>
@@ -1151,7 +1153,7 @@ class AISEO_Meta {
         <?php elseif ($author_easy && $author_bio !== '') : ?>
             <p><?php esc_html_e('Search uses your name and biography.', 'seo-wordpress'); ?></p>
         <?php elseif ($author_easy) : ?>
-            <p><?php esc_html_e('Add a biography. Search uses it on your author archive.', 'seo-wordpress'); ?></p>
+            <p><?php echo esc_html($default_description !== '' ? __('Search uses your name and a short description.', 'seo-wordpress') : __('Add a biography. Search uses it on your author archive.', 'seo-wordpress')); ?></p>
         <?php endif; ?>
         <table class="form-table" role="presentation">
             <?php if ($author_easy) : ?>
@@ -1166,12 +1168,26 @@ class AISEO_Meta {
                 <th scope="row"><label for="aiseo_author_title"><?php esc_html_e('SEO title', 'seo-wordpress'); ?></label></th>
                 <td>
                     <input type="text" class="regular-text" name="aiseo_author_title" id="aiseo_author_title" value="<?php echo esc_attr(is_string($title) ? $title : ''); ?>" />
+                    <?php if (!$title_ready && $default_title !== '') : ?>
+                        <p class="description"><?php echo esc_html(sprintf(
+                            /* translators: %s: title search will use. */
+                            __('Leave empty to use “%s”.', 'seo-wordpress'),
+                            $default_title
+                        )); ?></p>
+                    <?php endif; ?>
                 </td>
             </tr>
             <tr>
                 <th scope="row"><label for="aiseo_author_description"><?php esc_html_e('Meta description', 'seo-wordpress'); ?></label></th>
                 <td>
                     <textarea class="large-text" rows="3" name="aiseo_author_description" id="aiseo_author_description"><?php echo esc_textarea(is_string($description) ? $description : ''); ?></textarea>
+                    <?php if (!$description_ready && $default_description !== '') : ?>
+                        <p class="description"><?php echo esc_html(sprintf(
+                            /* translators: %s: description search will use. */
+                            __('Leave empty to use “%s”.', 'seo-wordpress'),
+                            $default_description
+                        )); ?></p>
+                    <?php endif; ?>
                 </td>
             </tr>
             <?php endif; ?>
