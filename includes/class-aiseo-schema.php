@@ -615,7 +615,18 @@ class AISEO_Schema {
             }
             $meta = class_exists('AISEO_Taxonomy_SEO') ? (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $term->taxonomy) : array();
             $name = $term->name;
-            $description = ! empty($meta['description']) ? $meta['description'] : $term->description;
+            $description = ! empty($meta['description']) ? $meta['description'] : '';
+            if ($term->taxonomy === 'product_cat') {
+                if (! empty($meta['title'])) {
+                    $name = $meta['title'];
+                }
+                if ($description === '' && class_exists('AISEO_Title_Templates')) {
+                    $description = (new AISEO_Title_Templates())->format_term_description($term);
+                }
+            }
+            if ($description === '') {
+                $description = $term->description;
+            }
             $term_link = get_term_link($term);
             if (is_wp_error($term_link)) {
                 return;
