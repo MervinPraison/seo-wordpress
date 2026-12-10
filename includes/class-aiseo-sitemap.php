@@ -1726,6 +1726,37 @@ class AISEO_Sitemap {
     }
     
     /**
+     * A title someone set on the attachment. A file name is left blank.
+     *
+     * @param int $attachment_id Attachment ID.
+     * @return string
+     */
+    private function attachment_image_title($attachment_id) {
+        $attachment = get_post($attachment_id);
+        if (!$attachment instanceof WP_Post || !is_string($attachment->post_title)) {
+            return '';
+        }
+        $title = trim($attachment->post_title);
+        $slug = is_string($attachment->post_name) ? $attachment->post_name : '';
+        if ($title === '' || $title === $slug) {
+            return '';
+        }
+        $plain = strtolower(str_replace(array('-', '_', ' '), '', $title));
+        $slug_plain = strtolower(str_replace(array('-', '_'), '', $slug));
+        if ($plain !== '' && $plain === $slug_plain) {
+            return '';
+        }
+        $file = get_attached_file($attachment_id);
+        if (is_string($file) && $file !== '') {
+            $base = strtolower(str_replace(array('-', '_', ' '), '', pathinfo($file, PATHINFO_FILENAME)));
+            if ($base !== '' && $base === $plain) {
+                return '';
+            }
+        }
+        return $title;
+    }
+
+    /**
      * Get images from post
      *
      * @param WP_Post $post Post object
@@ -1758,7 +1789,7 @@ class AISEO_Sitemap {
                 $alt = get_post_meta($thumbnail_id, '_wp_attachment_image_alt', true);
                 $caption = is_string($alt) ? $alt : '';
             }
-            $add(wp_get_attachment_image_url($thumbnail_id, 'full'), get_the_title($thumbnail_id), $caption);
+            $add(wp_get_attachment_image_url($thumbnail_id, 'full'), $this->attachment_image_title($thumbnail_id), $caption);
         }
 
         if ($post->post_type === 'product' && function_exists('wc_get_product')) {
@@ -1774,7 +1805,7 @@ class AISEO_Sitemap {
                         $alt = get_post_meta($gallery_id, '_wp_attachment_image_alt', true);
                         $caption = is_string($alt) ? $alt : '';
                     }
-                    $add(wp_get_attachment_image_url($gallery_id, 'full'), get_the_title($gallery_id), $caption);
+                    $add(wp_get_attachment_image_url($gallery_id, 'full'), $this->attachment_image_title($gallery_id), $caption);
                 }
             }
             if ($product && $product->is_type('variable') && method_exists($product, 'get_children')) {
@@ -1792,7 +1823,7 @@ class AISEO_Sitemap {
                         $alt = get_post_meta($image_id, '_wp_attachment_image_alt', true);
                         $caption = is_string($alt) ? $alt : '';
                     }
-                    $add(wp_get_attachment_image_url($image_id, 'full'), get_the_title($image_id), $caption);
+                    $add(wp_get_attachment_image_url($image_id, 'full'), $this->attachment_image_title($image_id), $caption);
                 }
             }
         }
