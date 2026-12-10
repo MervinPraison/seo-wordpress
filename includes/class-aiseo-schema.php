@@ -427,14 +427,23 @@ class AISEO_Schema {
         if ($found !== '') {
             return $found;
         }
+        $file = $this->self_hosted_video_url($content);
+        if ($file !== '') {
+            return $file;
+        }
         foreach (array('_elementor_data', '_bricks_page_content_2') as $key) {
             $raw = get_post_meta($post->ID, $key, true);
             if (! is_string($raw) || $raw === '') {
                 continue;
             }
-            $found = $this->video_url_in_text(str_replace('\\/', '/', $raw));
+            $raw = str_replace('\\/', '/', $raw);
+            $found = $this->video_url_in_text($raw);
             if ($found !== '') {
                 return $found;
+            }
+            $file = $this->self_hosted_video_url($raw);
+            if ($file !== '') {
+                return $file;
             }
         }
         return '';
@@ -455,6 +464,54 @@ class AISEO_Schema {
     }
 
     /**
+     * An mp4, webm, or ogg file from a video tag or a Divi video shortcode.
+     * A link in a paragraph is not a video.
+     *
+     * @param string $text Content or builder data.
+     * @return string
+     */
+    private function self_hosted_video_url($text) {
+        if (! is_string($text) || $text === '') {
+            return '';
+        }
+        $text = str_replace(array('\\/', '\\"'), array('/', '"'), $text);
+        if (preg_match('/<video\b[^>]*\bsrc=["\']([^"\']+)["\']/i', $text, $match)) {
+            $url = $this->video_file_url($match[1]);
+            if ($url !== '') {
+                return $url;
+            }
+        }
+        if (preg_match_all('/\[et_pb_video(?:_slider(?:_item)?)?(?=[\s\]])([^\]]*)\]/i', $text, $shortcodes)) {
+            foreach ($shortcodes[1] as $attrs) {
+                if (! preg_match('/\bsrc=["\']([^"\']+)["\']/i', $attrs, $src)) {
+                    continue;
+                }
+                $url = $this->video_file_url($src[1]);
+                if ($url !== '') {
+                    return $url;
+                }
+            }
+        }
+        return '';
+    }
+
+    /**
+     * @param string $url Address from a video src.
+     * @return string
+     */
+    private function video_file_url($url) {
+        $url = esc_url_raw(html_entity_decode(str_replace('\\/', '/', (string) $url)));
+        if ($url === '' || ! wp_http_validate_url($url)) {
+            return '';
+        }
+        $path = (string) wp_parse_url($url, PHP_URL_PATH);
+        if (! preg_match('/\.(mp4|webm|ogg)$/i', $path)) {
+            return '';
+        }
+        return $url;
+    }
+
+    /**
      * @param array $blocks Gutenberg blocks.
      * @return string
      */
@@ -466,13 +523,16 @@ class AISEO_Schema {
             $name = isset($block['blockName']) ? $block['blockName'] : '';
             $attrs = (isset($block['attrs']) && is_array($block['attrs'])) ? $block['attrs'] : array();
             $url = '';
+            $allowed = false;
             if ($name === 'core/embed' && ! empty($attrs['url'])) {
                 $url = (string) $attrs['url'];
+                $allowed = $this->is_supported_video_url($url);
             } elseif ($name === 'core/video' && ! empty($attrs['src'])) {
                 $url = (string) $attrs['src'];
+                $allowed = $this->is_supported_video_url($url) || $this->video_file_url($url) !== '';
             }
             $url = esc_url_raw($url);
-            if ($url !== '' && wp_http_validate_url($url) && $this->is_supported_video_url($url)) {
+            if ($allowed && $url !== '' && wp_http_validate_url($url)) {
                 return $url;
             }
             if (! empty($block['innerBlocks']) && is_array($block['innerBlocks'])) {

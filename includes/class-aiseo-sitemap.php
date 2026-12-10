@@ -467,7 +467,8 @@ class AISEO_Sitemap {
             echo "\t\t\t<video:thumbnail_loc>" . esc_url($thumb) . "</video:thumbnail_loc>\n";
             echo "\t\t\t<video:title>" . esc_html($title) . "</video:title>\n";
             echo "\t\t\t<video:description>" . esc_html($description) . "</video:description>\n";
-            echo "\t\t\t<video:player_loc>" . esc_url($video_url) . "</video:player_loc>\n";
+            $location = $this->video_is_file($video_url) ? 'video:content_loc' : 'video:player_loc';
+            echo "\t\t\t<" . $location . ">" . esc_url($video_url) . "</" . $location . ">\n";
             if (is_string($published) && $published !== '') {
                 echo "\t\t\t<video:publication_date>" . esc_html($published) . "</video:publication_date>\n";
             }
@@ -536,6 +537,17 @@ class AISEO_Sitemap {
             return $title;
         }
         return $text;
+    }
+
+    /**
+     * A file address uses content_loc. YouTube and Vimeo keep player_loc.
+     *
+     * @param string $url Video address.
+     * @return bool
+     */
+    private function video_is_file($url) {
+        $path = (string) wp_parse_url((string) $url, PHP_URL_PATH);
+        return (bool) preg_match('/\.(mp4|webm|ogg)$/i', $path);
     }
 
     /**
@@ -746,7 +758,7 @@ class AISEO_Sitemap {
     }
 
     /**
-     * SQL that finds posts whose body or builder data mentions YouTube or Vimeo.
+     * SQL that finds posts whose body or builder data may contain a video.
      *
      * @param string[] $types Public post types.
      * @return array{0: string, 1: array}
@@ -754,18 +766,23 @@ class AISEO_Sitemap {
     private function video_match_clause($types) {
         global $wpdb;
         $type_placeholders = implode(', ', array_fill(0, count($types), '%s'));
-        $youtube = '%' . $wpdb->esc_like('youtu') . '%';
-        $vimeo = '%' . $wpdb->esc_like('vimeo.com') . '%';
+        $needles = array('youtu', 'vimeo.com', '.mp4', '.webm', '.ogg', 'et_pb_video', 'wp:video');
+        $likes = array();
+        foreach ($needles as $needle) {
+            $likes[] = '%' . $wpdb->esc_like($needle) . '%';
+        }
+        $content_likes = implode(' OR ', array_fill(0, count($likes), 'p.post_content LIKE %s'));
+        $meta_likes = implode(' OR ', array_fill(0, count($likes), 'm.meta_value LIKE %s'));
         $where = "p.post_status = 'publish' AND p.post_password = '' AND p.post_type IN ({$type_placeholders}) AND (
-            p.post_content LIKE %s OR p.post_content LIKE %s
+            {$content_likes}
             OR EXISTS (
                 SELECT 1 FROM {$wpdb->postmeta} m
                 WHERE m.post_id = p.ID
                 AND m.meta_key IN ('_elementor_data', '_bricks_page_content_2')
-                AND (m.meta_value LIKE %s OR m.meta_value LIKE %s)
+                AND ({$meta_likes})
             )
         )";
-        $args = array_merge($types, array($youtube, $vimeo, $youtube, $vimeo));
+        $args = array_merge($types, $likes, $likes);
         return array($where, $args);
     }
     
