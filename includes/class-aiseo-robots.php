@@ -53,6 +53,7 @@ class AISEO_Robots {
      */
     public function init() {
         add_filter('wp_robots', array($this, 'filter_wp_robots'), 20);
+        add_filter('wp_robots', array($this, 'add_preview_directives'), 99);
         add_filter('robots_txt', array($this, 'block_ai_crawlers'), 15, 2);
         add_filter('robots_txt', array($this, 'woocommerce_paths'), 16, 2);
         add_filter('robots_txt', array($this, 'append_extra_rules'), 30, 2);
@@ -225,6 +226,28 @@ class AISEO_Robots {
             }
         }
         
+        return $robots;
+    }
+
+    /**
+     * Let search show a full snippet, a large image, and a video preview on pages that are indexed.
+     *
+     * @param array $robots Robots directives.
+     * @return array
+     */
+    public function add_preview_directives($robots) {
+        if (!is_array($robots) || !empty($robots['noindex'])) {
+            return is_array($robots) ? $robots : array();
+        }
+        if (empty($robots['nosnippet']) && !isset($robots['max-snippet'])) {
+            $robots['max-snippet'] = '-1';
+        }
+        if (empty($robots['noimageindex']) && !isset($robots['max-image-preview'])) {
+            $robots['max-image-preview'] = 'large';
+        }
+        if (!isset($robots['max-video-preview'])) {
+            $robots['max-video-preview'] = '-1';
+        }
         return $robots;
     }
 
