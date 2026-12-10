@@ -72,8 +72,8 @@ class AISEO_Advanced_Analysis {
         $analyses['meta_description_length'] = $this->check_meta_description_length($post_id);
         $analyses['url_length'] = $this->check_url_length($post_id);
         $analyses['image_alt_text'] = $this->check_image_alt_text($content, $post->ID);
-        $analyses['internal_links'] = $this->check_internal_links($content);
-        $analyses['external_links'] = $this->check_external_links($content);
+        $analyses['internal_links'] = $this->check_internal_links($content, $post->ID);
+        $analyses['external_links'] = $this->check_external_links($content, $post->ID);
         $analyses['nofollow_external'] = $this->check_nofollow_external($content);
         $analyses['canonical_url'] = $this->check_canonical_url($post_id);
         $analyses['schema_markup'] = $this->check_schema_markup($post_id);
@@ -759,16 +759,16 @@ class AISEO_Advanced_Analysis {
         return $this->analysis_result(3, 'poor', sprintf(__('%1$d of %2$d images are missing alt text', 'seo-wordpress'), $missing, $total));
     }
 
-    private function check_internal_links($content) {
-        $result = (new AISEO_Analysis())->check_internal_links($content);
+    private function check_internal_links($content, $post_id = 0) {
+        $result = (new AISEO_Analysis())->check_internal_links($content, $post_id);
         $score = isset($result['score']) ? min(10, (int) round($result['score'] / 10)) : 0;
         $status = isset($result['status']) ? $result['status'] : 'ok';
         $message = isset($result['message']) ? $result['message'] : '';
         return $this->analysis_result($score, $status, $message);
     }
 
-    private function check_external_links($content) {
-        $result = (new AISEO_Analysis())->check_external_links($content);
+    private function check_external_links($content, $post_id = 0) {
+        $result = (new AISEO_Analysis())->check_external_links($content, $post_id);
         $score = isset($result['score']) ? min(10, (int) round($result['score'] / 10)) : 0;
         $status = isset($result['status']) ? $result['status'] : 'ok';
         $message = isset($result['message']) ? $result['message'] : '';

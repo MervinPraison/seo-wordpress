@@ -58,8 +58,8 @@ class AISEO_Analysis {
             'keyword_in_title' => $this->check_keyword_in_title($title, $keyword),
             'keyword_in_headings' => $this->check_keyword_in_headings($content, $keyword),
             'keyword_in_intro' => $this->check_keyword_in_intro($content, $keyword),
-            'internal_links' => $this->check_internal_links($content),
-            'external_links' => $this->check_external_links($content),
+            'internal_links' => $this->check_internal_links($content, $post_id),
+            'external_links' => $this->check_external_links($content, $post_id),
             'images' => $this->analyze_images($content, $post_id),
             'additional_keywords' => $this->analyze_additional_keywords($content, $post_id, $keyword),
         );
@@ -544,25 +544,22 @@ class AISEO_Analysis {
      * @param string $content Post content
      * @return array Analysis result
      */
-    public function check_internal_links($content) {
+    public function check_internal_links($content, $post_id = 0) {
         // Count internal links
         preg_match_all('/<a[^>]+href=["\']([^"\']+)["\'][^>]*>/i', $content, $matches);
         $all_links = $matches[1];
         
         $internal_count = 0;
         foreach ($all_links as $link) {
-            $link = html_entity_decode((string) $link);
-            if (!$this->link_is_internal($link)) {
+            if (!$this->counts_as_internal_link($link)) {
                 continue;
             }
-            $target_id = url_to_postid($link);
-            if ($target_id && class_exists('AISEO_Meta')) {
-                $target = get_post($target_id);
-                if ($target instanceof WP_Post && (AISEO_Meta::post_is_noindex($target_id) || AISEO_Meta::canonical_points_elsewhere($target))) {
-                    continue;
-                }
-            }
             $internal_count++;
+        }
+        foreach ($this->builder_links_not_in_html($post_id, $content, $all_links) as $link) {
+            if ($this->counts_as_internal_link($link)) {
+                $internal_count++;
+            }
         }
         
         // Optimal: 2-5 internal links
@@ -592,6 +589,147 @@ class AISEO_Analysis {
         );
     }
     
+    /**
+     * Whether this address counts as an internal link to an indexable page.
+     *
+     * @param string $link Link address.
+     * @return bool
+     */
+    private function counts_as_internal_link($link) {
+        $link = html_entity_decode(str_replace('\\/', '/', (string) $link));
+        if (!$this->link_is_internal($link)) {
+            return false;
+        }
+        $target_id = url_to_postid($link);
+        if ($target_id && class_exists('AISEO_Meta')) {
+            $target = get_post($target_id);
+            if ($target instanceof WP_Post && (AISEO_Meta::post_is_noindex($target_id) || AISEO_Meta::canonical_points_elsewhere($target))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Link addresses stored by Elementor or Bricks that are not already in the HTML.
+     *
+     * @param int    $post_id    Post ID.
+     * @param string $content    HTML already scanned.
+     * @param array  $html_links Addresses from a tags.
+     * @return array<int,string>
+     */
+    private function builder_links_not_in_html($post_id, $content, $html_links) {
+        $post_id = (int) $post_id;
+        if ($post_id < 1) {
+            return array();
+        }
+        $seen = array();
+        foreach ($html_links as $link) {
+            $plain = $this->plain_link($link);
+            if ($plain !== '') {
+                $seen[$plain] = true;
+            }
+        }
+        $haystack = html_entity_decode(str_replace('\\/', '/', (string) $content));
+        $found = array();
+        foreach (array('_elementor_data', '_bricks_page_content_2') as $key) {
+            $this->collect_builder_link_addresses(get_post_meta($post_id, $key, true), $found);
+        }
+        $extra = array();
+        foreach ($found as $link) {
+            $plain = $this->plain_link($link);
+            if ($plain === '' || isset($seen[$plain]) || strpos($haystack, $plain) !== false) {
+                continue;
+            }
+            $seen[$plain] = true;
+            $extra[] = $plain;
+        }
+        return $extra;
+    }
+
+    /**
+     * @param mixed $raw   Meta value.
+     * @param array $links Collected addresses.
+     */
+    private function collect_builder_link_addresses($raw, &$links) {
+        if (is_array($raw)) {
+            $this->walk_builder_links($raw, $links, false);
+            return;
+        }
+        if (!is_string($raw) || $raw === '') {
+            return;
+        }
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            $decoded = json_decode(str_replace('\\/', '/', $raw), true);
+        }
+        if (is_array($decoded)) {
+            $this->walk_builder_links($decoded, $links, false);
+            return;
+        }
+        $this->walk_builder_links(str_replace('\\/', '/', $raw), $links, false);
+    }
+
+    /**
+     * @param mixed $value   Builder value.
+     * @param array $links   Collected addresses.
+     * @param bool  $in_link Whether this value belongs to a link field.
+     */
+    private function walk_builder_links($value, &$links, $in_link) {
+        if (is_string($value)) {
+            $value = str_replace('\\/', '/', $value);
+            if ($in_link && $this->looks_like_link($value)) {
+                $links[] = $value;
+            }
+            if (preg_match_all('/href\s*=\s*(["\'])([^"\']+)\1/i', $value, $found)) {
+                foreach ($found[2] as $href) {
+                    $href = str_replace('\\/', '/', $href);
+                    if ($this->looks_like_link($href)) {
+                        $links[] = $href;
+                    }
+                }
+            }
+            return;
+        }
+        if (!is_array($value)) {
+            return;
+        }
+        foreach ($value as $key => $child) {
+            $next = $in_link || $key === 'link';
+            if (($key === 'url' || $key === 'href') && $in_link && is_string($child)) {
+                $child = str_replace('\\/', '/', $child);
+                if ($this->looks_like_link($child)) {
+                    $links[] = $child;
+                }
+                continue;
+            }
+            $this->walk_builder_links($child, $links, $next);
+        }
+    }
+
+    /**
+     * @param string $link Address.
+     * @return string
+     */
+    private function plain_link($link) {
+        return trim(html_entity_decode(str_replace('\\/', '/', (string) $link)));
+    }
+
+    /**
+     * @param string $link Address.
+     * @return bool
+     */
+    private function looks_like_link($link) {
+        $link = $this->plain_link($link);
+        if ($link === '' || $link === '#') {
+            return false;
+        }
+        if (stripos($link, 'http://') === 0 || stripos($link, 'https://') === 0) {
+            return true;
+        }
+        return $link[0] === '/';
+    }
+
     /**
      * A link on this site. Relative paths count. Hosts match without the scheme or a leading www.
      *
@@ -628,7 +766,7 @@ class AISEO_Analysis {
      * @param string $content Post content
      * @return array Analysis result
      */
-    public function check_external_links($content) {
+    public function check_external_links($content, $post_id = 0) {
         // Count external links
         preg_match_all('/<a[^>]+href=["\']([^"\']+)["\'][^>]*>/i', $content, $matches);
         $all_links = $matches[1];
@@ -636,6 +774,11 @@ class AISEO_Analysis {
         $external_count = 0;
         foreach ($all_links as $link) {
             $link = html_entity_decode((string) $link);
+            if (strpos($link, 'http') === 0 && !$this->link_is_internal($link)) {
+                $external_count++;
+            }
+        }
+        foreach ($this->builder_links_not_in_html($post_id, $content, $all_links) as $link) {
             if (strpos($link, 'http') === 0 && !$this->link_is_internal($link)) {
                 $external_count++;
             }
