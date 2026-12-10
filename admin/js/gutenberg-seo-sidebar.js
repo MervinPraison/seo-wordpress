@@ -88,6 +88,7 @@
                 content: editor.getEditedPostContent() || '',
                 postId: editor.getCurrentPostId(),
                 postTitle: editor.getEditedPostAttribute('title') || '',
+                excerpt: editor.getEditedPostAttribute('excerpt') || '',
                 postPassword: editor.getEditedPostAttribute('password') || '',
                 permalink: (editor.getPermalink && editor.getPermalink()) || ''
             };
@@ -251,6 +252,12 @@
         var snippetUrl = canonical || editorState.permalink || '';
         snippetUrl = String(snippetUrl).replace(/^https?:\/\//, '').split('?')[0];
         var plain = htmlToPlainText(editorState.content);
+        var excerptText = htmlToPlainText(editorState.excerpt || '');
+        var previewDescription = String(description || '').replace(/\s+/g, ' ').trim();
+        if (!previewDescription) {
+            var fallbackText = excerptText || plain;
+            previewDescription = fallbackText.length > 160 ? fallbackText.slice(0, 157).trim() + '...' : fallbackText;
+        }
         var haystack = (snippetTitle + ' ' + plain).toLowerCase();
         var extraPhrases = extra.split(/[\n,]+/).map(function (item) {
             return item.trim();
@@ -261,7 +268,7 @@
             status: (titleLen >= 50 && titleLen <= 60) ? 'good' : 'warning',
             message: __('SEO title length is', 'seo-wordpress') + ' ' + titleLen + ' ' + __('characters. Aim for 50 to 60.', 'seo-wordpress')
         });
-        var descLen = description.length;
+        var descLen = previewDescription.length;
         checks.push({
             status: (descLen >= 120 && descLen <= 160) ? 'good' : 'warning',
             message: __('Meta description length is', 'seo-wordpress') + ' ' + descLen + ' ' + __('characters. Aim for 120 to 160.', 'seo-wordpress')
@@ -357,7 +364,7 @@
                 easyMode ? null : el('div', { className: 'aiseo-preview-content aiseo-gutenberg-snippet' },
                     el('div', { className: 'aiseo-snippet-url' }, snippetUrl),
                     el('div', { className: 'aiseo-snippet-title' }, snippetTitle || __('Untitled', 'seo-wordpress')),
-                    el('div', { className: 'aiseo-snippet-description' }, description || __('Add a meta description to preview your search snippet.', 'seo-wordpress'))
+                    el('div', { className: 'aiseo-snippet-description' }, previewDescription || __('Add a meta description to preview your search snippet.', 'seo-wordpress'))
                 ),
                 easyMode ? null : el(TextControl, {
                     id: 'aiseo_meta_title',
