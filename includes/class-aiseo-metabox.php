@@ -114,14 +114,18 @@ class AISEO_Metabox {
             }
         }
         
-        // Get SEO score if available
-        $analysis = new AISEO_Analysis();
-        $score_data = $analysis->analyze_post($post->ID, $focus_keyword);
-        $seo_score = isset($score_data['overall_score']) ? $score_data['overall_score'] : 0;
-        $seo_status = isset($score_data['status']) ? $score_data['status'] : 'poor';
+        $metabox_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
+        $seo_score = 0;
+        $seo_status = 'poor';
+        if (!$metabox_easy) {
+            $analysis = new AISEO_Analysis();
+            $score_data = $analysis->analyze_post($post->ID, $focus_keyword);
+            $seo_score = isset($score_data['overall_score']) ? $score_data['overall_score'] : 0;
+            $seo_status = isset($score_data['status']) ? $score_data['status'] : 'poor';
+        }
         
         ?>
-        <div class="aiseo-metabox<?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? ' aiseo-mode-easy' : ''; ?>">
+        <div class="aiseo-metabox<?php echo $metabox_easy ? ' aiseo-mode-easy' : ''; ?>">
             <div class="aiseo-metabox-score aiseo-easy-hide">
                 <div class="aiseo-score-ring-wrap">
                     <div class="aiseo-score-ring">
@@ -157,7 +161,7 @@ class AISEO_Metabox {
             <div class="aiseo-metabox-panel is-active" id="aiseo-panel-seo" role="tabpanel" aria-labelledby="aiseo-tab-seo">
                 <div class="aiseo-metabox-notice" role="status" aria-live="polite" hidden></div>
 
-                <div class="aiseo-preview-results">
+                <div class="aiseo-preview-results aiseo-easy-hide">
                     <div class="aiseo-preview-head">
                         <h3><?php esc_html_e('Search snippet preview', 'seo-wordpress'); ?></h3>
                         <div class="aiseo-preview-device aiseo-easy-hide" role="group" aria-label="<?php esc_attr_e('Preview device', 'seo-wordpress'); ?>">
@@ -203,7 +207,7 @@ class AISEO_Metabox {
                 }
                 if ($translation_targets) :
                     ?>
-                    <div class="aiseo-metabox-field">
+                    <div class="aiseo-metabox-field aiseo-easy-hide">
                         <button type="button" class="button button-secondary" id="aiseo-copy-translations">
                             <?php esc_html_e('Copy SEO fields to translations', 'seo-wordpress'); ?>
                         </button>
@@ -223,7 +227,7 @@ class AISEO_Metabox {
                         </p>
                     </div>
                 <?php endif; ?>
-                <?php if (is_object_in_taxonomy($post->post_type, 'category')) : ?>
+                <?php if (!$metabox_easy && is_object_in_taxonomy($post->post_type, 'category')) : ?>
                     <?php
                     $primary_category = (int) get_post_meta($post->ID, '_aiseo_primary_category', true);
                     $category_choices = get_terms(array(
@@ -249,8 +253,8 @@ class AISEO_Metabox {
                 <?php endif; ?>
                 <div class="aiseo-metabox-field">
                     <div class="aiseo-metabox-label-row">
-                        <label for="aiseo_meta_title"><?php esc_html_e('SEO title', 'seo-wordpress'); ?></label>
-                        <span class="aiseo-char-count" data-ideal-min="50" data-ideal-max="60"><span class="aiseo-current-count">0</span> / 60</span>
+                        <label for="aiseo_meta_title"><?php echo $metabox_easy ? esc_html__('Title', 'seo-wordpress') : esc_html__('SEO title', 'seo-wordpress'); ?></label>
+                        <span class="aiseo-char-count aiseo-easy-hide" data-ideal-min="50" data-ideal-max="60"><span class="aiseo-current-count">0</span> / 60</span>
                     </div>
                     <div class="aiseo-metabox-field-row">
                         <input type="text" id="aiseo_meta_title" name="aiseo_meta_title" value="<?php echo esc_attr($meta_title); ?>" class="aiseo-title-input" placeholder="<?php esc_attr_e('Auto-generated if empty', 'seo-wordpress'); ?>" maxlength="70" />
@@ -259,18 +263,18 @@ class AISEO_Metabox {
                             <?php esc_html_e('Generate with AI', 'seo-wordpress'); ?>
                         </button>
                     </div>
-                    <div class="aiseo-meter-track"><div class="aiseo-meter-fill aiseo-title-meter"></div></div>
-                    <p class="description"><?php esc_html_e('Recommended: 50–60 characters', 'seo-wordpress'); ?></p>
+                    <div class="aiseo-meter-track aiseo-easy-hide"><div class="aiseo-meter-fill aiseo-title-meter"></div></div>
+                    <p class="description aiseo-easy-hide"><?php esc_html_e('Recommended: 50–60 characters', 'seo-wordpress'); ?></p>
                 </div>
                 <div class="aiseo-metabox-field">
                     <div class="aiseo-metabox-label-row">
-                        <label for="aiseo_meta_description"><?php esc_html_e('Meta description', 'seo-wordpress'); ?></label>
-                        <span class="aiseo-char-count" data-ideal-min="120" data-ideal-max="160"><span class="aiseo-current-count">0</span> / 160</span>
+                        <label for="aiseo_meta_description"><?php echo $metabox_easy ? esc_html__('Description', 'seo-wordpress') : esc_html__('Meta description', 'seo-wordpress'); ?></label>
+                        <span class="aiseo-char-count aiseo-easy-hide" data-ideal-min="120" data-ideal-max="160"><span class="aiseo-current-count">0</span> / 160</span>
                     </div>
                     <textarea id="aiseo_meta_description" name="aiseo_meta_description" class="aiseo-description-input large-text" rows="3" placeholder="<?php esc_attr_e('Auto-generated if empty', 'seo-wordpress'); ?>" maxlength="200"><?php echo esc_textarea($meta_description); ?></textarea>
-                    <div class="aiseo-meter-track"><div class="aiseo-meter-fill aiseo-desc-meter"></div></div>
+                    <div class="aiseo-meter-track aiseo-easy-hide"><div class="aiseo-meter-fill aiseo-desc-meter"></div></div>
                     <div class="aiseo-metabox-desc-footer">
-                        <p class="description"><?php esc_html_e('Recommended: 120–160 characters', 'seo-wordpress'); ?></p>
+                        <p class="description aiseo-easy-hide"><?php esc_html_e('Recommended: 120–160 characters', 'seo-wordpress'); ?></p>
                         <button type="button" class="button button-secondary aiseo-generate-btn aiseo-easy-hide" data-field="description">
                             <span class="dashicons dashicons-superhero-alt" aria-hidden="true"></span>
                             <?php esc_html_e('Generate with AI', 'seo-wordpress'); ?>
