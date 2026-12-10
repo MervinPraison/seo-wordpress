@@ -32,12 +32,24 @@ $tools_selected = 0;
 $tools_selected_name = '';
 $tools_need_title = false;
 $tools_need_description = false;
+$tools_templates = ($tools_easy && class_exists('AISEO_Title_Templates')) ? new AISEO_Title_Templates() : null;
 foreach ($recent_posts as $tools_post) {
     $tools_id = (int) $tools_post['ID'];
     $tools_title = get_post_meta($tools_id, '_aiseo_meta_title', true);
     $tools_description = get_post_meta($tools_id, '_aiseo_meta_description', true);
     $missing_title = !is_string($tools_title) || trim($tools_title) === '';
     $missing_description = !is_string($tools_description) || trim($tools_description) === '';
+    if ($tools_templates && ($missing_title || $missing_description)) {
+        $tools_object = get_post($tools_id);
+        if ($tools_object instanceof WP_Post) {
+            if ($missing_title && $tools_templates->format_post_title($tools_object) !== '') {
+                $missing_title = false;
+            }
+            if ($missing_description && $tools_templates->format_post_description($tools_object) !== '') {
+                $missing_description = false;
+            }
+        }
+    }
     if ($missing_title || $missing_description) {
         $tools_selected = $tools_id;
         $tools_selected_name = isset($tools_post['post_title']) ? (string) $tools_post['post_title'] : '';

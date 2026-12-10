@@ -104,8 +104,20 @@ class AISEO_Admin_Columns {
         if ($column === 'aiseo_next') {
             $title = get_post_meta($post_id, '_aiseo_meta_title', true);
             $description = get_post_meta($post_id, '_aiseo_meta_description', true);
-            $needs_title = !is_string($title) || $title === '';
-            $needs_description = !is_string($description) || $description === '';
+            $needs_title = !is_string($title) || trim($title) === '';
+            $needs_description = !is_string($description) || trim($description) === '';
+            if (($needs_title || $needs_description) && class_exists('AISEO_Title_Templates')) {
+                $post = get_post($post_id);
+                if ($post instanceof WP_Post) {
+                    $templates = new AISEO_Title_Templates();
+                    if ($needs_title && $templates->format_post_title($post) !== '') {
+                        $needs_title = false;
+                    }
+                    if ($needs_description && $templates->format_post_description($post) !== '') {
+                        $needs_description = false;
+                    }
+                }
+            }
             $edit = get_edit_post_link($post_id, 'raw');
             if (is_string($edit) && $edit !== '') {
                 $edit .= '#aiseo_meta_title';
