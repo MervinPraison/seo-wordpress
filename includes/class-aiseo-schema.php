@@ -22,6 +22,9 @@ class AISEO_Schema {
         add_action('wp_head', array($this, 'print_post_schema'), 20);
         add_action('wp_head', array($this, 'print_archive_schema'), 20);
         add_action('wp_head', array($this, 'print_front_schema'), 20);
+        add_filter('woocommerce_structured_data_product', array($this, 'quiet_woocommerce_product_schema'));
+        add_filter('woocommerce_structured_data_breadcrumblist', array($this, 'quiet_woocommerce_product_schema'));
+        add_filter('woocommerce_structured_data_website', array($this, 'quiet_woocommerce_website_schema'));
         add_action('woocommerce_product_options_inventory_product_data', array($this, 'product_identifier_fields'));
         add_action('woocommerce_admin_process_product_object', array($this, 'save_product_identifiers'));
         add_action('template_redirect', array($this, 'maybe_serve_aggregation'), 0);
@@ -179,6 +182,32 @@ class AISEO_Schema {
         $enabled = get_option('aiseo_enable_schema', '1');
 
         return ! in_array($enabled, array(false, 0, '0', ''), true);
+    }
+
+    /**
+     * WooCommerce prints its own Product and breadcrumb graph on a product page.
+     *
+     * @param array $markup WooCommerce schema.
+     * @return array
+     */
+    public function quiet_woocommerce_product_schema($markup) {
+        if (!$this->schema_is_enabled() || !function_exists('is_product') || !is_product()) {
+            return $markup;
+        }
+        return array();
+    }
+
+    /**
+     * WooCommerce also prints a WebSite graph. This plugin already prints one.
+     *
+     * @param array $markup WooCommerce schema.
+     * @return array
+     */
+    public function quiet_woocommerce_website_schema($markup) {
+        if (!$this->schema_is_enabled()) {
+            return $markup;
+        }
+        return array();
     }
 
     /**
