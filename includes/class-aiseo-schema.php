@@ -1196,6 +1196,9 @@ class AISEO_Schema {
         if (!$product) {
             return;
         }
+        if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') {
+            return;
+        }
         $brand = $product->get_attribute('brand');
         if (!is_string($brand) || trim($brand) === '') {
             woocommerce_wp_text_input(array(
