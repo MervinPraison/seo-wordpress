@@ -267,13 +267,17 @@
         var snippetUrl = canonical || editorState.permalink || '';
         snippetUrl = String(snippetUrl).replace(/^https?:\/\//, '').split('?')[0];
         var plain = htmlToPlainText(editorState.content);
+        var builderText = (window.aiseoSidebar && typeof aiseoSidebar.builderText === 'string') ? aiseoSidebar.builderText : '';
+        var readable = [plain, builderText].filter(function (part) {
+            return part && String(part).trim() !== '';
+        }).join(' ');
         var excerptText = htmlToPlainText(editorState.excerpt || '');
         var previewDescription = String(description || '').replace(/\s+/g, ' ').trim();
         if (!previewDescription) {
-            var fallbackText = excerptText || plain;
+            var fallbackText = excerptText || readable;
             previewDescription = fallbackText.length > 160 ? fallbackText.slice(0, 157).trim() + '...' : fallbackText;
         }
-        var haystack = ((String(title).trim() ? title : postTitle) + ' ' + plain).toLowerCase();
+        var haystack = ((String(title).trim() ? title : postTitle) + ' ' + readable).toLowerCase();
         var extraPhrases = extra.split(/[\n,]+/).map(function (item) {
             return item.trim();
         }).filter(Boolean).slice(0, 4);
@@ -336,7 +340,7 @@
         var easyMode = !!(window.aiseoSidebar && aiseoSidebar.easyMode);
         var aiReady = !window.aiseoSidebar || aiseoSidebar.aiReady !== false;
         var postHasTitle = String(editorState.postTitle || '').trim() !== '';
-        var postHasText = plain.trim() !== '';
+        var postHasText = readable.trim() !== '';
         var titleCovered = title.trim() !== '' || postHasTitle;
         var descriptionCovered = description.trim() !== '' || postHasText;
         var hiddenFromSearch = meta._aiseo_noindex === '1' || meta._aiseo_noindex === 1 || meta._aiseo_noindex === true || String(editorState.postPassword || '').trim() !== '';

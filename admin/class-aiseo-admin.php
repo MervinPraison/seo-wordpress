@@ -761,6 +761,14 @@ class AISEO_Admin {
                 $sidebar_separator = $sidebar_templates['separator'];
             }
         }
+        $builder_text = '';
+        $edited = get_post();
+        if ($edited instanceof WP_Post && class_exists('AISEO_Helpers')) {
+            $builder_text = AISEO_Helpers::builder_plain_text($edited->ID);
+            if (strlen($builder_text) > 4000) {
+                $builder_text = substr($builder_text, 0, 4000);
+            }
+        }
         wp_localize_script('aiseo-gutenberg-sidebar', 'aiseoSidebar', array(
             'canRedirect' => current_user_can('aiseo_manage_redirects'),
             'easyMode' => self::get_ui_mode() === 'easy',
@@ -769,6 +777,7 @@ class AISEO_Admin {
             'connectLabel' => self::connect_ai_label(),
             'siteName' => get_bloginfo('name'),
             'separator' => $sidebar_separator,
+            'builderText' => $builder_text,
         ));
     }
     
