@@ -64,8 +64,8 @@ if ($all_posts) {
     update_meta_cache('post', wp_list_pluck($all_posts, 'ID'));
 }
 $bulk_covered = false;
-if ($bulk_easy && $all_posts && class_exists('AISEO_Title_Templates')) {
-    $bulk_templates = new AISEO_Title_Templates();
+$bulk_templates = class_exists('AISEO_Title_Templates') ? new AISEO_Title_Templates() : null;
+if ($bulk_easy && $all_posts && $bulk_templates instanceof AISEO_Title_Templates) {
     $bulk_before = count($all_posts);
     $all_posts = array_values(array_filter($all_posts, function ($post) use ($bulk_templates) {
         if (class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($post->ID) || AISEO_Meta::canonical_points_elsewhere($post))) {
@@ -151,7 +151,10 @@ if ($bulk_first && !empty($bulk_imported[$bulk_first['slug']])) {
                         $bulk_saved_description = get_post_meta($post->ID, '_aiseo_meta_description', true);
                         $bulk_missing_title = !is_string($bulk_saved_title) || trim($bulk_saved_title) === '';
                         $bulk_missing_description = !is_string($bulk_saved_description) || trim(wp_strip_all_tags($bulk_saved_description)) === '';
-                        if ($bulk_easy && isset($bulk_templates) && $bulk_templates instanceof AISEO_Title_Templates) {
+                        if (class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($post->ID) || AISEO_Meta::canonical_points_elsewhere($post))) {
+                            $bulk_missing_title = false;
+                            $bulk_missing_description = false;
+                        } elseif ($bulk_templates instanceof AISEO_Title_Templates) {
                             if ($bulk_missing_title && $bulk_templates->format_post_title($post) !== '') {
                                 $bulk_missing_title = false;
                             }
