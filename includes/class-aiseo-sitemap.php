@@ -277,12 +277,38 @@ class AISEO_Sitemap {
     }
 
     /**
+     * Serve generated XML from a transient so crawlers do not rebuild it.
+     *
+     * @param string   $suffix   Cache key suffix.
+     * @param callable $builder  Prints the XML body.
+     * @param int|null $duration Cache lifetime in seconds.
+     */
+    private function cached_xml($suffix, $builder, $duration = null) {
+        $cache_key = self::CACHE_KEY . '_' . $suffix;
+        $cached = get_transient($cache_key);
+        header('Content-Type: application/xml; charset=utf-8');
+        header('X-Robots-Tag: noindex, follow');
+        if (is_string($cached) && $cached !== '') {
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- XML sitemap output with proper content-type header
+            echo $cached;
+            return;
+        }
+        ob_start();
+        $builder();
+        $xml = ob_get_clean();
+        if (!is_string($xml) || $xml === '') {
+            return;
+        }
+        set_transient($cache_key, $xml, $duration === null ? self::CACHE_DURATION : (int) $duration);
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- XML sitemap output with proper content-type header
+        echo $xml;
+    }
+
+    /**
      * Google News sitemap of recent items from the news post type.
      */
     private function output_news_sitemap() {
-        header('Content-Type: application/xml; charset=utf-8');
-        header('X-Robots-Tag: noindex, follow');
-
+        $this->cached_xml('news', function () {
         $language = get_option('aiseo_news_language', '');
         if (!is_string($language) || $language === '') {
             $language = get_bloginfo('language');
@@ -319,6 +345,7 @@ class AISEO_Sitemap {
             echo "\t</url>\n";
         }
         echo '</urlset>';
+        }, HOUR_IN_SECONDS);
     }
 
     /**
@@ -372,8 +399,7 @@ class AISEO_Sitemap {
      * Video sitemap for posts that embed YouTube or Vimeo.
      */
     private function output_video_sitemap() {
-        header('Content-Type: application/xml; charset=utf-8');
-        header('X-Robots-Tag: noindex, follow');
+        $this->cached_xml('videos', function () {
         echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">' . "\n";
         $schema = class_exists('AISEO_Schema') ? new AISEO_Schema() : null;
@@ -397,14 +423,14 @@ class AISEO_Sitemap {
             echo "\t</url>\n";
         }
         echo '</urlset>';
+        });
     }
 
     /**
      * Image sitemap of featured, gallery and in-content images, like Rank Math.
      */
     private function output_image_sitemap() {
-        header('Content-Type: application/xml; charset=utf-8');
-        header('X-Robots-Tag: noindex, follow');
+        $this->cached_xml('images', function () {
         echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
         $types = $this->get_enabled_post_types();
@@ -448,6 +474,7 @@ class AISEO_Sitemap {
             }
         }
         echo '</urlset>';
+        });
     }
 
     /**
@@ -864,7 +891,7 @@ class AISEO_Sitemap {
             'order' => 'DESC',
             'no_found_rows' => true,
             'has_password' => false,
-            'update_post_meta_cache' => false,
+            'update_post_meta_cache' => true,
             'update_post_term_cache' => false,
         );
         
@@ -1158,6 +1185,9 @@ class AISEO_Sitemap {
             delete_transient(self::CACHE_KEY . '_tax_' . $taxonomy . '_1');
         }
         delete_transient(self::CACHE_KEY . '_users_1');
+        delete_transient(self::CACHE_KEY . '_news');
+        delete_transient(self::CACHE_KEY . '_images');
+        delete_transient(self::CACHE_KEY . '_videos');
     }
     
     /**
