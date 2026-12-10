@@ -827,31 +827,52 @@ class AISEO_Meta {
         $title = get_user_meta($user->ID, '_aiseo_title', true);
         $description = get_user_meta($user->ID, '_aiseo_description', true);
         $noindex = get_user_meta($user->ID, '_aiseo_noindex', true);
+        $author_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
+        $title_ready = is_string($title) && trim($title) !== '';
+        $description_ready = is_string($description) && trim($description) !== '';
+        $noindex_on = in_array($noindex, array(true, 1, '1'), true);
         wp_nonce_field('aiseo_author_seo', 'aiseo_author_seo_nonce');
         ?>
         <h2><?php esc_html_e('AISEO author archive', 'seo-wordpress'); ?></h2>
+        <?php if ($author_easy && $title_ready && $description_ready) : ?>
+            <p><?php esc_html_e('The title and description are filled in.', 'seo-wordpress'); ?></p>
+        <?php elseif ($author_easy && !$title_ready && !$description_ready) : ?>
+            <p><?php esc_html_e('Your author archive uses your name and biography. Add a title or description only if you want different wording.', 'seo-wordpress'); ?></p>
+        <?php elseif ($author_easy && !$description_ready) : ?>
+            <p><?php esc_html_e('Add a description if you want different wording from your biography.', 'seo-wordpress'); ?></p>
+        <?php elseif ($author_easy) : ?>
+            <p><?php esc_html_e('Add a title if you want different wording from your name.', 'seo-wordpress'); ?></p>
+        <?php endif; ?>
         <table class="form-table" role="presentation">
             <tr>
-                <th scope="row"><label for="aiseo_author_title"><?php esc_html_e('SEO title', 'seo-wordpress'); ?></label></th>
+                <th scope="row"><label for="aiseo_author_title"><?php echo $author_easy ? esc_html__('Title', 'seo-wordpress') : esc_html__('SEO title', 'seo-wordpress'); ?></label></th>
                 <td>
                     <input type="text" class="regular-text" name="aiseo_author_title" id="aiseo_author_title" value="<?php echo esc_attr(is_string($title) ? $title : ''); ?>" />
                 </td>
             </tr>
             <tr>
-                <th scope="row"><label for="aiseo_author_description"><?php esc_html_e('Meta description', 'seo-wordpress'); ?></label></th>
+                <th scope="row"><label for="aiseo_author_description"><?php echo $author_easy ? esc_html__('Description', 'seo-wordpress') : esc_html__('Meta description', 'seo-wordpress'); ?></label></th>
                 <td>
                     <textarea class="large-text" rows="3" name="aiseo_author_description" id="aiseo_author_description"><?php echo esc_textarea(is_string($description) ? $description : ''); ?></textarea>
                 </td>
             </tr>
+            <?php if (!$author_easy) : ?>
             <tr>
                 <th scope="row"><?php esc_html_e('Search engines', 'seo-wordpress'); ?></th>
                 <td>
                     <label for="aiseo_author_noindex">
-                        <input type="checkbox" name="aiseo_author_noindex" id="aiseo_author_noindex" value="1" <?php checked(in_array($noindex, array(true, 1, '1'), true)); ?> />
+                        <input type="checkbox" name="aiseo_author_noindex" id="aiseo_author_noindex" value="1" <?php checked($noindex_on); ?> />
                         <?php esc_html_e('Noindex this author archive', 'seo-wordpress'); ?>
                     </label>
                 </td>
             </tr>
+            <?php elseif ($noindex_on) : ?>
+            <tr class="hidden">
+                <td>
+                    <input type="hidden" name="aiseo_author_noindex" value="1" />
+                </td>
+            </tr>
+            <?php endif; ?>
         </table>
         <?php
     }
