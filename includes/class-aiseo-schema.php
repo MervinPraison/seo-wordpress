@@ -1411,7 +1411,7 @@ class AISEO_Schema {
             ),
             array(
                 '@type' => 'BreadcrumbList',
-                'itemListElement' => $this->archive_breadcrumb_items(isset($term) ? $term : null, $name, $url),
+                'itemListElement' => $this->breadcrumb_later_page($this->archive_breadcrumb_items(isset($term) ? $term : null, $name, $url)),
             ),
         );
         if ($description !== '') {
@@ -2449,6 +2449,54 @@ class AISEO_Schema {
     }
 
     /**
+     * On page 2 or later, name the current page and point the previous crumb at page 1.
+     *
+     * @param array $items Breadcrumb list items.
+     * @return array
+     */
+    private function breadcrumb_later_page($items) {
+        $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
+        if ($paged < 2 || ! is_array($items) || ! $items) {
+            return $items;
+        }
+        $last = count($items) - 1;
+        $current = get_pagenum_link($paged);
+        $first = get_pagenum_link(1);
+        $item_url = isset($items[$last]['item']) ? (string) $items[$last]['item'] : '';
+        $points_here = ! is_string($current) || $current === '' || $item_url === '' || $this->breadcrumb_urls_match($item_url, $current);
+        if ($points_here && is_string($first) && $first !== '') {
+            $items[$last]['item'] = $first;
+        }
+        $position = isset($items[$last]['position']) ? ((int) $items[$last]['position'] + 1) : ($last + 2);
+        $page_item = array(
+            '@type' => 'ListItem',
+            'position' => $position,
+            'name' => sprintf(
+                /* translators: %d: page number. */
+                __('Page %d', 'seo-wordpress'),
+                $paged
+            ),
+        );
+        if (is_string($current) && $current !== '') {
+            $page_item['item'] = $current;
+        }
+        $items[] = $page_item;
+        return $items;
+    }
+
+    /**
+     * @param string $left  URL.
+     * @param string $right URL.
+     * @return bool
+     */
+    private function breadcrumb_urls_match($left, $right) {
+        if (class_exists('AISEO_Meta')) {
+            return AISEO_Meta::urls_are_same($left, $right);
+        }
+        return untrailingslashit($left) === untrailingslashit($right);
+    }
+
+    /**
      * Generate BreadcrumbList schema.
      *
      * @param WP_Post $post Post object.
@@ -2539,6 +2587,7 @@ class AISEO_Schema {
             'name' => class_exists('AISEO_Breadcrumbs') ? AISEO_Breadcrumbs::post_title($post) : $post->post_title,
             'item' => get_permalink($post->ID),
         );
+        $breadcrumbs = $this->breadcrumb_later_page($breadcrumbs);
         
         return array(
             '@context' => 'https://schema.org',
