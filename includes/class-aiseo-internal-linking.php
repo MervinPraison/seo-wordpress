@@ -171,11 +171,11 @@ class AISEO_Internal_Linking {
             'orderby' => 'date',
             'order' => 'DESC',
             'no_found_rows' => true, // Performance optimization
-            'update_post_meta_cache' => false, // Don't load meta
+            'update_post_meta_cache' => true,
             'update_post_term_cache' => false // Don't load terms
         ];
         
-        $posts = get_posts($args);
+        $posts = array_values(array_filter(get_posts($args), array($this, 'linkable_post')));
         $exclude_lookup = array_flip(array_map('intval', array_merge(array($post_id), $options['exclude_ids'])));
         $cornerstones_raw = get_posts(array(
             'post_type' => $post_types,
@@ -192,7 +192,7 @@ class AISEO_Internal_Linking {
         ));
         $cornerstones = array();
         foreach ($cornerstones_raw as $candidate) {
-            if (!isset($exclude_lookup[(int) $candidate->ID])) {
+            if (!isset($exclude_lookup[(int) $candidate->ID]) && $this->linkable_post($candidate)) {
                 $cornerstones[] = $candidate;
                 if (count($cornerstones) >= 10) {
                     break;
@@ -537,7 +537,7 @@ class AISEO_Internal_Linking {
             'orderby' => 'date',
             'order' => 'DESC',
             'no_found_rows' => true, // Performance optimization
-            'update_post_meta_cache' => false,
+            'update_post_meta_cache' => true,
             'update_post_term_cache' => false
         ];
         
@@ -545,6 +545,9 @@ class AISEO_Internal_Linking {
         $orphans = [];
         
         foreach ($posts as $post) {
+            if (!$this->linkable_post($post)) {
+                continue;
+            }
             $permalink = get_permalink($post->ID);
             
             // Check if any other post links to this post
@@ -720,5 +723,21 @@ class AISEO_Internal_Linking {
             'opportunities' => $opportunities,
             'total' => count($opportunities)
         ];
+    }
+
+    /**
+     * A published post that search is allowed to index, so it is safe to link to.
+     *
+     * @param mixed $post Post.
+     * @return bool
+     */
+    private function linkable_post($post) {
+        if (!$post instanceof WP_Post || $post->post_status !== 'publish' || $post->post_password !== '') {
+            return false;
+        }
+        if (!class_exists('AISEO_Meta')) {
+            return true;
+        }
+        return !AISEO_Meta::post_is_noindex($post->ID) && !AISEO_Meta::canonical_points_elsewhere($post);
     }
 }
