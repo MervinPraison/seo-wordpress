@@ -36,12 +36,18 @@ $tools_uses_post = false;
 $tools_templates = ($tools_easy && class_exists('AISEO_Title_Templates')) ? new AISEO_Title_Templates() : null;
 foreach ($recent_posts as $tools_post) {
     $tools_id = (int) $tools_post['ID'];
+    if ($tools_easy && isset($tools_post['post_status']) && $tools_post['post_status'] !== 'publish') {
+        continue;
+    }
+    $tools_object = get_post($tools_id);
+    if ($tools_easy && $tools_object instanceof WP_Post && class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($tools_id) || AISEO_Meta::canonical_points_elsewhere($tools_object))) {
+        continue;
+    }
     $tools_title = get_post_meta($tools_id, '_aiseo_meta_title', true);
     $tools_description = get_post_meta($tools_id, '_aiseo_meta_description', true);
     $missing_title = !is_string($tools_title) || trim($tools_title) === '';
     $missing_description = !is_string($tools_description) || trim($tools_description) === '';
     if ($tools_templates && ($missing_title || $missing_description)) {
-        $tools_object = get_post($tools_id);
         if ($tools_object instanceof WP_Post) {
             if ($missing_title && $tools_templates->format_post_title($tools_object) !== '') {
                 $missing_title = false;
