@@ -2355,7 +2355,8 @@ class AISEO_Admin {
         $args = array(
             'numberposts' => 50,
             'post_type' => array_values($types),
-            'post_status' => array('publish', 'draft', 'pending', 'future', 'private'),
+            'post_status' => 'publish',
+            'has_password' => false,
             // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Easy mode fills posts that still need a title or description.
             'meta_query' => array(
                 'relation' => 'OR',
@@ -2393,6 +2394,9 @@ class AISEO_Admin {
         $filled = 0;
         foreach ($posts as $post) {
             if (!$post instanceof WP_Post || !current_user_can('edit_post', $post->ID)) {
+                continue;
+            }
+            if (class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($post->ID) || AISEO_Meta::canonical_points_elsewhere($post))) {
                 continue;
             }
             $before_title = (string) get_post_meta($post->ID, '_aiseo_meta_title', true);

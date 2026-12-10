@@ -147,8 +147,18 @@ if ($bulk_first && !empty($bulk_imported[$bulk_first['slug']])) {
                 
                 <div class="aiseo-scroll-box aiseo-easy-hide">
                     <?php foreach ($all_posts as $post):
-                        $bulk_missing_title = get_post_meta($post->ID, '_aiseo_meta_title', true) === '' || get_post_meta($post->ID, '_aiseo_meta_title', true) === false;
-                        $bulk_missing_description = get_post_meta($post->ID, '_aiseo_meta_description', true) === '' || get_post_meta($post->ID, '_aiseo_meta_description', true) === false;
+                        $bulk_saved_title = get_post_meta($post->ID, '_aiseo_meta_title', true);
+                        $bulk_saved_description = get_post_meta($post->ID, '_aiseo_meta_description', true);
+                        $bulk_missing_title = !is_string($bulk_saved_title) || trim($bulk_saved_title) === '';
+                        $bulk_missing_description = !is_string($bulk_saved_description) || trim(wp_strip_all_tags($bulk_saved_description)) === '';
+                        if ($bulk_easy && isset($bulk_templates) && $bulk_templates instanceof AISEO_Title_Templates) {
+                            if ($bulk_missing_title && $bulk_templates->format_post_title($post) !== '') {
+                                $bulk_missing_title = false;
+                            }
+                            if ($bulk_missing_description && $bulk_templates->format_post_description($post) !== '') {
+                                $bulk_missing_description = false;
+                            }
+                        }
                         ?>
                         <label class="aiseo-checkbox-stack">
                             <input type="checkbox" class="aiseo-bulk-post" value="<?php echo esc_attr($post->ID); ?>" data-missing-title="<?php echo $bulk_missing_title ? '1' : '0'; ?>" data-missing-description="<?php echo $bulk_missing_description ? '1' : '0'; ?>">
