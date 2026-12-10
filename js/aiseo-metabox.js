@@ -377,6 +377,9 @@
             var canonical = $('#aiseo_canonical_url').val();
             var shareTitle = $('#aiseo_og_title').val() || title;
             var shareDescription = $('#aiseo_og_description').val() || description;
+            if (String(shareDescription).trim() === '') {
+                shareDescription = snippetDescription(description);
+            }
             $('.aiseo-snippet-title').text(searchSnippetTitle(seoTitle, postTitle));
             $('.aiseo-snippet-description').text(snippetDescription(description));
             $('.aiseo-share-title').text(shareTitle);
