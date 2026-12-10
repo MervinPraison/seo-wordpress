@@ -81,7 +81,7 @@ class AISEO_Advanced_Analysis {
         
         // User Experience (5 factors)
         $analyses['table_of_contents'] = $this->check_table_of_contents($content);
-        $analyses['multimedia_content'] = $this->check_multimedia_content($content);
+        $analyses['multimedia_content'] = $this->check_multimedia_content($content, $post->ID);
         $analyses['list_formatting'] = $this->check_list_formatting($content);
         $analyses['call_to_action'] = $this->check_call_to_action($content);
         $analyses['reading_time'] = $this->check_reading_time($content);
@@ -829,8 +829,15 @@ class AISEO_Advanced_Analysis {
         return $this->analysis_result(8, 'ok', __('A table of contents is optional for this length', 'seo-wordpress'));
     }
 
-    private function check_multimedia_content($content) {
+    private function check_multimedia_content($content, $post_id = 0) {
         $has_media = (bool) preg_match('/<img\b|<video\b|<iframe\b|wp-block-embed|wp-block-image/i', (string) $content);
+        if (!$has_media && $post_id && class_exists('AISEO_Helpers')) {
+            $builder_images = AISEO_Helpers::builder_image_alts($post_id);
+            $has_media = is_array($builder_images) && $builder_images !== array();
+        }
+        if (!$has_media && $post_id && get_post_thumbnail_id($post_id)) {
+            $has_media = true;
+        }
         if ($has_media) {
             return $this->analysis_result(10, 'good', __('The content includes images or video', 'seo-wordpress'));
         }
