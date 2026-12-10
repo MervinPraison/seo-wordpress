@@ -274,7 +274,7 @@ class AISEO_Sitemap {
         $robots = class_exists('AISEO_Robots') ? (new AISEO_Robots())->get_settings() : array();
         if (empty($robots['noindex_author_archives'])) {
             $author_pages = (int) ceil($this->author_count() / self::URLS_PER_SITEMAP);
-            for ($page = 1; $page <= max(1, $author_pages); $page++) {
+            for ($page = 1; $page <= $author_pages; $page++) {
                 echo "\t<sitemap>\n";
                 echo "\t\t<loc>" . esc_url($this->author_sitemap_loc($page)) . "</loc>\n";
                 echo "\t</sitemap>\n";
@@ -935,6 +935,8 @@ class AISEO_Sitemap {
             'offset' => ($page - 1) * self::URLS_PER_SITEMAP,
             'orderby' => 'ID',
             'order' => 'ASC',
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Same author set as the sitemap index. Cached with the sitemap.
+            'meta_query' => $this->indexable_author_meta_query(),
         ));
         $ids = array();
         foreach ($users as $user) {
@@ -968,6 +970,9 @@ class AISEO_Sitemap {
     }
 
     /**
+     * Authors whose archives are listed. Hidden author archives are left out,
+     * matching the author sitemap file.
+     *
      * @return int
      */
     private function author_count() {
@@ -976,8 +981,30 @@ class AISEO_Sitemap {
             'fields' => 'ID',
             'number' => 1,
             'count_total' => true,
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Index page count must match listed authors. Cached with the sitemap index.
+            'meta_query' => $this->indexable_author_meta_query(),
         ));
         return (int) $query->get_total();
+    }
+
+    /**
+     * User meta clause for authors that are not marked noindex.
+     *
+     * @return array
+     */
+    private function indexable_author_meta_query() {
+        return array(
+            'relation' => 'OR',
+            array(
+                'key' => '_aiseo_noindex',
+                'compare' => 'NOT EXISTS',
+            ),
+            array(
+                'key' => '_aiseo_noindex',
+                'value' => array('1'),
+                'compare' => 'NOT IN',
+            ),
+        );
     }
 
     /**
