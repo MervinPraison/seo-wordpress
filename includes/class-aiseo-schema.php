@@ -640,7 +640,7 @@ class AISEO_Schema {
                 return;
             }
             $name = $post_type->labels->name;
-            $description = $post_type->description;
+            $description = class_exists('AISEO_Meta') ? AISEO_Meta::post_type_archive_description($post_type) : $post_type->description;
             $archive = get_post_type_archive_link($post_type->name);
             if (! is_string($archive)) {
                 return;

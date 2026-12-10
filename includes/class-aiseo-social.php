@@ -93,7 +93,7 @@ class AISEO_Social {
         if (is_post_type_archive()) {
             $post_type = get_queried_object();
             if ($post_type instanceof WP_Post_Type) {
-                $description = $post_type->description;
+                $description = class_exists('AISEO_Meta') ? AISEO_Meta::post_type_archive_description($post_type) : $post_type->description;
                 $archive = get_post_type_archive_link($post_type->name);
                 $url = is_string($archive) ? $archive : '';
             }

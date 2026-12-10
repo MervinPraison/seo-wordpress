@@ -368,17 +368,40 @@ class AISEO_Meta {
     }
 
     /**
+     * Description for a post type archive. Uses the registered description, then a short archive line.
+     *
+     * @param WP_Post_Type $post_type Post type.
+     * @return string
+     */
+    public static function post_type_archive_description($post_type) {
+        if (!$post_type instanceof WP_Post_Type) {
+            return '';
+        }
+        $saved = is_string($post_type->description) ? wp_strip_all_tags($post_type->description) : '';
+        $saved = class_exists('AISEO_Helpers') ? AISEO_Helpers::truncate_text($saved, 160) : trim($saved);
+        if ($saved !== '') {
+            return $saved;
+        }
+        $label = isset($post_type->labels->name) ? wp_strip_all_tags((string) $post_type->labels->name) : '';
+        if ($label === '') {
+            return '';
+        }
+        return sprintf(
+            /* translators: %s: archive name, such as Products */
+            __('Archive of %s.', 'seo-wordpress'),
+            $label
+        );
+    }
+
+    /**
      * Use the post type description on its archive.
      */
     public function output_post_type_description() {
-        if (!is_post_type_archive()) {
+        if (!is_post_type_archive() || (function_exists('is_shop') && is_shop())) {
             return;
         }
         $post_type = get_queried_object();
-        if (!$post_type instanceof WP_Post_Type || !is_string($post_type->description)) {
-            return;
-        }
-        $description = AISEO_Helpers::truncate_text(wp_strip_all_tags($post_type->description), 160);
+        $description = self::post_type_archive_description($post_type);
         if ($description === '') {
             return;
         }
