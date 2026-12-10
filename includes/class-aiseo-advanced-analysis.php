@@ -810,9 +810,7 @@ class AISEO_Advanced_Analysis {
         }
         if ($post_id) {
             $thumbnail_id = (int) get_post_thumbnail_id($post_id);
-            $thumbnail_url = $thumbnail_id > 0 ? wp_get_attachment_url($thumbnail_id) : '';
-            $thumbnail_in_content = is_string($thumbnail_url) && $thumbnail_url !== '' && strpos((string) $content, $thumbnail_url) !== false;
-            if ($thumbnail_id > 0 && !$thumbnail_in_content) {
+            if ($thumbnail_id > 0 && !$this->featured_image_already_counted($post_id, $content, $thumbnail_id)) {
                 $total++;
                 $thumbnail_alt = get_post_meta($thumbnail_id, '_wp_attachment_image_alt', true);
                 if (!is_string($thumbnail_alt) || trim($thumbnail_alt) === '') {
@@ -828,6 +826,41 @@ class AISEO_Advanced_Analysis {
         }
         /* translators: 1: missing count, 2: total images. */
         return $this->analysis_result(3, 'poor', sprintf(__('%1$d of %2$d images are missing alt text', 'seo-wordpress'), $missing, $total));
+    }
+
+    /**
+     * The featured image is already in the post body or the builder data.
+     *
+     * @param int    $post_id      Post ID.
+     * @param string $content      Post content.
+     * @param int    $thumbnail_id Attachment ID.
+     * @return bool
+     */
+    private function featured_image_already_counted($post_id, $content, $thumbnail_id) {
+        $content = (string) $content;
+        if (preg_match('/\bwp-image-' . (int) $thumbnail_id . '\b/', $content)) {
+            return true;
+        }
+        $url = wp_get_attachment_url($thumbnail_id);
+        if (!is_string($url) || $url === '') {
+            return false;
+        }
+        if (strpos($content, $url) !== false) {
+            return true;
+        }
+        foreach (array('_elementor_data', '_bricks_page_content_2') as $key) {
+            $raw = get_post_meta($post_id, $key, true);
+            if (is_array($raw)) {
+                $raw = wp_json_encode($raw);
+            }
+            if (!is_string($raw) || $raw === '') {
+                continue;
+            }
+            if (strpos(str_replace('\\/', '/', $raw), $url) !== false) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function check_internal_links($content, $post_id = 0) {
