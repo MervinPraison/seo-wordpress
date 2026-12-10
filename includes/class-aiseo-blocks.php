@@ -151,7 +151,7 @@ class AISEO_Blocks {
         if (!$post instanceof WP_Post) {
             return '';
         }
-        $headings = $this->extract_headings($post->post_content);
+        $headings = array_merge($this->extract_headings($post->post_content), $this->builder_toc_headings($post->ID));
         if (!$headings) {
             return '';
         }
@@ -238,6 +238,91 @@ class AISEO_Blocks {
             }
         }
         return $headings;
+    }
+
+    /**
+     * Elementor and Bricks headings that already have an HTML id.
+     *
+     * @param int $post_id Post ID.
+     * @return array<int,array{level:int,text:string,id:string}>
+     */
+    private function builder_toc_headings($post_id) {
+        $headings = array();
+        foreach (array('_elementor_data', '_bricks_page_content_2') as $key) {
+            $raw = get_post_meta((int) $post_id, $key, true);
+            $decoded = is_array($raw) ? $raw : (is_string($raw) ? json_decode($raw, true) : null);
+            if (!is_array($decoded) && is_string($raw)) {
+                $decoded = json_decode(str_replace('\\/', '/', $raw), true);
+            }
+            if (is_array($decoded)) {
+                $this->collect_builder_toc_headings($decoded, $headings);
+            }
+        }
+        return $headings;
+    }
+
+    /**
+     * @param mixed $value    Builder JSON.
+     * @param array $headings Collected headings.
+     */
+    private function collect_builder_toc_headings($value, &$headings) {
+        if (!is_array($value)) {
+            return;
+        }
+        $widget = (isset($value['widgetType']) && is_string($value['widgetType'])) ? $value['widgetType'] : '';
+        $name = (isset($value['name']) && is_string($value['name'])) ? $value['name'] : '';
+        $settings = (isset($value['settings']) && is_array($value['settings'])) ? $value['settings'] : array();
+        if ($widget === 'heading' || ($widget === '' && $name === 'heading')) {
+            $heading = $this->builder_toc_heading($widget === 'heading' ? 'elementor' : 'bricks', $settings);
+            if ($heading) {
+                $headings[] = $heading;
+            }
+        }
+        foreach ($value as $child) {
+            if (is_array($child)) {
+                $this->collect_builder_toc_headings($child, $headings);
+            }
+        }
+    }
+
+    /**
+     * @param string $builder  elementor or bricks.
+     * @param array  $settings Widget settings.
+     * @return array{level:int,text:string,id:string}|null
+     */
+    private function builder_toc_heading($builder, $settings) {
+        if ($builder === 'elementor') {
+            $id = isset($settings['_element_id']) ? $settings['_element_id'] : '';
+            $tag = isset($settings['header_size']) ? $settings['header_size'] : 'h2';
+            $text = isset($settings['title']) ? $settings['title'] : '';
+        } else {
+            $id = isset($settings['_cssId']) ? $settings['_cssId'] : '';
+            $tag = isset($settings['tag']) ? $settings['tag'] : 'h3';
+            if (is_string($tag) && strtolower($tag) === 'custom') {
+                $tag = isset($settings['customTag']) ? $settings['customTag'] : '';
+            }
+            $text = isset($settings['text']) ? $settings['text'] : '';
+        }
+        if (!is_string($id)) {
+            return null;
+        }
+        $id = trim($id);
+        if ($id === '') {
+            return null;
+        }
+        $tag = is_string($tag) ? strtolower(trim($tag)) : '';
+        if (!in_array($tag, array('h2', 'h3'), true)) {
+            return null;
+        }
+        $text = trim(wp_strip_all_tags(is_string($text) ? $text : ''));
+        if ($text === '') {
+            return null;
+        }
+        return array(
+            'level' => (int) substr($tag, 1),
+            'text' => $text,
+            'id' => $id,
+        );
     }
 
     /**
