@@ -1219,10 +1219,7 @@ class AISEO_Schema {
         if (is_string($sku) && $sku !== '') {
             $schema['sku'] = $sku;
         }
-        $brand = $product->get_attribute('brand');
-        if (!is_string($brand) || trim($brand) === '') {
-            $brand = get_post_meta($post->ID, '_aiseo_product_brand', true);
-        }
+        $brand = self::product_brand_name($post->ID, $product);
         if (is_string($brand) && trim($brand) !== '') {
             $schema['brand'] = array(
                 '@type' => 'Brand',
@@ -1288,6 +1285,38 @@ class AISEO_Schema {
                     }
                 }
             }
+        } elseif ($product->is_type('grouped') && method_exists($product, 'get_children') && function_exists('wc_get_product')) {
+            $low = null;
+            $high = null;
+            $priced = 0;
+            foreach ($product->get_children() as $child_id) {
+                $child = wc_get_product($child_id);
+                if (!$child || !method_exists($child, 'get_price')) {
+                    continue;
+                }
+                $child_price = $child->get_price();
+                if ($child_price === '' || $child_price === null || !is_numeric($child_price)) {
+                    continue;
+                }
+                $priced++;
+                if ($low === null || (float) $child_price < (float) $low) {
+                    $low = (string) $child_price;
+                }
+                if ($high === null || (float) $child_price > (float) $high) {
+                    $high = (string) $child_price;
+                }
+            }
+            if ($low !== null && $high !== null) {
+                $offer = array(
+                    '@type' => 'AggregateOffer',
+                    'url' => $product_url,
+                    'lowPrice' => $low,
+                    'highPrice' => $high,
+                    'priceCurrency' => $currency,
+                    'availability' => $availability,
+                    'offerCount' => $priced,
+                );
+            }
         } else {
             $price = $product->get_price();
             if ($price !== '' && $price !== null && is_numeric($price)) {
@@ -1324,6 +1353,35 @@ class AISEO_Schema {
     }
 
     /**
+     * Brand name from the product brand taxonomy, a brand attribute, or the extra field.
+     *
+     * @param int             $post_id Product ID.
+     * @param WC_Product|null $product Product.
+     * @return string
+     */
+    public static function product_brand_name($post_id, $product = null) {
+        $post_id = (int) $post_id;
+        if ($post_id > 0 && taxonomy_exists('product_brand')) {
+            $terms = get_the_terms($post_id, 'product_brand');
+            if (is_array($terms)) {
+                foreach ($terms as $term) {
+                    if ($term instanceof WP_Term && is_string($term->name) && trim($term->name) !== '') {
+                        return $term->name;
+                    }
+                }
+            }
+        }
+        if ($product && method_exists($product, 'get_attribute')) {
+            $attribute = $product->get_attribute('brand');
+            if (is_string($attribute) && trim($attribute) !== '') {
+                return $attribute;
+            }
+        }
+        $saved = get_post_meta($post_id, '_aiseo_product_brand', true);
+        return is_string($saved) ? $saved : '';
+    }
+
+    /**
      * Brand and GTIN fields when WooCommerce does not already store them.
      */
     public function product_identifier_fields() {
@@ -1341,12 +1399,12 @@ class AISEO_Schema {
         if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') {
             return;
         }
-        $brand = $product->get_attribute('brand');
-        if (!is_string($brand) || trim($brand) === '') {
+        $brand = taxonomy_exists('product_brand') ? 'set' : $product->get_attribute('brand');
+        if (!taxonomy_exists('product_brand') && (!is_string($brand) || trim($brand) === '')) {
             woocommerce_wp_text_input(array(
                 'id' => '_aiseo_product_brand',
                 'label' => __('Brand', 'seo-wordpress'),
-                'description' => __('Shown in Product schema. Hidden when a brand attribute is already set.', 'seo-wordpress'),
+                'description' => __('Shown in Product schema. Hidden when WooCommerce already has a brand.', 'seo-wordpress'),
                 'desc_tip' => true,
                 'value' => get_post_meta($post->ID, '_aiseo_product_brand', true),
             ));

@@ -384,6 +384,12 @@ class AISEO_Social {
                 if (is_string($sku) && $sku !== '') {
                     echo '<meta property="product:retailer_item_id" content="' . esc_attr($sku) . '">' . "\n";
                 }
+                if (class_exists('AISEO_Schema')) {
+                    $brand = AISEO_Schema::product_brand_name($post->ID, $product);
+                    if (is_string($brand) && trim($brand) !== '') {
+                        echo '<meta property="product:brand" content="' . esc_attr(wp_strip_all_tags($brand)) . '">' . "\n";
+                    }
+                }
             }
         }
     }
