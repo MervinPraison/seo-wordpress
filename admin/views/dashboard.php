@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
  */
 function aiseo_collect_dashboard_audit($post_types) {
     $cached = get_transient('aiseo_dashboard_audit');
-    if (is_array($cached) && isset($cached['checked'], $cached['duplicates'], $cached['missing_description'], $cached['missing_keyword'])) {
+    if (is_array($cached) && isset($cached['checked'], $cached['duplicates'], $cached['missing_description'], $cached['missing_keyword'], $cached['missing_title'])) {
         return $cached;
     }
     $posts = get_posts(array(
@@ -34,6 +34,7 @@ function aiseo_collect_dashboard_audit($post_types) {
     ));
     $titles = array();
     $missing_description = array();
+    $missing_title = array();
     $missing_keyword = array();
     $description_templates = class_exists('AISEO_Title_Templates') ? new AISEO_Title_Templates() : null;
     foreach ($posts as $post_id) {
@@ -41,8 +42,20 @@ function aiseo_collect_dashboard_audit($post_types) {
         if (!$post_id) {
             continue;
         }
-        $title = get_post_meta($post_id, '_aiseo_meta_title', true);
-        if (!is_string($title) || $title === '') {
+        $post = get_post($post_id);
+        if (!$post instanceof WP_Post) {
+            continue;
+        }
+        if (class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($post->ID) || AISEO_Meta::canonical_points_elsewhere($post))) {
+            continue;
+        }
+        $saved_title = get_post_meta($post_id, '_aiseo_meta_title', true);
+        $title = is_string($saved_title) ? trim($saved_title) : '';
+        if ($title === '' && $description_templates) {
+            $title = $description_templates->format_post_title($post);
+        }
+        if ($title === '') {
+            $missing_title[] = $post_id;
             $title = get_the_title($post_id);
         }
         $key = strtolower(trim(wp_strip_all_tags((string) $title)));
@@ -51,13 +64,6 @@ function aiseo_collect_dashboard_audit($post_types) {
                 $titles[$key] = array();
             }
             $titles[$key][] = $post_id;
-        }
-        $post = get_post($post_id);
-        if (!$post instanceof WP_Post) {
-            continue;
-        }
-        if (class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($post->ID) || AISEO_Meta::canonical_points_elsewhere($post))) {
-            continue;
         }
         $description = get_post_meta($post_id, '_aiseo_meta_description', true);
         $description_missing = !is_string($description) || trim(wp_strip_all_tags($description)) === '';
@@ -85,6 +91,7 @@ function aiseo_collect_dashboard_audit($post_types) {
         'checked' => count($posts),
         'duplicates' => $duplicates,
         'missing_description' => $missing_description,
+        'missing_title' => $missing_title,
         'missing_keyword' => $missing_keyword,
     );
     set_transient('aiseo_dashboard_audit', $audit, 5 * MINUTE_IN_SECONDS);
@@ -385,7 +392,8 @@ if ($dashboard_easy) {
     foreach ($site_audit['duplicates'] as $duplicate_group) {
         $duplicate_count += count($duplicate_group['ids']);
     }
-    $missing_description_count = isset($counts['missing_description']) ? (int) $counts['missing_description'] : 0;
+    $missing_description_count = count($site_audit['missing_description']);
+    $missing_title_count = count($site_audit['missing_title']);
     $missing_keyword_count = count($site_audit['missing_keyword']);
 }
 $gsc = class_exists('AISEO_Search_Console') ? new AISEO_Search_Console() : null;
@@ -578,8 +586,8 @@ $module_cards = array(
                 <strong class="aiseo-num"><?php echo esc_html(number_format_i18n($counts['metadata'])); ?></strong>
                 <span><?php esc_html_e('SEO Titles Set', 'seo-wordpress'); ?></span>
             </a>
-            <a class="aiseo-kpi-tile<?php echo !empty($counts['missing_title']) ? ' is-warn' : ''; ?>" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>">
-                <strong class="aiseo-num"><?php echo esc_html(number_format_i18n(isset($counts['missing_title']) ? $counts['missing_title'] : 0)); ?></strong>
+            <a class="aiseo-kpi-tile<?php echo !empty($missing_title_count) ? ' is-warn' : ''; ?>" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>">
+                <strong class="aiseo-num"><?php echo esc_html(number_format_i18n($missing_title_count)); ?></strong>
                 <span><?php esc_html_e('Missing Title', 'seo-wordpress'); ?></span>
             </a>
             <a class="aiseo-kpi-tile<?php echo $missing_description_count ? ' is-warn' : ''; ?>" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>">
@@ -733,8 +741,8 @@ $module_cards = array(
                 <p class="aiseo-muted">
                     <?php
                     echo esc_html(sprintf(
-                        /* translators: %d: number of recent published posts checked for duplicate titles */
-                        __('Duplicate titles are from the latest %d published posts. Missing descriptions are counted across the site.', 'seo-wordpress'),
+                        /* translators: %d: number of recent published posts checked. */
+                        __('Duplicate titles, missing titles, and missing descriptions are from the latest %d published posts. A title or description filled by the automatic format is not counted as missing.', 'seo-wordpress'),
                         (int) $site_audit['checked']
                     ));
                     ?>
