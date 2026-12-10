@@ -1809,14 +1809,107 @@ class AISEO_Sitemap {
             }
         }
 
-        if (count($images) < 5 && class_exists('AISEO_Helpers')) {
-            $builder_image = AISEO_Helpers::builder_image_url($post->ID);
-            if ($builder_image !== '') {
-                $add($builder_image, '', '');
-            }
-        }
+        $this->add_builder_images($post->ID, $add);
 
         return $images;
+    }
+
+    /**
+     * Each Elementor or Bricks image, up to the limit already applied by $add.
+     * The caption is stored alt text. A filename is not used as alt text.
+     *
+     * @param int      $post_id Post ID.
+     * @param callable $add     Adds a URL that is not already listed.
+     */
+    private function add_builder_images($post_id, $add) {
+        foreach (array('_elementor_data', '_bricks_page_content_2') as $key) {
+            $raw = get_post_meta($post_id, $key, true);
+            $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+            if (!is_array($decoded) && is_string($raw)) {
+                $decoded = json_decode(str_replace('\\/', '/', $raw), true);
+            }
+            if (is_array($decoded)) {
+                $this->collect_sitemap_builder_images($decoded, $add, '');
+            }
+        }
+    }
+
+    /**
+     * @param mixed    $value      Builder JSON.
+     * @param callable $add        Adds a URL that is not already listed.
+     * @param string   $parent_alt Alt stored beside this value.
+     */
+    private function collect_sitemap_builder_images($value, $add, $parent_alt) {
+        if (is_string($value)) {
+            $url = $this->builder_image_file_url($value);
+            if ($url !== '') {
+                $add($url, '', $parent_alt);
+            }
+            return;
+        }
+        if (!is_array($value)) {
+            return;
+        }
+        $local_alt = '';
+        foreach (array('alt', 'altText', 'alt_text') as $key) {
+            if (isset($value[$key]) && is_string($value[$key]) && trim(wp_strip_all_tags($value[$key])) !== '') {
+                $local_alt = trim(wp_strip_all_tags($value[$key]));
+                break;
+            }
+        }
+        $url = '';
+        foreach (array('url', 'full', 'src') as $key) {
+            if (isset($value[$key]) && is_string($value[$key])) {
+                $url = $this->builder_image_file_url($value[$key]);
+                if ($url !== '') {
+                    break;
+                }
+            }
+        }
+        $id = (isset($value['id']) && is_numeric($value['id'])) ? (int) $value['id'] : 0;
+        $is_image = $url !== '' || ($id > 0 && (isset($value['filename']) || isset($value['size']) || isset($value['source'])));
+        if ($is_image) {
+            if ($url === '' && $id > 0) {
+                $attachment = wp_get_attachment_image_url($id, 'full');
+                $url = is_string($attachment) ? $attachment : '';
+            }
+            $caption = $local_alt !== '' ? $local_alt : $parent_alt;
+            if ($caption === '' && $id > 0) {
+                $stored = get_post_meta($id, '_wp_attachment_image_alt', true);
+                if (is_string($stored)) {
+                    $caption = trim(wp_strip_all_tags($stored));
+                }
+            }
+            if ($url !== '') {
+                $add($url, '', $caption);
+            }
+            $skip = array('url', 'full', 'src', 'id', 'alt', 'altText', 'alt_text', 'source', 'size', 'filename', 'width', 'height', 'sizes', 'mime', 'mime_type');
+            foreach ($value as $key => $child) {
+                if (is_string($key) && in_array($key, $skip, true)) {
+                    continue;
+                }
+                $this->collect_sitemap_builder_images($child, $add, '');
+            }
+            return;
+        }
+        foreach ($value as $child) {
+            $this->collect_sitemap_builder_images($child, $add, $local_alt);
+        }
+    }
+
+    /**
+     * @param string $value Possible image address.
+     * @return string
+     */
+    private function builder_image_file_url($value) {
+        if (!is_string($value)) {
+            return '';
+        }
+        $value = trim(str_replace('\\/', '/', $value));
+        if (preg_match('#^https?://#i', $value) && preg_match('#\.(jpe?g|png|gif|webp)(\?|$)#i', $value)) {
+            return $value;
+        }
+        return '';
     }
 
     /**
