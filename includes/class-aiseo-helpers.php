@@ -180,8 +180,22 @@ class AISEO_Helpers {
      * @return string Cleaned content
      */
     public static function strip_shortcodes_and_tags($content) {
-        $content = preg_replace('/\[\/?[^\]]*\]/', ' ', (string) $content);
+        $content = (string) $content;
+        $labels = array();
+        if (preg_match_all('/\b(?:title|alt|button_text)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $content, $matches, PREG_SET_ORDER)) {
+            foreach ($matches as $match) {
+                $value = trim(html_entity_decode(isset($match[1]) && $match[1] !== '' ? $match[1] : (isset($match[2]) ? $match[2] : '')));
+                if ($value === '' || preg_match('#^(https?:)?//|^\#|^[0-9]+$#', $value)) {
+                    continue;
+                }
+                $labels[] = $value;
+            }
+        }
+        $content = preg_replace('/\[\/?[^\]]*\]/', ' ', $content);
         $content = wp_strip_all_tags(is_string($content) ? $content : '');
+        if ($labels) {
+            $content .= ' ' . implode(' ', $labels);
+        }
         $content = preg_replace('/\s+/', ' ', (string) $content);
         return trim(is_string($content) ? $content : '');
     }
