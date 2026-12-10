@@ -183,6 +183,11 @@
                 $('#aiseo-bulk-generate-titles, #aiseo-bulk-generate-descriptions, #aiseo-bulk-analyze, #aiseo-bulk-fix-missing').prop('disabled', false).removeClass('disabled');
                 $('#aiseo-bulk-status').html('<strong>' + text('saved', 'Saved') + ' ' + saved + ' ' + text('changes', 'changes successfully!') + '</strong>');
                 $('.aiseo-progress-fill').css('width', '100%').text('100%');
+                if ($('.aiseo-mode-easy').length) {
+                    window.setTimeout(function () {
+                        window.location.reload();
+                    }, 800);
+                }
                 return;
             }
             var item = approved[index];

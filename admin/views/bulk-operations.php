@@ -11,11 +11,48 @@ if (!defined('ABSPATH')) exit;
 function aiseo_render_bulk_operations_view() {
 
 // Get all posts for bulk selection
+$bulk_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
+$bulk_types = array('post', 'page');
+if ($bulk_easy) {
+    $bulk_types = get_post_types(array('public' => true), 'names');
+    unset($bulk_types['attachment']);
+    $bulk_types = array_values($bulk_types);
+}
 $bulk_args = array(
     'numberposts' => 100,
-    'post_type' => array('post', 'page'),
+    'post_type' => $bulk_types ? $bulk_types : array('post'),
     'post_status' => array('publish', 'draft', 'pending', 'future', 'private'),
 );
+if ($bulk_easy) {
+    // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Easy mode lists posts that still need a title or description.
+    $bulk_args['meta_query'] = array(
+        'relation' => 'OR',
+        array(
+            'relation' => 'OR',
+            array(
+                'key' => '_aiseo_meta_title',
+                'compare' => 'NOT EXISTS',
+            ),
+            array(
+                'key' => '_aiseo_meta_title',
+                'value' => '',
+                'compare' => '=',
+            ),
+        ),
+        array(
+            'relation' => 'OR',
+            array(
+                'key' => '_aiseo_meta_description',
+                'compare' => 'NOT EXISTS',
+            ),
+            array(
+                'key' => '_aiseo_meta_description',
+                'value' => '',
+                'compare' => '=',
+            ),
+        ),
+    );
+}
 if (!current_user_can('edit_others_posts')) {
     $bulk_args['author'] = get_current_user_id();
 }
@@ -25,7 +62,6 @@ $all_posts = array_values(array_filter(get_posts($bulk_args), function ($post) {
 if ($all_posts) {
     update_meta_cache('post', wp_list_pluck($all_posts, 'ID'));
 }
-$bulk_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
 $bulk_detected = class_exists('AISEO_Setup') ? AISEO_Setup::detect_other_seo_plugins() : array();
 $bulk_detected_slugs = array();
 foreach ($bulk_detected as $bulk_source) {
@@ -80,6 +116,9 @@ foreach ($bulk_detected as $bulk_source) {
                 </div>
                 
                 <div class="aiseo-button-group">
+                    <?php if ($bulk_easy && count($all_posts) === 100 && class_exists('AISEO_Admin') && AISEO_Admin::ai_is_ready()) : ?>
+                        <p class="aiseo-easy-only"><?php esc_html_e('This pass fixes 100. The next ones load after they are saved.', 'seo-wordpress'); ?></p>
+                    <?php endif; ?>
                     <?php if ($bulk_easy && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
                     <?php else : ?>
