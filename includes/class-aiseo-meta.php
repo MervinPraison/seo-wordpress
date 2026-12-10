@@ -79,7 +79,7 @@ class AISEO_Meta {
     }
 
     /**
-     * Drop tracking parameters and catalogue filters from a canonical or share URL.
+     * Drop tracking parameters, catalogue filters, and add-to-cart actions from a canonical or share URL.
      *
      * @param string $url URL.
      * @return string
@@ -124,7 +124,7 @@ class AISEO_Meta {
         $drop = array();
         foreach (array_keys($args) as $key) {
             $key = (string) $key;
-            if (in_array($key, array('orderby', 'min_price', 'max_price', 'filtering', 'rating_filter', 'stock_status', 'highlight_filter'), true) || strpos($key, 'filter_') === 0 || strpos($key, 'query_type_') === 0) {
+            if (in_array($key, array('orderby', 'min_price', 'max_price', 'filtering', 'rating_filter', 'stock_status', 'highlight_filter', 'add-to-cart', 'removed_item', 'undo_item', 'variation_id', 'quantity'), true) || strpos($key, 'filter_') === 0 || strpos($key, 'query_type_') === 0 || strpos($key, 'attribute_') === 0) {
                 $drop[] = $key;
             }
         }
