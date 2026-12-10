@@ -1319,13 +1319,16 @@ class AISEO_Schema {
         $person = $this->site_person_user();
         $same_as = array();
         if ($person) {
+            $person_url = $this->author_public_url($person);
             $schema = array(
                 '@type' => 'Person',
                 'name' => $person->display_name,
-                'url' => get_author_posts_url($person->ID),
             );
+            if ($person_url !== '') {
+                $schema['url'] = $person_url;
+            }
             $website = $person->user_url;
-            if (is_string($website) && wp_http_validate_url($website)) {
+            if (is_string($website) && wp_http_validate_url($website) && ($person_url === '' || untrailingslashit($website) !== untrailingslashit($person_url))) {
                 $same_as[] = $website;
             }
         } else {
@@ -1402,6 +1405,34 @@ class AISEO_Schema {
     }
     
     /**
+     * Public address for a person. The author archive is used only when search may index it.
+     *
+     * @param WP_User $user User.
+     * @return string
+     */
+    private function author_public_url($user) {
+        if (! $user instanceof WP_User) {
+            return '';
+        }
+        $hidden = false;
+        if (class_exists('AISEO_Robots')) {
+            $settings = (new AISEO_Robots())->get_settings();
+            $hidden = ! empty($settings['noindex_author_archives']);
+        }
+        if (! $hidden) {
+            $archive = get_author_posts_url($user->ID);
+            if (is_string($archive) && $archive !== '') {
+                return $archive;
+            }
+        }
+        $website = $user->user_url;
+        if (is_string($website) && wp_http_validate_url($website)) {
+            return $website;
+        }
+        return '';
+    }
+
+    /**
      * Generate Author/Person schema
      *
      * @param WP_Post $post Post object
@@ -1418,14 +1449,17 @@ class AISEO_Schema {
             );
         }
         
+        $author_url = $this->author_public_url($author);
         $schema = array(
             '@type' => 'Person',
             'name' => $author->display_name,
-            'url' => get_author_posts_url($author_id),
         );
+        if ($author_url !== '') {
+            $schema['url'] = $author_url;
+        }
 
         $website = $author->user_url;
-        if (is_string($website) && wp_http_validate_url($website) && untrailingslashit($website) !== untrailingslashit($schema['url'])) {
+        if (is_string($website) && wp_http_validate_url($website) && ($author_url === '' || untrailingslashit($website) !== untrailingslashit($author_url))) {
             $schema['sameAs'] = array($website);
         }
         $avatar = get_avatar_data($author_id, array('size' => 256));
