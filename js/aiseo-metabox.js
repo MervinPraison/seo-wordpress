@@ -353,7 +353,7 @@
             var shareTitle = $('#aiseo_og_title').val() || title;
             var shareDescription = $('#aiseo_og_description').val() || description;
             $('.aiseo-snippet-title').text(searchSnippetTitle(seoTitle, postTitle));
-            $('.aiseo-snippet-description').text(String(description).trim() !== '' ? description : fallbackDescription);
+            $('.aiseo-snippet-description').text(snippetDescription(description));
             $('.aiseo-share-title').text(shareTitle);
             $('.aiseo-share-description').text(shareDescription);
             if (canonical) {
@@ -362,6 +362,30 @@
         }
 
         $('#aiseo_meta_title, #aiseo_meta_description, #aiseo_canonical_url, #aiseo_og_title, #aiseo_og_description').on('input', refreshSnippet);
+
+        function truncatePreview(text) {
+            text = String(text || '').replace(/\s+/g, ' ').trim();
+            if (text.length <= 160) {
+                return text;
+            }
+            var cut = text.slice(0, 160);
+            var space = cut.lastIndexOf(' ');
+            if (space !== -1) {
+                cut = cut.slice(0, space);
+            }
+            return cut + '...';
+        }
+
+        function snippetDescription(description) {
+            if (String(description || '').trim() !== '') {
+                return description;
+            }
+            var excerpt = $('#excerpt').length ? htmlToPlainText($('#excerpt').val() || '') : '';
+            var builderText = (window.aiseoMetabox && typeof aiseoMetabox.builderText === 'string') ? aiseoMetabox.builderText : '';
+            var readable = mergePlainText(editorPlainText(), builderText);
+            var source = excerpt || readable;
+            return source ? truncatePreview(source) : fallbackDescription;
+        }
 
         function htmlToPlainText(html) {
             if (!html) {
@@ -490,7 +514,7 @@
                 (titleLen >= 50 && titleLen <= 60) ? 'good' : 'warning',
                 'SEO title length is ' + titleLen + ' characters. Aim for 50 to 60.'
             ));
-            var descLen = (String(description).trim() !== '' ? description : fallbackDescription).length;
+            var descLen = snippetDescription(description).length;
             items.push(liveCheckItem(
                 (descLen >= 120 && descLen <= 160) ? 'good' : 'warning',
                 'Meta description length is ' + descLen + ' characters. Aim for 120 to 160.'
@@ -556,6 +580,7 @@
                 .addClass('aiseo-score-stroke-' + ringStatus);
             $('.aiseo-score-ring-copy p').text('Status: ' + ringStatus.charAt(0).toUpperCase() + ringStatus.slice(1));
             $('#aiseo-live-checks').html(items.join(''));
+            refreshSnippet();
             if (readItems.length) {
                 $('#aiseo-live-readability').html(readItems.join(''));
             }
