@@ -22,6 +22,7 @@ class AISEO_Meta {
         // Hook into wp_head to inject meta tags
         add_action('wp_head', array($this, 'inject_meta_tags'), 1);
         add_action('wp_head', array($this, 'output_author_description'), 2);
+        add_action('wp_head', array($this, 'output_date_description'), 2);
         add_action('wp_head', array($this, 'output_post_type_description'), 2);
         add_action('wp_head', array($this, 'output_archive_canonical'), 2);
         add_filter('wp_robots', array($this, 'filter_post_robots'), 20);
@@ -287,6 +288,83 @@ class AISEO_Meta {
             return;
         }
         echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+    }
+
+    /**
+     * Describe a year, month, or day archive.
+     */
+    public function output_date_description() {
+        $description = self::date_archive_description();
+        if ($description === '') {
+            return;
+        }
+        echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+    }
+
+    /**
+     * @return string
+     */
+    public static function date_archive_label() {
+        if (!is_date()) {
+            return '';
+        }
+        $year = (int) get_query_var('year');
+        $month = (int) get_query_var('monthnum');
+        $day = (int) get_query_var('day');
+        if (is_day() && $year && $month && $day) {
+            return date_i18n(get_option('date_format'), mktime(0, 0, 0, $month, $day, $year));
+        }
+        if (is_month() && $year && $month) {
+            return date_i18n('F Y', mktime(0, 0, 0, $month, 1, $year));
+        }
+        if ($year) {
+            return (string) $year;
+        }
+        return '';
+    }
+
+    /**
+     * @return string
+     */
+    public static function date_archive_description() {
+        $label = self::date_archive_label();
+        if ($label === '') {
+            return '';
+        }
+        if (is_day()) {
+            return sprintf(
+                /* translators: %s: day archive date */
+                __('Posts published on %s.', 'seo-wordpress'),
+                $label
+            );
+        }
+        return sprintf(
+            /* translators: %s: month or year archive date */
+            __('Posts published in %s.', 'seo-wordpress'),
+            $label
+        );
+    }
+
+    /**
+     * @return string
+     */
+    public static function date_archive_url() {
+        if (!is_date()) {
+            return '';
+        }
+        $year = (int) get_query_var('year');
+        $month = (int) get_query_var('monthnum');
+        $day = (int) get_query_var('day');
+        if (is_day() && $year && $month && $day) {
+            return get_day_link($year, $month, $day);
+        }
+        if (is_month() && $year && $month) {
+            return get_month_link($year, $month);
+        }
+        if ($year) {
+            return get_year_link($year);
+        }
+        return '';
     }
 
     /**

@@ -608,7 +608,7 @@ class AISEO_Schema {
         if (is_admin() || is_feed() || is_singular() || ! $this->schema_is_enabled()) {
             return;
         }
-        if (! is_category() && ! is_tag() && ! is_tax() && ! is_author() && ! is_post_type_archive() && ! is_home()) {
+        if (! is_category() && ! is_tag() && ! is_tax() && ! is_author() && ! is_post_type_archive() && ! is_home() && ! is_date()) {
             return;
         }
         if (is_home() && is_front_page()) {
@@ -650,8 +650,15 @@ class AISEO_Schema {
             }
             $type = 'ProfilePage';
             $name = $user->display_name;
-            $description = get_user_meta($user->ID, 'description', true);
+            $description = get_user_meta($user->ID, '_aiseo_description', true);
+            if (! is_string($description) || trim($description) === '') {
+                $description = get_user_meta($user->ID, 'description', true);
+            }
             $url = get_author_posts_url($user->ID);
+        } elseif (is_date() && class_exists('AISEO_Meta')) {
+            $name = AISEO_Meta::date_archive_label();
+            $description = AISEO_Meta::date_archive_description();
+            $url = AISEO_Meta::date_archive_url();
         } else {
             $term = get_queried_object();
             if (! $term instanceof WP_Term) {
