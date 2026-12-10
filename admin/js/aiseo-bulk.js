@@ -13,6 +13,8 @@
     var i18n = window.aiseoBulk && aiseoBulk.i18n ? aiseoBulk.i18n : {};
     var bulkNonce = aiseoAdmin.nonce;
     var bulkResults = [];
+    var continueKey = 'aiseo_bulk_easy_continue';
+    var stopAfterBatch = false;
 
     function text(key, fallback) {
         return i18n[key] || fallback;
@@ -172,6 +174,8 @@
             });
         });
         if (!approved.length) {
+            sessionStorage.removeItem(continueKey);
+            $('#aiseo-bulk-stop').addClass('aiseo-hidden-block');
             displayResults('description');
             return;
         }
@@ -183,10 +187,16 @@
                 $('#aiseo-bulk-generate-titles, #aiseo-bulk-generate-descriptions, #aiseo-bulk-analyze, #aiseo-bulk-fix-missing').prop('disabled', false).removeClass('disabled');
                 $('#aiseo-bulk-status').html('<strong>' + text('saved', 'Saved') + ' ' + saved + ' ' + text('changes', 'changes successfully!') + '</strong>');
                 $('.aiseo-progress-fill').css('width', '100%').text('100%');
-                if ($('.aiseo-mode-easy').length) {
+                if ($('.aiseo-mode-easy').length && saved > 0) {
+                    if (stopAfterBatch) {
+                        sessionStorage.removeItem(continueKey);
+                    }
                     window.setTimeout(function () {
                         window.location.reload();
                     }, 800);
+                } else if ($('.aiseo-mode-easy').length) {
+                    sessionStorage.removeItem(continueKey);
+                    $('#aiseo-bulk-stop').addClass('aiseo-hidden-block');
                 }
                 return;
             }
@@ -261,13 +271,24 @@
             $('.aiseo-bulk-post').prop('checked', $(this).is(':checked'));
         });
 
+        $('#aiseo-bulk-stop').on('click', function () {
+            stopAfterBatch = true;
+            sessionStorage.removeItem(continueKey);
+            $(this).prop('disabled', true);
+        });
+
         $('#aiseo-bulk-fix-missing').on('click', function () {
             var titles = $('.aiseo-bulk-post[data-missing-title="1"]');
             var descriptions = $('.aiseo-bulk-post[data-missing-description="1"]');
             if (!titles.length && !descriptions.length) {
+                sessionStorage.removeItem(continueKey);
                 $('#aiseo-bulk-progress').show();
                 $('#aiseo-bulk-status').text(text('nothingMissing', 'Nothing is missing.'));
                 return;
+            }
+            if ($('.aiseo-mode-easy').length) {
+                sessionStorage.setItem(continueKey, '1');
+                $('#aiseo-bulk-stop').removeClass('aiseo-hidden-block');
             }
             function runDescriptions() {
                 if (!descriptions.length) {
@@ -456,5 +477,15 @@
                 }
             });
         });
+
+        if ($('.aiseo-mode-easy').length && sessionStorage.getItem(continueKey) === '1') {
+            var missing = $('.aiseo-bulk-post[data-missing-title="1"], .aiseo-bulk-post[data-missing-description="1"]');
+            if ($('#aiseo-bulk-fix-missing').length && missing.length) {
+                $('#aiseo-bulk-stop').removeClass('aiseo-hidden-block');
+                $('#aiseo-bulk-fix-missing').trigger('click');
+            } else {
+                sessionStorage.removeItem(continueKey);
+            }
+        }
     });
 })(jQuery);

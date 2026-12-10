@@ -125,7 +125,7 @@ foreach ($bulk_detected as $bulk_source) {
                 
                 <div class="aiseo-button-group">
                     <?php if ($bulk_easy && count($all_posts) === 100 && class_exists('AISEO_Admin') && AISEO_Admin::ai_is_ready()) : ?>
-                        <p class="aiseo-easy-only"><?php esc_html_e('This pass fixes 100. The next ones load after they are saved.', 'seo-wordpress'); ?></p>
+                        <p class="aiseo-easy-only"><?php esc_html_e('This keeps going through the next posts. Stop ends it after the current batch.', 'seo-wordpress'); ?></p>
                     <?php endif; ?>
                     <?php if ($bulk_easy && !$all_posts && class_exists('AISEO_Admin') && AISEO_Admin::ai_is_ready()) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=seo-tools')); ?>"><?php esc_html_e('Optimize a post', 'seo-wordpress'); ?></a>
@@ -134,6 +134,9 @@ foreach ($bulk_detected as $bulk_source) {
                     <?php else : ?>
                     <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-bulk-fix-missing">
                         <?php esc_html_e('Fix missing titles and descriptions', 'seo-wordpress'); ?>
+                    </button>
+                    <button type="button" class="button aiseo-easy-only aiseo-hidden-block" id="aiseo-bulk-stop">
+                        <?php esc_html_e('Stop', 'seo-wordpress'); ?>
                     </button>
                     <?php endif; ?>
                     <button type="button" class="button button-primary aiseo-easy-hide" id="aiseo-bulk-generate-titles">
