@@ -419,17 +419,22 @@ class AISEO_Internal_Linking {
      */
     private function extract_context($content, $keyword) {
         $text = wp_strip_all_tags($content);
-        $pos = stripos($text, $keyword);
-        
+        $multibyte = function_exists('mb_stripos') && function_exists('mb_substr') && function_exists('mb_strlen');
+        $pos = $multibyte ? mb_stripos($text, $keyword) : stripos($text, $keyword);
+
         if ($pos === false) {
             return wp_trim_words($text, 20);
         }
-        
-        // Extract 50 characters before and after
+
         $start = max(0, $pos - 50);
-        $length = min(strlen($text) - $start, 150);
-        $context = substr($text, $start, $length);
-        
+        if ($multibyte) {
+            $length = min(mb_strlen($text) - $start, 150);
+            $context = mb_substr($text, $start, $length);
+        } else {
+            $length = min(strlen($text) - $start, 150);
+            $context = substr($text, $start, $length);
+        }
+
         return '...' . trim($context) . '...';
     }
     
