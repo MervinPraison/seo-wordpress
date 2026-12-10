@@ -1,6 +1,6 @@
 <?php
 /**
- * Gutenberg blocks: FAQ (schema-backed) and related editor assets.
+ * Gutenberg blocks: FAQ (schema-backed), table of contents, and related editor assets.
  *
  * @package AISEO
  */
@@ -12,11 +12,19 @@ if (!defined('ABSPATH')) {
 class AISEO_Blocks {
 
     /**
+     * Heading anchors already assigned on this request.
+     *
+     * @var string[]
+     */
+    private $heading_ids = array();
+
+    /**
      * Register blocks.
      */
     public function init() {
         add_action('init', array($this, 'register_blocks'));
         add_action('enqueue_block_editor_assets', array($this, 'enqueue_editor'));
+        add_filter('render_block', array($this, 'add_heading_anchors'), 10, 2);
     }
 
     /**
@@ -40,6 +48,20 @@ class AISEO_Blocks {
             ),
             'render_callback' => array($this, 'render_faq'),
         ));
+        register_block_type('aiseo/toc', array(
+            'api_version' => 2,
+            'title' => __('Table of contents', 'seo-wordpress'),
+            'description' => __('Lists the headings on this page. Insert it where a long article needs a table of contents.', 'seo-wordpress'),
+            'category' => 'widgets',
+            'icon' => 'editor-ul',
+            'attributes' => array(
+                'title' => array(
+                    'type' => 'string',
+                    'default' => '',
+                ),
+            ),
+            'render_callback' => array($this, 'render_toc'),
+        ));
     }
 
     /**
@@ -62,6 +84,22 @@ class AISEO_Blocks {
                 'add' => __('Add question', 'seo-wordpress'),
                 'remove' => __('Remove', 'seo-wordpress'),
                 'empty' => __('Add a question to show an FAQ on this page.', 'seo-wordpress'),
+            ),
+        ));
+        wp_enqueue_script(
+            'aiseo-toc-block',
+            AISEO_PLUGIN_URL . 'admin/js/aiseo-toc-block.js',
+            array('wp-blocks', 'wp-element', 'wp-block-editor', 'wp-components', 'wp-data', 'wp-i18n'),
+            AISEO_VERSION,
+            true
+        );
+        wp_localize_script('aiseo-toc-block', 'aiseoTocBlock', array(
+            'i18n' => array(
+                'title' => __('Table of contents', 'seo-wordpress'),
+                'description' => __('Lists the headings on this page.', 'seo-wordpress'),
+                'heading' => __('Heading', 'seo-wordpress'),
+                'empty' => __('Add Heading blocks to this page. They will be listed here.', 'seo-wordpress'),
+                'help' => __('Shown on the page from the Heading blocks. Analysis can recognise this table of contents.', 'seo-wordpress'),
             ),
         ));
     }
@@ -99,5 +137,113 @@ class AISEO_Blocks {
         }
         $html .= '</div>';
         return $html;
+    }
+
+    /**
+     * Front-end table of contents from the headings in this post.
+     *
+     * @param array $attributes Block attributes.
+     * @return string
+     */
+    public function render_toc($attributes) {
+        $post = get_post();
+        if (!$post instanceof WP_Post) {
+            return '';
+        }
+        $headings = $this->extract_headings($post->post_content);
+        if (!$headings) {
+            return '';
+        }
+        $title = isset($attributes['title']) ? sanitize_text_field($attributes['title']) : '';
+        if ($title === '') {
+            $title = __('Table of contents', 'seo-wordpress');
+        }
+        $html = '<nav id="toc" class="aiseo-table-of-contents" aria-label="' . esc_attr($title) . '">';
+        $html .= '<p class="aiseo-toc-title">' . esc_html($title) . '</p><ol>';
+        foreach ($headings as $heading) {
+            $html .= '<li class="aiseo-toc-level-' . (int) $heading['level'] . '">';
+            $html .= '<a href="#' . esc_attr($heading['id']) . '">' . esc_html($heading['text']) . '</a>';
+            $html .= '</li>';
+        }
+        $html .= '</ol></nav>';
+        return $html;
+    }
+
+    /**
+     * Give heading blocks the same anchors the table of contents links to.
+     *
+     * @param string $html  Rendered block.
+     * @param array  $block Block data.
+     * @return string
+     */
+    public function add_heading_anchors($html, $block) {
+        if (!is_array($block) || empty($block['blockName']) || $block['blockName'] !== 'core/heading') {
+            return $html;
+        }
+        $post = get_post();
+        if (!$post instanceof WP_Post || !has_block('aiseo/toc', $post)) {
+            return $html;
+        }
+        if (preg_match('/\sid=/', $html)) {
+            return $html;
+        }
+        $text = trim(wp_strip_all_tags($html));
+        $id = $this->unique_heading_id($text);
+        if ($id === '') {
+            return $html;
+        }
+        $anchored = preg_replace('/<h([1-6])\b/', '<h$1 id="' . esc_attr($id) . '"', $html, 1);
+        return is_string($anchored) ? $anchored : $html;
+    }
+
+    /**
+     * @param string $content Post content.
+     * @return array<int,array{level:int,text:string,id:string}>
+     */
+    private function extract_headings($content) {
+        $headings = array();
+        $seen = array();
+        if (!is_string($content) || $content === '') {
+            return $headings;
+        }
+        if (!preg_match_all('/<h([2-3])\b[^>]*>(.*?)<\/h\1>/is', $content, $matches, PREG_SET_ORDER)) {
+            return $headings;
+        }
+        foreach ($matches as $match) {
+            $text = trim(wp_strip_all_tags($match[2]));
+            $id = $this->unique_heading_id($text, $seen);
+            if ($id === '') {
+                continue;
+            }
+            $headings[] = array(
+                'level' => (int) $match[1],
+                'text' => $text,
+                'id' => $id,
+            );
+        }
+        return $headings;
+    }
+
+    /**
+     * @param string        $text Heading text.
+     * @param string[]|null $seen Ids already used. Defaults to the request list.
+     * @return string
+     */
+    private function unique_heading_id($text, &$seen = null) {
+        $base = sanitize_title($text);
+        if ($base === '') {
+            return '';
+        }
+        if ($seen === null) {
+            $seen = &$this->heading_ids;
+        }
+        $id = $base;
+        $n = 2;
+        while (in_array($id, $seen, true)) {
+            $id = $base . '-' . $n;
+            $n++;
+        }
+        $seen[] = $id;
+        return $id;
     }
 }
