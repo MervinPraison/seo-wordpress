@@ -216,18 +216,41 @@ class AISEO_Unified_Report {
         $image_score = 0;
         $image_metrics = [];
         
-        // Get all images in post
+        // Images in the post, the page builder, and the media library alt.
         $content = $post->post_content;
         preg_match_all('/<img[^>]+>/i', $content, $images);
-        $total_images = count($images[0]);
-        
+        $image_alts = array();
+        foreach ($images[0] as $img) {
+            $alt = '';
+            if (preg_match('/alt=["\']([^"\']*)["\']/', $img, $alt_match)) {
+                $alt = trim($alt_match[1]);
+            }
+            if ($alt === '' && preg_match('/wp-image-(\d+)/', $img, $id_match) && class_exists('AISEO_Image_SEO')) {
+                $alt = AISEO_Image_SEO::visible_alt((int) $id_match[1]);
+            }
+            $image_alts[] = $alt;
+        }
+        if (class_exists('AISEO_Helpers')) {
+            $image_alts = array_merge(
+                $image_alts,
+                AISEO_Helpers::divi_image_alts($content),
+                AISEO_Helpers::gallery_image_alts($content),
+                AISEO_Helpers::builder_image_alts($post->ID)
+            );
+        }
+        if (!$image_alts) {
+            $thumb = (int) get_post_thumbnail_id($post);
+            if ($thumb && class_exists('AISEO_Image_SEO')) {
+                $image_alts[] = AISEO_Image_SEO::visible_alt($thumb);
+            }
+        }
+        $total_images = count($image_alts);
+
         if ($total_images > 0) {
             $images_with_alt = 0;
-            foreach ($images[0] as $img) {
-                if (preg_match('/alt=["\']([^"\']*)["\']/', $img, $alt_match)) {
-                    if (!empty($alt_match[1])) {
-                        $images_with_alt++;
-                    }
+            foreach ($image_alts as $alt) {
+                if (is_string($alt) && trim($alt) !== '') {
+                    $images_with_alt++;
                 }
             }
             
