@@ -51,6 +51,7 @@ function aiseo_render_setup_view($step) {
     }
     $progress_pct = (int) round((($progress_pos + 1) / max(1, count($progress_keys))) * 100);
     $display_host = (string) wp_parse_url(home_url('/'), PHP_URL_HOST);
+    $setup_gap = ($ui_mode === 'easy' && class_exists('AISEO_Setup')) ? (new AISEO_Setup())->easy_setup_gap() : '';
     ?>
     <div class="wrap aiseo-setup-wrap aiseo-mode-<?php echo esc_attr($ui_mode); ?>">
         <div class="aiseo-setup-header">
@@ -67,11 +68,14 @@ function aiseo_render_setup_view($step) {
                     <p class="aiseo-muted"><?php esc_html_e('Get your site search-ready in under a minute.', 'seo-wordpress'); ?></p>
                 </div>
             </div>
+            <?php if (!($ui_mode === 'easy' && $step === 1)) : ?>
             <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo')); ?>" class="button-link aiseo-setup-exit">
                 <?php esc_html_e('Return to Dashboard', 'seo-wordpress'); ?>
             </a>
+            <?php endif; ?>
         </div>
 
+        <?php if (!($ui_mode === 'easy' && $step === 1 && $setup_gap === '')) : ?>
         <div class="aiseo-setup-progress" role="progressbar" aria-valuenow="<?php echo esc_attr((string) $progress_pct); ?>" aria-valuemin="0" aria-valuemax="100">
             <div class="aiseo-setup-progress-fill" style="width: <?php echo esc_attr((string) $progress_pct); ?>%;"></div>
         </div>
@@ -95,6 +99,7 @@ function aiseo_render_setup_view($step) {
                 </li>
             <?php endforeach; ?>
         </ol>
+        <?php endif; ?>
 
         <div class="aiseo-setup-card">
             <form method="post">
@@ -127,14 +132,12 @@ function aiseo_render_setup_view($step) {
                                 $setup_import['label']
                             ));
                         ?></p>
+                    <?php elseif ($ui_mode === 'easy' && $setup_gap === 'name') : ?>
+                        <h2><?php esc_html_e('The site needs a name.', 'seo-wordpress'); ?></h2>
+                    <?php elseif ($ui_mode === 'easy' && $setup_gap === 'homepage') : ?>
+                        <h2><?php esc_html_e('The homepage needs a description.', 'seo-wordpress'); ?></h2>
                     <?php elseif ($ui_mode === 'easy') : ?>
-                        <h2><?php esc_html_e('Easy mode is on', 'seo-wordpress'); ?></h2>
-                        <p class="aiseo-setup-lead"><?php esc_html_e('Titles, the sitemap, and schema are already on.', 'seo-wordpress'); ?></p>
-                        <p>
-                            <button type="submit" name="aiseo_setup_action" value="save_advanced" class="button-link">
-                                <?php esc_html_e('Show every control', 'seo-wordpress'); ?>
-                            </button>
-                        </p>
+                        <h2><?php esc_html_e('Your site is ready for search.', 'seo-wordpress'); ?></h2>
                     <?php else : ?>
                         <h2><?php esc_html_e('Every control is on', 'seo-wordpress'); ?></h2>
                         <p class="aiseo-setup-lead"><?php esc_html_e('You can switch to the shorter setup.', 'seo-wordpress'); ?></p>
@@ -145,7 +148,7 @@ function aiseo_render_setup_view($step) {
                         </p>
                     <?php endif; ?>
 
-                    <?php if (!empty($detected_plugins) && !$setup_import) : ?>
+                    <?php if (!empty($detected_plugins) && !$setup_import && $ui_mode !== 'easy') : ?>
                         <?php
                         $names = wp_list_pluck($detected_plugins, 'label');
                         ?>
@@ -171,7 +174,7 @@ function aiseo_render_setup_view($step) {
                     <?php endif; ?>
 
                     <div class="aiseo-setup-footer">
-                        <?php if (!$setup_import) : ?>
+                        <?php if (!$setup_import && $ui_mode !== 'easy') : ?>
                         <button type="submit" name="aiseo_setup_action" value="skip" class="button-link"><?php esc_html_e('Skip setup', 'seo-wordpress'); ?></button>
                         <?php endif; ?>
                         <?php if ($setup_import) : ?>
@@ -186,7 +189,16 @@ function aiseo_render_setup_view($step) {
                             </a>
                         <?php else : ?>
                         <button type="submit" name="aiseo_setup_action" value="save_mode" class="button button-primary button-hero">
-                            <?php esc_html_e('Start Setup', 'seo-wordpress'); ?> &rarr;
+                            <?php
+                            if ($ui_mode === 'easy' && $setup_gap === '') {
+                                esc_html_e('Open the dashboard', 'seo-wordpress');
+                            } elseif ($ui_mode === 'easy') {
+                                esc_html_e('Continue', 'seo-wordpress');
+                            } else {
+                                esc_html_e('Start Setup', 'seo-wordpress');
+                                echo ' →';
+                            }
+                            ?>
                         </button>
                         <?php endif; ?>
                     </div>

@@ -279,6 +279,21 @@ class AISEO_Setup {
     }
 
     /**
+     * The one thing Easy setup still needs: name, homepage, or nothing.
+     *
+     * @return string
+     */
+    public function easy_setup_gap() {
+        if ($this->easy_site_name() === '') {
+            return 'name';
+        }
+        if (!$this->easy_homepage_covered()) {
+            return 'homepage';
+        }
+        return '';
+    }
+
+    /**
      * Leave Easy setup when the site name and homepage are already covered.
      */
     private function finish_easy_setup() {
