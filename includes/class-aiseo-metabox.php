@@ -940,6 +940,17 @@ class AISEO_Metabox {
             AISEO_VERSION,
             true
         );
+        $builder_text = '';
+        $edited = get_post();
+        if ($edited instanceof WP_Post && class_exists('AISEO_Helpers')) {
+            $builder_text = AISEO_Helpers::builder_plain_text($edited->ID);
+            if (strlen($builder_text) > 4000) {
+                $builder_text = substr($builder_text, 0, 4000);
+            }
+        }
+        wp_localize_script('aiseo-metabox', 'aiseoMetabox', array(
+            'builderText' => $builder_text,
+        ));
     }
     
     /**

@@ -425,7 +425,12 @@
                 return item.trim();
             }).filter(Boolean).slice(0, 4);
             var content = editorPlainText();
-            var haystack = (title + ' ' + content).toLowerCase();
+            var builderText = (window.aiseoMetabox && typeof aiseoMetabox.builderText === 'string') ? aiseoMetabox.builderText : '';
+            var readable = [content, builderText].filter(function (part) {
+                return part && String(part).trim() !== '';
+            }).join(' ');
+            var postTitle = $('input[name="post_title"]').val() || '';
+            var haystack = ((String(title).trim() ? title : postTitle) + ' ' + readable).toLowerCase();
             var items = [];
             var titleLen = searchSnippetTitle(title, $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || '').length;
             items.push(liveCheckItem(
@@ -456,7 +461,7 @@
                         : 'Extra keyword “' + phrase + '” is missing from the content.'
                 ));
             });
-            var flesch = fleschEase(content);
+            var flesch = fleschEase(readable);
             var readItems = [];
             if (flesch !== null) {
                 var readStatus = (flesch >= 60 && flesch <= 80) || flesch >= 80 ? 'good' : (flesch >= 50 ? 'good' : 'warning');
