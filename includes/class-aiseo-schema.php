@@ -1170,11 +1170,15 @@ class AISEO_Schema {
             return $this->generate_webpage_schema($post);
         }
 
+        $product_url = class_exists('AISEO_Meta') ? AISEO_Meta::canonical_url($post) : '';
+        if (!is_string($product_url) || $product_url === '') {
+            $product_url = get_permalink($post->ID);
+        }
         $schema = array(
             '@type' => 'Product',
             'name' => $product->get_name(),
             'description' => $this->get_seo_description($post),
-            'url' => get_permalink($post->ID),
+            'url' => $product_url,
         );
         $sku = $product->get_sku();
         if (is_string($sku) && $sku !== '') {
@@ -1215,29 +1219,54 @@ class AISEO_Schema {
             $schema['image'] = $image;
         }
 
-        $price = $product->is_type('variable') ? $product->get_variation_price('min', true) : $product->get_price();
         $availability = 'https://schema.org/OutOfStock';
         if (method_exists($product, 'is_on_backorder') && $product->is_on_backorder()) {
             $availability = 'https://schema.org/BackOrder';
         } elseif ($product->is_in_stock()) {
             $availability = 'https://schema.org/InStock';
         }
-        $offer = array(
-            '@type' => 'Offer',
-            'url' => get_permalink($post->ID),
-            'availability' => $availability,
-            'priceCurrency' => function_exists('get_woocommerce_currency') ? get_woocommerce_currency() : 'USD',
-        );
-        if ($price !== '' && $price !== null && is_numeric($price)) {
-            $offer['price'] = (string) $price;
+        $currency = function_exists('get_woocommerce_currency') ? get_woocommerce_currency() : 'USD';
+        $offer = array();
+        if ($product->is_type('variable') && method_exists($product, 'get_variation_price')) {
+            $low = $product->get_variation_price('min', true);
+            $high = $product->get_variation_price('max', true);
+            if (is_numeric($low) && is_numeric($high)) {
+                $offer = array(
+                    '@type' => 'AggregateOffer',
+                    'url' => $product_url,
+                    'lowPrice' => (string) $low,
+                    'highPrice' => (string) $high,
+                    'priceCurrency' => $currency,
+                    'availability' => $availability,
+                );
+                if (method_exists($product, 'get_visible_children')) {
+                    $children = $product->get_visible_children();
+                    if (is_array($children) && $children) {
+                        $offer['offerCount'] = count($children);
+                    }
+                }
+            }
+        } else {
+            $price = $product->get_price();
+            if ($price !== '' && $price !== null && is_numeric($price)) {
+                $offer = array(
+                    '@type' => 'Offer',
+                    'url' => $product_url,
+                    'price' => (string) $price,
+                    'availability' => $availability,
+                    'priceCurrency' => $currency,
+                );
+            }
         }
-        if (method_exists($product, 'is_on_sale') && $product->is_on_sale() && method_exists($product, 'get_date_on_sale_to')) {
+        if ($offer && method_exists($product, 'is_on_sale') && $product->is_on_sale() && method_exists($product, 'get_date_on_sale_to')) {
             $sale_to = $product->get_date_on_sale_to();
             if (is_object($sale_to) && method_exists($sale_to, 'date')) {
                 $offer['priceValidUntil'] = $sale_to->date('Y-m-d');
             }
         }
-        $schema['offers'] = $offer;
+        if ($offer) {
+            $schema['offers'] = $offer;
+        }
 
         $rating_count = (int) $product->get_rating_count();
         $average = (float) $product->get_average_rating();
