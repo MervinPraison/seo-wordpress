@@ -223,18 +223,109 @@ class AISEO_RSS {
         }
         $thumbnail_id = (int) get_post_thumbnail_id($post);
         if ($thumbnail_id < 1) {
-            return $content;
+            return $this->prepend_content_image($post, $content);
         }
         $url = wp_get_attachment_image_url($thumbnail_id, 'full');
         if (!is_string($url) || $url === '') {
-            return $content;
+            return $this->prepend_content_image($post, $content);
         }
         if (strpos((string) $content, $url) !== false) {
             return $content;
         }
         $stored = get_post_meta($thumbnail_id, '_wp_attachment_image_alt', true);
         $alt = is_string($stored) ? trim($stored) : '';
-        return '<p><img src="' . esc_url($url) . '" alt="' . esc_attr($alt) . '" /></p>' . $content;
+        return $this->feed_img($url, $alt) . $content;
+    }
+
+    /**
+     * When there is no featured image, use the first picture stored in the content.
+     *
+     * @param WP_Post $post    Post.
+     * @param string  $content Feed content.
+     * @return string
+     */
+    private function prepend_content_image($post, $content) {
+        if (preg_match('/<img\b/i', (string) $content)) {
+            return $content;
+        }
+        $image = $this->content_feed_image($post, (string) $content);
+        if ($image === null) {
+            return $content;
+        }
+        return $this->feed_img($image['url'], $image['alt']) . $content;
+    }
+
+    /**
+     * @param WP_Post $post    Post.
+     * @param string  $content Post content.
+     * @return array{url:string,alt:string}|null
+     */
+    private function content_feed_image($post, $content) {
+        if (preg_match('/\[et_pb_(?:fullwidth_)?image\b([^\]]*)\]/i', $content, $divi)
+            && preg_match('/\bsrc=["\']([^"\']+)["\']/i', $divi[1], $src) && $src[1] !== '') {
+            $alt = '';
+            if (preg_match('/\balt=["\']([^"\']*)["\']/i', $divi[1], $alt_match)) {
+                $alt = trim(html_entity_decode($alt_match[1]));
+            }
+            return array('url' => $src[1], 'alt' => $alt);
+        }
+        $attachment = $this->first_attachment_image($content, 'et_pb_gallery', 'gallery_ids');
+        if ($attachment === null) {
+            $attachment = $this->first_attachment_image($content, 'gallery', 'ids');
+        }
+        if ($attachment !== null) {
+            return $attachment;
+        }
+        if (class_exists('AISEO_Helpers')) {
+            $url = AISEO_Helpers::builder_image_url($post->ID);
+            if (is_string($url) && $url !== '') {
+                $alts = AISEO_Helpers::builder_image_alts($post->ID);
+                $alt = (is_array($alts) && isset($alts[0]) && is_string($alts[0])) ? trim($alts[0]) : '';
+                return array('url' => $url, 'alt' => $alt);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param string $content   Post content.
+     * @param string $shortcode Shortcode name.
+     * @param string $attribute ID list attribute.
+     * @return array{url:string,alt:string}|null
+     */
+    private function first_attachment_image($content, $shortcode, $attribute) {
+        $pattern = '/\[' . preg_quote($shortcode, '/') . '\b([^\]]*)\]/i';
+        if (!preg_match($pattern, $content, $match)) {
+            return null;
+        }
+        if (!preg_match('/\b' . preg_quote($attribute, '/') . '=["\']([0-9,\s]+)["\']/i', $match[1], $ids)) {
+            return null;
+        }
+        foreach (preg_split('/\s*,\s*/', $ids[1]) as $id) {
+            $id = (int) $id;
+            if ($id < 1) {
+                continue;
+            }
+            $url = wp_get_attachment_image_url($id, 'full');
+            if (!is_string($url) || $url === '') {
+                continue;
+            }
+            $stored = get_post_meta($id, '_wp_attachment_image_alt', true);
+            return array(
+                'url' => $url,
+                'alt' => is_string($stored) ? trim($stored) : '',
+            );
+        }
+        return null;
+    }
+
+    /**
+     * @param string $url Image URL.
+     * @param string $alt Alt text.
+     * @return string
+     */
+    private function feed_img($url, $alt) {
+        return '<p><img src="' . esc_url($url) . '" alt="' . esc_attr($alt) . '" /></p>';
     }
 
     /**
