@@ -870,6 +870,38 @@ class AISEO_Analysis {
     }
     
     /**
+     * The featured image is already in the post body or the builder data.
+     *
+     * @param int    $post_id       Post ID.
+     * @param string $content       Post content.
+     * @param int    $thumbnail_id  Attachment ID.
+     * @return bool
+     */
+    private function featured_image_already_counted($post_id, $content, $thumbnail_id) {
+        $content = (string) $content;
+        if (preg_match('/\bwp-image-' . (int) $thumbnail_id . '\b/', $content)) {
+            return true;
+        }
+        $url = wp_get_attachment_url($thumbnail_id);
+        if (!is_string($url) || $url === '') {
+            return false;
+        }
+        if (strpos($content, $url) !== false) {
+            return true;
+        }
+        foreach (array('_elementor_data', '_bricks_page_content_2') as $key) {
+            $raw = get_post_meta($post_id, $key, true);
+            if (is_array($raw)) {
+                $raw = wp_json_encode($raw);
+            }
+            if (is_string($raw) && strpos($raw, $url) !== false) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Analyze images
      *
      * @param string $content Post content.
@@ -916,7 +948,7 @@ class AISEO_Analysis {
         }
         if ($post_id) {
             $thumbnail_id = (int) get_post_thumbnail_id($post_id);
-            if ($thumbnail_id > 0) {
+            if ($thumbnail_id > 0 && !$this->featured_image_already_counted($post_id, $content, $thumbnail_id)) {
                 $image_count++;
                 $stored_alt = get_post_meta($thumbnail_id, '_wp_attachment_image_alt', true);
                 if (is_string($stored_alt) && trim($stored_alt) !== '') {
