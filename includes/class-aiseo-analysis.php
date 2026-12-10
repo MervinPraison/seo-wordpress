@@ -58,7 +58,7 @@ class AISEO_Analysis {
             'content_length' => $this->analyze_content_length($text),
             'keyword_in_title' => $this->check_keyword_in_title($title, $keyword),
             'keyword_in_headings' => $this->check_keyword_in_headings($html, $keyword, $post_id),
-            'keyword_in_intro' => $this->check_keyword_in_intro($text, $keyword),
+            'keyword_in_intro' => $this->check_keyword_in_intro($html, $keyword, $post_id),
             'internal_links' => $this->check_internal_links($html, $post_id),
             'external_links' => $this->check_external_links($html, $post_id),
             'images' => $this->analyze_images($html, $post_id),
@@ -634,11 +634,12 @@ class AISEO_Analysis {
     /**
      * Check if keyword is in introduction
      *
-     * @param string $content Post content
-     * @param string $keyword Focus keyword
+     * @param string $content Post content. HTML keeps the first paragraph.
+     * @param string $keyword Focus keyword.
+     * @param int    $post_id Post ID, used for Elementor and Bricks paragraphs.
      * @return array Analysis result
      */
-    public function check_keyword_in_intro($content, $keyword) {
+    public function check_keyword_in_intro($content, $keyword, $post_id = 0) {
         if (empty($keyword)) {
             return array(
                 'score' => 0,
@@ -647,13 +648,14 @@ class AISEO_Analysis {
                 'found' => false,
             );
         }
-        
-        $content = AISEO_Helpers::strip_shortcodes_and_tags($content);
-        
-        // Get first 150 words as introduction
-        $words = str_word_count($content, 1);
-        $intro_words = array_slice($words, 0, min(150, count($words)));
-        $intro = implode(' ', $intro_words);
+
+        $paragraphs = $this->paragraph_texts($content, $post_id);
+        $intro = $paragraphs ? $paragraphs[0] : '';
+        if ($intro === '') {
+            $plain = AISEO_Helpers::strip_shortcodes_and_tags($content);
+            $words = str_word_count($plain, 1);
+            $intro = implode(' ', array_slice($words, 0, min(150, count($words))));
+        }
         
         $keyword_lower = strtolower($keyword);
         
