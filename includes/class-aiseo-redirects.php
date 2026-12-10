@@ -148,14 +148,16 @@ class AISEO_Redirects {
         if ($target === '') {
             return;
         }
-        if (isset($target[0]) && $target[0] === '/') {
-            $target = home_url($target);
-        }
+        $absolute = (isset($target[0]) && $target[0] === '/') ? home_url($target) : $target;
         $current = get_permalink($post_id);
-        if (is_string($current) && untrailingslashit($current) === untrailingslashit($target)) {
+        if (is_string($current) && untrailingslashit($current) === untrailingslashit($absolute)) {
             return;
         }
-        wp_safe_redirect($target, (int) $type);
+        $is_path = isset($target[0]) && $target[0] === '/';
+        if (!$is_path && !wp_http_validate_url($target)) {
+            return;
+        }
+        $this->send_redirect($target, (int) $type);
         exit;
     }
 
