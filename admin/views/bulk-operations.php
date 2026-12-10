@@ -75,10 +75,18 @@ foreach ($bulk_detected as $bulk_source) {
     
     <!-- Bulk Editor Section -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php echo $bulk_easy ? esc_html__('Fix missing titles and descriptions', 'seo-wordpress') : esc_html__('Bulk Editor', 'seo-wordpress'); ?></h2>
+        <h2 class="aiseo-section-title"><?php
+        if ($bulk_easy && !$all_posts) {
+            esc_html_e('Titles and descriptions are filled in', 'seo-wordpress');
+        } elseif ($bulk_easy) {
+            esc_html_e('Fix missing titles and descriptions', 'seo-wordpress');
+        } else {
+            esc_html_e('Bulk Editor', 'seo-wordpress');
+        }
+        ?></h2>
         
         <div class="aiseo-card">
-            <div class="aiseo-card-header">
+            <div class="aiseo-card-header aiseo-easy-hide">
                 <h3 class="aiseo-card-title">
                     <?php
                     if ($bulk_easy) {
@@ -90,7 +98,7 @@ foreach ($bulk_detected as $bulk_source) {
                 </h3>
             </div>
             <div class="aiseo-card-body">
-                <?php if ($bulk_easy) : ?>
+                <?php if ($bulk_easy && $all_posts) : ?>
                     <p><?php esc_html_e('This writes the missing titles and descriptions.', 'seo-wordpress'); ?></p>
                 <?php endif; ?>
                 <div class="aiseo-bulk-toolbar aiseo-easy-hide">
@@ -119,7 +127,9 @@ foreach ($bulk_detected as $bulk_source) {
                     <?php if ($bulk_easy && count($all_posts) === 100 && class_exists('AISEO_Admin') && AISEO_Admin::ai_is_ready()) : ?>
                         <p class="aiseo-easy-only"><?php esc_html_e('This pass fixes 100. The next ones load after they are saved.', 'seo-wordpress'); ?></p>
                     <?php endif; ?>
-                    <?php if ($bulk_easy && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
+                    <?php if ($bulk_easy && !$all_posts && class_exists('AISEO_Admin') && AISEO_Admin::ai_is_ready()) : ?>
+                        <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=seo-tools')); ?>"><?php esc_html_e('Optimize a post', 'seo-wordpress'); ?></a>
+                    <?php elseif ($bulk_easy && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
                     <?php else : ?>
                     <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-bulk-fix-missing">
