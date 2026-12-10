@@ -441,7 +441,7 @@ $module_cards = array(
                     <?php if (!$wizard_done && $can_manage) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup')); ?>"><?php esc_html_e('Start 60-Second Setup Wizard', 'seo-wordpress'); ?></a>
                     <?php elseif ($easy && !$ai_ready && $can_manage && $missing_meta) : ?>
-                        <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-api')); ?>"><?php esc_html_e('Connect AI', 'seo-wordpress'); ?></a>
+                        <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
                     <?php elseif ($missing_meta) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>"><?php esc_html_e('Fix Missing Metadata', 'seo-wordpress'); ?></a>
                     <?php elseif ($setup_next) : ?>
@@ -449,7 +449,7 @@ $module_cards = array(
                     <?php elseif ($home_needs_description) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-homepage')); ?>"><?php esc_html_e('Add a homepage description', 'seo-wordpress'); ?></a>
                     <?php elseif ($easy && !$ai_ready && $can_manage) : ?>
-                        <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-api')); ?>"><?php esc_html_e('Connect AI', 'seo-wordpress'); ?></a>
+                        <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
                     <?php else : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=seo-tools')); ?>"><?php esc_html_e('Optimize Content', 'seo-wordpress'); ?></a>
                     <?php endif; ?>

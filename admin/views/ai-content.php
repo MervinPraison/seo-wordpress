@@ -22,11 +22,19 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
         <div class="aiseo-inline-callout aiseo-callout-info aiseo-mb-20">
             <div class="aiseo-callout-copy">
                 <strong><?php esc_html_e('Connect an AI provider to use AI Content Studio', 'seo-wordpress'); ?></strong>
-                <p><?php esc_html_e('Configure WordPress 7.0 Connectors (Settings → Connectors) or add an OpenAI API key in AISEO Settings. Core SEO features work without AI.', 'seo-wordpress'); ?></p>
+                <p>
+                    <?php
+                    if (function_exists('wp_ai_client_prompt') && current_user_can('manage_options')) {
+                        esc_html_e('Open WordPress Connectors and choose a provider. Core SEO features work without AI.', 'seo-wordpress');
+                    } else {
+                        esc_html_e('Add an OpenAI API key. Core SEO features work without AI.', 'seo-wordpress');
+                    }
+                    ?>
+                </p>
             </div>
             <div class="aiseo-callout-actions">
-                <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-api')); ?>" class="button button-primary">
-                    <?php esc_html_e('Configure AI', 'seo-wordpress'); ?>
+                <a href="<?php echo esc_url(class_exists('AISEO_Admin') ? AISEO_Admin::connect_ai_url() : admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-api')); ?>" class="button button-primary">
+                    <?php echo esc_html(class_exists('AISEO_Admin') ? AISEO_Admin::connect_ai_label() : __('Connect AI', 'seo-wordpress')); ?>
                 </a>
             </div>
         </div>

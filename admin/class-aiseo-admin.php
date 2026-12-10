@@ -124,6 +124,30 @@ class AISEO_Admin {
     }
 
     /**
+     * Where Easy mode sends someone who still needs an AI provider.
+     *
+     * @return string
+     */
+    public static function connect_ai_url() {
+        if (function_exists('wp_ai_client_prompt') && current_user_can('manage_options')) {
+            return admin_url('options-connectors.php');
+        }
+        return admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-api');
+    }
+
+    /**
+     * Label for the connect step.
+     *
+     * @return string
+     */
+    public static function connect_ai_label() {
+        if (function_exists('wp_ai_client_prompt') && current_user_can('manage_options')) {
+            return __('Open Connectors', 'seo-wordpress');
+        }
+        return __('Connect AI', 'seo-wordpress');
+    }
+
+    /**
      * AJAX: Persist Easy / Advanced UI mode per user.
      */
     public function ajax_set_ui_mode() {

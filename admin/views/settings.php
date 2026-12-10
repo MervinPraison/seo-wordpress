@@ -428,11 +428,20 @@ $analytics_settings = $analytics->get_settings();
                 }
                 ?>
             </h2>
-            <?php if (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) : ?>
+            <?php
+            $aiseo_wp_ai_ready = class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready();
+            $aiseo_connectors_screen = function_exists('wp_ai_client_prompt') && current_user_can('manage_options');
+            ?>
+            <?php if ($aiseo_wp_ai_ready) : ?>
                 <p class="aiseo-easy-only"><?php esc_html_e('WordPress Connectors are connected. AI uses that.', 'seo-wordpress'); ?></p>
+            <?php elseif ($aiseo_connectors_screen) : ?>
+                <p class="aiseo-easy-only"><?php esc_html_e('Connect a provider in WordPress. That is the only step.', 'seo-wordpress'); ?></p>
+                <p class="aiseo-easy-only">
+                    <a class="button button-primary" href="<?php echo esc_url(admin_url('options-connectors.php')); ?>"><?php esc_html_e('Open Connectors', 'seo-wordpress'); ?></a>
+                </p>
             <?php endif; ?>
 
-            <div class="aiseo-form-group<?php echo (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) ? ' aiseo-easy-hide' : ''; ?>">
+            <div class="aiseo-form-group<?php echo ($aiseo_wp_ai_ready || $aiseo_connectors_screen) ? ' aiseo-easy-hide' : ''; ?>">
                 <label class="aiseo-form-label" for="aiseo_api_key">
                     <?php esc_html_e('OpenAI API Key', 'seo-wordpress'); ?>
                     <?php if (!(class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) && !(class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy')) : ?>
@@ -446,12 +455,14 @@ $analytics_settings = $analytics->get_settings();
                        class="large-text"
                        placeholder="sk-..." />
                 <span class="aiseo-form-description">
-                    <?php if (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) : ?>
+                    <?php if ($aiseo_wp_ai_ready) : ?>
                         <?php esc_html_e('WordPress 7.0 Connectors are active, so this key is optional. Generation uses Settings → Connectors first.', 'seo-wordpress'); ?>
                     <?php else : ?>
                         <?php esc_html_e('Get your API key from', 'seo-wordpress'); ?>
                         <a href="https://platform.openai.com/api-keys" target="_blank">OpenAI Platform</a>.
-                        <?php esc_html_e('On WordPress 7.0 or later you can use Settings → Connectors instead.', 'seo-wordpress'); ?>
+                        <?php if ($aiseo_connectors_screen) : ?>
+                            <?php esc_html_e('Or use Settings → Connectors.', 'seo-wordpress'); ?>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </span>
             </div>
