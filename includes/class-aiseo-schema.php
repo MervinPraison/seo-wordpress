@@ -1156,6 +1156,41 @@ class AISEO_Schema {
     }
 
     /**
+     * Featured, gallery, and variation image URLs for a product.
+     *
+     * @param WP_Post    $post    Product post.
+     * @param WC_Product $product Product.
+     * @return array
+     */
+    private function product_image_urls($post, $product) {
+        $urls = array();
+        $add = function ($url) use (&$urls) {
+            if (count($urls) >= 10 || !is_string($url) || $url === '' || in_array($url, $urls, true)) {
+                return;
+            }
+            $urls[] = $url;
+        };
+        $featured = $this->get_post_image($post->ID);
+        if (is_array($featured) && !empty($featured['url']) && is_string($featured['url'])) {
+            $add($featured['url']);
+        }
+        if ($product && method_exists($product, 'get_gallery_image_ids')) {
+            foreach ($product->get_gallery_image_ids() as $attachment_id) {
+                $add(wp_get_attachment_image_url((int) $attachment_id, 'full'));
+            }
+        }
+        if ($product && method_exists($product, 'is_type') && $product->is_type('variable') && method_exists($product, 'get_children') && function_exists('wc_get_product')) {
+            foreach ($product->get_children() as $child_id) {
+                $child = wc_get_product($child_id);
+                if ($child && method_exists($child, 'get_image_id')) {
+                    $add(wp_get_attachment_image_url((int) $child->get_image_id(), 'full'));
+                }
+            }
+        }
+        return $urls;
+    }
+
+    /**
      * WooCommerce Product schema when the shop plugin is active.
      *
      * @param WP_Post $post Product post.
@@ -1214,9 +1249,16 @@ class AISEO_Schema {
         if ($gtin !== '') {
             $schema['gtin'] = $gtin;
         }
-        $image = $this->get_post_image($post->ID);
-        if ($image) {
-            $schema['image'] = $image;
+        $images = $this->product_image_urls($post, $product);
+        if (count($images) > 1) {
+            $schema['image'] = $images;
+        } else {
+            $image = $this->get_post_image($post->ID);
+            if ($image) {
+                $schema['image'] = $image;
+            } elseif ($images) {
+                $schema['image'] = $images[0];
+            }
         }
 
         $availability = 'https://schema.org/OutOfStock';

@@ -1480,8 +1480,9 @@ class AISEO_Sitemap {
     private function get_post_images($post) {
         $images = array();
         $seen = array();
-        $add = function ($url, $title, $caption) use (&$images, &$seen) {
-            if (count($images) >= 5) {
+        $image_limit = ($post->post_type === 'product') ? 50 : 5;
+        $add = function ($url, $title, $caption) use (&$images, &$seen, $image_limit) {
+            if (count($images) >= $image_limit) {
                 return;
             }
             $url = $this->absolute_image_url($url);
@@ -1526,6 +1527,27 @@ class AISEO_Sitemap {
                         $caption = AISEO_Image_SEO::name_alt($gallery_id);
                     }
                     $add(wp_get_attachment_image_url($gallery_id, 'full'), get_the_title($gallery_id), $caption);
+                }
+            }
+            if ($product && $product->is_type('variable') && method_exists($product, 'get_children')) {
+                foreach ($product->get_children() as $child_id) {
+                    $child = wc_get_product($child_id);
+                    if (!$child || !method_exists($child, 'get_image_id')) {
+                        continue;
+                    }
+                    $image_id = (int) $child->get_image_id();
+                    if ($image_id < 1) {
+                        continue;
+                    }
+                    $caption = wp_get_attachment_caption($image_id);
+                    if (!is_string($caption) || $caption === '') {
+                        $alt = get_post_meta($image_id, '_wp_attachment_image_alt', true);
+                        $caption = is_string($alt) ? $alt : '';
+                    }
+                    if ($caption === '' && class_exists('AISEO_Image_SEO')) {
+                        $caption = AISEO_Image_SEO::name_alt($image_id);
+                    }
+                    $add(wp_get_attachment_image_url($image_id, 'full'), get_the_title($image_id), $caption);
                 }
             }
         }
