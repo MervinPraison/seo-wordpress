@@ -331,16 +331,17 @@ class AISEO_Image_SEO {
             WHERE p.post_type = 'attachment'
             AND p.post_mime_type LIKE 'image/%'
             AND p.post_status = 'inherit'
-            AND p.ID NOT IN (
-                SELECT post_id 
-                FROM {$wpdb->postmeta} 
-                WHERE meta_key = '_wp_attachment_image_alt' 
-                AND meta_value != ''
-                AND meta_value NOT REGEXP '^(img|image|photo|picture|dsc|dscn|pxl|wp)[-_ ]?[0-9]+([ ](scaled|rotated))?$'
-                AND meta_value NOT REGEXP '^(screenshot|screen shot)([-_ ]?[0-9].*)?$'
-                AND meta_value NOT REGEXP '^whatsapp image'
-                AND meta_value NOT REGEXP '^[a-fA-F0-9]{8,}$'
-                AND meta_value NOT REGEXP '^[0-9]{4,}$'
+            AND NOT EXISTS (
+                SELECT 1
+                FROM {$wpdb->postmeta} m
+                WHERE m.post_id = p.ID
+                AND m.meta_key = '_wp_attachment_image_alt'
+                AND m.meta_value != ''
+                AND m.meta_value NOT REGEXP '^(img|image|photo|picture|dsc|dscn|pxl|wp)[-_ ]?[0-9]+([ ](scaled|rotated))?$'
+                AND m.meta_value NOT REGEXP '^(screenshot|screen shot)([-_ ]?[0-9].*)?$'
+                AND m.meta_value NOT REGEXP '^whatsapp image'
+                AND m.meta_value NOT REGEXP '^[a-fA-F0-9]{8,}$'
+                AND m.meta_value NOT REGEXP '^[0-9]{4,}$'
             )
             ORDER BY p.post_date DESC
             LIMIT %d OFFSET %d
