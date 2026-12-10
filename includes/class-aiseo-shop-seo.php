@@ -98,6 +98,12 @@ class AISEO_Shop_SEO {
         $settings = $this->get_settings();
         $shop_id = $this->shop_page_id();
         $shop_url = function_exists('wc_get_page_permalink') ? wc_get_page_permalink('shop') : '';
+        $shop_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
+        $page_title = trim($this->shop_page_meta('_aiseo_meta_title'));
+        $page_description = trim($this->shop_page_meta('_aiseo_meta_description'));
+        $title_ready = $page_title !== '' || trim($settings['shop_title']) !== '';
+        $description_ready = $page_description !== '' || trim($settings['shop_description']) !== '';
+        $edit_link = $shop_id ? get_edit_post_link($shop_id) : '';
         ?>
         <div class="wrap aiseo-admin-wrap aiseo-mode-<?php echo esc_attr(class_exists('AISEO_Admin') ? AISEO_Admin::get_ui_mode() : 'easy'); ?>">
             <?php
@@ -112,34 +118,64 @@ class AISEO_Shop_SEO {
                 <form method="post" class="aiseo-settings-form">
                     <?php wp_nonce_field('aiseo_shop_seo', 'aiseo_shop_seo_nonce'); ?>
                     <div class="aiseo-form-section">
-                        <h2 class="aiseo-section-title"><?php esc_html_e('Shop page SEO', 'seo-wordpress'); ?></h2>
-                        <p class="description">
+                        <h2 class="aiseo-section-title"><?php
+                            if ($shop_easy && $title_ready && $description_ready) {
+                                esc_html_e('The shop title and description are filled in', 'seo-wordpress');
+                            } elseif ($shop_easy && !$title_ready && !$description_ready) {
+                                esc_html_e('Add a shop title and description', 'seo-wordpress');
+                            } elseif ($shop_easy && !$description_ready) {
+                                esc_html_e('Add a shop description', 'seo-wordpress');
+                            } elseif ($shop_easy) {
+                                esc_html_e('Add a shop title', 'seo-wordpress');
+                            } else {
+                                esc_html_e('Shop page SEO', 'seo-wordpress');
+                            }
+                        ?></h2>
+                        <?php if ($shop_easy && $title_ready && $description_ready) : ?>
+                            <p><?php esc_html_e('The shop archive uses the title and description already saved.', 'seo-wordpress'); ?></p>
+                            <?php if (is_string($edit_link) && $edit_link !== '') : ?>
+                                <p><a class="button button-primary" href="<?php echo esc_url($edit_link); ?>"><?php esc_html_e('Edit the shop page', 'seo-wordpress'); ?></a></p>
+                            <?php endif; ?>
+                        <?php else : ?>
+                        <p class="description aiseo-easy-hide">
                             <?php esc_html_e('These fields are used on the WooCommerce shop archive. A title or description saved on the shop page itself is used first.', 'seo-wordpress'); ?>
-                            <?php
-                            $edit_link = $shop_id ? get_edit_post_link($shop_id) : '';
-                            if (is_string($edit_link) && $edit_link !== '') :
-                                ?>
+                            <?php if (is_string($edit_link) && $edit_link !== '') : ?>
                                 <a href="<?php echo esc_url($edit_link); ?>"><?php esc_html_e('Edit the shop page', 'seo-wordpress'); ?></a>
                             <?php endif; ?>
                             <?php if (is_string($shop_url) && $shop_url !== '') : ?>
                                 | <a href="<?php echo esc_url($shop_url); ?>"><?php esc_html_e('View shop', 'seo-wordpress'); ?></a>
                             <?php endif; ?>
                         </p>
+                        <?php if ($shop_easy && $title_ready) : ?>
+                            <input type="hidden" name="aiseo_shop_title" value="<?php echo esc_attr($settings['shop_title']); ?>" />
+                        <?php else : ?>
                         <div class="aiseo-form-group">
                             <label class="aiseo-form-label" for="aiseo_shop_title"><?php esc_html_e('Shop title', 'seo-wordpress'); ?></label>
                             <input type="text" class="large-text" id="aiseo_shop_title" name="aiseo_shop_title" value="<?php echo esc_attr($settings['shop_title']); ?>" />
                         </div>
+                        <?php endif; ?>
+                        <?php if ($shop_easy && $description_ready) : ?>
+                            <input type="hidden" name="aiseo_shop_description" value="<?php echo esc_attr($settings['shop_description']); ?>" />
+                        <?php else : ?>
                         <div class="aiseo-form-group">
                             <label class="aiseo-form-label" for="aiseo_shop_description"><?php esc_html_e('Shop meta description', 'seo-wordpress'); ?></label>
                             <textarea class="large-text" rows="3" id="aiseo_shop_description" name="aiseo_shop_description"><?php echo esc_textarea($settings['shop_description']); ?></textarea>
-                            <span class="aiseo-form-description"><?php esc_html_e('Recommended: 155–160 characters.', 'seo-wordpress'); ?></span>
+                            <span class="aiseo-form-description aiseo-easy-hide"><?php esc_html_e('Recommended: 155–160 characters.', 'seo-wordpress'); ?></span>
                         </div>
+                        <?php endif; ?>
+                        <?php if ($shop_easy) : ?>
+                            <input type="hidden" name="aiseo_shop_keywords" value="<?php echo esc_attr($settings['shop_keywords']); ?>" />
+                        <?php else : ?>
                         <div class="aiseo-form-group">
                             <label class="aiseo-form-label" for="aiseo_shop_keywords"><?php esc_html_e('Shop meta keywords', 'seo-wordpress'); ?></label>
                             <input type="text" class="large-text" id="aiseo_shop_keywords" name="aiseo_shop_keywords" value="<?php echo esc_attr($settings['shop_keywords']); ?>" />
                         </div>
+                        <?php endif; ?>
+                        <?php endif; ?>
                     </div>
-                    <?php submit_button(__('Save shop SEO', 'seo-wordpress')); ?>
+                    <?php if (!$shop_easy || !$title_ready || !$description_ready) : ?>
+                        <?php submit_button(__('Save shop SEO', 'seo-wordpress')); ?>
+                    <?php endif; ?>
                 </form>
             </div>
         </div>
