@@ -355,6 +355,41 @@ class AISEO_Helpers {
     }
 
     /**
+     * Alt text for each WordPress gallery attachment that is not already listed.
+     * An empty string means that image has no alt.
+     *
+     * @param string $content Post content.
+     * @return array<int,string>
+     */
+    public static function gallery_image_alts($content) {
+        $content = (string) $content;
+        $alts = array();
+        $seen = array();
+        if (!preg_match_all('/\[gallery\b([^\]]*)\]/i', $content, $galleries)) {
+            return $alts;
+        }
+        foreach ($galleries[1] as $attrs) {
+            if (!preg_match('/\bids=["\']([0-9,\s]+)["\']/i', $attrs, $ids)) {
+                continue;
+            }
+            foreach (preg_split('/\s*,\s*/', $ids[1]) as $raw_id) {
+                $id = (int) $raw_id;
+                if ($id < 1 || isset($seen[$id])) {
+                    continue;
+                }
+                $url = wp_get_attachment_url($id);
+                if (!is_string($url) || $url === '' || preg_match('/<img\b[^>]*\bsrc=["\']' . preg_quote($url, '/') . '["\']/i', $content)) {
+                    continue;
+                }
+                $seen[$id] = true;
+                $stored = get_post_meta($id, '_wp_attachment_image_alt', true);
+                $alts[] = is_string($stored) ? trim(wp_strip_all_tags($stored)) : '';
+            }
+        }
+        return $alts;
+    }
+
+    /**
      * @param mixed  $value      Builder JSON.
      * @param array  $alts       Alt text for each image found.
      * @param string $parent_alt Alt stored beside this value.

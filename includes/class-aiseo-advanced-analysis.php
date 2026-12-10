@@ -744,6 +744,12 @@ class AISEO_Advanced_Analysis {
                     $missing++;
                 }
             }
+            foreach (AISEO_Helpers::gallery_image_alts($content) as $gallery_alt) {
+                $total++;
+                if (!is_string($gallery_alt) || trim($gallery_alt) === '') {
+                    $missing++;
+                }
+            }
         }
         if ($post_id) {
             $thumbnail_id = (int) get_post_thumbnail_id($post_id);
