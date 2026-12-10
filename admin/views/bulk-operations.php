@@ -126,11 +126,11 @@ foreach ($bulk_detected as $bulk_source) {
         <h2 class="aiseo-section-title"><?php echo $bulk_easy ? esc_html__('Import your SEO data', 'seo-wordpress') : esc_html__('Import / Export', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
-            <div class="aiseo-card-header">
+            <div class="aiseo-card-header aiseo-easy-hide">
                 <h3 class="aiseo-card-title"><?php esc_html_e('Import from Other Plugins', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p><?php esc_html_e('Import SEO data from:', 'seo-wordpress'); ?></p>
+                <p class="aiseo-easy-hide"><?php esc_html_e('Import SEO data from:', 'seo-wordpress'); ?></p>
                 <div class="aiseo-button-group">
                     <button type="button" class="button <?php echo $bulk_easy ? 'button-primary' : 'button-secondary'; ?> aiseo-import-btn<?php echo ($bulk_easy && !in_array('yoast', $bulk_detected_slugs, true)) ? ' aiseo-easy-hide' : ''; ?>" data-source="yoast">
                         <span class="dashicons dashicons-download"></span>

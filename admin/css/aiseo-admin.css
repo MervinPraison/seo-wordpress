@@ -1568,6 +1568,15 @@ fieldset.aiseo-metabox-field > label {
     display: none !important;
 }
 
+.aiseo-mode-easy .aiseo-bulk-operations {
+    display: flex;
+    flex-direction: column;
+}
+
+.aiseo-mode-easy .aiseo-bulk-operations #aiseo-import-section {
+    order: -1;
+}
+
 /* Unified WordPress-native Topbar */
 .aiseo-topbar {
     display: flex;
