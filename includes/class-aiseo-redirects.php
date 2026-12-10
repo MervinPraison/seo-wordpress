@@ -180,6 +180,9 @@ class AISEO_Redirects {
         global $wpdb;
         
         $table_name = $wpdb->prefix . 'aiseo_404_log';
+        $logged_url = esc_url_raw($url);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table name, checked before the first notice for this URL.
+        $seen_before = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table_name} WHERE url = %s", $logged_url));
         
         // Get request details
         $referrer = isset($_SERVER['HTTP_REFERER']) ? esc_url_raw(wp_unslash($_SERVER['HTTP_REFERER'])) : '';
@@ -191,7 +194,7 @@ class AISEO_Redirects {
         $result = $wpdb->insert(
             $table_name,
             [
-                'url' => esc_url_raw($url),
+                'url' => $logged_url,
                 'referrer' => $referrer,
                 'user_agent' => $user_agent,
                 'ip_address' => $ip_address,
@@ -199,8 +202,34 @@ class AISEO_Redirects {
             ],
             ['%s', '%s', '%s', '%s', '%s']
         );
+        if ($result !== false && $seen_before === 0) {
+            $this->maybe_email_new_404($logged_url);
+        }
         
         return $result !== false;
+    }
+
+    /**
+     * Email once when a missing URL is recorded for the first time.
+     *
+     * @param string $url Request path.
+     */
+    private function maybe_email_new_404($url) {
+        $email = sanitize_email((string) get_option('aiseo_404_notify_email', ''));
+        if ($email === '' || !is_email($email)) {
+            return;
+        }
+        $subject = sprintf(
+            /* translators: %s: site name. */
+            __('New 404 on %s', 'seo-wordpress'),
+            wp_specialchars_decode(get_bloginfo('name'), ENT_QUOTES)
+        );
+        $body = sprintf(
+            /* translators: %s: requested path. */
+            __('A visitor requested a page that does not exist: %s', 'seo-wordpress'),
+            $url
+        );
+        wp_mail($email, $subject, $body);
     }
     
     /**

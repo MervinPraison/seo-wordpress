@@ -49,6 +49,9 @@ class AISEO_Admin {
         add_action('wp_ajax_aiseo_delete_redirect', array($this, 'ajax_delete_redirect'));
         add_action('admin_post_aiseo_export_redirects', array($this, 'handle_export_redirects'));
         add_action('admin_post_aiseo_import_redirects', array($this, 'handle_import_redirects'));
+        add_action('admin_post_aiseo_monitor_backlink', array($this, 'handle_monitor_backlink'));
+        add_action('admin_post_aiseo_monitor_competitor', array($this, 'handle_monitor_competitor'));
+        add_action('admin_post_aiseo_404_notify', array($this, 'handle_404_notify'));
         add_action('wp_ajax_aiseo_optimize_permalinks', array($this, 'ajax_optimize_permalinks'));
         add_action('wp_ajax_aiseo_regenerate_sitemap', array($this, 'ajax_regenerate_sitemap'));
         add_action('wp_ajax_aiseo_generate_image_alt', array($this, 'ajax_generate_image_alt'));
@@ -1551,6 +1554,79 @@ class AISEO_Admin {
         $imported = isset($result['imported']) ? (int) $result['imported'] : 0;
         wp_safe_redirect(add_query_arg('aiseo_redirects', 'imported', add_query_arg('aiseo_imported', (string) $imported, $redirect)));
         exit;
+    }
+
+    /**
+     * Send the user back to Monitoring with a short result code.
+     *
+     * @param string $code Result key.
+     */
+    private function redirect_monitoring($code) {
+        wp_safe_redirect(add_query_arg('aiseo_monitor', sanitize_key($code), admin_url('admin.php?page=aiseo&tab=monitoring')));
+        exit;
+    }
+
+    /**
+     * Add or re-check a recorded backlink from the Monitoring tab.
+     */
+    public function handle_monitor_backlink() {
+        check_admin_referer('aiseo_monitor_backlink');
+        if (!current_user_can('aiseo_manage_settings') || !class_exists('AISEO_Backlink')) {
+            wp_die(esc_html__('Permission denied', 'seo-wordpress'), '', array('response' => 403));
+        }
+        $tracker = new AISEO_Backlink();
+        $action = isset($_POST['aiseo_backlink_action']) ? sanitize_key(wp_unslash($_POST['aiseo_backlink_action'])) : 'add';
+        if ($action === 'check') {
+            $id = isset($_POST['backlink_id']) ? sanitize_text_field(wp_unslash($_POST['backlink_id'])) : '';
+            $result = $tracker->check_backlink_status($id);
+            $this->redirect_monitoring(is_wp_error($result) ? 'backlink_error' : 'backlink_checked');
+        }
+        $source = isset($_POST['source_url']) ? esc_url_raw(wp_unslash($_POST['source_url'])) : '';
+        $target = isset($_POST['target_url']) ? esc_url_raw(wp_unslash($_POST['target_url'])) : '';
+        $anchor = isset($_POST['anchor_text']) ? sanitize_text_field(wp_unslash($_POST['anchor_text'])) : '';
+        $added = $tracker->add_backlink($source, $target, array('anchor_text' => $anchor));
+        $this->redirect_monitoring(is_wp_error($added) ? 'backlink_error' : 'backlink_added');
+    }
+
+    /**
+     * Save a competitor URL and fetch its public on-page SEO.
+     */
+    public function handle_monitor_competitor() {
+        check_admin_referer('aiseo_monitor_competitor');
+        if (!current_user_can('aiseo_manage_settings') || !class_exists('AISEO_Competitor')) {
+            wp_die(esc_html__('Permission denied', 'seo-wordpress'), '', array('response' => 403));
+        }
+        $analyzer = new AISEO_Competitor();
+        $action = isset($_POST['aiseo_competitor_action']) ? sanitize_key(wp_unslash($_POST['aiseo_competitor_action'])) : 'add';
+        $id = isset($_POST['competitor_id']) ? sanitize_text_field(wp_unslash($_POST['competitor_id'])) : '';
+        if ($action === 'fetch' && $id !== '') {
+            $result = $analyzer->analyze_competitor($id);
+            $this->redirect_monitoring(is_wp_error($result) ? 'competitor_error' : 'competitor_fetched');
+        }
+        $url = isset($_POST['competitor_url']) ? esc_url_raw(wp_unslash($_POST['competitor_url'])) : '';
+        $name = isset($_POST['competitor_name']) ? sanitize_text_field(wp_unslash($_POST['competitor_name'])) : '';
+        $added = $analyzer->add_competitor($url, $name);
+        if (is_wp_error($added)) {
+            $this->redirect_monitoring('competitor_error');
+        }
+        $fetched = $analyzer->analyze_competitor($added);
+        $this->redirect_monitoring(is_wp_error($fetched) ? 'competitor_saved' : 'competitor_fetched');
+    }
+
+    /**
+     * Save the optional address that is emailed the first time a missing URL is seen.
+     */
+    public function handle_404_notify() {
+        check_admin_referer('aiseo_404_notify');
+        if (!current_user_can('aiseo_manage_settings')) {
+            wp_die(esc_html__('Permission denied', 'seo-wordpress'), '', array('response' => 403));
+        }
+        $email = isset($_POST['aiseo_404_notify_email']) ? sanitize_email(wp_unslash($_POST['aiseo_404_notify_email'])) : '';
+        if ($email !== '' && !is_email($email)) {
+            $this->redirect_monitoring('notify_error');
+        }
+        update_option('aiseo_404_notify_email', $email);
+        $this->redirect_monitoring('notify_saved');
     }
     
     /**
