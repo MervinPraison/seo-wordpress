@@ -67,6 +67,35 @@ class AISEO_Breadcrumbs {
     }
 
     /**
+     * Product category used in the breadcrumb trail.
+     *
+     * @param int $post_id Product ID.
+     * @return WP_Term|null
+     */
+    public static function primary_product_category($post_id = 0) {
+        $post_id = $post_id ? (int) $post_id : (int) get_the_ID();
+        if (!$post_id || !function_exists('wc_get_product_terms')) {
+            return null;
+        }
+        $terms = wc_get_product_terms($post_id, 'product_cat', array(
+            'orderby' => 'parent',
+            'order' => 'DESC',
+        ));
+        if (is_wp_error($terms) || !is_array($terms) || !$terms) {
+            return null;
+        }
+        $primary_id = (int) get_post_meta($post_id, '_aiseo_primary_category', true);
+        if ($primary_id) {
+            foreach ($terms as $term) {
+                if ($term instanceof WP_Term && (int) $term->term_id === $primary_id) {
+                    return $term;
+                }
+            }
+        }
+        return $terms[0] instanceof WP_Term ? $terms[0] : null;
+    }
+
+    /**
      * Title used in the breadcrumb trail for a post.
      *
      * @param int|WP_Post $post Post ID or object.
@@ -400,17 +429,7 @@ class AISEO_Breadcrumbs {
                 }
             }
             $product_id = get_queried_object_id();
-            $terms = array();
-            if ($product_id && function_exists('wc_get_product_terms')) {
-                $terms = wc_get_product_terms($product_id, 'product_cat', array(
-                    'orderby' => 'parent',
-                    'order' => 'DESC',
-                ));
-            }
-            if (is_wp_error($terms) || !is_array($terms)) {
-                $terms = array();
-            }
-            $term = $terms ? $terms[0] : null;
+            $term = self::primary_product_category($product_id);
             if ($term instanceof WP_Term) {
                 $parents = array_reverse(get_ancestors($term->term_id, 'product_cat'));
                 foreach ($parents as $parent_id) {

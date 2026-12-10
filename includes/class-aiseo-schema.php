@@ -1486,6 +1486,48 @@ class AISEO_Schema {
     }
 
     /**
+     * Add a category and its visible parents, in the same order as the page trail.
+     *
+     * @param array        $breadcrumbs Crumbs.
+     * @param int          $position    Next position.
+     * @param WP_Term|null $term        Term.
+     */
+    private function push_breadcrumb_ancestors(&$breadcrumbs, &$position, $term) {
+        if (! $term instanceof WP_Term) {
+            return;
+        }
+        $parents = array_reverse(get_ancestors($term->term_id, $term->taxonomy));
+        foreach ($parents as $parent_id) {
+            $parent = get_term($parent_id, $term->taxonomy);
+            $this->push_breadcrumb_term($breadcrumbs, $position, $parent);
+        }
+        $this->push_breadcrumb_term($breadcrumbs, $position, $term);
+    }
+
+    /**
+     * Add one visible category crumb.
+     *
+     * @param array   $breadcrumbs Crumbs.
+     * @param int     $position    Next position.
+     * @param WP_Term $term        Term.
+     */
+    private function push_breadcrumb_term(&$breadcrumbs, &$position, $term) {
+        if (! $term instanceof WP_Term || is_wp_error($term) || $this->term_hidden_from_search($term)) {
+            return;
+        }
+        $link = get_term_link($term);
+        if (is_wp_error($link) || ! is_string($link) || $link === '') {
+            return;
+        }
+        $breadcrumbs[] = array(
+            '@type' => 'ListItem',
+            'position' => $position++,
+            'name' => $term->name,
+            'item' => $link,
+        );
+    }
+
+    /**
      * Home label shared with the visible breadcrumb trail.
      *
      * @return string
@@ -1522,14 +1564,22 @@ class AISEO_Schema {
         // Add categories for posts
         if ($post->post_type === 'post') {
             $category = class_exists('AISEO_Breadcrumbs') ? AISEO_Breadcrumbs::primary_category($post->ID) : null;
-            if ($category && ! $this->term_hidden_from_search($category)) {
-                $breadcrumbs[] = array(
-                    '@type' => 'ListItem',
-                    'position' => $position++,
-                    'name' => $category->name,
-                    'item' => get_category_link($category->term_id),
-                );
+            $this->push_breadcrumb_ancestors($breadcrumbs, $position, $category);
+        } elseif ($post->post_type === 'product' && class_exists('AISEO_Breadcrumbs')) {
+            if (function_exists('wc_get_page_id')) {
+                $shop_id = (int) wc_get_page_id('shop');
+                $shop = $shop_id > 0 ? get_post($shop_id) : null;
+                $shop_hidden = $shop instanceof WP_Post && class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($shop->ID) || AISEO_Meta::canonical_points_elsewhere($shop));
+                if ($shop instanceof WP_Post && !$shop_hidden) {
+                    $breadcrumbs[] = array(
+                        '@type' => 'ListItem',
+                        'position' => $position++,
+                        'name' => AISEO_Breadcrumbs::post_title($shop),
+                        'item' => get_permalink($shop->ID),
+                    );
+                }
             }
+            $this->push_breadcrumb_ancestors($breadcrumbs, $position, AISEO_Breadcrumbs::primary_product_category($post->ID));
         } elseif ($post->post_type !== 'page') {
             $post_type = get_post_type_object($post->post_type);
             if ($post_type && !empty($post_type->has_archive)) {
