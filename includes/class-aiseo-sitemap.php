@@ -246,23 +246,31 @@ class AISEO_Sitemap {
             if (!$lastmod) {
                 continue;
             }
-            
-            // Use old-style URLs (e.g., category-sitemap.xml, post_tag-sitemap.xml)
-            $sitemap_url = home_url("/{$taxonomy}-sitemap.xml");
-            
-            echo "\t<sitemap>\n";
-            echo "\t\t<loc>" . esc_url($sitemap_url) . "</loc>\n";
-            if ($lastmod) {
-                echo "\t\t<lastmod>" . esc_html($lastmod) . "</lastmod>\n";
+            $count = wp_count_terms(array(
+                'taxonomy' => $taxonomy,
+                'hide_empty' => true,
+            ));
+            $count = is_wp_error($count) ? 0 : (int) $count;
+            $pages = (int) ceil($count / self::URLS_PER_SITEMAP);
+            if ($pages < 1) {
+                continue;
             }
-            echo "\t</sitemap>\n";
+            for ($page = 1; $page <= $pages; $page++) {
+                echo "\t<sitemap>\n";
+                echo "\t\t<loc>" . esc_url($this->taxonomy_sitemap_loc($taxonomy, $page)) . "</loc>\n";
+                echo "\t\t<lastmod>" . esc_html($lastmod) . "</lastmod>\n";
+                echo "\t</sitemap>\n";
+            }
         }
 
         $robots = class_exists('AISEO_Robots') ? (new AISEO_Robots())->get_settings() : array();
         if (empty($robots['noindex_author_archives'])) {
-            echo "\t<sitemap>\n";
-            echo "\t\t<loc>" . esc_url(home_url('/author-sitemap.xml')) . "</loc>\n";
-            echo "\t</sitemap>\n";
+            $author_pages = (int) ceil($this->author_count() / self::URLS_PER_SITEMAP);
+            for ($page = 1; $page <= max(1, $author_pages); $page++) {
+                echo "\t<sitemap>\n";
+                echo "\t\t<loc>" . esc_url($this->author_sitemap_loc($page)) . "</loc>\n";
+                echo "\t</sitemap>\n";
+            }
         }
 
         if ($this->news_post_type() !== '') {
@@ -637,35 +645,91 @@ class AISEO_Sitemap {
      */
     private function generate_taxonomy_sitemap($taxonomy, $page) {
         $xml = $this->urlset_open();
-        if ($page === 1 && taxonomy_exists($taxonomy) && !$this->taxonomy_is_noindex($taxonomy)) {
-            $terms = get_terms(array(
-                'taxonomy' => $taxonomy,
-                'hide_empty' => true,
-            ));
-            if (!is_wp_error($terms)) {
-                foreach ($terms as $term) {
-                    if ($this->term_is_noindex($term)) {
-                        continue;
-                    }
-                    $link = get_term_link($term);
-                    if (is_wp_error($link)) {
-                        continue;
-                    }
-                    $lastmod = $this->latest_modified_gmt(array(
-                        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Cached taxonomy sitemap generation.
-                        'tax_query' => array(
-                            array(
-                                'taxonomy' => $term->taxonomy,
-                                'field' => 'term_id',
-                                'terms' => array((int) $term->term_id),
-                            ),
-                        ),
-                    ));
-                    $xml .= $this->sitemap_url_entry($link, $lastmod);
-                }
+        $page = max(1, (int) $page);
+        if (!taxonomy_exists($taxonomy) || $this->taxonomy_is_noindex($taxonomy)) {
+            return $xml . '</urlset>';
+        }
+        $terms = get_terms(array(
+            'taxonomy' => $taxonomy,
+            'hide_empty' => true,
+            'number' => self::URLS_PER_SITEMAP,
+            'offset' => ($page - 1) * self::URLS_PER_SITEMAP,
+            'orderby' => 'term_id',
+            'order' => 'ASC',
+        ));
+        if (is_wp_error($terms) || !$terms) {
+            return $xml . '</urlset>';
+        }
+        $term_ids = array();
+        foreach ($terms as $term) {
+            $term_ids[] = (int) $term->term_id;
+        }
+        $lastmods = $this->term_lastmod_map($taxonomy, $term_ids);
+        update_termmeta_cache($term_ids);
+        foreach ($terms as $term) {
+            if ($this->term_is_noindex($term)) {
+                continue;
             }
+            $link = get_term_link($term);
+            if (is_wp_error($link)) {
+                continue;
+            }
+            $modified = isset($lastmods[(int) $term->term_id]) ? $lastmods[(int) $term->term_id] : '';
+            $lastmod = is_string($modified) && $modified !== '' ? gmdate('c', strtotime($modified . ' GMT')) : '';
+            $xml .= $this->sitemap_url_entry($link, $lastmod);
         }
         return $xml . '</urlset>';
+    }
+
+    /**
+     * Newest published post time for each term, in one query.
+     *
+     * @param string $taxonomy Taxonomy name.
+     * @param int[]  $term_ids Term IDs on this page.
+     * @return array<int, string>
+     */
+    private function term_lastmod_map($taxonomy, $term_ids) {
+        global $wpdb;
+        $term_ids = array_values(array_filter(array_map('intval', $term_ids)));
+        if (!$term_ids) {
+            return array();
+        }
+        $placeholders = implode(', ', array_fill(0, count($term_ids), '%d'));
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Cached taxonomy sitemap lastmod, placeholders are generated.
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT tt.term_id, MAX(p.post_modified_gmt) AS modified
+            FROM {$wpdb->term_relationships} tr
+            INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
+            INNER JOIN {$wpdb->posts} p ON p.ID = tr.object_id
+            WHERE p.post_status = 'publish' AND p.post_password = '' AND tt.taxonomy = %s AND tt.term_id IN ({$placeholders})
+            GROUP BY tt.term_id",
+            ...array_merge(array($taxonomy), $term_ids)
+        ));
+        $map = array();
+        if (!is_array($rows)) {
+            return $map;
+        }
+        foreach ($rows as $row) {
+            if (isset($row->term_id, $row->modified) && is_string($row->modified)) {
+                $map[(int) $row->term_id] = $row->modified;
+            }
+        }
+        return $map;
+    }
+
+    /**
+     * Page 1 keeps the existing category-sitemap.xml address.
+     *
+     * @param string $taxonomy Taxonomy name.
+     * @param int    $page     Page number.
+     * @return string
+     */
+    private function taxonomy_sitemap_loc($taxonomy, $page) {
+        $page = max(1, (int) $page);
+        if ($page === 1) {
+            return home_url('/' . $taxonomy . '-sitemap.xml');
+        }
+        return home_url('/wp-sitemap-taxonomies-' . $taxonomy . '-' . $page . '.xml');
     }
 
     /**
@@ -674,27 +738,112 @@ class AISEO_Sitemap {
      */
     private function generate_users_sitemap($page) {
         $xml = $this->urlset_open();
+        $page = max(1, (int) $page);
         $robots = class_exists('AISEO_Robots') ? (new AISEO_Robots())->get_settings() : array();
-        if ($page === 1 && empty($robots['noindex_author_archives'])) {
-            $author_types = array('post');
-            if (post_type_exists('product')) {
-                $author_types[] = 'product';
+        if (!empty($robots['noindex_author_archives'])) {
+            return $xml . '</urlset>';
+        }
+        $author_types = $this->author_post_types();
+        $users = get_users(array(
+            'has_published_posts' => $author_types,
+            'fields' => array('ID'),
+            'number' => self::URLS_PER_SITEMAP,
+            'offset' => ($page - 1) * self::URLS_PER_SITEMAP,
+            'orderby' => 'ID',
+            'order' => 'ASC',
+        ));
+        $ids = array();
+        foreach ($users as $user) {
+            $ids[] = (int) $user->ID;
+        }
+        if ($ids) {
+            update_meta_cache('user', $ids);
+        }
+        $lastmods = $this->author_lastmod_map($author_types, $ids);
+        foreach ($users as $user) {
+            $user_id = (int) $user->ID;
+            if (in_array(get_user_meta($user_id, '_aiseo_noindex', true), array(true, 1, '1'), true)) {
+                continue;
             }
-            $users = get_users(array(
-                'has_published_posts' => $author_types,
-                'fields' => array('ID'),
-            ));
-            foreach ($users as $user) {
-                if (in_array(get_user_meta((int) $user->ID, '_aiseo_noindex', true), array(true, 1, '1'), true)) {
-                    continue;
-                }
-                $lastmod = $this->latest_modified_gmt(array(
-                    'author' => (int) $user->ID,
-                ));
-                $xml .= $this->sitemap_url_entry(get_author_posts_url($user->ID), $lastmod);
-            }
+            $modified = isset($lastmods[$user_id]) ? $lastmods[$user_id] : '';
+            $lastmod = is_string($modified) && $modified !== '' ? gmdate('c', strtotime($modified . ' GMT')) : '';
+            $xml .= $this->sitemap_url_entry(get_author_posts_url($user_id), $lastmod);
         }
         return $xml . '</urlset>';
+    }
+
+    /**
+     * @return string[]
+     */
+    private function author_post_types() {
+        $types = array('post');
+        if (post_type_exists('product')) {
+            $types[] = 'product';
+        }
+        return $types;
+    }
+
+    /**
+     * @return int
+     */
+    private function author_count() {
+        $query = new WP_User_Query(array(
+            'has_published_posts' => $this->author_post_types(),
+            'fields' => 'ID',
+            'number' => 1,
+            'count_total' => true,
+        ));
+        return (int) $query->get_total();
+    }
+
+    /**
+     * Newest published post time for each author, in one query.
+     *
+     * @param string[] $post_types Post types that count as published work.
+     * @param int[]    $user_ids   Author IDs on this page.
+     * @return array<int, string>
+     */
+    private function author_lastmod_map($post_types, $user_ids) {
+        global $wpdb;
+        $post_types = array_values(array_filter($post_types, 'is_string'));
+        $user_ids = array_values(array_filter(array_map('intval', $user_ids)));
+        if (!$post_types || !$user_ids) {
+            return array();
+        }
+        $type_placeholders = implode(', ', array_fill(0, count($post_types), '%s'));
+        $user_placeholders = implode(', ', array_fill(0, count($user_ids), '%d'));
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Cached author sitemap lastmod, placeholders are generated.
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT post_author, MAX(post_modified_gmt) AS modified
+            FROM {$wpdb->posts}
+            WHERE post_status = 'publish' AND post_password = '' AND post_type IN ({$type_placeholders}) AND post_author IN ({$user_placeholders})
+            GROUP BY post_author",
+            ...array_merge($post_types, $user_ids)
+        ));
+        $map = array();
+        if (!is_array($rows)) {
+            return $map;
+        }
+        foreach ($rows as $row) {
+            if (isset($row->post_author, $row->modified) && is_string($row->modified)) {
+                $map[(int) $row->post_author] = $row->modified;
+            }
+        }
+        return $map;
+    }
+
+    /**
+     * Page 1 keeps the existing author-sitemap.xml address.
+     *
+     * @param int $page Page number.
+     * @return string
+     */
+    private function author_sitemap_loc($page) {
+        $page = max(1, (int) $page);
+        if ($page === 1) {
+            return home_url('/author-sitemap.xml');
+        }
+        return home_url('/wp-sitemap-users-' . $page . '.xml');
     }
 
     /**
