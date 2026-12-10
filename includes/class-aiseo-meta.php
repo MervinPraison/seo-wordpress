@@ -25,6 +25,7 @@ class AISEO_Meta {
         add_action('wp_head', array($this, 'output_date_description'), 2);
         add_action('wp_head', array($this, 'output_post_type_description'), 2);
         add_action('wp_head', array($this, 'output_archive_canonical'), 2);
+        add_action('wp_head', array($this, 'output_search_meta'), 2);
         add_filter('wp_robots', array($this, 'filter_post_robots'), 20);
         add_action('show_user_profile', array($this, 'render_author_seo_fields'));
         add_action('edit_user_profile', array($this, 'render_author_seo_fields'));
@@ -514,6 +515,39 @@ class AISEO_Meta {
             return;
         }
         echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+    }
+
+    /**
+     * Canonical and description for the search results page.
+     * Core's canonical is removed, and search was left without one.
+     */
+    public function output_search_meta() {
+        if (!is_search() || is_404()) {
+            return;
+        }
+        $query = get_search_query(false);
+        $query = is_string($query) ? trim(wp_strip_all_tags($query)) : '';
+        if ($query === '') {
+            $description = __('Search results.', 'seo-wordpress');
+        } else {
+            $description = sprintf(
+                /* translators: %s: search words. */
+                __('Search results for %s.', 'seo-wordpress'),
+                $query
+            );
+        }
+        $description = self::description_for_page($description);
+        if ($description !== '') {
+            echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+        }
+
+        $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
+        $url = $paged > 1 ? get_pagenum_link($paged) : get_search_link($query);
+        $url = esc_url(self::clean_canonical_url(is_string($url) ? $url : ''));
+        if ($url === '') {
+            return;
+        }
+        echo '<link rel="canonical" href="' . esc_url($url) . '">' . "\n";
     }
 
     /**
