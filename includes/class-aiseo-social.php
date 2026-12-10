@@ -116,7 +116,13 @@ class AISEO_Social {
                 if (class_exists('AISEO_Taxonomy_SEO')) {
                     $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $term->taxonomy);
                 }
-                $description = !empty($meta['description']) ? $meta['description'] : $term->description;
+                $description = !empty($meta['description']) ? $meta['description'] : '';
+                if ((!is_string($description) || trim(wp_strip_all_tags($description)) === '') && class_exists('AISEO_Title_Templates')) {
+                    $description = (new AISEO_Title_Templates())->format_term_description($term);
+                }
+                if (!is_string($description) || trim(wp_strip_all_tags($description)) === '') {
+                    $description = $term->description;
+                }
                 $term_link = get_term_link($term);
                 $url = is_wp_error($term_link) ? '' : $term_link;
             }
