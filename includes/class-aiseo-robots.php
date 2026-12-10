@@ -496,7 +496,7 @@ class AISEO_Robots {
                 return $tag;
             }
             $host = wp_parse_url(html_entity_decode($href_match[2], ENT_QUOTES), PHP_URL_HOST);
-            if (!is_string($host) || $host === '' || strtolower($host) === $site_host) {
+            if (!is_string($host) || $host === '' || $this->same_site_host($host, $site_host)) {
                 return $tag;
             }
             if (preg_match('/\brel\s*=\s*(["\'])([^"\']*)\1/i', $tag, $rel_match)) {
@@ -517,5 +517,18 @@ class AISEO_Robots {
             $updated = preg_replace('/<a\b/i', '<a rel="nofollow noopener"', $tag, 1);
             return is_string($updated) ? $updated : $tag;
         }, $content);
+    }
+
+    /**
+     * www and the bare host are the same site.
+     *
+     * @param string $host      Link host.
+     * @param string $site_host Site host.
+     * @return bool
+     */
+    private function same_site_host($host, $site_host) {
+        $host = strtolower((string) preg_replace('/^www\./', '', $host));
+        $site_host = strtolower((string) preg_replace('/^www\./', '', (string) $site_host));
+        return $host !== '' && $host === $site_host;
     }
 }
