@@ -399,6 +399,8 @@ class AISEO_Admin {
                 'unsavedChanges' => __('You have unsaved changes', 'seo-wordpress'),
                 'easyModeEnabled' => __('Easy mode active — showing essentials.', 'seo-wordpress'),
                 'advancedModeEnabled' => __('Advanced mode active — all power tools shown.', 'seo-wordpress'),
+                'showEveryControl' => __('Show every control', 'seo-wordpress'),
+                'useEasyMode' => __('Use Easy mode', 'seo-wordpress'),
             ),
         ));
 
@@ -786,13 +788,16 @@ class AISEO_Admin {
                 </h1>
             </div>
             <div class="aiseo-topbar-actions">
-                <div class="aiseo-mode-switch" role="group" aria-label="<?php esc_attr_e('Interface mode', 'seo-wordpress'); ?>">
-                    <button type="button" class="aiseo-mode-btn<?php echo $ui_mode === 'easy' ? ' is-active' : ''; ?>" data-mode="easy" aria-pressed="<?php echo $ui_mode === 'easy' ? 'true' : 'false'; ?>">
-                        <?php esc_html_e('Easy', 'seo-wordpress'); ?>
-                    </button>
-                    <button type="button" class="aiseo-mode-btn<?php echo $ui_mode === 'advanced' ? ' is-active' : ''; ?>" data-mode="advanced" aria-pressed="<?php echo $ui_mode === 'advanced' ? 'true' : 'false'; ?>">
-                        <?php esc_html_e('Advanced', 'seo-wordpress'); ?>
-                    </button>
+                <div class="aiseo-mode-switch">
+                    <?php if ($ui_mode === 'easy') : ?>
+                        <button type="button" class="button-link aiseo-mode-btn" data-mode="advanced">
+                            <?php esc_html_e('Show every control', 'seo-wordpress'); ?>
+                        </button>
+                    <?php else : ?>
+                        <button type="button" class="button-link aiseo-mode-btn" data-mode="easy">
+                            <?php esc_html_e('Use Easy mode', 'seo-wordpress'); ?>
+                        </button>
+                    <?php endif; ?>
                 </div>
                 <?php if (current_user_can('aiseo_manage_settings')) : ?>
                     <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup')); ?>" class="button button-secondary aiseo-wizard-shortcut">
