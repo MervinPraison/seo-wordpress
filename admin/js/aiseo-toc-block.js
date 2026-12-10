@@ -105,8 +105,8 @@
                         props.setAttributes({ title: value });
                     }
                 }),
-                items.length ? el('ol', {}, items) : el('p', {}, text('empty', 'Add a heading to this page. Heading blocks and Divi heading modules are listed.')),
-                el('p', { className: 'description' }, text('help', 'The list uses Heading blocks and Divi heading modules. Analysis can recognise this table of contents.'))
+                items.length ? el('ol', {}, items) : el('p', {}, text('empty', 'Add a heading to this page. Heading blocks and Divi heading modules are listed. An Elementor or Bricks heading is listed when that heading already has an HTML id.')),
+                el('p', { className: 'description' }, text('help', 'The list uses Heading blocks and Divi heading modules. An Elementor or Bricks heading is listed when that heading already has an HTML id. Analysis can recognise this table of contents.'))
             );
         },
         save: function () {
