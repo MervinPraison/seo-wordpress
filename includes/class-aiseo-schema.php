@@ -1925,6 +1925,13 @@ class AISEO_Schema {
         if (!empty($seo_description)) {
             return $seo_description;
         }
+
+        if (class_exists('AISEO_Homepage_SEO')) {
+            $home_description = AISEO_Homepage_SEO::saved_front_description($post);
+            if ($home_description !== '') {
+                return $home_description;
+            }
+        }
         
         // Fallback to excerpt or content
         if (!empty($post->post_excerpt)) {

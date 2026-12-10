@@ -432,6 +432,13 @@ class AISEO_Social {
             return $seo_description;
         }
 
+        if (class_exists('AISEO_Homepage_SEO')) {
+            $home_description = AISEO_Homepage_SEO::saved_front_description($post);
+            if ($home_description !== '') {
+                return $home_description;
+            }
+        }
+
         if (class_exists('AISEO_Title_Templates')) {
             $formatted = (new AISEO_Title_Templates())->format_post_description($post);
             if ($formatted !== '') {
