@@ -298,6 +298,9 @@
         }
 
         var easyMode = !!(window.aiseoSidebar && aiseoSidebar.easyMode);
+        var aiReady = !window.aiseoSidebar || aiseoSidebar.aiReady !== false;
+        var connectUrl = (window.aiseoSidebar && aiseoSidebar.connectUrl) || '';
+        var connectLabel = (window.aiseoSidebar && aiseoSidebar.connectLabel) || __('Open Connectors', 'seo-wordpress');
 
         function renderMeter(len, min, max, hard) {
             var pct = Math.min(100, Math.round((len / hard) * 100));
@@ -340,7 +343,10 @@
                     help: easyMode ? '' : description.length + ' / 160 ' + __('(recommended 120–160)', 'seo-wordpress')
                 }),
                 easyMode ? null : renderMeter(description.length, 120, 160, 170),
-                el(Button, {
+                (easyMode && !aiReady && connectUrl) ? el(Button, {
+                    variant: 'primary',
+                    href: connectUrl
+                }, connectLabel) : el(Button, {
                     variant: 'secondary',
                     disabled: suggestState.busy || !editorState.postId,
                     onClick: suggestSeoFields

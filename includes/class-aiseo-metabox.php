@@ -282,9 +282,13 @@ class AISEO_Metabox {
                     </div>
                 </div>
                 <div class="aiseo-metabox-actions">
+                    <?php if ($metabox_easy && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
+                        <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
+                    <?php else : ?>
                     <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-suggest-fields">
                         <?php esc_html_e('Suggest title and description', 'seo-wordpress'); ?>
                     </button>
+                    <?php endif; ?>
                 </div>
                 <div class="aiseo-metabox-actions aiseo-easy-hide">
                     <button type="button" class="button aiseo-analyze-btn">

@@ -80,9 +80,13 @@ foreach ($bulk_detected as $bulk_source) {
                 </div>
                 
                 <div class="aiseo-button-group">
+                    <?php if ($bulk_easy && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
+                        <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
+                    <?php else : ?>
                     <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-bulk-fix-missing">
                         <?php esc_html_e('Fix missing titles and descriptions', 'seo-wordpress'); ?>
                     </button>
+                    <?php endif; ?>
                     <button type="button" class="button button-primary aiseo-easy-hide" id="aiseo-bulk-generate-titles">
                         <span class="dashicons dashicons-edit"></span>
                         <?php esc_html_e('Generate Titles for Selected', 'seo-wordpress'); ?>

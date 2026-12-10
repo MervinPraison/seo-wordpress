@@ -75,9 +75,13 @@ if (!$tools_selected && $recent_posts) {
                 </div>
                 
                 <div class="aiseo-button-group">
+                    <?php if ($tools_easy && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
+                        <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
+                    <?php else : ?>
                     <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-suggest-meta">
                         <?php esc_html_e('Suggest title and description', 'seo-wordpress'); ?>
                     </button>
+                    <?php endif; ?>
                     <button type="button" class="button button-primary aiseo-generate-meta aiseo-easy-hide" data-field="title">
                         <span class="dashicons dashicons-edit"></span>
                         <?php esc_html_e('Generate Title', 'seo-wordpress'); ?>
