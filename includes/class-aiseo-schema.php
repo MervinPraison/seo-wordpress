@@ -1907,6 +1907,13 @@ class AISEO_Schema {
         if (!empty($seo_title)) {
             return $seo_title;
         }
+
+        if (class_exists('AISEO_Homepage_SEO')) {
+            $home_title = AISEO_Homepage_SEO::saved_front_title($post);
+            if ($home_title !== '') {
+                return $home_title;
+            }
+        }
         
         // Fallback to post title
         return $post->post_title;

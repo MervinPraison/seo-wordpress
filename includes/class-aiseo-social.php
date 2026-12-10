@@ -401,6 +401,13 @@ class AISEO_Social {
             return $seo_title;
         }
 
+        if (class_exists('AISEO_Homepage_SEO')) {
+            $home_title = AISEO_Homepage_SEO::saved_front_title($post);
+            if ($home_title !== '') {
+                return $home_title;
+            }
+        }
+
         if (class_exists('AISEO_Title_Templates')) {
             $formatted = (new AISEO_Title_Templates())->format_post_title($post);
             if ($formatted !== '') {

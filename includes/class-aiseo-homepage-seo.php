@@ -96,6 +96,26 @@ class AISEO_Homepage_SEO {
     }
     
     /**
+     * Homepage title saved in settings, for the static front page only.
+     *
+     * @param WP_Post $post Post object.
+     * @return string
+     */
+    public static function saved_front_title($post) {
+        if (!$post instanceof WP_Post || get_option('show_on_front') !== 'page') {
+            return '';
+        }
+        if ((int) get_option('page_on_front') !== (int) $post->ID) {
+            return '';
+        }
+        $title = get_option(self::OPTION_HOME_TITLE, '');
+        if (!is_string($title)) {
+            return '';
+        }
+        return trim(wp_strip_all_tags($title));
+    }
+
+    /**
      * Homepage description saved in settings, for the static front page only.
      *
      * @param WP_Post $post Post object.
