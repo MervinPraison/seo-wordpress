@@ -82,6 +82,19 @@ class AISEO_Llms {
     }
 
     /**
+     * Plain text, including Elementor, Divi, and Bricks.
+     *
+     * @param WP_Post $post Post.
+     * @return string
+     */
+    private function plain_text($post) {
+        if (class_exists('AISEO_Helpers')) {
+            return AISEO_Helpers::post_plain_text($post);
+        }
+        return $post instanceof WP_Post ? wp_strip_all_tags($post->post_content) : '';
+    }
+
+    /**
      * @param int $post_id Post ID.
      * @return bool
      */
@@ -165,7 +178,7 @@ class AISEO_Llms {
                 }
                 $summary = get_post_meta($post->ID, '_aiseo_meta_description', true);
                 if (!is_string($summary) || $summary === '') {
-                    $summary = $post->post_excerpt !== '' ? $post->post_excerpt : wp_trim_words(wp_strip_all_tags($post->post_content), 30, '');
+                    $summary = $post->post_excerpt !== '' ? $post->post_excerpt : wp_trim_words($this->plain_text($post), 30, '');
                 }
                 $summary = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags((string) $summary)));
                 $line = '- [' . str_replace(array('[', ']'), '', wp_strip_all_tags($post->post_title)) . '](' . get_permalink($post) . ')';
@@ -211,7 +224,7 @@ class AISEO_Llms {
                 if ($this->is_noindex($post->ID) || (class_exists('AISEO_Meta') && AISEO_Meta::canonical_points_elsewhere($post))) {
                     continue;
                 }
-                $excerpt = wp_trim_words(wp_strip_all_tags($post->post_content), 120, '');
+                $excerpt = wp_trim_words($this->plain_text($post), 120, '');
                 $title = str_replace(array('[', ']'), '', wp_strip_all_tags($post->post_title));
                 $block = '### [' . $title . '](' . get_permalink($post) . ')';
                 if ($excerpt !== '') {
