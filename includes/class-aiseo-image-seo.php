@@ -397,15 +397,29 @@ class AISEO_Image_SEO {
         $position = strpos($content, $image_filename);
         
         if ($position === false) {
-            return substr(wp_strip_all_tags($content), 0, 200);
+            return $this->drop_partial_characters(substr(wp_strip_all_tags($content), 0, 200));
         }
-        
+
         $before = substr($content, max(0, $position - 200), 200);
         $after = substr($content, $position, 200);
-        
-        return wp_strip_all_tags($before . ' ' . $after);
+
+        return $this->drop_partial_characters(wp_strip_all_tags($before . ' ' . $after));
     }
     
+    /**
+     * A byte window can start or end in the middle of a character.
+     *
+     * @param string $text Text.
+     * @return string
+     */
+    private function drop_partial_characters($text) {
+        if (!is_string($text) || $text === '' || !function_exists('iconv')) {
+            return is_string($text) ? $text : '';
+        }
+        $clean = iconv('UTF-8', 'UTF-8//IGNORE', $text);
+        return is_string($clean) ? $clean : $text;
+    }
+
     /**
      * Build AI prompt for alt text generation
      */

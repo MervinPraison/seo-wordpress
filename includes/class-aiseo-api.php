@@ -203,7 +203,13 @@ class AISEO_API {
             $context_text .= "Page Title: " . $image_context['parent_title'] . "\n";
         }
         if (!empty($image_context['parent_content'])) {
-            $context_text .= "Page Content: " . substr($image_context['parent_content'], 0, 500) . "\n";
+            $page_content = $image_context['parent_content'];
+            if (function_exists('mb_substr')) {
+                $page_content = mb_substr($page_content, 0, 500);
+            } else {
+                $page_content = substr($page_content, 0, 500);
+            }
+            $context_text .= "Page Content: " . $page_content . "\n";
         }
         if (!empty($image_context['filename'])) {
             $context_text .= "Filename: " . $image_context['filename'] . "\n";
