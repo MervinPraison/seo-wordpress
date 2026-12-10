@@ -1365,6 +1365,7 @@ class AISEO_Schema {
         if (class_exists('AISEO_Meta')) {
             $description = AISEO_Meta::description_for_page($description);
         }
+        $name = $this->later_page_label($name, true);
 
         $items = array();
         $position = 1;
