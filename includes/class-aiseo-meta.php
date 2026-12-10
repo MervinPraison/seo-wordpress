@@ -592,7 +592,12 @@ class AISEO_Meta {
             $url = $paged > 1 ? get_pagenum_link($paged) : get_author_posts_url($user->ID);
         } elseif (is_home()) {
             $posts_page = (int) get_option('page_for_posts');
-            $url = $paged > 1 ? get_pagenum_link($paged) : ($posts_page ? get_permalink($posts_page) : home_url('/'));
+            $custom = $posts_page ? get_post_meta($posts_page, '_aiseo_canonical_url', true) : '';
+            if (is_string($custom) && trim($custom) !== '') {
+                $url = $custom;
+            } else {
+                $url = $paged > 1 ? get_pagenum_link($paged) : ($posts_page ? get_permalink($posts_page) : home_url('/'));
+            }
         } elseif (function_exists('is_shop') && is_shop() && function_exists('wc_get_page_id')) {
             $shop_id = (int) wc_get_page_id('shop');
             $custom = $shop_id ? get_post_meta($shop_id, '_aiseo_canonical_url', true) : '';

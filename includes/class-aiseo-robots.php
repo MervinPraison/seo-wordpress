@@ -118,6 +118,14 @@ class AISEO_Robots {
                 return $robots;
             }
         }
+        if (is_home() && !is_front_page() && class_exists('AISEO_Meta')) {
+            $posts_page = (int) get_option('page_for_posts');
+            if ($posts_page > 0 && AISEO_Meta::post_is_noindex($posts_page)) {
+                $robots['noindex'] = true;
+                unset($robots['index']);
+                return $robots;
+            }
+        }
         
         $settings = $this->get_settings();
         $directives = array();

@@ -680,6 +680,13 @@ class AISEO_Schema {
         if (is_home()) {
             $posts_page = (int) get_option('page_for_posts');
             $name = $posts_page ? get_the_title($posts_page) : get_bloginfo('name');
+            $seo_title = $posts_page ? get_post_meta($posts_page, '_aiseo_meta_title', true) : '';
+            $blog_title = get_option('aiseo_blog_title', '');
+            if (is_string($seo_title) && trim($seo_title) !== '') {
+                $name = $seo_title;
+            } elseif (is_string($blog_title) && trim($blog_title) !== '') {
+                $name = $blog_title;
+            }
             $saved = $posts_page ? get_post_meta($posts_page, '_aiseo_meta_description', true) : '';
             if (is_string($saved) && $saved !== '') {
                 $description = $saved;
@@ -691,6 +698,13 @@ class AISEO_Schema {
             }
             $posts_url = $posts_page ? get_permalink($posts_page) : home_url('/');
             $url = is_string($posts_url) ? $posts_url : '';
+            $custom = $posts_page ? get_post_meta($posts_page, '_aiseo_canonical_url', true) : '';
+            if (is_string($custom) && trim($custom) !== '') {
+                if (class_exists('AISEO_Meta') && is_string($posts_url) && $posts_url !== '' && ! AISEO_Meta::urls_are_same($custom, $posts_url)) {
+                    return;
+                }
+                $url = $custom;
+            }
         } elseif (is_post_type_archive()) {
             $post_type = get_queried_object();
             if (! $post_type instanceof WP_Post_Type) {
