@@ -179,7 +179,7 @@ class AISEO_Image_SEO {
         
         // Check if alt text already exists
         $existing_alt = get_post_meta($image_id, '_wp_attachment_image_alt', true);
-        if (!empty($existing_alt) && empty($options['overwrite'])) {
+        if (!empty($existing_alt) && !$this->is_generic_image_name($existing_alt) && empty($options['overwrite'])) {
             return new WP_Error('alt_exists', __('Alt text already exists', 'seo-wordpress'));
         }
         
@@ -336,6 +336,11 @@ class AISEO_Image_SEO {
                 FROM {$wpdb->postmeta} 
                 WHERE meta_key = '_wp_attachment_image_alt' 
                 AND meta_value != ''
+                AND meta_value NOT REGEXP '^(img|image|photo|picture|dsc|dscn|pxl|wp)[-_ ]?[0-9]+([ ](scaled|rotated))?$'
+                AND meta_value NOT REGEXP '^(screenshot|screen shot)([-_ ]?[0-9].*)?$'
+                AND meta_value NOT REGEXP '^whatsapp image'
+                AND meta_value NOT REGEXP '^[a-fA-F0-9]{8,}$'
+                AND meta_value NOT REGEXP '^[0-9]{4,}$'
             )
             ORDER BY p.post_date DESC
             LIMIT %d OFFSET %d
@@ -370,7 +375,7 @@ class AISEO_Image_SEO {
         
         // Check 1: Alt text present (30 points)
         $alt_text = get_post_meta($image_id, '_wp_attachment_image_alt', true);
-        if (!empty($alt_text)) {
+        if (!empty($alt_text) && !$this->is_generic_image_name($alt_text)) {
             $score += 30;
             $checks['alt_text_present'] = [
                 'score' => 30,
