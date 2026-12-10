@@ -91,6 +91,45 @@
         });
         
         // Bulk generate alt text
+        $('#aiseo-fill-alt-from-name').on('click', function () {
+            var $button = $(this);
+            var label = $button.text();
+            var anyFilled = false;
+            $button.prop('disabled', true).text(aiseoImageSeo.strings.saving || 'Saving...');
+            function run() {
+                $.ajax({
+                    url: aiseoImageSeo.ajaxUrl,
+                    type: 'POST',
+                    data: {
+                        action: 'aiseo_fill_alt_from_name',
+                        nonce: aiseoImageSeo.nonce
+                    },
+                    success: function (response) {
+                        if (!response.success || !response.data) {
+                            $button.prop('disabled', false).text(label);
+                            return;
+                        }
+                        if (response.data.filled > 0) {
+                            anyFilled = true;
+                        }
+                        if (response.data.more) {
+                            run();
+                            return;
+                        }
+                        if (anyFilled) {
+                            window.location.reload();
+                            return;
+                        }
+                        $button.text(aiseoImageSeo.strings.names || 'These image names cannot be used.');
+                    },
+                    error: function () {
+                        $button.prop('disabled', false).text(label);
+                    }
+                });
+            }
+            run();
+        });
+
         $('#aiseo-fill-missing-alt').on('click', function () {
             var $button = $(this);
             $button.prop('disabled', true);
