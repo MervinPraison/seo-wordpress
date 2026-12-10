@@ -946,6 +946,25 @@ class AISEO_Analysis {
     }
     
     /**
+     * The image tag has alt text, or the media library already has some.
+     *
+     * @param string $tag Image tag.
+     * @return bool
+     */
+    private function image_tag_has_alt($tag) {
+        if (preg_match('/\balt\s*=\s*(["\'])(.*?)\1/i', $tag, $alt) && trim($alt[2]) !== '') {
+            return true;
+        }
+        $attachment_id = 0;
+        if (preg_match('/\bwp-image-(\d+)\b/', $tag, $id_match)) {
+            $attachment_id = (int) $id_match[1];
+        } elseif (preg_match('/\bsrc=["\']([^"\']+)["\']/i', $tag, $src)) {
+            $attachment_id = (int) attachment_url_to_postid($src[1]);
+        }
+        return $attachment_id > 0 && class_exists('AISEO_Image_SEO') && AISEO_Image_SEO::visible_alt($attachment_id) !== '';
+    }
+
+    /**
      * The featured image is already in the post body or the builder data.
      *
      * @param int    $post_id       Post ID.
@@ -989,7 +1008,7 @@ class AISEO_Analysis {
         $image_count = count($matches[0]);
         $images_with_alt = 0;
         foreach ($matches[0] as $tag) {
-            if (preg_match('/\balt\s*=\s*(["\'])(.*?)\1/i', $tag, $alt) && trim($alt[2]) !== '') {
+            if ($this->image_tag_has_alt($tag)) {
                 $images_with_alt++;
             }
         }

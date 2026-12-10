@@ -856,7 +856,17 @@ class AISEO_Advanced_Analysis {
         $total = isset($images[0]) ? count($images[0]) : 0;
         $missing = 0;
         foreach ($images[0] as $tag) {
-            if (!preg_match('/\balt\s*=\s*(["\'])(.*?)\1/i', $tag, $alt) || trim($alt[2]) === '') {
+            $has_alt = preg_match('/\balt\s*=\s*(["\'])(.*?)\1/i', $tag, $alt) && trim($alt[2]) !== '';
+            if (!$has_alt && class_exists('AISEO_Image_SEO')) {
+                $attachment_id = 0;
+                if (preg_match('/\bwp-image-(\d+)\b/', $tag, $id_match)) {
+                    $attachment_id = (int) $id_match[1];
+                } elseif (preg_match('/\bsrc=["\']([^"\']+)["\']/i', $tag, $src)) {
+                    $attachment_id = (int) attachment_url_to_postid($src[1]);
+                }
+                $has_alt = $attachment_id > 0 && AISEO_Image_SEO::visible_alt($attachment_id) !== '';
+            }
+            if (!$has_alt) {
                 $missing++;
             }
         }

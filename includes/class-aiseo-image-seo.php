@@ -37,6 +37,7 @@ class AISEO_Image_SEO {
         add_action('wp_ajax_aiseo_fill_alt_from_name', [$this, 'ajax_fill_alt_from_name']);
         add_action('add_attachment', [$this, 'maybe_set_alt_from_filename']);
         add_filter('wp_get_attachment_image_attributes', [$this, 'fill_empty_alt'], 10, 2);
+        add_filter('the_content', [$this, 'fill_content_alt'], 20);
     }
     
     /**
@@ -140,6 +141,69 @@ class AISEO_Image_SEO {
             $attr['alt'] = $alt;
         }
         return $attr;
+    }
+
+    /**
+     * Alt text already saved, or a title someone set. A file name is left blank.
+     *
+     * @param int $attachment_id Attachment ID.
+     * @return string
+     */
+    public static function visible_alt($attachment_id) {
+        $attachment_id = absint($attachment_id);
+        if (!$attachment_id) {
+            return '';
+        }
+        $stored = get_post_meta($attachment_id, '_wp_attachment_image_alt', true);
+        if (is_string($stored) && trim(wp_strip_all_tags($stored)) !== '') {
+            return trim(wp_strip_all_tags($stored));
+        }
+        if (!self::$current instanceof self) {
+            return '';
+        }
+        return self::$current->title_alt($attachment_id);
+    }
+
+    /**
+     * Fill an empty alt in post content from the media library.
+     *
+     * @param string $content Post content.
+     * @return string
+     */
+    public function fill_content_alt($content) {
+        if (!is_string($content) || stripos($content, '<img') === false) {
+            return $content;
+        }
+        $updated = preg_replace_callback('/<img\b[^>]*>/i', array($this, 'fill_img_tag_alt'), $content);
+        return is_string($updated) ? $updated : $content;
+    }
+
+    /**
+     * @param array $matches Image tag match.
+     * @return string
+     */
+    private function fill_img_tag_alt($matches) {
+        $tag = isset($matches[0]) ? (string) $matches[0] : '';
+        if ($tag === '' || (preg_match('/\balt\s*=\s*(["\'])(.*?)\1/i', $tag, $alt) && trim($alt[2]) !== '')) {
+            return $tag;
+        }
+        $attachment_id = 0;
+        if (preg_match('/\bwp-image-(\d+)\b/', $tag, $id_match)) {
+            $attachment_id = (int) $id_match[1];
+        } elseif (preg_match('/\bsrc=["\']([^"\']+)["\']/i', $tag, $src)) {
+            $attachment_id = (int) attachment_url_to_postid($src[1]);
+        }
+        $visible = self::visible_alt($attachment_id);
+        if ($visible === '') {
+            return $tag;
+        }
+        $attribute = 'alt="' . esc_attr($visible) . '"';
+        if (preg_match('/\balt\s*=/i', $tag)) {
+            $replaced = preg_replace('/\balt\s*=\s*(["\']).*?\1/i', $attribute, $tag, 1);
+            return is_string($replaced) ? $replaced : $tag;
+        }
+        $replaced = preg_replace('/<img\b/i', '<img ' . $attribute, $tag, 1);
+        return is_string($replaced) ? $replaced : $tag;
     }
 
     /**
