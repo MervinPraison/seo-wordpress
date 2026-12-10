@@ -565,6 +565,8 @@ class AISEO_Redirects {
         if ($result === false) {
             return new WP_Error('db_error', 'Failed to create redirect');
         }
+
+        delete_transient('aiseo_redirect_map');
         
         return $wpdb->insert_id;
     }
@@ -628,6 +630,8 @@ class AISEO_Redirects {
             ['id' => absint($redirect_id)],
             ['%d']
         );
+
+        delete_transient('aiseo_redirect_map');
         
         return $result > 0;
     }
@@ -757,52 +761,101 @@ class AISEO_Redirects {
      */
     public function process_redirect($requested_url) {
         global $wpdb;
-        
+
         $table_name = $wpdb->prefix . 'aiseo_redirects';
-        
-        // Check for exact match
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom redirects table runtime lookup.
-        $redirect = $wpdb->get_row(
-            $wpdb->prepare(
-                "SELECT * FROM {$wpdb->prefix}aiseo_redirects WHERE source_url = %s AND is_regex = 0",
-                $requested_url
-            ),
-            ARRAY_A
-        );
-        
-        // Check for regex match if no exact match
-        if (!$redirect) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom redirects table regex lookup.
-            $regex_redirects = $wpdb->get_results(
-                "SELECT * FROM {$wpdb->prefix}aiseo_redirects WHERE is_regex = 1",
+        $redirect = null;
+        $map = $this->redirect_lookup_map();
+        if (is_array($map)) {
+            if (isset($map['exact'][$requested_url]) && is_array($map['exact'][$requested_url])) {
+                $redirect = $map['exact'][$requested_url];
+            } else {
+                foreach ($map['regex'] as $regex_redirect) {
+                    if (!is_array($regex_redirect)) {
+                        continue;
+                    }
+                    $pattern = self::regex_pattern(isset($regex_redirect['source_url']) ? (string) $regex_redirect['source_url'] : '');
+                    if ($pattern !== '' && @preg_match($pattern, $requested_url)) {
+                        $redirect = $regex_redirect;
+                        break;
+                    }
+                }
+            }
+        } else {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom redirects table runtime lookup when the map is too large to cache.
+            $redirect = $wpdb->get_row(
+                $wpdb->prepare(
+                    "SELECT * FROM {$wpdb->prefix}aiseo_redirects WHERE source_url = %s AND is_regex = 0",
+                    $requested_url
+                ),
                 ARRAY_A
             );
-            
-            foreach ($regex_redirects as $regex_redirect) {
-                $pattern = self::regex_pattern($regex_redirect['source_url']);
-                if ($pattern !== '' && @preg_match($pattern, $requested_url)) {
-                    $redirect = $regex_redirect;
-                    break;
+            if (!$redirect) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom redirects table regex lookup.
+                $regex_redirects = $wpdb->get_results(
+                    "SELECT * FROM {$wpdb->prefix}aiseo_redirects WHERE is_regex = 1",
+                    ARRAY_A
+                );
+                if (is_array($regex_redirects)) {
+                    foreach ($regex_redirects as $regex_redirect) {
+                        $pattern = self::regex_pattern($regex_redirect['source_url']);
+                        if ($pattern !== '' && @preg_match($pattern, $requested_url)) {
+                            $redirect = $regex_redirect;
+                            break;
+                        }
+                    }
                 }
             }
         }
-        
+
         if ($redirect) {
-            // Increment hit counter
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table update
-            $wpdb->update(
-                $table_name,
-                ['hits' => $redirect['hits'] + 1],
-                ['id' => $redirect['id']],
-                ['%d'],
-                ['%d']
-            );
-            
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table hit counter.
+            $wpdb->query($wpdb->prepare("UPDATE {$table_name} SET hits = hits + 1 WHERE id = %d", (int) $redirect['id']));
+
             $this->send_redirect($redirect['target_url'], (int) $redirect['redirect_type']);
             exit;
         }
-        
+
         return false;
+    }
+
+    /**
+     * Exact and regex rules for this request. Null when there are too many to cache.
+     *
+     * @return array|null
+     */
+    private function redirect_lookup_map() {
+        $cached = get_transient('aiseo_redirect_map');
+        if (is_array($cached) && isset($cached['exact'], $cached['regex']) && is_array($cached['exact']) && is_array($cached['regex'])) {
+            return $cached;
+        }
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Builds the redirect map cache.
+        $rows = $wpdb->get_results("SELECT id, source_url, target_url, redirect_type, is_regex FROM {$wpdb->prefix}aiseo_redirects LIMIT 1001", ARRAY_A);
+        if (!is_array($rows) || count($rows) > 1000) {
+            return null;
+        }
+        $map = array(
+            'exact' => array(),
+            'regex' => array(),
+        );
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $item = array(
+                'id' => (int) $row['id'],
+                'source_url' => (string) $row['source_url'],
+                'target_url' => (string) $row['target_url'],
+                'redirect_type' => (string) $row['redirect_type'],
+            );
+            if (!empty($row['is_regex'])) {
+                $map['regex'][] = $item;
+            } else {
+                $map['exact'][$item['source_url']] = $item;
+            }
+        }
+        set_transient('aiseo_redirect_map', $map, HOUR_IN_SECONDS);
+        return $map;
     }
     
     /**
