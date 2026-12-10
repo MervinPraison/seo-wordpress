@@ -624,9 +624,11 @@ class AISEO_Social {
         if (class_exists('AISEO_Helpers')) {
             $builder_image = AISEO_Helpers::builder_image_url($post->ID);
             if ($builder_image !== '') {
+                $builder_alts = AISEO_Helpers::builder_image_alts($post->ID);
+                $builder_alt = (is_array($builder_alts) && isset($builder_alts[0]) && is_string($builder_alts[0])) ? $builder_alts[0] : '';
                 return array(
                     'url' => $builder_image,
-                    'alt' => '',
+                    'alt' => $builder_alt,
                 );
             }
         }
@@ -808,22 +810,40 @@ class AISEO_Social {
      * @return array|false Image data or false
      */
     private function get_first_content_image($content) {
-        // Match first img tag
-        preg_match('/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', $content, $matches);
-        
-        if (empty($matches[1])) {
-            preg_match('/\bsrc=["\'](https?:\/\/[^"\']+\.(?:jpe?g|png|gif|webp)(?:\?[^"\']*)?)["\']/i', $content, $matches);
+        $content = (string) $content;
+        $tag = '';
+        if (preg_match('/<img\b[^>]*>/i', $content, $tag_match)) {
+            $tag = $tag_match[0];
         }
-        if (empty($matches[1])) {
+        $src = '';
+        if ($tag !== '' && preg_match('/\bsrc=["\']([^"\']+)["\']/i', $tag, $matches)) {
+            $src = $matches[1];
+        }
+        if ($src === '') {
+            preg_match('/\bsrc=["\'](https?:\/\/[^"\']+\.(?:jpe?g|png|gif|webp)(?:\?[^"\']*)?)["\']/i', $content, $matches);
+            $src = !empty($matches[1]) ? $matches[1] : '';
+        }
+        if ($src === '') {
             return false;
         }
-        
-        // Get alt text if available
-        preg_match('/<img[^>]+alt=["\']([^"\']*)["\'][^>]*>/i', $content, $alt_matches);
-        $alt_text = !empty($alt_matches[1]) ? $alt_matches[1] : '';
-        
+        $alt_text = '';
+        if ($tag !== '' && preg_match('/\balt=["\']([^"\']*)["\']/i', $tag, $alt_matches)) {
+            $alt_text = trim($alt_matches[1]);
+        }
+        if ($alt_text === '') {
+            $attachment_id = attachment_url_to_postid($src);
+            if ($attachment_id) {
+                $stored = get_post_meta($attachment_id, '_wp_attachment_image_alt', true);
+                if (is_string($stored) && trim($stored) !== '') {
+                    $alt_text = trim($stored);
+                } elseif (class_exists('AISEO_Image_SEO')) {
+                    $named = AISEO_Image_SEO::name_alt($attachment_id);
+                    $alt_text = is_string($named) ? $named : '';
+                }
+            }
+        }
         return array(
-            'url' => $matches[1],
+            'url' => $src,
             'alt' => $alt_text,
         );
     }
