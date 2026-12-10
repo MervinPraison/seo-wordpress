@@ -69,6 +69,7 @@ foreach ($bulk_detected as $bulk_source) {
         $bulk_detected_slugs[] = (string) $bulk_source['slug'];
     }
 }
+$bulk_first = ($bulk_easy && $bulk_detected && is_array($bulk_detected[0])) ? $bulk_detected[0] : null;
 ?>
 
 <div class="aiseo-bulk-operations">
@@ -76,7 +77,9 @@ foreach ($bulk_detected as $bulk_source) {
     <!-- Bulk Editor Section -->
     <div class="aiseo-form-section">
         <h2 class="aiseo-section-title"><?php
-        if ($bulk_easy && !$all_posts) {
+        if ($bulk_easy && $all_posts && $bulk_first) {
+            esc_html_e('Import your SEO data', 'seo-wordpress');
+        } elseif ($bulk_easy && !$all_posts) {
             esc_html_e('Titles and descriptions are filled in', 'seo-wordpress');
         } elseif ($bulk_easy) {
             esc_html_e('Fix missing titles and descriptions', 'seo-wordpress');
@@ -98,7 +101,7 @@ foreach ($bulk_detected as $bulk_source) {
                 </h3>
             </div>
             <div class="aiseo-card-body">
-                <?php if ($bulk_easy && $all_posts) : ?>
+                <?php if ($bulk_easy && $all_posts && !$bulk_first) : ?>
                     <p><?php esc_html_e('This writes the missing titles and descriptions.', 'seo-wordpress'); ?></p>
                 <?php endif; ?>
                 <div class="aiseo-bulk-toolbar aiseo-easy-hide">
@@ -124,11 +127,38 @@ foreach ($bulk_detected as $bulk_source) {
                 </div>
                 
                 <div class="aiseo-button-group">
-                    <?php if ($bulk_easy && count($all_posts) === 100 && class_exists('AISEO_Admin') && AISEO_Admin::ai_is_ready()) : ?>
+                    <?php if ($bulk_easy && count($all_posts) === 100 && class_exists('AISEO_Admin') && AISEO_Admin::ai_is_ready() && !$bulk_first) : ?>
                         <p class="aiseo-easy-only"><?php esc_html_e('This keeps going through the next posts. Stop ends it after the current batch.', 'seo-wordpress'); ?></p>
                     <?php endif; ?>
-                    <?php if ($bulk_easy && !$all_posts && class_exists('AISEO_Admin') && AISEO_Admin::ai_is_ready()) : ?>
-                        <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=seo-tools')); ?>"><?php esc_html_e('Optimize a post', 'seo-wordpress'); ?></a>
+                    <?php if ($bulk_easy && $all_posts && $bulk_first) : ?>
+                        <p><?php
+                            echo esc_html(sprintf(
+                                /* translators: %s: name of the other SEO plugin */
+                                __('Import the titles and descriptions already saved in %s.', 'seo-wordpress'),
+                                $bulk_first['label']
+                            ));
+                        ?></p>
+                        <button type="button" class="button button-primary aiseo-import-btn" data-source="<?php echo esc_attr($bulk_first['slug']); ?>">
+                            <?php
+                            echo esc_html(sprintf(
+                                /* translators: %s: name of the other SEO plugin */
+                                __('Import from %s', 'seo-wordpress'),
+                                $bulk_first['label']
+                            ));
+                            ?>
+                        </button>
+                        <?php if (class_exists('AISEO_Admin') && AISEO_Admin::ai_is_ready()) : ?>
+                        <button type="button" class="button" id="aiseo-bulk-fix-missing">
+                            <?php esc_html_e('Fix the ones still missing', 'seo-wordpress'); ?>
+                        </button>
+                        <button type="button" class="button aiseo-hidden-block" id="aiseo-bulk-stop">
+                            <?php esc_html_e('Stop', 'seo-wordpress'); ?>
+                        </button>
+                        <?php endif; ?>
+                    <?php elseif ($bulk_easy && !$all_posts) : ?>
+                        <?php if (!$bulk_first) : ?>
+                        <a class="button button-primary" href="<?php echo esc_url(admin_url('edit.php')); ?>"><?php esc_html_e('Edit posts', 'seo-wordpress'); ?></a>
+                        <?php endif; ?>
                     <?php elseif ($bulk_easy && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
                     <?php else : ?>
@@ -178,7 +208,7 @@ foreach ($bulk_detected as $bulk_source) {
     </div>
     
     <!-- Import/Export Section -->
-    <div class="aiseo-form-section<?php echo ($bulk_easy && !$bulk_detected_slugs) ? ' aiseo-easy-hide' : ''; ?>" id="aiseo-import-section">
+    <div class="aiseo-form-section<?php echo ($bulk_easy && (!$bulk_detected_slugs || $all_posts)) ? ' aiseo-easy-hide' : ''; ?>" id="aiseo-import-section">
         <h2 class="aiseo-section-title"><?php echo $bulk_easy ? esc_html__('Import your SEO data', 'seo-wordpress') : esc_html__('Import / Export', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
@@ -188,19 +218,19 @@ foreach ($bulk_detected as $bulk_source) {
             <div class="aiseo-card-body">
                 <p class="aiseo-easy-hide"><?php esc_html_e('Import SEO data from:', 'seo-wordpress'); ?></p>
                 <div class="aiseo-button-group">
-                    <button type="button" class="button <?php echo $bulk_easy ? 'button-primary' : 'button-secondary'; ?> aiseo-import-btn<?php echo ($bulk_easy && !in_array('yoast', $bulk_detected_slugs, true)) ? ' aiseo-easy-hide' : ''; ?>" data-source="yoast">
+                    <button type="button" class="button <?php echo ($bulk_easy && $bulk_first && $bulk_first['slug'] === 'yoast') ? 'button-primary' : 'button-secondary'; ?> aiseo-import-btn<?php echo ($bulk_easy && (!$bulk_first || $bulk_first['slug'] !== 'yoast')) ? ' aiseo-easy-hide' : ''; ?>" data-source="yoast">
                         <span class="dashicons dashicons-download"></span>
                         <?php esc_html_e('Import from Yoast SEO', 'seo-wordpress'); ?>
                     </button>
-                    <button type="button" class="button <?php echo $bulk_easy ? 'button-primary' : 'button-secondary'; ?> aiseo-import-btn<?php echo ($bulk_easy && !in_array('rankmath', $bulk_detected_slugs, true)) ? ' aiseo-easy-hide' : ''; ?>" data-source="rankmath">
+                    <button type="button" class="button <?php echo ($bulk_easy && $bulk_first && $bulk_first['slug'] === 'rankmath') ? 'button-primary' : 'button-secondary'; ?> aiseo-import-btn<?php echo ($bulk_easy && (!$bulk_first || $bulk_first['slug'] !== 'rankmath')) ? ' aiseo-easy-hide' : ''; ?>" data-source="rankmath">
                         <span class="dashicons dashicons-download"></span>
                         <?php esc_html_e('Import from Rank Math', 'seo-wordpress'); ?>
                     </button>
-                    <button type="button" class="button <?php echo $bulk_easy ? 'button-primary' : 'button-secondary'; ?> aiseo-import-btn<?php echo ($bulk_easy && !in_array('aioseo', $bulk_detected_slugs, true)) ? ' aiseo-easy-hide' : ''; ?>" data-source="aioseo">
+                    <button type="button" class="button <?php echo ($bulk_easy && $bulk_first && $bulk_first['slug'] === 'aioseo') ? 'button-primary' : 'button-secondary'; ?> aiseo-import-btn<?php echo ($bulk_easy && (!$bulk_first || $bulk_first['slug'] !== 'aioseo')) ? ' aiseo-easy-hide' : ''; ?>" data-source="aioseo">
                         <span class="dashicons dashicons-download"></span>
                         <?php esc_html_e('Import from All in One SEO', 'seo-wordpress'); ?>
                     </button>
-                    <button type="button" class="button <?php echo $bulk_easy ? 'button-primary' : 'button-secondary'; ?> aiseo-import-btn<?php echo ($bulk_easy && !in_array('seopress', $bulk_detected_slugs, true)) ? ' aiseo-easy-hide' : ''; ?>" data-source="seopress">
+                    <button type="button" class="button <?php echo ($bulk_easy && $bulk_first && $bulk_first['slug'] === 'seopress') ? 'button-primary' : 'button-secondary'; ?> aiseo-import-btn<?php echo ($bulk_easy && (!$bulk_first || $bulk_first['slug'] !== 'seopress')) ? ' aiseo-easy-hide' : ''; ?>" data-source="seopress">
                         <span class="dashicons dashicons-download"></span>
                         <?php esc_html_e('Import from SEOPress', 'seo-wordpress'); ?>
                     </button>
