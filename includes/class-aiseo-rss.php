@@ -51,6 +51,7 @@ class AISEO_RSS {
         add_filter('the_posts', array($this, 'drop_hidden_posts'), 10, 2);
         add_filter('the_title_rss', array($this, 'feed_title'));
         add_filter('the_excerpt_rss', array($this, 'feed_excerpt'), 5);
+        add_filter('the_content_feed', array($this, 'add_featured_image'), 1);
 
         $settings = $this->get_settings();
         
@@ -207,6 +208,33 @@ class AISEO_RSS {
             }
         }
         return $excerpt;
+    }
+
+    /**
+     * Put the featured image at the start of the feed when the item does not already include it.
+     *
+     * @param string $content Feed content.
+     * @return string
+     */
+    public function add_featured_image($content) {
+        $post = get_post();
+        if (!$post instanceof WP_Post) {
+            return $content;
+        }
+        $thumbnail_id = (int) get_post_thumbnail_id($post);
+        if ($thumbnail_id < 1) {
+            return $content;
+        }
+        $url = wp_get_attachment_image_url($thumbnail_id, 'full');
+        if (!is_string($url) || $url === '') {
+            return $content;
+        }
+        if (strpos((string) $content, $url) !== false) {
+            return $content;
+        }
+        $stored = get_post_meta($thumbnail_id, '_wp_attachment_image_alt', true);
+        $alt = is_string($stored) ? trim($stored) : '';
+        return '<p><img src="' . esc_url($url) . '" alt="' . esc_attr($alt) . '" /></p>' . $content;
     }
 
     /**
