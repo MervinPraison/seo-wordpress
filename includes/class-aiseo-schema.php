@@ -1289,14 +1289,9 @@ class AISEO_Schema {
         if (!$person) {
             $logo_id = !empty($details['logo_id']) ? absint($details['logo_id']) : (int) get_theme_mod('custom_logo');
             if ($logo_id) {
-                $logo = wp_get_attachment_image_src($logo_id, 'full');
+                $logo = $this->image_object_from_attachment($logo_id);
                 if ($logo) {
-                    $schema['logo'] = array(
-                        '@type' => 'ImageObject',
-                        'url' => $logo[0],
-                        'width' => $logo[1],
-                        'height' => $logo[2],
-                    );
+                    $schema['logo'] = $logo;
                 }
             }
         }
@@ -1941,12 +1936,24 @@ class AISEO_Schema {
         if (!$image) {
             return false;
         }
-        return array(
+        $caption = wp_get_attachment_caption($attachment_id);
+        if (!is_string($caption) || trim($caption) === '') {
+            $alt = get_post_meta($attachment_id, '_wp_attachment_image_alt', true);
+            $caption = is_string($alt) ? $alt : '';
+        }
+        if (trim($caption) === '' && class_exists('AISEO_Image_SEO')) {
+            $caption = AISEO_Image_SEO::name_alt($attachment_id);
+        }
+        $object = array(
             '@type' => 'ImageObject',
             'url' => $image[0],
             'width' => $image[1],
             'height' => $image[2],
         );
+        if (is_string($caption) && trim($caption) !== '') {
+            $object['caption'] = $caption;
+        }
+        return $object;
     }
     
     /**
