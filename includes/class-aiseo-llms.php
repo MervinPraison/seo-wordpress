@@ -236,7 +236,10 @@ class AISEO_Llms {
             $items = array();
             foreach ($posts as $post) {
                 $summary = get_post_meta($post->ID, '_aiseo_meta_description', true);
-                if (!is_string($summary) || $summary === '') {
+                if (!is_string($summary) || trim(wp_strip_all_tags($summary)) === '') {
+                    $summary = class_exists('AISEO_Title_Templates') ? (new AISEO_Title_Templates())->format_post_description($post) : '';
+                }
+                if (!is_string($summary) || trim(wp_strip_all_tags($summary)) === '') {
                     $summary = $post->post_excerpt !== '' ? $post->post_excerpt : wp_trim_words($this->plain_text($post), 30, '');
                 }
                 $summary = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags((string) $summary)));
