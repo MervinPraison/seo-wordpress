@@ -1586,6 +1586,9 @@ class AISEO_Schema {
             $settings = (new AISEO_Robots())->get_settings();
             $hidden = ! empty($settings['noindex_author_archives']);
         }
+        if (! $hidden && in_array(get_user_meta($user->ID, '_aiseo_noindex', true), array(true, 1, '1'), true)) {
+            $hidden = true;
+        }
         if (! $hidden) {
             $archive = get_author_posts_url($user->ID);
             if (is_string($archive) && $archive !== '') {
