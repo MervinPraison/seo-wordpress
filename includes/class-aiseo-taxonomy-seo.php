@@ -149,6 +149,7 @@ class AISEO_Taxonomy_SEO {
         $term_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
         $title_ready = is_string($meta['title']) && trim($meta['title']) !== '';
         $description_ready = is_string($meta['description']) && trim($meta['description']) !== '';
+        $term_text = trim(wp_strip_all_tags((string) $term->description));
         
         wp_nonce_field('aiseo_taxonomy_meta', 'aiseo_taxonomy_meta_nonce');
         ?>
@@ -215,12 +216,18 @@ class AISEO_Taxonomy_SEO {
         
         <?php if ($term_easy) : ?>
         <tr class="form-field">
-            <th scope="row"><?php esc_html_e('Next step', 'seo-wordpress'); ?></th>
+            <th scope="row"><?php esc_html_e('Search', 'seo-wordpress'); ?></th>
             <td>
                 <?php if ($title_ready && $description_ready) : ?>
                     <p><?php esc_html_e('The title and description are filled in.', 'seo-wordpress'); ?></p>
+                <?php elseif ($description_ready) : ?>
+                    <p><?php esc_html_e('The description is filled in. The title uses the name.', 'seo-wordpress'); ?></p>
+                <?php elseif ($title_ready && $term_text !== '') : ?>
+                    <p><?php esc_html_e('The title is filled in. The description uses this archive’s description.', 'seo-wordpress'); ?></p>
+                <?php elseif ($term_text !== '') : ?>
+                    <p><?php esc_html_e('Search uses the name and description.', 'seo-wordpress'); ?></p>
                 <?php else : ?>
-                    <p><?php esc_html_e('This archive uses the name and description.', 'seo-wordpress'); ?></p>
+                    <p><?php esc_html_e('Search uses the name.', 'seo-wordpress'); ?></p>
                 <?php endif; ?>
                 <?php if ($title_ready) : ?>
                     <input type="hidden" name="aiseo_title" id="aiseo_title" value="<?php echo esc_attr($meta['title']); ?>" />
