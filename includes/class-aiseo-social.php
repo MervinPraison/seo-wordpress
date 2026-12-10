@@ -363,14 +363,22 @@ class AISEO_Social {
             $product = wc_get_product($post->ID);
             if ($product) {
                 $price = $product->get_price();
+                if (($price === '' || $price === null || !is_numeric($price)) && $product->is_type('variable') && method_exists($product, 'get_variation_price')) {
+                    $price = $product->get_variation_price('min', true);
+                }
                 if ($price !== '' && $price !== null && is_numeric($price)) {
                     echo '<meta property="product:price:amount" content="' . esc_attr((string) $price) . '">' . "\n";
+                    $currency = function_exists('get_woocommerce_currency') ? get_woocommerce_currency() : '';
+                    if (is_string($currency) && $currency !== '') {
+                        echo '<meta property="product:price:currency" content="' . esc_attr($currency) . '">' . "\n";
+                    }
                 }
-                $currency = function_exists('get_woocommerce_currency') ? get_woocommerce_currency() : '';
-                if (is_string($currency) && $currency !== '') {
-                    echo '<meta property="product:price:currency" content="' . esc_attr($currency) . '">' . "\n";
+                $availability = 'oos';
+                if (method_exists($product, 'is_on_backorder') && $product->is_on_backorder()) {
+                    $availability = 'pending';
+                } elseif ($product->is_in_stock()) {
+                    $availability = 'instock';
                 }
-                $availability = $product->is_in_stock() ? 'instock' : 'oos';
                 echo '<meta property="product:availability" content="' . esc_attr($availability) . '">' . "\n";
                 $sku = $product->get_sku();
                 if (is_string($sku) && $sku !== '') {
