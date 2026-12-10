@@ -677,7 +677,7 @@ class AISEO_Schema {
         }
         return array(
             '@type' => 'FAQPage',
-            '@id' => get_permalink($post) . '#faq',
+            '@id' => $page_id . '#faq',
             'isPartOf' => array('@id' => $page_id),
             'mainEntity' => $questions,
         );
