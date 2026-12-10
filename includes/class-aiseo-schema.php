@@ -356,16 +356,42 @@ class AISEO_Schema {
     }
 
     private function first_video_url($post) {
-        if (! is_string($post->post_content) || $post->post_content === '') {
+        if (! $post instanceof WP_Post) {
             return '';
         }
-        if (function_exists('parse_blocks')) {
-            $from_blocks = $this->video_url_from_blocks(parse_blocks($post->post_content));
+        $content = is_string($post->post_content) ? $post->post_content : '';
+        if ($content !== '' && function_exists('parse_blocks')) {
+            $from_blocks = $this->video_url_from_blocks(parse_blocks($content));
             if ($from_blocks !== '') {
                 return $from_blocks;
             }
         }
-        if (preg_match('#https?://(?:www\.)?(?:youtube\.com/watch\?v=[A-Za-z0-9_-]{11}|youtu\.be/[A-Za-z0-9_-]{11}|vimeo\.com/[0-9]+)#i', $post->post_content, $match)) {
+        $found = $this->video_url_in_text($content);
+        if ($found !== '') {
+            return $found;
+        }
+        foreach (array('_elementor_data', '_bricks_page_content_2') as $key) {
+            $raw = get_post_meta($post->ID, $key, true);
+            if (! is_string($raw) || $raw === '') {
+                continue;
+            }
+            $found = $this->video_url_in_text(str_replace('\\/', '/', $raw));
+            if ($found !== '') {
+                return $found;
+            }
+        }
+        return '';
+    }
+
+    /**
+     * @param string $text Content or builder JSON.
+     * @return string
+     */
+    private function video_url_in_text($text) {
+        if (! is_string($text) || $text === '') {
+            return '';
+        }
+        if (preg_match('#https?://(?:www\.)?(?:youtube\.com/(?:watch\?v=|embed/)|youtu\.be/)[A-Za-z0-9_-]{11}|https?://(?:www\.)?vimeo\.com/(?:video/)?[0-9]+#i', $text, $match)) {
             return esc_url_raw($match[0]);
         }
         return '';

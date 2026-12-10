@@ -135,8 +135,9 @@ class AISEO_Sitemap {
             $this->output_sitemap_index();
         } elseif ($sitemap === 'newsfeed') {
             $this->output_news_sitemap();
-        } elseif ($sitemap === 'videofeed') {
-            $this->output_video_sitemap();
+        } elseif ($sitemap === 'videofeed' || strpos($sitemap, 'videofeed-') === 0) {
+            $video_page = $sitemap === 'videofeed' ? 1 : (int) substr($sitemap, strlen('videofeed-'));
+            $this->output_video_sitemap(max(1, $video_page));
         } elseif ($sitemap === 'imagefeed') {
             $this->output_image_sitemap();
         } else {
@@ -184,6 +185,9 @@ class AISEO_Sitemap {
         }
         if ($path === 'video-sitemap.xml') {
             return 'videofeed';
+        }
+        if (preg_match('/^video-sitemap([2-9][0-9]*)\.xml$/', $path, $matches)) {
+            return 'videofeed-' . $matches[1];
         }
         if ($path === 'image-sitemap.xml') {
             return 'imagefeed';
@@ -278,9 +282,12 @@ class AISEO_Sitemap {
             echo "\t\t<loc>" . esc_url(home_url('/google-news-sitemap.xml')) . "</loc>\n";
             echo "\t</sitemap>\n";
         }
-        echo "\t<sitemap>\n";
-        echo "\t\t<loc>" . esc_url(home_url('/video-sitemap.xml')) . "</loc>\n";
-        echo "\t</sitemap>\n";
+        $video_pages = max(1, (int) ceil($this->video_post_count() / self::URLS_PER_SITEMAP));
+        for ($page = 1; $page <= $video_pages; $page++) {
+            echo "\t<sitemap>\n";
+            echo "\t\t<loc>" . esc_url($this->video_sitemap_loc($page)) . "</loc>\n";
+            echo "\t</sitemap>\n";
+        }
         echo "\t<sitemap>\n";
         echo "\t\t<loc>" . esc_url(home_url('/image-sitemap.xml')) . "</loc>\n";
         echo "\t</sitemap>\n";
@@ -411,32 +418,97 @@ class AISEO_Sitemap {
     /**
      * Video sitemap for posts that embed YouTube or Vimeo.
      */
-    private function output_video_sitemap() {
-        $this->cached_xml('videos', function () {
+    private function output_video_sitemap($page = 1) {
+        $page = max(1, (int) $page);
+        $this->cached_xml('videos_' . $page, function () use ($page) {
         echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">' . "\n";
         $schema = class_exists('AISEO_Schema') ? new AISEO_Schema() : null;
-        foreach ($this->get_video_posts() as $post) {
+        foreach ($this->get_video_posts($page) as $post) {
             $loc = get_permalink($post);
             $video_url = $schema ? $schema->video_url_for_post($post) : '';
-            if (!is_string($loc) || $loc === '' || $video_url === '') {
+            if (!is_string($loc) || $loc === '' || !is_string($video_url) || $video_url === '') {
                 continue;
             }
             $title = wp_strip_all_tags(get_the_title($post));
-            $thumb = get_the_post_thumbnail_url($post, 'full');
+            $thumb = $this->video_thumbnail($post, $video_url);
+            $description = $this->video_description($post, $title);
+            if ($thumb === '' || $title === '' || $description === '') {
+                continue;
+            }
+            $published = get_post_time('c', true, $post);
             echo "\t<url>\n";
             echo "\t\t<loc>" . esc_url($loc) . "</loc>\n";
             echo "\t\t<video:video>\n";
-            if (is_string($thumb) && $thumb !== '') {
-                echo "\t\t\t<video:thumbnail_loc>" . esc_url($thumb) . "</video:thumbnail_loc>\n";
-            }
+            echo "\t\t\t<video:thumbnail_loc>" . esc_url($thumb) . "</video:thumbnail_loc>\n";
             echo "\t\t\t<video:title>" . esc_html($title) . "</video:title>\n";
+            echo "\t\t\t<video:description>" . esc_html($description) . "</video:description>\n";
             echo "\t\t\t<video:player_loc>" . esc_url($video_url) . "</video:player_loc>\n";
+            if (is_string($published) && $published !== '') {
+                echo "\t\t\t<video:publication_date>" . esc_html($published) . "</video:publication_date>\n";
+            }
             echo "\t\t</video:video>\n";
             echo "\t</url>\n";
         }
         echo '</urlset>';
         });
+    }
+
+    /**
+     * @param WP_Post $post      Post.
+     * @param string  $video_url Player URL.
+     * @return string
+     */
+    private function video_thumbnail($post, $video_url) {
+        $thumb = get_the_post_thumbnail_url($post, 'full');
+        if (!is_string($thumb) || $thumb === '') {
+            $thumb = class_exists('AISEO_Helpers') ? AISEO_Helpers::builder_image_url($post->ID) : '';
+        }
+        if (is_string($thumb) && $thumb !== '') {
+            return $thumb;
+        }
+        if (preg_match('#(?:watch\?v=|embed/|youtu\.be/)([A-Za-z0-9_-]{11})#', $video_url, $id)) {
+            return 'https://i.ytimg.com/vi/' . $id[1] . '/hqdefault.jpg';
+        }
+        $logo_id = (int) get_theme_mod('custom_logo');
+        if ($logo_id) {
+            $logo = wp_get_attachment_image_url($logo_id, 'full');
+            if (is_string($logo) && $logo !== '') {
+                return $logo;
+            }
+        }
+        return '';
+    }
+
+    /**
+     * @param WP_Post $post  Post.
+     * @param string  $title Video title used when the post has no description.
+     * @return string
+     */
+    private function video_description($post, $title) {
+        $text = is_string($post->post_excerpt) ? $post->post_excerpt : '';
+        if ($text === '' && class_exists('AISEO_Helpers')) {
+            $text = AISEO_Helpers::post_plain_text($post);
+        }
+        $text = class_exists('AISEO_Helpers') ? AISEO_Helpers::truncate_text(wp_strip_all_tags((string) $text), 160) : wp_strip_all_tags((string) $text);
+        if (!is_string($text) || $text === '') {
+            return $title;
+        }
+        return $text;
+    }
+
+    /**
+     * Page 1 keeps the existing video-sitemap.xml address.
+     *
+     * @param int $page Page number.
+     * @return string
+     */
+    private function video_sitemap_loc($page) {
+        $page = max(1, (int) $page);
+        if ($page === 1) {
+            return home_url('/video-sitemap.xml');
+        }
+        return home_url('/video-sitemap' . $page . '.xml');
     }
 
     /**
@@ -493,23 +565,31 @@ class AISEO_Sitemap {
     /**
      * @return WP_Post[]
      */
-    private function get_video_posts() {
-        $types = $this->get_enabled_post_types();
+    private function get_video_posts($page = 1) {
+        global $wpdb;
+        $types = array_values($this->get_enabled_post_types());
         if (!$types) {
             return array();
         }
-        $posts = get_posts(array(
-            'post_type' => $types,
-            'post_status' => 'publish',
-            'posts_per_page' => 100,
-            'orderby' => 'modified',
-            'order' => 'DESC',
-            'has_password' => false,
-            'no_found_rows' => true,
+        $page = max(1, (int) $page);
+        list($where, $args) = $this->video_match_clause($types);
+        $args[] = self::URLS_PER_SITEMAP;
+        $args[] = ($page - 1) * self::URLS_PER_SITEMAP;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Cached video sitemap lookup, placeholders are generated.
+        $ids = $wpdb->get_col($wpdb->prepare(
+            "SELECT p.ID FROM {$wpdb->posts} p WHERE {$where} ORDER BY p.post_modified_gmt DESC LIMIT %d OFFSET %d",
+            ...$args
         ));
         $schema = class_exists('AISEO_Schema') ? new AISEO_Schema() : null;
         $kept = array();
-        foreach ($posts as $post) {
+        if (!is_array($ids)) {
+            return $kept;
+        }
+        foreach ($ids as $id) {
+            $post = get_post((int) $id);
+            if (!$post instanceof WP_Post) {
+                continue;
+            }
             $exclude_sitemap = get_post_meta($post->ID, '_aiseo_exclude_sitemap', true);
             if ($this->post_is_noindex($post->ID) || in_array($exclude_sitemap, array(true, 1, '1'), true)) {
                 continue;
@@ -520,6 +600,48 @@ class AISEO_Sitemap {
             $kept[] = $post;
         }
         return $kept;
+    }
+
+    /**
+     * @return int
+     */
+    private function video_post_count() {
+        global $wpdb;
+        $types = array_values($this->get_enabled_post_types());
+        if (!$types) {
+            return 0;
+        }
+        list($where, $args) = $this->video_match_clause($types);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Cached video sitemap count, placeholders are generated.
+        $count = $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(p.ID) FROM {$wpdb->posts} p WHERE {$where}",
+            ...$args
+        ));
+        return (int) $count;
+    }
+
+    /**
+     * SQL that finds posts whose body or builder data mentions YouTube or Vimeo.
+     *
+     * @param string[] $types Public post types.
+     * @return array{0: string, 1: array}
+     */
+    private function video_match_clause($types) {
+        global $wpdb;
+        $type_placeholders = implode(', ', array_fill(0, count($types), '%s'));
+        $youtube = '%' . $wpdb->esc_like('youtu') . '%';
+        $vimeo = '%' . $wpdb->esc_like('vimeo.com') . '%';
+        $where = "p.post_status = 'publish' AND p.post_password = '' AND p.post_type IN ({$type_placeholders}) AND (
+            p.post_content LIKE %s OR p.post_content LIKE %s
+            OR EXISTS (
+                SELECT 1 FROM {$wpdb->postmeta} m
+                WHERE m.post_id = p.ID
+                AND m.meta_key IN ('_elementor_data', '_bricks_page_content_2')
+                AND (m.meta_value LIKE %s OR m.meta_value LIKE %s)
+            )
+        )";
+        $args = array_merge($types, array($youtube, $vimeo, $youtube, $vimeo));
+        return array($where, $args);
     }
     
     /**
