@@ -92,9 +92,53 @@
         
         // Bulk generate alt text
         $('#aiseo-fill-missing-alt').on('click', function () {
-            $('.image-checkbox').prop('checked', true);
-            updateBulkButton();
-            $('#bulk-generate-alt').trigger('click');
+            var $button = $(this);
+            $button.prop('disabled', true);
+            cancelBulk = false;
+            var grandSuccess = 0;
+            var grandErrors = 0;
+
+            function nextBatch() {
+                $.ajax({
+                    url: aiseoImageSeo.ajaxUrl,
+                    type: 'POST',
+                    data: {
+                        action: 'aiseo_get_missing_alt',
+                        nonce: aiseoImageSeo.nonce,
+                        per_page: 20,
+                        ids_only: 1
+                    },
+                    success: function (response) {
+                        var images = response && response.success && response.data ? response.data.images : [];
+                        var ids = [];
+                        if (images && images.length) {
+                            for (var i = 0; i < images.length; i++) {
+                                if (images[i] && images[i].ID) {
+                                    ids.push(images[i].ID);
+                                }
+                            }
+                        }
+                        if (!ids.length || cancelBulk) {
+                            finishBulk(grandSuccess, grandErrors, grandSuccess + grandErrors);
+                            return;
+                        }
+                        processBulkGeneration(ids, function (success, errors) {
+                            grandSuccess += success;
+                            grandErrors += errors;
+                            if (cancelBulk || success === 0 || ids.length < 20) {
+                                finishBulk(grandSuccess, grandErrors, grandSuccess + grandErrors);
+                                return;
+                            }
+                            nextBatch();
+                        });
+                    },
+                    error: function () {
+                        finishBulk(grandSuccess, grandErrors, grandSuccess + grandErrors);
+                    }
+                });
+            }
+
+            nextBatch();
         });
 
         $('#bulk-generate-alt').on('click', function() {
@@ -132,7 +176,7 @@
     /**
      * Process bulk alt text generation
      */
-    function processBulkGeneration(imageIds) {
+    function processBulkGeneration(imageIds, done) {
         const total = imageIds.length;
         let processed = 0;
         let success = 0;
@@ -151,7 +195,11 @@
         
         function processNext() {
             if (cancelBulk || processed >= total) {
-                finishBulk(success, errors, total);
+                if (typeof done === 'function') {
+                    done(success, errors, total);
+                } else {
+                    finishBulk(success, errors, total);
+                }
                 return;
             }
             

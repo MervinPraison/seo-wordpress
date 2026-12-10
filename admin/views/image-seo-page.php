@@ -103,23 +103,7 @@ function aiseo_render_image_seo_page_view($images, $total_images, $missing_total
                         <p><?php esc_html_e('Every image in your media library is already accessible and ready for image search.', 'seo-wordpress'); ?></p>
                     </div>
                 <?php else : ?>
-                    <p class="aiseo-easy-only">
-                        <?php
-                        if ($missing_count > count($images)) {
-                            echo esc_html(sprintf(
-                                /* translators: 1: images on this screen, 2: images that still need a description */
-                                __('%1$s of %2$s images need a description. This fills the next %1$s.', 'seo-wordpress'),
-                                number_format_i18n(count($images)),
-                                number_format_i18n($missing_count)
-                            ));
-                        } else {
-                            echo esc_html(sprintf(
-                                _n('%s image needs a description.', '%s images need a description.', count($images), 'seo-wordpress'),
-                                number_format_i18n(count($images))
-                            ));
-                        }
-                        ?>
-                    </p>
+                    <p class="aiseo-easy-only"><?php echo esc_html(sprintf(_n('%s image needs a description.', '%s images need a description.', $missing_count, 'seo-wordpress'), number_format_i18n($missing_count))); ?></p>
                     <div class="aiseo-table-wrap aiseo-easy-hide">
                     <table class="wp-list-table widefat fixed striped">
                         <thead>

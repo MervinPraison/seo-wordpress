@@ -350,6 +350,9 @@ class AISEO_Image_SEO {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Query is prepared with $wpdb->prepare()
             $wpdb->prepare($query, $args['posts_per_page'], $args['offset'])
         );
+        if (!empty($args['ids_only'])) {
+            return $images;
+        }
         
         foreach ($images as &$image) {
             $image->thumbnail = wp_get_attachment_image_url($image->ID, 'thumbnail');
@@ -556,7 +559,18 @@ class AISEO_Image_SEO {
             wp_send_json_error(['message' => __('Permission denied', 'seo-wordpress')]);
         }
         
-        $images = $this->detect_missing_alt_text();
+        $per_page = isset($_POST['per_page']) ? absint($_POST['per_page']) : 100;
+        if ($per_page < 1) {
+            $per_page = 100;
+        }
+        if ($per_page > 50 && !empty($_POST['ids_only'])) {
+            $per_page = 50;
+        }
+        $images = $this->detect_missing_alt_text(array(
+            'posts_per_page' => $per_page,
+            'offset' => isset($_POST['offset']) ? absint($_POST['offset']) : 0,
+            'ids_only' => !empty($_POST['ids_only']),
+        ));
         
         wp_send_json_success(['images' => $images]);
     }
