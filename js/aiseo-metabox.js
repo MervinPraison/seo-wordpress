@@ -105,7 +105,10 @@
                 showMetaboxNotice('Please save a draft first before generating AI content.', 'info');
                 return;
             }
-            btn.prop('disabled', true).text('Generating...');
+            var needTitle = btn.attr('data-need-title') === '1';
+            var needDescription = btn.attr('data-need-description') === '1';
+            var label = btn.text();
+            btn.prop('disabled', true).text(btn.attr('data-generating') || 'Generating...');
             function request(field) {
                 return $.ajax({
                     url: ajaxurl,
@@ -118,27 +121,35 @@
                     }
                 });
             }
-            function finish() {
-                btn.prop('disabled', false).text('Suggest title and description');
+            function showDoneOrRestore() {
+                var done = btn.attr('data-done');
+                if ($.trim($('#aiseo_meta_title').val()) !== '' && $.trim($('#aiseo_meta_description').val()) !== '' && done) {
+                    btn.replaceWith($('<p class="aiseo-easy-only"></p>').text(done));
+                    return;
+                }
+                btn.prop('disabled', false).text(label);
             }
-            request('title').done(function (titleResponse) {
-                if (titleResponse && titleResponse.success) {
+            var titleChain = needTitle ? request('title') : $.Deferred().resolve({ skipped: true }).promise();
+            titleChain.done(function (titleResponse) {
+                if (needTitle && titleResponse && titleResponse.success) {
                     $('#aiseo_meta_title').val(titleResponse.data).trigger('input');
                 }
-                request('description').always(function (descResponse) {
-                    if (descResponse && descResponse.success) {
+                var descChain = needDescription ? request('description') : $.Deferred().resolve({ skipped: true }).promise();
+                descChain.always(function (descResponse) {
+                    if (needDescription && descResponse && descResponse.success) {
                         $('#aiseo_meta_description').val(descResponse.data).trigger('input');
                     }
-                    if ((titleResponse && titleResponse.success) || (descResponse && descResponse.success)) {
+                    var saved = (needTitle && titleResponse && titleResponse.success) || (needDescription && descResponse && descResponse.success);
+                    if (saved) {
                         showMetaboxNotice('Saved on this post.', 'success');
-                    } else {
-                        showMetaboxNotice((titleResponse && titleResponse.data) || 'Failed to generate.', 'error');
+                    } else if (needTitle || needDescription) {
+                        showMetaboxNotice((titleResponse && titleResponse.data) || (descResponse && descResponse.data) || 'Failed to generate.', 'error');
                     }
-                    finish();
+                    showDoneOrRestore();
                 });
             }).fail(function () {
                 showMetaboxNotice('Could not reach the server. Please try again.', 'error');
-                finish();
+                btn.prop('disabled', false).text(label);
             });
         });
 

@@ -281,12 +281,26 @@ class AISEO_Metabox {
                         </button>
                     </div>
                 </div>
+                <?php
+                $title_ready = is_string($meta_title) && trim($meta_title) !== '';
+                $description_ready = is_string($meta_description) && trim(wp_strip_all_tags($meta_description)) !== '';
+                ?>
                 <div class="aiseo-metabox-actions">
-                    <?php if ($metabox_easy && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
+                    <?php if ($metabox_easy && $title_ready && $description_ready) : ?>
+                        <p class="aiseo-easy-only"><?php esc_html_e('The title and description are filled in.', 'seo-wordpress'); ?></p>
+                    <?php elseif ($metabox_easy && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
                     <?php else : ?>
-                    <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-suggest-fields">
-                        <?php esc_html_e('Suggest title and description', 'seo-wordpress'); ?>
+                    <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-suggest-fields" data-need-title="<?php echo $title_ready ? '0' : '1'; ?>" data-need-description="<?php echo $description_ready ? '0' : '1'; ?>" data-generating="<?php esc_attr_e('Generating...', 'seo-wordpress'); ?>" data-done="<?php esc_attr_e('The title and description are filled in.', 'seo-wordpress'); ?>">
+                        <?php
+                        if (!$title_ready && !$description_ready) {
+                            esc_html_e('Suggest title and description', 'seo-wordpress');
+                        } elseif (!$title_ready) {
+                            esc_html_e('Suggest a title', 'seo-wordpress');
+                        } else {
+                            esc_html_e('Suggest a description', 'seo-wordpress');
+                        }
+                        ?>
                     </button>
                     <?php endif; ?>
                 </div>
