@@ -67,7 +67,7 @@ class AISEO_Advanced_Analysis {
         $analyses['sentence_variation'] = $this->check_sentence_variation($text);
         $analyses['complex_words'] = $this->check_complex_words($text);
         $analyses['avg_words_per_sentence'] = $this->check_avg_words_per_sentence($text);
-        $analyses['text_to_html_ratio'] = $this->check_text_to_html_ratio($html);
+        $analyses['text_to_html_ratio'] = $this->check_text_to_html_ratio($html, $post->ID);
         
         // Technical SEO (10 factors)
         $analyses['title_tag_length'] = $this->check_title_tag_length($post_id);
@@ -758,9 +758,26 @@ class AISEO_Advanced_Analysis {
         return $this->analysis_result(3, 'poor', $message);
     }
 
-    private function check_text_to_html_ratio($content) {
-        $html_length = strlen((string) $content);
-        $text_length = strlen($this->plain_text($content));
+    private function check_text_to_html_ratio($content, $post_id = 0) {
+        $html = (string) $content;
+        $text = $this->plain_text($html);
+        if ($post_id && class_exists('AISEO_Helpers')) {
+            $builder = trim(AISEO_Helpers::builder_plain_text($post_id));
+            if ($builder !== '' && ($text === '' || strpos($text, $builder) === false)) {
+                $text = ($text === '' || strpos($builder, $text) !== false) ? $builder : trim($text . ' ' . $builder);
+                foreach (array('_elementor_data', '_bricks_page_content_2') as $key) {
+                    $raw = get_post_meta($post_id, $key, true);
+                    if (is_array($raw)) {
+                        $raw = wp_json_encode($raw);
+                    }
+                    if (is_string($raw) && $raw !== '') {
+                        $html .= $raw;
+                    }
+                }
+            }
+        }
+        $html_length = strlen($html);
+        $text_length = strlen($text);
         if ($html_length < 1) {
             return $this->analysis_result(0, 'poor', __('No content found', 'seo-wordpress'));
         }
