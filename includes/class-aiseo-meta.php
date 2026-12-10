@@ -364,15 +364,17 @@ class AISEO_Meta {
             __('Page %d', 'seo-wordpress'),
             $page
         );
-        $limit = 160 - strlen($suffix);
+        $suffix_length = function_exists('mb_strlen') ? mb_strlen($suffix) : strlen($suffix);
+        $limit = 160 - $suffix_length;
         if ($limit < 20) {
             $limit = 20;
         }
-        if (strlen($description) > $limit) {
-            $cut = substr($description, 0, $limit);
-            $space = strrpos($cut, ' ');
+        $length = function_exists('mb_strlen') ? mb_strlen($description) : strlen($description);
+        if ($length > $limit) {
+            $cut = function_exists('mb_substr') ? mb_substr($description, 0, $limit) : substr($description, 0, $limit);
+            $space = function_exists('mb_strrpos') ? mb_strrpos($cut, ' ') : strrpos($cut, ' ');
             if ($space !== false && $space > 20) {
-                $cut = substr($cut, 0, $space);
+                $cut = function_exists('mb_substr') ? mb_substr($cut, 0, $space) : substr($cut, 0, $space);
             }
             $description = rtrim($cut, " \t.,;:-");
         }
