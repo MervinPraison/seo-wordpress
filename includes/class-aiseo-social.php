@@ -862,20 +862,49 @@ class AISEO_Social {
      * @return array|false
      */
     private function first_divi_share_image($content) {
-        if (!preg_match('/\[et_pb_(?:fullwidth_)?image\b([^\]]*)\]/i', (string) $content, $divi)) {
+        if (preg_match('/\[et_pb_(?:fullwidth_)?image\b([^\]]*)\]/i', (string) $content, $divi)
+            && preg_match('/\bsrc=["\']([^"\']+)["\']/i', $divi[1], $src) && $src[1] !== '') {
+            $alt = '';
+            if (preg_match('/\balt=["\']([^"\']*)["\']/i', $divi[1], $alt_match)) {
+                $alt = trim(html_entity_decode($alt_match[1]));
+            }
+            return array(
+                'url' => $src[1],
+                'alt' => $alt,
+            );
+        }
+        return $this->first_divi_gallery_image($content);
+    }
+
+    /**
+     * First picture in a Divi gallery when the page has no image module.
+     *
+     * @param string $content Post content.
+     * @return array|false
+     */
+    private function first_divi_gallery_image($content) {
+        if (!preg_match('/\[et_pb_gallery\b([^\]]*)\]/i', (string) $content, $gallery)) {
             return false;
         }
-        if (!preg_match('/\bsrc=["\']([^"\']+)["\']/i', $divi[1], $src) || $src[1] === '') {
+        if (!preg_match('/\bgallery_ids=["\']([0-9,\s]+)["\']/i', $gallery[1], $ids)) {
             return false;
         }
-        $alt = '';
-        if (preg_match('/\balt=["\']([^"\']*)["\']/i', $divi[1], $alt_match)) {
-            $alt = trim(html_entity_decode($alt_match[1]));
+        foreach (preg_split('/\s*,\s*/', $ids[1]) as $id) {
+            $id = (int) $id;
+            if ($id < 1) {
+                continue;
+            }
+            $url = wp_get_attachment_image_url($id, 'full');
+            if (!is_string($url) || $url === '') {
+                continue;
+            }
+            $stored = get_post_meta($id, '_wp_attachment_image_alt', true);
+            return array(
+                'url' => $url,
+                'alt' => is_string($stored) ? trim($stored) : '',
+            );
         }
-        return array(
-            'url' => $src[1],
-            'alt' => $alt,
-        );
+        return false;
     }
     
     /**
