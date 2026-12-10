@@ -106,36 +106,60 @@ class AISEO_Unified_Report {
         $technical_score = 0;
         $technical_metrics = [];
         
-        // Meta tags check
+        // Meta tags check. A title or description the format already fills is not missing.
         $meta_title = get_post_meta($post_id, '_aiseo_meta_title', true);
+        $meta_title = is_string($meta_title) ? trim($meta_title) : '';
         $meta_desc = get_post_meta($post_id, '_aiseo_meta_description', true);
-        
-        if (!empty($meta_title)) {
+        $meta_desc = is_string($meta_desc) ? trim(wp_strip_all_tags($meta_desc)) : '';
+        if (class_exists('AISEO_Title_Templates')) {
+            $report_templates = new AISEO_Title_Templates();
+            if ($meta_title === '') {
+                $meta_title = $report_templates->format_post_title($post);
+            }
+            if ($meta_desc === '') {
+                $meta_desc = $report_templates->format_post_description($post);
+            }
+        }
+        if ($meta_title === '') {
+            $site_name = trim(wp_strip_all_tags((string) get_bloginfo('name')));
+            $meta_title = trim(wp_strip_all_tags($post->post_title));
+            if ($meta_title !== '' && $site_name !== '') {
+                $meta_title .= ' - ' . $site_name;
+            }
+        }
+        if ($meta_desc === '' && class_exists('AISEO_Helpers')) {
+            $source = is_string($post->post_excerpt) && trim($post->post_excerpt) !== '' ? $post->post_excerpt : AISEO_Helpers::post_plain_text($post);
+            $meta_desc = AISEO_Helpers::truncate_text($source, 160);
+        }
+        $title_length = function_exists('mb_strlen') ? mb_strlen($meta_title) : strlen($meta_title);
+        $description_length = function_exists('mb_strlen') ? mb_strlen($meta_desc) : strlen($meta_desc);
+
+        if ($meta_title !== '') {
             $technical_score += 20;
-            $technical_metrics['meta_title'] = ['status' => 'good', 'value' => strlen($meta_title) . ' chars'];
+            $technical_metrics['meta_title'] = ['status' => 'good', 'value' => $title_length . ' chars'];
         } else {
             $technical_metrics['meta_title'] = ['status' => 'poor', 'message' => 'Missing meta title'];
         }
-        
-        if (!empty($meta_desc)) {
+
+        if ($meta_desc !== '') {
             $technical_score += 20;
-            $technical_metrics['meta_description'] = ['status' => 'good', 'value' => strlen($meta_desc) . ' chars'];
+            $technical_metrics['meta_description'] = ['status' => 'good', 'value' => $description_length . ' chars'];
         } else {
             $technical_metrics['meta_description'] = ['status' => 'poor', 'message' => 'Missing meta description'];
         }
-        
-        // Schema markup check
-        $schema = get_post_meta($post_id, '_aiseo_schema', true);
-        if (!empty($schema)) {
+
+        // Schema is generated for the post unless it is switched off.
+        $schema_on = !in_array(get_option('aiseo_enable_schema', '1'), array(false, 0, '0', ''), true) && class_exists('AISEO_Schema');
+        if ($schema_on || get_post_meta($post_id, '_aiseo_schema', true)) {
             $technical_score += 20;
             $technical_metrics['schema_markup'] = ['status' => 'good', 'value' => 'Present'];
         } else {
             $technical_metrics['schema_markup'] = ['status' => 'poor', 'message' => 'Missing schema markup'];
         }
-        
-        // Canonical URL check
-        $canonical = get_post_meta($post_id, '_aiseo_canonical_url', true);
-        if (!empty($canonical)) {
+
+        // Canonical URL check. The permalink is the canonical when no other URL is saved.
+        $canonical = class_exists('AISEO_Meta') ? AISEO_Meta::canonical_url($post) : get_permalink($post);
+        if (is_string($canonical) && $canonical !== '') {
             $technical_score += 20;
             $technical_metrics['canonical_url'] = ['status' => 'good', 'value' => 'Set'];
         }
