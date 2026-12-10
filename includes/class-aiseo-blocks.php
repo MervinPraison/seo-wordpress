@@ -25,6 +25,7 @@ class AISEO_Blocks {
         add_action('init', array($this, 'register_blocks'));
         add_action('enqueue_block_editor_assets', array($this, 'enqueue_editor'));
         add_filter('render_block', array($this, 'add_heading_anchors'), 10, 2);
+        add_filter('the_content', array($this, 'anchor_content_headings'), 12);
     }
 
     /**
@@ -206,22 +207,59 @@ class AISEO_Blocks {
         if (!is_string($content) || $content === '') {
             return $headings;
         }
-        if (!preg_match_all('/<h([2-3])\b[^>]*>(.*?)<\/h\1>/is', $content, $matches, PREG_SET_ORDER)) {
-            return $headings;
-        }
-        foreach ($matches as $match) {
-            $text = trim(wp_strip_all_tags($match[2]));
-            $id = $this->unique_heading_id($text, $seen);
-            if ($id === '') {
-                continue;
+        if (preg_match_all('/<h([2-3])\b[^>]*>(.*?)<\/h\1>|\[et_pb_heading\b([^\]]*)\]/is', $content, $matches, PREG_SET_ORDER)) {
+            foreach ($matches as $match) {
+                if (!empty($match[1])) {
+                    $text = trim(wp_strip_all_tags($match[2]));
+                    $level = (int) $match[1];
+                } else {
+                    $attrs = isset($match[3]) ? $match[3] : '';
+                    $level = 2;
+                    if (preg_match('/\bheader_level=["\']h([1-6])["\']/i', $attrs, $level_match)) {
+                        $level = (int) $level_match[1];
+                        if (!in_array($level, array(2, 3), true)) {
+                            continue;
+                        }
+                    }
+                    if (!preg_match('/\btitle=["\']([^"\']+)["\']/i', $attrs, $title)) {
+                        continue;
+                    }
+                    $text = trim(html_entity_decode($title[1]));
+                }
+                $id = $this->unique_heading_id($text, $seen);
+                if ($id === '') {
+                    continue;
+                }
+                $headings[] = array(
+                    'level' => $level,
+                    'text' => $text,
+                    'id' => $id,
+                );
             }
-            $headings[] = array(
-                'level' => (int) $match[1],
-                'text' => $text,
-                'id' => $id,
-            );
         }
         return $headings;
+    }
+
+    /**
+     * Add the same anchors to headings that are rendered from shortcodes.
+     *
+     * @param string $content Post HTML.
+     * @return string
+     */
+    public function anchor_content_headings($content) {
+        if (!is_string($content) || strpos($content, 'aiseo-table-of-contents') === false) {
+            return $content;
+        }
+        $seen = array();
+        $anchored = preg_replace_callback('/<h([2-3])\b([^>]*)>(.*?)<\/h\1>/is', function ($match) use (&$seen) {
+            $text = trim(wp_strip_all_tags($match[3]));
+            $id = $this->unique_heading_id($text, $seen);
+            if ($id === '' || preg_match('/\sid=/i', $match[2])) {
+                return $match[0];
+            }
+            return '<h' . $match[1] . ' id="' . esc_attr($id) . '"' . $match[2] . '>' . $match[3] . '</h' . $match[1] . '>';
+        }, $content);
+        return is_string($anchored) ? $anchored : $content;
     }
 
     /**
