@@ -1556,6 +1556,7 @@ fieldset.aiseo-metabox-field > label {
 .aiseo-mode-easy .aiseo-wizard-shortcut,
 .aiseo-mode-easy .aiseo-nav-advanced-direct,
 .aiseo-mode-easy .aiseo-advanced-only,
+.aiseo-mode-easy .aiseo-settings-focus-home .aiseo-form-section:not(#aiseo-settings-homepage),
 .aiseo-mode-easy .aiseo-easy-hide,
 .aiseo-mode-easy .aiseo-settings-search-wrap,
 .aiseo-mode-easy .aiseo-settings-show-all,

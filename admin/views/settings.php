@@ -370,7 +370,17 @@ $analytics_settings = $analytics->get_settings();
         $settings_home_description = isset($homepage_settings['home_description']) ? (string) $homepage_settings['home_description'] : '';
         $settings_front_id = (int) get_option('page_on_front');
         $settings_page_description = ($settings_front_id && get_option('show_on_front') === 'page') ? get_post_meta($settings_front_id, '_aiseo_meta_description', true) : '';
-        $settings_page_needs = get_option('show_on_front') === 'page' && $settings_front_id && (!is_string($settings_page_description) || trim($settings_page_description) === '');
+        $settings_page_needs = false;
+        if (get_option('show_on_front') === 'page' && $settings_front_id && (!is_string($settings_page_description) || trim($settings_page_description) === '')) {
+            $settings_page_fill = '';
+            if (class_exists('AISEO_Title_Templates')) {
+                $settings_front_post = get_post($settings_front_id);
+                if ($settings_front_post instanceof WP_Post) {
+                    $settings_page_fill = (new AISEO_Title_Templates())->format_post_description($settings_front_post);
+                }
+            }
+            $settings_page_needs = trim((string) $settings_page_fill) === '';
+        }
         $settings_tagline = trim(wp_strip_all_tags((string) get_bloginfo('description')));
         if (get_option('show_on_front') !== 'page' && trim($settings_home_description) === '' && $settings_tagline === '') {
             $settings_focus = 'home';
@@ -424,7 +434,7 @@ $analytics_settings = $analytics->get_settings();
             </button>
         </nav>
     </aside>
-    <form method="post" action="" class="aiseo-settings-form<?php echo $settings_focus === 'done' ? ' aiseo-easy-hide' : ''; ?>" id="aiseo-settings-form">
+    <form method="post" action="" class="aiseo-settings-form<?php echo $settings_focus === 'done' ? ' aiseo-easy-hide' : ''; ?><?php echo $settings_focus === 'home' ? ' aiseo-settings-focus-home' : ''; ?>" id="aiseo-settings-form">
         <?php wp_nonce_field('aiseo_settings_nonce', 'aiseo_settings_nonce'); ?>
         <p id="aiseo-settings-search-empty" class="aiseo-muted" hidden><?php esc_html_e('No matching settings found. Try another keyword.', 'seo-wordpress'); ?></p>
         
