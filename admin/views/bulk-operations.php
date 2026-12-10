@@ -14,6 +14,7 @@ function aiseo_render_bulk_operations_view() {
 $bulk_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
 $bulk_types = array('post', 'page');
 if ($bulk_easy) {
+    $bulk_args_status = 'publish';
     $bulk_types = get_post_types(array('public' => true), 'names');
     unset($bulk_types['attachment']);
     $bulk_types = array_values($bulk_types);
@@ -21,7 +22,7 @@ if ($bulk_easy) {
 $bulk_args = array(
     'numberposts' => 100,
     'post_type' => $bulk_types ? $bulk_types : array('post'),
-    'post_status' => array('publish', 'draft', 'pending', 'future', 'private'),
+    'post_status' => isset($bulk_args_status) ? $bulk_args_status : array('publish', 'draft', 'pending', 'future', 'private'),
 );
 if ($bulk_easy) {
     // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Easy mode lists posts that still need a title or description.
@@ -111,7 +112,7 @@ if ($bulk_first && !empty($bulk_imported[$bulk_first['slug']])) {
         } elseif ($bulk_easy && !$all_posts && $bulk_covered) {
             esc_html_e('Search uses each post’s title and text.', 'seo-wordpress');
         } elseif ($bulk_easy && !$all_posts) {
-            esc_html_e('Titles and descriptions are filled in', 'seo-wordpress');
+            esc_html_e('Nothing is waiting for a title or description.', 'seo-wordpress');
         } elseif ($bulk_easy) {
             esc_html_e('Fix missing titles and descriptions', 'seo-wordpress');
         } else {
@@ -179,9 +180,6 @@ if ($bulk_first && !empty($bulk_imported[$bulk_first['slug']])) {
                             ?>
                         </button>
                     <?php elseif ($bulk_easy && !$all_posts) : ?>
-                        <?php if (!$bulk_first) : ?>
-                        <a class="button button-primary" href="<?php echo esc_url(admin_url('edit.php')); ?>"><?php esc_html_e('Edit posts', 'seo-wordpress'); ?></a>
-                        <?php endif; ?>
                     <?php elseif ($bulk_easy && $all_posts && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
                         <p><?php esc_html_e('These posts need a title and some text.', 'seo-wordpress'); ?></p>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('edit.php')); ?>"><?php esc_html_e('Edit posts', 'seo-wordpress'); ?></a>
