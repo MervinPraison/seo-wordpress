@@ -78,7 +78,8 @@ class AISEO_Image_SEO {
     }
     
     /**
-     * Filename-based alt when an image is uploaded with none set.
+     * Save a human image title as alt when an upload has none.
+     * A file name is not saved as alt text.
      *
      * @param int $attachment_id Attachment ID.
      */
@@ -91,7 +92,7 @@ class AISEO_Image_SEO {
         if (is_string($alt) && $alt !== '') {
             return;
         }
-        $alt = $this->alt_from_attachment($attachment_id);
+        $alt = $this->title_alt($attachment_id);
         if ($alt !== '') {
             update_post_meta($attachment_id, '_wp_attachment_image_alt', $alt);
         }
@@ -133,7 +134,7 @@ class AISEO_Image_SEO {
         }
         $alt = get_post_meta($attachment->ID, '_wp_attachment_image_alt', true);
         if (!is_string($alt) || $alt === '') {
-            $alt = $this->alt_from_attachment($attachment->ID);
+            $alt = $this->title_alt($attachment->ID);
         }
         if ($alt !== '') {
             $attr['alt'] = $alt;
@@ -168,10 +169,24 @@ class AISEO_Image_SEO {
         return self::$current->usable_name_alt($attachment_id);
     }
 
-    private function alt_from_attachment($attachment_id) {
+    /**
+     * A title someone set, not the file name.
+     *
+     * @param int $attachment_id Attachment ID.
+     * @return string
+     */
+    private function title_alt($attachment_id) {
         $post = get_post($attachment_id);
         if ($post instanceof WP_Post && is_string($post->post_title) && $post->post_title !== '' && $post->post_title !== $post->post_name && !$this->is_generic_image_name($post->post_title)) {
             return sanitize_text_field($post->post_title);
+        }
+        return '';
+    }
+
+    private function alt_from_attachment($attachment_id) {
+        $title = $this->title_alt($attachment_id);
+        if ($title !== '') {
+            return $title;
         }
         $file = get_attached_file($attachment_id);
         if (!is_string($file) || $file === '') {
