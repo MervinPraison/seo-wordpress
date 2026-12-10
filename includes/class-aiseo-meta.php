@@ -251,12 +251,47 @@ class AISEO_Meta {
     }
     
     /**
+     * Keep a later page of the same archive from repeating page 1's description.
+     *
+     * @param string $description Description.
+     * @return string
+     */
+    public static function description_for_page($description) {
+        $description = is_string($description) ? trim(wp_strip_all_tags($description)) : '';
+        if ($description === '') {
+            return '';
+        }
+        $page = max((int) get_query_var('paged'), (int) get_query_var('page'));
+        if ($page < 2) {
+            return $description;
+        }
+        $suffix = ' ' . sprintf(
+            /* translators: %d: page number. */
+            __('Page %d', 'seo-wordpress'),
+            $page
+        );
+        $limit = 160 - strlen($suffix);
+        if ($limit < 20) {
+            $limit = 20;
+        }
+        if (strlen($description) > $limit) {
+            $cut = substr($description, 0, $limit);
+            $space = strrpos($cut, ' ');
+            if ($space !== false && $space > 20) {
+                $cut = substr($cut, 0, $space);
+            }
+            $description = rtrim($cut, " \t.,;:-");
+        }
+        return $description . $suffix;
+    }
+
+    /**
      * Output meta description
      *
      * @param WP_Post $post Post object
      */
     private function output_meta_description($post) {
-        $description = $this->get_meta_description($post);
+        $description = self::description_for_page($this->get_meta_description($post));
         
         if (empty($description)) {
             return;
@@ -284,6 +319,7 @@ class AISEO_Meta {
             return;
         }
         $description = AISEO_Helpers::truncate_text(wp_strip_all_tags($description), 160);
+        $description = self::description_for_page($description);
         if ($description === '') {
             return;
         }
@@ -294,7 +330,7 @@ class AISEO_Meta {
      * Describe a year, month, or day archive.
      */
     public function output_date_description() {
-        $description = self::date_archive_description();
+        $description = self::description_for_page(self::date_archive_description());
         if ($description === '') {
             return;
         }
@@ -401,7 +437,7 @@ class AISEO_Meta {
             return;
         }
         $post_type = get_queried_object();
-        $description = self::post_type_archive_description($post_type);
+        $description = self::description_for_page(self::post_type_archive_description($post_type));
         if ($description === '') {
             return;
         }

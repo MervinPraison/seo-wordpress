@@ -165,6 +165,9 @@ class AISEO_Homepage_SEO {
      * @param string $keywords Meta keywords
      */
     private function output_meta_tags($title, $description, $keywords) {
+        if (class_exists('AISEO_Meta')) {
+            $description = AISEO_Meta::description_for_page($description);
+        }
         if (!empty($description)) {
             echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
         }

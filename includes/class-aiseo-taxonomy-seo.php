@@ -459,6 +459,9 @@ class AISEO_Taxonomy_SEO {
         if ($description === '') {
             $description = $term->description;
         }
+        if (class_exists('AISEO_Meta')) {
+            $description = AISEO_Meta::description_for_page($description);
+        }
         if (!empty($description)) {
             echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
         }

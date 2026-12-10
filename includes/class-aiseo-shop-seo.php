@@ -215,6 +215,9 @@ class AISEO_Shop_SEO {
         if ($keywords === '') {
             $keywords = $settings['shop_keywords'];
         }
+        if (class_exists('AISEO_Meta')) {
+            $description = AISEO_Meta::description_for_page($description);
+        }
         if ($description !== '') {
             echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
         }

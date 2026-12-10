@@ -751,6 +751,9 @@ class AISEO_Schema {
             return;
         }
         $description = is_string($description) ? wp_strip_all_tags($description) : '';
+        if (class_exists('AISEO_Meta')) {
+            $description = AISEO_Meta::description_for_page($description);
+        }
 
         $items = array();
         $position = 1;

@@ -78,6 +78,9 @@ class AISEO_Social {
             if ($paged > 1) {
                 $url = get_pagenum_link($paged);
             }
+            if (class_exists('AISEO_Meta')) {
+                $description = AISEO_Meta::description_for_page($description);
+            }
             $this->output_website_social_tags($title, $description, $url, $image_post);
             return;
         }
@@ -131,6 +134,9 @@ class AISEO_Social {
         $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
         if ($paged > 1 && $url !== '') {
             $url = get_pagenum_link($paged);
+        }
+        if (class_exists('AISEO_Meta')) {
+            $description = AISEO_Meta::description_for_page($description);
         }
         $this->output_website_social_tags($title, $description, $url);
     }
@@ -203,6 +209,9 @@ class AISEO_Social {
         
         // og:description
         $og_description = $this->get_og_description($post);
+        if (class_exists('AISEO_Meta')) {
+            $og_description = AISEO_Meta::description_for_page($og_description);
+        }
         if (!empty($og_description)) {
             echo '<meta property="og:description" content="' . esc_attr($og_description) . '">' . "\n";
         }
@@ -304,6 +313,9 @@ class AISEO_Social {
         
         // twitter:description
         $twitter_description = $this->get_twitter_description($post);
+        if (class_exists('AISEO_Meta')) {
+            $twitter_description = AISEO_Meta::description_for_page($twitter_description);
+        }
         if (!empty($twitter_description)) {
             echo '<meta name="twitter:description" content="' . esc_attr($twitter_description) . '">' . "\n";
         }
