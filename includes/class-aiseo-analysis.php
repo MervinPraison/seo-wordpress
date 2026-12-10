@@ -60,7 +60,7 @@ class AISEO_Analysis {
             'keyword_in_intro' => $this->check_keyword_in_intro($content, $keyword),
             'internal_links' => $this->check_internal_links($content),
             'external_links' => $this->check_external_links($content),
-            'images' => $this->analyze_images($content),
+            'images' => $this->analyze_images($content, $post_id),
             'additional_keywords' => $this->analyze_additional_keywords($content, $post_id, $keyword),
         );
         
@@ -631,10 +631,11 @@ class AISEO_Analysis {
     /**
      * Analyze images
      *
-     * @param string $content Post content
+     * @param string $content Post content.
+     * @param int    $post_id Post ID, used for builder images.
      * @return array Analysis result
      */
-    public function analyze_images($content) {
+    public function analyze_images($content, $post_id = 0) {
         // Count images
         preg_match_all('/<img[^>]+>/i', $content, $matches);
         $image_count = count($matches[0]);
@@ -642,6 +643,15 @@ class AISEO_Analysis {
         // Count images with alt text
         preg_match_all('/<img[^>]+alt=["\'][^"\']*["\'][^>]*>/i', $content, $alt_matches);
         $images_with_alt = count($alt_matches[0]);
+
+        if ($post_id && class_exists('AISEO_Helpers')) {
+            foreach (AISEO_Helpers::builder_image_alts($post_id) as $builder_alt) {
+                $image_count++;
+                if (is_string($builder_alt) && trim($builder_alt) !== '') {
+                    $images_with_alt++;
+                }
+            }
+        }
         
         if ($image_count === 0) {
             return array(
