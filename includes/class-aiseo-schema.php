@@ -3170,9 +3170,6 @@ class AISEO_Schema {
             $alt = get_post_meta($attachment_id, '_wp_attachment_image_alt', true);
             $caption = is_string($alt) ? $alt : '';
         }
-        if (trim($caption) === '' && class_exists('AISEO_Image_SEO')) {
-            $caption = AISEO_Image_SEO::name_alt($attachment_id);
-        }
         $object = array(
             '@type' => 'ImageObject',
             'url' => $image[0],
