@@ -354,7 +354,8 @@ class AISEO_Image_SEO {
         
         foreach ($images as &$image) {
             $image->thumbnail = wp_get_attachment_image_url($image->ID, 'thumbnail');
-            $image->filesize = size_format(filesize(get_attached_file($image->ID)));
+            $file = get_attached_file($image->ID);
+            $image->filesize = (is_string($file) && $file !== '' && file_exists($file)) ? size_format((int) filesize($file)) : '';
             
             if ($image->post_parent > 0) {
                 $image->parent_title = get_the_title($image->post_parent);

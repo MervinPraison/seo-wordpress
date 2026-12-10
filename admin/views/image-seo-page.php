@@ -103,7 +103,7 @@ function aiseo_render_image_seo_page_view($images, $total_images) {
                         <p><?php esc_html_e('Every image in your media library is already accessible and ready for image search.', 'seo-wordpress'); ?></p>
                     </div>
                 <?php else : ?>
-                    <p class="aiseo-easy-only"><?php echo esc_html(sprintf(_n('%s image has no alt text.', '%s images have no alt text.', count($images), 'seo-wordpress'), number_format_i18n(count($images)))); ?></p>
+                    <p class="aiseo-easy-only"><?php echo esc_html(sprintf(_n('%s image needs a description.', '%s images need a description.', count($images), 'seo-wordpress'), number_format_i18n(count($images)))); ?></p>
                     <div class="aiseo-table-wrap aiseo-easy-hide">
                     <table class="wp-list-table widefat fixed striped">
                         <thead>
