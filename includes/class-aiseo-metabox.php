@@ -410,7 +410,7 @@ class AISEO_Metabox {
                 $og_description = get_post_meta($post->ID, '_aiseo_og_description', true);
                 $og_image_id = absint(get_post_meta($post->ID, '_aiseo_og_image', true));
                 $og_image_url = $og_image_id ? wp_get_attachment_image_url($og_image_id, 'medium') : '';
-                $share_title = (is_string($og_title) && $og_title !== '') ? $og_title : $meta_title;
+                $share_title = (is_string($og_title) && $og_title !== '') ? $og_title : $snippet_title;
                 $share_description = (is_string($og_description) && $og_description !== '') ? $og_description : $meta_description;
                 $share_image = $og_image_url ? $og_image_url : get_the_post_thumbnail_url($post, 'medium');
                 ?>

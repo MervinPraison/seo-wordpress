@@ -372,10 +372,12 @@
         function refreshSnippet() {
             var seoTitle = $('#aiseo_meta_title').val() || '';
             var postTitle = $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || '';
-            var title = seoTitle || postTitle;
             var description = $('#aiseo_meta_description').val() || '';
             var canonical = $('#aiseo_canonical_url').val();
-            var shareTitle = $('#aiseo_og_title').val() || title;
+            var shareTitle = $('#aiseo_og_title').val() || '';
+            if (String(shareTitle).trim() === '') {
+                shareTitle = searchSnippetTitle(seoTitle, postTitle);
+            }
             var shareDescription = $('#aiseo_og_description').val() || description;
             if (String(shareDescription).trim() === '') {
                 shareDescription = snippetDescription(description);
