@@ -60,7 +60,7 @@ class AISEO_Html_Sitemap {
             $items = '';
             foreach ($posts as $post) {
                 $exclude = get_post_meta($post->ID, '_aiseo_exclude_sitemap', true);
-                if ((class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post->ID)) || in_array($exclude, array(true, 1, '1'), true)) {
+                if ((class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($post->ID) || AISEO_Meta::canonical_points_elsewhere($post))) || in_array($exclude, array(true, 1, '1'), true)) {
                     continue;
                 }
                 $url = get_permalink($post);

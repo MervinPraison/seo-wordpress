@@ -410,7 +410,7 @@ class AISEO_Sitemap {
         $kept = array();
         foreach ($posts as $post) {
             $exclude_sitemap = get_post_meta($post->ID, '_aiseo_exclude_sitemap', true);
-            if ($this->post_is_noindex($post->ID) || in_array($exclude_sitemap, array(true, 1, '1'), true)) {
+            if ($this->post_is_noindex($post->ID) || (class_exists('AISEO_Meta') && AISEO_Meta::canonical_points_elsewhere($post)) || in_array($exclude_sitemap, array(true, 1, '1'), true)) {
                 continue;
             }
             $schema_type = strtolower((string) get_post_meta($post->ID, '_aiseo_schema_type', true));
@@ -648,7 +648,7 @@ class AISEO_Sitemap {
                 continue;
             }
             $exclude_sitemap = get_post_meta($post->ID, '_aiseo_exclude_sitemap', true);
-            if ($this->post_is_noindex($post->ID) || in_array($exclude_sitemap, array(true, 1, '1'), true)) {
+            if ($this->post_is_noindex($post->ID) || (class_exists('AISEO_Meta') && AISEO_Meta::canonical_points_elsewhere($post)) || in_array($exclude_sitemap, array(true, 1, '1'), true)) {
                 continue;
             }
             if (!$schema || $schema->video_url_for_post($post) === '') {
@@ -1242,6 +1242,9 @@ class AISEO_Sitemap {
             return false;
         }
         if ($this->post_is_noindex($post->ID)) {
+            return false;
+        }
+        if (class_exists('AISEO_Meta') && AISEO_Meta::canonical_points_elsewhere($post)) {
             return false;
         }
         $excluded = get_post_meta($post->ID, '_aiseo_exclude_sitemap', true);

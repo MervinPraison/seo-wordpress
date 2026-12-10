@@ -629,6 +629,49 @@ class AISEO_Meta {
         }
         return esc_url(self::clean_canonical_url((string) get_permalink($post->ID)));
     }
+
+    /**
+     * The post tells search that another URL is the real one.
+     *
+     * @param WP_Post|int $post Post.
+     * @return bool
+     */
+    public static function canonical_points_elsewhere($post) {
+        if (!$post instanceof WP_Post) {
+            $post = get_post($post);
+        }
+        if (!$post instanceof WP_Post) {
+            return false;
+        }
+        $custom = get_post_meta($post->ID, '_aiseo_canonical_url', true);
+        if (!is_string($custom) || trim($custom) === '') {
+            return false;
+        }
+        $permalink = get_permalink($post->ID);
+        if (!is_string($permalink) || $permalink === '') {
+            return true;
+        }
+        return self::url_identity($custom) !== self::url_identity($permalink);
+    }
+
+    /**
+     * Host and path, so a trailing slash or a tracking query does not look like a different page.
+     *
+     * @param string $url URL.
+     * @return string
+     */
+    private static function url_identity($url) {
+        $parts = wp_parse_url(html_entity_decode((string) $url, ENT_QUOTES, 'UTF-8'));
+        if (!is_array($parts)) {
+            return '';
+        }
+        $host = isset($parts['host']) ? strtolower((string) $parts['host']) : '';
+        $path = isset($parts['path']) ? untrailingslashit((string) $parts['path']) : '';
+        if ($path === '') {
+            $path = '/';
+        }
+        return $host . $path;
+    }
     
     /**
      * Output robots meta tag

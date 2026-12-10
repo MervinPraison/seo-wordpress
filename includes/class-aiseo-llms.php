@@ -160,7 +160,7 @@ class AISEO_Llms {
             ));
             $items = array();
             foreach ($posts as $post) {
-                if ($this->is_noindex($post->ID)) {
+                if ($this->is_noindex($post->ID) || (class_exists('AISEO_Meta') && AISEO_Meta::canonical_points_elsewhere($post))) {
                     continue;
                 }
                 $summary = get_post_meta($post->ID, '_aiseo_meta_description', true);
@@ -208,7 +208,7 @@ class AISEO_Llms {
             ));
             $items = array();
             foreach ($posts as $post) {
-                if ($this->is_noindex($post->ID)) {
+                if ($this->is_noindex($post->ID) || (class_exists('AISEO_Meta') && AISEO_Meta::canonical_points_elsewhere($post))) {
                     continue;
                 }
                 $excerpt = wp_trim_words(wp_strip_all_tags($post->post_content), 120, '');
