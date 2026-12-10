@@ -31,6 +31,7 @@ class AISEO_Core {
     private $admin_columns;
     private $image_seo;
     private $homepage_seo;
+    private $shop_seo;
     private $taxonomy_seo;
     private $webmaster;
     private $analytics;
@@ -99,6 +100,9 @@ class AISEO_Core {
         // Initialize homepage SEO
         $this->homepage_seo = new AISEO_Homepage_SEO();
         $this->homepage_seo->init();
+
+        $this->shop_seo = new AISEO_Shop_SEO();
+        $this->shop_seo->init();
         
         // Initialize taxonomy SEO
         $this->taxonomy_seo = new AISEO_Taxonomy_SEO();

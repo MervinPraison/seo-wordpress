@@ -349,6 +349,7 @@ if (defined('WP_CLI') && WP_CLI) {
     require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-post-creator.php';
     require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-post-creator-cli.php';
     require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-homepage-seo.php';
+    require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-shop-seo.php';
     require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-homepage-cli.php';
     require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-taxonomy-seo.php';
     require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-taxonomy-cli.php';
