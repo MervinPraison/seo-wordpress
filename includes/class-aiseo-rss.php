@@ -47,6 +47,7 @@ class AISEO_RSS {
      * Initialize RSS customization
      */
     public function init() {
+        add_filter('posts_clauses', array($this, 'feed_clauses'), 10, 2);
         add_filter('the_posts', array($this, 'drop_hidden_posts'), 10, 2);
 
         $settings = $this->get_settings();
@@ -107,6 +108,30 @@ class AISEO_RSS {
         return $this->placeholders;
     }
     
+    /**
+     * Leave noindex posts out of the feed query so the feed still fills up.
+     *
+     * @param array    $clauses Query clauses.
+     * @param WP_Query $query   Query.
+     * @return array
+     */
+    public function feed_clauses($clauses, $query) {
+        if (is_admin() || !$query instanceof WP_Query || !$query->is_main_query() || !$query->is_feed() || $query->is_comment_feed()) {
+            return $clauses;
+        }
+        global $wpdb;
+        $clauses['join'] .= " LEFT JOIN {$wpdb->postmeta} AS aiseo_feed_noindex ON ({$wpdb->posts}.ID = aiseo_feed_noindex.post_id AND aiseo_feed_noindex.meta_key = '_aiseo_noindex')";
+        $clauses['join'] .= " LEFT JOIN {$wpdb->postmeta} AS aiseo_feed_robots ON ({$wpdb->posts}.ID = aiseo_feed_robots.post_id AND aiseo_feed_robots.meta_key = '_aiseo_robots_index')";
+        $clauses['where'] .= " AND (aiseo_feed_noindex.meta_id IS NULL OR aiseo_feed_noindex.meta_value NOT IN ('1','true'))";
+        $clauses['where'] .= " AND (aiseo_feed_robots.meta_id IS NULL OR aiseo_feed_robots.meta_value <> 'noindex')";
+        if (empty($clauses['groupby'])) {
+            $clauses['groupby'] = "{$wpdb->posts}.ID";
+        } elseif (strpos($clauses['groupby'], "{$wpdb->posts}.ID") === false) {
+            $clauses['groupby'] .= ", {$wpdb->posts}.ID";
+        }
+        return $clauses;
+    }
+
     /**
      * Keep hidden and canonicalised posts out of the main feed.
      *
