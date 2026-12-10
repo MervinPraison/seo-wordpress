@@ -3094,29 +3094,29 @@ class AISEO_Schema {
         $seo_description = get_post_meta($post->ID, '_aiseo_meta_description', true);
         
         if (!empty($seo_description)) {
-            return $this->later_page_label($seo_description, false);
+            return AISEO_Meta::description_for_page($seo_description);
         }
 
         if (class_exists('AISEO_Homepage_SEO')) {
             $home_description = AISEO_Homepage_SEO::saved_front_description($post);
             if ($home_description !== '') {
-                return $this->later_page_label($home_description, false);
+                return AISEO_Meta::description_for_page($home_description);
             }
         }
 
         if (class_exists('AISEO_Title_Templates')) {
             $formatted = (new AISEO_Title_Templates())->format_post_description($post);
             if ($formatted !== '') {
-                return $this->later_page_label($formatted, false);
+                return AISEO_Meta::description_for_page($formatted);
             }
         }
         
         // Fallback to excerpt or content
         if (!empty($post->post_excerpt)) {
-            return $this->later_page_label($post->post_excerpt, false);
+            return AISEO_Meta::description_for_page(AISEO_Helpers::truncate_text($post->post_excerpt, 160));
         }
         
-        return $this->later_page_label(AISEO_Helpers::truncate_text(AISEO_Helpers::post_plain_text($post), 160), false);
+        return AISEO_Meta::description_for_page(AISEO_Helpers::truncate_text(AISEO_Helpers::post_plain_text($post), 160));
     }
 
     /**
