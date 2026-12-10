@@ -208,7 +208,7 @@
                 editPost({ meta: next });
                 setSuggestState({
                     busy: false,
-                    message: __('Suggested title and description. Review them, then save.', 'seo-wordpress')
+                    message: easyMode ? __('Update the post to keep this.', 'seo-wordpress') : __('Suggested title and description. Review them, then save.', 'seo-wordpress')
                 });
             }).catch(function () {
                 setSuggestState({
@@ -378,7 +378,7 @@
                     variant: easyMode ? 'primary' : 'secondary',
                     disabled: suggestState.busy || !editorState.postId,
                     onClick: suggestSeoFields
-                }, suggestState.busy ? __('Suggesting…', 'seo-wordpress') : (easyMode ? (!titleCovered && !descriptionCovered ? __('Suggest title and description', 'seo-wordpress') : (!titleCovered ? __('Suggest a title', 'seo-wordpress') : __('Suggest a description', 'seo-wordpress'))) : __('Suggest title and description', 'seo-wordpress'))) : el('p', { className: 'description' }, easyMessage),
+                }, suggestState.busy ? __('Suggesting…', 'seo-wordpress') : (easyMode ? (!titleCovered && !descriptionCovered ? __('Suggest title and description', 'seo-wordpress') : (!titleCovered ? __('Suggest a title', 'seo-wordpress') : __('Suggest a description', 'seo-wordpress'))) : __('Suggest title and description', 'seo-wordpress'))) : (suggestState.message ? null : el('p', { className: 'description' }, easyMessage)),
                 suggestState.message ? el('p', { className: 'description' }, suggestState.message) : null,
                 easyMode ? null : el(TextControl, {
                     label: __('Focus keyword', 'seo-wordpress'),
