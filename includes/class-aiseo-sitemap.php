@@ -1809,6 +1809,19 @@ class AISEO_Sitemap {
             }
         }
 
+        if (preg_match_all('/\[et_pb_(?:fullwidth_)?image\b([^\]]*)\]/i', $post->post_content, $divi_images)) {
+            foreach ($divi_images[1] as $attrs) {
+                if (!preg_match('/\bsrc=["\']([^"\']+)["\']/i', $attrs, $src)) {
+                    continue;
+                }
+                $alt = '';
+                if (preg_match('/\balt=["\']([^"\']*)["\']/i', $attrs, $alt_match)) {
+                    $alt = html_entity_decode($alt_match[1]);
+                }
+                $add($src[1], '', $alt);
+            }
+        }
+
         $this->add_builder_images($post->ID, $add);
 
         return $images;
