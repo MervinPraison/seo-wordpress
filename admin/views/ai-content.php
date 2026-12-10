@@ -94,10 +94,10 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
                 </div>
             </form>
             
-            <div id="aiseo-post-creator-results" class="aiseo-result-box" style="display:none; margin-top:20px;">
+            <div id="aiseo-post-creator-results" class="aiseo-result-box aiseo-hidden-block">
                 <h4><?php esc_html_e('Generated Content:', 'seo-wordpress'); ?></h4>
-                <div class="aiseo-result-content" style="background:#f9f9f9;padding:20px;border-radius:5px;max-height:400px;overflow-y:auto;"></div>
-                <div class="aiseo-button-group" style="margin-top:15px;">
+                <div class="aiseo-result-content aiseo-scroll-box"></div>
+                <div class="aiseo-button-group aiseo-mt-10">
                     <select class="aiseo-post-type-select">
                         <option value="post"><?php esc_html_e('Post', 'seo-wordpress'); ?></option>
                         <option value="page"><?php esc_html_e('Page', 'seo-wordpress'); ?></option>
@@ -149,7 +149,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
                     </button>
                 </div>
                 
-                <div id="aiseo-rewrite-result" class="aiseo-result-box" style="display:none;">
+                <div id="aiseo-rewrite-result" class="aiseo-result-box aiseo-hidden-block">
                     <h4><?php esc_html_e('Rewritten Content:', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-result-content"></div>
                     <div class="aiseo-button-group aiseo-mt-20">
@@ -195,7 +195,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
                     </button>
                 </div>
                 
-                <div id="aiseo-suggestions-result" class="aiseo-result-box" style="display:none;">
+                <div id="aiseo-suggestions-result" class="aiseo-result-box aiseo-hidden-block">
                     <h4><?php esc_html_e('Content Ideas:', 'seo-wordpress'); ?></h4>
                     <ul class="aiseo-result-list"></ul>
                 </div>
@@ -234,7 +234,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
                     </button>
                 </div>
                 
-                <div id="aiseo-outline-result" class="aiseo-result-box" style="display:none;">
+                <div id="aiseo-outline-result" class="aiseo-result-box aiseo-hidden-block">
                     <h4><?php esc_html_e('Content Outline:', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-result-content"></div>
                     <div class="aiseo-button-group aiseo-mt-20">
@@ -288,7 +288,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
                     </button>
                 </div>
                 
-                <div id="aiseo-faq-result" class="aiseo-result-box" style="display:none;">
+                <div id="aiseo-faq-result" class="aiseo-result-box aiseo-hidden-block">
                     <h4><?php esc_html_e('Generated FAQs:', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-result-content"></div>
                     <div class="aiseo-button-group aiseo-mt-20">

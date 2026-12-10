@@ -187,7 +187,7 @@ function aiseo_render_technical_seo_view() {
                         <?php esc_html_e('Find Images Missing Alt Text', 'seo-wordpress'); ?>
                     </button>
                 </div>
-                <div id="aiseo-image-results" style="margin-top:20px;"></div>
+                <div id="aiseo-image-results" class="aiseo-mt-20"></div>
                 <details class="aiseo-cli-hint">
                     <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
                     <code>wp aiseo image generate-alt --all</code><br>

@@ -64,7 +64,7 @@ $recent_posts = wp_get_recent_posts(array(
                     </button>
                 </div>
                 
-                <div id="aiseo-meta-results" class="aiseo-mt-20" style="display:none;">
+                <div id="aiseo-meta-results" class="aiseo-mt-20 aiseo-hidden-block">
                     <h4><?php esc_html_e('Generated Content:', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-alert aiseo-alert-success">
                         <div id="aiseo-meta-output"></div>
@@ -100,7 +100,7 @@ $recent_posts = wp_get_recent_posts(array(
                     <?php esc_html_e('Analyze Content', 'seo-wordpress'); ?>
                 </button>
                 
-                <div class="aiseo-analysis-results" style="display:none; margin-top:20px;"></div>
+                <div class="aiseo-analysis-results aiseo-hidden-block"></div>
             </div>
         </div>
         
@@ -109,7 +109,7 @@ $recent_posts = wp_get_recent_posts(array(
                 <h3 class="aiseo-card-title"><?php esc_html_e('Analysis Features', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <ul style="list-style: disc; padding-left: 20px;">
+                <ul class="aiseo-list-compact">
                     <li><?php esc_html_e('11 SEO metrics analyzed', 'seo-wordpress'); ?></li>
                     <li><?php esc_html_e('6 readability metrics (Flesch, Gunning Fog, SMOG, etc.)', 'seo-wordpress'); ?></li>
                     <li><?php esc_html_e('40+ advanced SEO factors', 'seo-wordpress'); ?></li>
@@ -151,7 +151,7 @@ $recent_posts = wp_get_recent_posts(array(
                     </button>
                 </div>
                 
-                <div id="aiseo-linking-results" class="aiseo-result-box" style="display:none;">
+                <div id="aiseo-linking-results" class="aiseo-result-box aiseo-hidden-block">
                     <h4><?php esc_html_e('Suggested Internal Links:', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-result-content"></div>
                 </div>
@@ -195,7 +195,7 @@ $recent_posts = wp_get_recent_posts(array(
                     </button>
                 </div>
                 
-                <div id="aiseo-variations-results" class="aiseo-result-box" style="display:none;">
+                <div id="aiseo-variations-results" class="aiseo-result-box aiseo-hidden-block">
                     <h4><?php esc_html_e('Variations', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-result-content"></div>
                 </div>
@@ -242,7 +242,7 @@ $recent_posts = wp_get_recent_posts(array(
             </div>
             <div class="aiseo-card-body">
                 <p><?php esc_html_e('Automatic Open Graph and Twitter Card tags:', 'seo-wordpress'); ?></p>
-                <ul style="list-style: disc; padding-left: 20px;">
+                <ul class="aiseo-list-compact">
                     <li><?php esc_html_e('og:title, og:description, og:image', 'seo-wordpress'); ?></li>
                     <li><?php esc_html_e('twitter:card, twitter:title, twitter:description', 'seo-wordpress'); ?></li>
                     <li><?php esc_html_e('Automatic image optimization', 'seo-wordpress'); ?></li>
