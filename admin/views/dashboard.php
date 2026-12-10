@@ -443,6 +443,8 @@ $module_cards = array(
                         $easy_lead = __('Finish setup. It takes about a minute.', 'seo-wordpress');
                     } elseif ($setup_next) {
                         $easy_lead = $setup_next['label'];
+                    } elseif ($missing_meta && $can_manage) {
+                        $easy_lead = __('Some pages have no title or description.', 'seo-wordpress');
                     } elseif ($home_needs_description) {
                         $easy_lead = __('The homepage has no description.', 'seo-wordpress');
                     } else {
@@ -453,7 +455,7 @@ $module_cards = array(
                 <?php if ($easy_lead !== '') : ?>
                     <h2><?php echo esc_html($easy_lead); ?></h2>
                 <?php endif; ?>
-                <?php if (!($easy && $wizard_done && !$setup_next && !$home_needs_description)) : ?>
+                <?php if (!($easy && $wizard_done && !$setup_next && !$missing_meta && !$home_needs_description)) : ?>
                 <div class="aiseo-overview-actions">
                     <?php if (!$wizard_done && $can_manage) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup')); ?>"><?php esc_html_e('Start 60-Second Setup Wizard', 'seo-wordpress'); ?></a>
@@ -461,6 +463,8 @@ $module_cards = array(
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>"><?php esc_html_e('Fix Missing Metadata', 'seo-wordpress'); ?></a>
                     <?php elseif ($setup_next) : ?>
                         <a class="button button-primary" href="<?php echo esc_url($setup_next['href']); ?>"><?php echo esc_html($setup_next['cta']); ?></a>
+                    <?php elseif ($easy && $missing_meta && $can_manage) : ?>
+                        <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>"><?php esc_html_e('Fix Missing Metadata', 'seo-wordpress'); ?></a>
                     <?php elseif ($home_needs_description) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-homepage')); ?>"><?php esc_html_e('Add a homepage description', 'seo-wordpress'); ?></a>
                     <?php elseif ($easy) : ?>
