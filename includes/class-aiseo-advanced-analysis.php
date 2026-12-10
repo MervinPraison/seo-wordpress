@@ -728,6 +728,18 @@ class AISEO_Advanced_Analysis {
                 }
             }
         }
+        if ($post_id) {
+            $thumbnail_id = (int) get_post_thumbnail_id($post_id);
+            $thumbnail_url = $thumbnail_id > 0 ? wp_get_attachment_url($thumbnail_id) : '';
+            $thumbnail_in_content = is_string($thumbnail_url) && $thumbnail_url !== '' && strpos((string) $content, $thumbnail_url) !== false;
+            if ($thumbnail_id > 0 && !$thumbnail_in_content) {
+                $total++;
+                $thumbnail_alt = get_post_meta($thumbnail_id, '_wp_attachment_image_alt', true);
+                if (!is_string($thumbnail_alt) || trim($thumbnail_alt) === '') {
+                    $missing++;
+                }
+            }
+        }
         if ($total === 0) {
             return $this->analysis_result(6, 'ok', __('No images in the content', 'seo-wordpress'));
         }
