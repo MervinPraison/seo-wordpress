@@ -35,7 +35,7 @@ $all_posts = array_values(array_filter(get_posts($bulk_args), function ($post) {
                 <h3 class="aiseo-card-title"><?php esc_html_e('Select Posts for Bulk Editing', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <div class="aiseo-bulk-toolbar">
+                <div class="aiseo-bulk-toolbar aiseo-easy-hide">
                     <label class="aiseo-inline-check">
                         <input type="checkbox" id="aiseo-select-all-posts"> 
                         <strong><?php esc_html_e('Select All', 'seo-wordpress'); ?></strong>
@@ -44,10 +44,13 @@ $all_posts = array_values(array_filter(get_posts($bulk_args), function ($post) {
                     <span class="aiseo-muted aiseo-num" id="aiseo-bulk-selected-count">0 <?php esc_html_e('selected', 'seo-wordpress'); ?></span>
                 </div>
                 
-                <div class="aiseo-scroll-box">
-                    <?php foreach ($all_posts as $post): ?>
+                <div class="aiseo-scroll-box aiseo-easy-hide">
+                    <?php foreach ($all_posts as $post):
+                        $bulk_missing_title = get_post_meta($post->ID, '_aiseo_meta_title', true) === '' || get_post_meta($post->ID, '_aiseo_meta_title', true) === false;
+                        $bulk_missing_description = get_post_meta($post->ID, '_aiseo_meta_description', true) === '' || get_post_meta($post->ID, '_aiseo_meta_description', true) === false;
+                        ?>
                         <label class="aiseo-checkbox-stack">
-                            <input type="checkbox" class="aiseo-bulk-post" value="<?php echo esc_attr($post->ID); ?>">
+                            <input type="checkbox" class="aiseo-bulk-post" value="<?php echo esc_attr($post->ID); ?>" data-missing-title="<?php echo $bulk_missing_title ? '1' : '0'; ?>" data-missing-description="<?php echo $bulk_missing_description ? '1' : '0'; ?>">
                             <?php echo esc_html($post->post_title); ?>
                             <span class="aiseo-muted">(<?php echo esc_html($post->post_type); ?> - <?php echo esc_html($post->post_status); ?>)</span>
                         </label>
@@ -55,15 +58,18 @@ $all_posts = array_values(array_filter(get_posts($bulk_args), function ($post) {
                 </div>
                 
                 <div class="aiseo-button-group">
-                    <button type="button" class="button button-primary" id="aiseo-bulk-generate-titles">
+                    <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-bulk-fix-missing">
+                        <?php esc_html_e('Fix missing titles and descriptions', 'seo-wordpress'); ?>
+                    </button>
+                    <button type="button" class="button button-primary aiseo-easy-hide" id="aiseo-bulk-generate-titles">
                         <span class="dashicons dashicons-edit"></span>
                         <?php esc_html_e('Generate Titles for Selected', 'seo-wordpress'); ?>
                     </button>
-                    <button type="button" class="button button-primary" id="aiseo-bulk-generate-descriptions">
+                    <button type="button" class="button button-primary aiseo-easy-hide" id="aiseo-bulk-generate-descriptions">
                         <span class="dashicons dashicons-edit"></span>
                         <?php esc_html_e('Generate Descriptions for Selected', 'seo-wordpress'); ?>
                     </button>
-                    <button type="button" class="button button-secondary" id="aiseo-bulk-analyze">
+                    <button type="button" class="button button-secondary aiseo-easy-hide" id="aiseo-bulk-analyze">
                         <span class="dashicons dashicons-chart-bar"></span>
                         <?php esc_html_e('Analyze Selected Posts', 'seo-wordpress'); ?>
                     </button>

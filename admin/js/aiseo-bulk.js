@@ -38,7 +38,7 @@
         });
     }
 
-    function bulkOperation(action, fieldType) {
+    function bulkOperation(action, fieldType, onDone, append) {
         var selectedPosts = [];
         $('.aiseo-bulk-post:checked').each(function () {
             selectedPosts.push({
@@ -53,8 +53,10 @@
             return;
         }
 
-        $('#aiseo-bulk-generate-titles, #aiseo-bulk-generate-descriptions, #aiseo-bulk-analyze').prop('disabled', true).addClass('disabled');
-        bulkResults = [];
+        $('#aiseo-bulk-generate-titles, #aiseo-bulk-generate-descriptions, #aiseo-bulk-analyze, #aiseo-bulk-fix-missing').prop('disabled', true).addClass('disabled');
+        if (!append) {
+            bulkResults = [];
+        }
         var currentIndex = 0;
         $('#aiseo-bulk-progress').show();
         $('#aiseo-bulk-results').hide();
@@ -62,7 +64,11 @@
 
         function processNext() {
             if (currentIndex >= selectedPosts.length) {
-                displayResults(fieldType);
+                if (typeof onDone === 'function') {
+                    onDone();
+                } else {
+                    displayResults(fieldType);
+                }
                 return;
             }
             var post = selectedPosts[currentIndex];
@@ -139,6 +145,7 @@
 
         $.each(bulkResults, function (i, result) {
             if (result.success) {
+                var itemLabel = result.fieldType === 'title' ? text('title', 'Title') : (result.fieldType === 'description' ? text('description', 'Description') : text('analysis', 'Analysis'));
                 var generatedText = '';
                 if (typeof result.generated === 'string') {
                     generatedText = result.generated;
@@ -158,7 +165,7 @@
                 html += '<label class="aiseo-result-label">';
                 html += '<input type="checkbox" class="aiseo-approve-checkbox" data-post-id="' + result.postId + '" data-field="' + result.fieldType + '" data-value="' + escapedValue + '" checked />';
                 html += '<div><strong>' + $('<div>').text(result.postTitle).html() + '</strong><br>';
-                html += '<span class="aiseo-muted">' + text('newField', 'New') + ' ' + fieldLabel + ':</span><br>';
+                html += '<span class="aiseo-muted">' + text('newField', 'New') + ' ' + itemLabel + ':</span><br>';
                 html += '<span class="aiseo-result-value">' + $('<div>').text(generatedText).html() + '</span></div>';
                 html += '</label></div>';
             } else {
@@ -176,7 +183,7 @@
         $('#aiseo-results-list').html(html);
         $('#aiseo-bulk-results').show();
         $('#aiseo-bulk-status').html('<strong>' + text('complete', 'Complete! Review and approve changes below.') + '</strong>');
-        $('#aiseo-bulk-generate-titles, #aiseo-bulk-generate-descriptions, #aiseo-bulk-analyze').prop('disabled', false).removeClass('disabled');
+        $('#aiseo-bulk-generate-titles, #aiseo-bulk-generate-descriptions, #aiseo-bulk-analyze, #aiseo-bulk-fix-missing').prop('disabled', false).removeClass('disabled');
         $('html, body').animate({ scrollTop: $('#aiseo-bulk-results').offset().top - 100 }, 500);
     }
 
@@ -187,6 +194,31 @@
             $('.aiseo-bulk-post').prop('checked', $(this).is(':checked'));
         });
 
+        $('#aiseo-bulk-fix-missing').on('click', function () {
+            var titles = $('.aiseo-bulk-post[data-missing-title="1"]');
+            var descriptions = $('.aiseo-bulk-post[data-missing-description="1"]');
+            if (!titles.length && !descriptions.length) {
+                $('#aiseo-bulk-progress').show();
+                $('#aiseo-bulk-status').text(text('nothingMissing', 'Nothing is missing.'));
+                return;
+            }
+            function runDescriptions() {
+                if (!descriptions.length) {
+                    displayResults('description');
+                    return;
+                }
+                $('.aiseo-bulk-post').prop('checked', false);
+                descriptions.prop('checked', true);
+                bulkOperation('aiseo_generate_description', 'description', null, true);
+            }
+            if (!titles.length) {
+                runDescriptions();
+                return;
+            }
+            $('.aiseo-bulk-post').prop('checked', false);
+            titles.prop('checked', true);
+            bulkOperation('aiseo_generate_title', 'title', runDescriptions, false);
+        });
         $('#aiseo-bulk-generate-titles').on('click', function () {
             bulkOperation('aiseo_generate_title', 'title');
         });

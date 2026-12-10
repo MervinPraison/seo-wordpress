@@ -1562,6 +1562,7 @@ fieldset.aiseo-metabox-field > label {
     display: none !important;
 }
 
+.aiseo-mode-advanced .aiseo-easy-only,
 .aiseo-mode-advanced .aiseo-nav-more {
     display: none !important;
 }
