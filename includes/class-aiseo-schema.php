@@ -1256,11 +1256,14 @@ class AISEO_Schema {
             $url = is_string($posts_url) ? $posts_url : '';
             $custom = $posts_page ? get_post_meta($posts_page, '_aiseo_canonical_url', true) : '';
             if (is_string($custom) && trim($custom) !== '') {
-                if (class_exists('AISEO_Meta') && is_string($posts_url) && $posts_url !== '' && ! AISEO_Meta::urls_are_same($custom, $posts_url)) {
+                $same = class_exists('AISEO_Meta') && is_string($posts_url) && $posts_url !== '' && AISEO_Meta::urls_are_same($custom, $posts_url);
+                if (! $same && class_exists('AISEO_Meta') && is_string($posts_url) && $posts_url !== '') {
                     return;
                 }
-                $url = $custom;
-                $keep_saved_canonical = true;
+                if (! $same) {
+                    $url = $custom;
+                    $keep_saved_canonical = true;
+                }
             }
         } elseif (is_post_type_archive()) {
             $post_type = get_queried_object();
@@ -1299,11 +1302,14 @@ class AISEO_Schema {
                     $custom = get_post_meta($shop_id, '_aiseo_canonical_url', true);
                     $shop_link = get_permalink($shop_id);
                     if (is_string($custom) && trim($custom) !== '') {
-                        if (class_exists('AISEO_Meta') && is_string($shop_link) && $shop_link !== '' && ! AISEO_Meta::urls_are_same($custom, $shop_link)) {
+                        $same = class_exists('AISEO_Meta') && is_string($shop_link) && $shop_link !== '' && AISEO_Meta::urls_are_same($custom, $shop_link);
+                        if (! $same && class_exists('AISEO_Meta') && is_string($shop_link) && $shop_link !== '') {
                             return;
                         }
-                        $url = $custom;
-                        $keep_saved_canonical = true;
+                        if (! $same) {
+                            $url = $custom;
+                            $keep_saved_canonical = true;
+                        }
                     } elseif (is_string($shop_link) && $shop_link !== '') {
                         $url = $shop_link;
                     }
