@@ -446,8 +446,6 @@ $module_cards = array(
                         $easy_lead = $setup_next['label'];
                     } elseif ($home_needs_description) {
                         $easy_lead = __('The homepage has no description.', 'seo-wordpress');
-                    } elseif (!$ai_ready && $can_manage) {
-                        $easy_lead = __('Connect AI when you want generated titles and descriptions. Core SEO already works.', 'seo-wordpress');
                     } else {
                         $easy_lead = __('Titles and descriptions are filled in.', 'seo-wordpress');
                     }
@@ -465,8 +463,6 @@ $module_cards = array(
                         <a class="button button-primary" href="<?php echo esc_url($setup_next['href']); ?>"><?php echo esc_html($setup_next['cta']); ?></a>
                     <?php elseif ($home_needs_description) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-homepage')); ?>"><?php esc_html_e('Add a homepage description', 'seo-wordpress'); ?></a>
-                    <?php elseif ($easy && !$ai_ready && $can_manage) : ?>
-                        <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
                     <?php elseif ($easy) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('edit.php')); ?>"><?php esc_html_e('Edit posts', 'seo-wordpress'); ?></a>
                     <?php else : ?>

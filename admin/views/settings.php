@@ -371,24 +371,14 @@ $analytics_settings = $analytics->get_settings();
         $settings_front_id = (int) get_option('page_on_front');
         $settings_page_description = ($settings_front_id && get_option('show_on_front') === 'page') ? get_post_meta($settings_front_id, '_aiseo_meta_description', true) : '';
         $settings_page_needs = get_option('show_on_front') === 'page' && $settings_front_id && (!is_string($settings_page_description) || trim($settings_page_description) === '');
-        if (!AISEO_Admin::ai_is_ready()) {
-            $settings_focus = 'ai';
-        } elseif (get_option('show_on_front') !== 'page' && trim($settings_home_description) === '') {
+        if (get_option('show_on_front') !== 'page' && trim($settings_home_description) === '') {
             $settings_focus = 'home';
         } elseif ($settings_page_needs) {
             $settings_focus = 'home';
         } else {
             $settings_focus = 'done';
         }
-        if ($settings_focus === 'ai') {
-            $aiseo_settings_groups = array(
-                'general' => array(
-                    'label' => __('AI', 'seo-wordpress'),
-                    'icon' => 'dashicons-superhero-alt',
-                    'anchor' => 'aiseo-settings-api',
-                ),
-            );
-        } elseif ($settings_focus === 'home') {
+        if ($settings_focus === 'home') {
             $aiseo_settings_groups = array(
                 'appearance' => array(
                     'label' => __('Homepage', 'seo-wordpress'),
@@ -821,7 +811,7 @@ $analytics_settings = $analytics->get_settings();
                 echo '<div class="aiseo-card aiseo-callout">';
                 echo '<p>';
                 if ($settings_easy && $frontpage_id) {
-                    echo '<a href="' . esc_url(get_edit_post_link($frontpage_id)) . '">' . esc_html__('Edit the homepage', 'seo-wordpress') . '</a>';
+                    echo '<a class="button button-primary" href="' . esc_url(get_edit_post_link($frontpage_id)) . '">' . esc_html__('Edit the homepage', 'seo-wordpress') . '</a>';
                 } else {
                     echo '<strong>' . esc_html__('Note:', 'seo-wordpress') . '</strong> ';
                     echo esc_html__('You are using a static front page. You can also edit SEO settings directly on:', 'seo-wordpress') . ' ';
@@ -841,8 +831,8 @@ $analytics_settings = $analytics->get_settings();
             
             <h3 class="aiseo-easy-hide"><?php esc_html_e('Homepage Settings', 'seo-wordpress'); ?></h3>
             
-            <div class="aiseo-form-group<?php echo ($show_on_front === 'page') ? ' aiseo-easy-hide' : ''; ?>">
-                <label class="aiseo-form-label" for="aiseo_home_title"><?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? esc_html__('Title', 'seo-wordpress') : esc_html__('Homepage Title', 'seo-wordpress'); ?></label>
+            <div class="aiseo-form-group aiseo-easy-hide">
+                <label class="aiseo-form-label" for="aiseo_home_title"><?php esc_html_e('Homepage Title', 'seo-wordpress'); ?></label>
                 <input type="text" 
                        name="aiseo_home_title" 
                        id="aiseo_home_title" 
@@ -1310,7 +1300,7 @@ $analytics_settings = $analytics->get_settings();
         </div>
         
         <!-- Submit Button -->
-        <div class="aiseo-settings-save">
+        <div class="aiseo-settings-save<?php echo ($settings_easy && $settings_focus === 'home' && get_option('show_on_front') === 'page') ? ' aiseo-easy-hide' : ''; ?>">
             <span class="aiseo-unsaved-badge" id="aiseo-unsaved-badge" hidden>
                 <span class="aiseo-status-dot" aria-hidden="true"></span>
                 <?php esc_html_e('Unsaved changes', 'seo-wordpress'); ?>
