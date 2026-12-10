@@ -180,7 +180,7 @@ class AISEO_Homepage_SEO {
     }
     
     /**
-     * Description for the posts page from its text, then the site tagline.
+     * Description for the posts page from its text, then the site tagline, then the site name.
      *
      * @param int $page_id Posts page ID.
      * @return string
@@ -196,6 +196,16 @@ class AISEO_Homepage_SEO {
         if ($text === '') {
             $tagline = wp_strip_all_tags((string) get_bloginfo('description'));
             $text = class_exists('AISEO_Helpers') ? AISEO_Helpers::truncate_text($tagline, 160) : trim($tagline);
+        }
+        if ($text === '') {
+            $name = trim(wp_strip_all_tags((string) get_bloginfo('name')));
+            if ($name !== '') {
+                $text = sprintf(
+                    /* translators: %s: site name. */
+                    __('Posts from %s.', 'seo-wordpress'),
+                    $name
+                );
+            }
         }
         return $text;
     }
