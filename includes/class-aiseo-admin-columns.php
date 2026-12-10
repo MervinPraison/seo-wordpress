@@ -152,7 +152,14 @@ class AISEO_Admin_Columns {
             $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
             $noindex = class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post_id);
             echo '<span class="aiseo-qe-data" hidden data-title="' . esc_attr(is_string($title) ? $title : '') . '" data-keyword="' . esc_attr(is_string($keyword) ? $keyword : '') . '" data-noindex="' . esc_attr($noindex ? '1' : '0') . '"></span>';
-            echo is_string($title) && $title !== '' ? esc_html(wp_trim_words($title, 12, '…')) : '<span class="aiseo-muted">&mdash;</span>';
+            $display = is_string($title) ? $title : '';
+            if ($display === '' && class_exists('AISEO_Title_Templates')) {
+                $post = get_post($post_id);
+                if ($post instanceof WP_Post) {
+                    $display = (new AISEO_Title_Templates())->format_post_title($post);
+                }
+            }
+            echo $display !== '' ? esc_html(wp_trim_words($display, 12, '…')) : '<span class="aiseo-muted">&mdash;</span>';
             return;
         }
         if ($column === 'aiseo_keyword') {
