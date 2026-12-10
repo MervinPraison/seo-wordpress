@@ -192,13 +192,6 @@ class AISEO_Robots {
             $directives[] = 'noindex';
         }
 
-        if (function_exists('is_shop') && (is_shop() || is_product_taxonomy())) {
-            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public WooCommerce catalog filter query parameters.
-            if (isset($_GET['orderby']) || isset($_GET['min_price']) || isset($_GET['max_price']) || isset($_GET['filtering'])) {
-                $directives[] = 'noindex';
-            }
-        }
-        
         if ($settings['add_noodp']) {
             $directives[] = 'noodp';
         }

@@ -113,6 +113,25 @@ class AISEO_Meta {
             ),
             $url
         );
+        $parts = wp_parse_url($url);
+        if (empty($parts['query'])) {
+            return $url;
+        }
+        parse_str($parts['query'], $args);
+        if (!is_array($args) || !$args) {
+            return $url;
+        }
+        $drop = array();
+        foreach (array_keys($args) as $key) {
+            $key = (string) $key;
+            if (in_array($key, array('orderby', 'min_price', 'max_price', 'filtering', 'rating_filter', 'stock_status', 'highlight_filter'), true) || strpos($key, 'filter_') === 0 || strpos($key, 'query_type_') === 0) {
+                $drop[] = $key;
+            }
+        }
+        if ($drop) {
+            $url = remove_query_arg($drop, $url);
+        }
+        return $url;
     }
 
     /**
