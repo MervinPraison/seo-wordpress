@@ -686,6 +686,9 @@ class AISEO_Breadcrumbs {
             
             foreach ($parents as $parent_id) {
                 $parent = get_term($parent_id, $term->taxonomy);
+                if (!$parent instanceof WP_Term || is_wp_error($parent) || $this->hidden_term($parent)) {
+                    continue;
+                }
                 $breadcrumbs[] = array(
                     'title' => $parent->name,
                     'url' => get_term_link($parent),

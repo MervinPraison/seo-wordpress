@@ -770,6 +770,12 @@ class AISEO_Schema {
         global $wp_query;
         $archive_posts = ($wp_query instanceof WP_Query) ? $wp_query->posts : array();
         foreach ($archive_posts as $archive_post) {
+            if (! $archive_post instanceof WP_Post) {
+                continue;
+            }
+            if (class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($archive_post->ID) || AISEO_Meta::canonical_points_elsewhere($archive_post))) {
+                continue;
+            }
             $permalink = get_permalink($archive_post);
             if (! $permalink) {
                 continue;
@@ -796,20 +802,7 @@ class AISEO_Schema {
             ),
             array(
                 '@type' => 'BreadcrumbList',
-                'itemListElement' => array(
-                    array(
-                        '@type' => 'ListItem',
-                        'position' => 1,
-                        'name' => $this->breadcrumb_home_name(),
-                        'item' => home_url('/'),
-                    ),
-                    array(
-                        '@type' => 'ListItem',
-                        'position' => 2,
-                        'name' => $name,
-                        'item' => $url,
-                    ),
-                ),
+                'itemListElement' => $this->archive_breadcrumb_items(isset($term) ? $term : null, $name, $url),
             ),
         );
         if ($description !== '') {
@@ -1483,6 +1476,90 @@ class AISEO_Schema {
             return true;
         }
         return class_exists('AISEO_Meta') && ! AISEO_Meta::urls_are_same($custom, $link);
+    }
+
+    /**
+     * Archive breadcrumb items, in the same order as the trail on the page.
+     *
+     * @param WP_Term|null $term Current term, when this is a taxonomy archive.
+     * @param string       $name Current archive name.
+     * @param string       $url  Current archive URL.
+     * @return array
+     */
+    private function archive_breadcrumb_items($term, $name, $url) {
+        $items = array(
+            array(
+                '@type' => 'ListItem',
+                'position' => 1,
+                'name' => $this->breadcrumb_home_name(),
+                'item' => home_url('/'),
+            ),
+        );
+        $position = 2;
+        if ($term instanceof WP_Term) {
+            if ($term->taxonomy === 'product_cat' && function_exists('wc_get_page_id') && class_exists('AISEO_Breadcrumbs')) {
+                $shop_id = (int) wc_get_page_id('shop');
+                $shop = $shop_id > 0 ? get_post($shop_id) : null;
+                $shop_hidden = $shop instanceof WP_Post && class_exists('AISEO_Meta') && (AISEO_Meta::post_is_noindex($shop->ID) || AISEO_Meta::canonical_points_elsewhere($shop));
+                if ($shop instanceof WP_Post && ! $shop_hidden) {
+                    $items[] = array(
+                        '@type' => 'ListItem',
+                        'position' => $position++,
+                        'name' => AISEO_Breadcrumbs::post_title($shop),
+                        'item' => get_permalink($shop->ID),
+                    );
+                }
+            }
+            foreach (array_reverse(get_ancestors($term->term_id, $term->taxonomy)) as $parent_id) {
+                $this->push_breadcrumb_term($items, $position, get_term($parent_id, $term->taxonomy));
+            }
+            $link = get_term_link($term);
+            $items[] = array(
+                '@type' => 'ListItem',
+                'position' => $position,
+                'name' => $term->name,
+                'item' => (is_wp_error($link) || ! is_string($link) || $link === '') ? $url : $link,
+            );
+            return $items;
+        }
+        if (is_date()) {
+            $year = (int) get_query_var('year');
+            $month = (int) get_query_var('monthnum');
+            $day = (int) get_query_var('day');
+            if ($year && (is_month() || is_day())) {
+                $items[] = array(
+                    '@type' => 'ListItem',
+                    'position' => $position++,
+                    'name' => (string) $year,
+                    'item' => get_year_link($year),
+                );
+            }
+            if ($year && $month && is_day()) {
+                $items[] = array(
+                    '@type' => 'ListItem',
+                    'position' => $position++,
+                    'name' => date_i18n('F', mktime(0, 0, 0, $month, 1, $year)),
+                    'item' => get_month_link($year, $month),
+                );
+            }
+            if (is_day() && $day) {
+                $name = (string) $day;
+            } elseif (is_month() && $month && $year) {
+                $name = date_i18n('F', mktime(0, 0, 0, $month, 1, $year));
+            } elseif ($year) {
+                $name = (string) $year;
+            }
+        }
+        if (is_home() && ! (int) get_option('page_for_posts')) {
+            $name = __('Blog', 'seo-wordpress');
+        }
+        $items[] = array(
+            '@type' => 'ListItem',
+            'position' => $position,
+            'name' => $name,
+            'item' => $url,
+        );
+        return $items;
     }
 
     /**
