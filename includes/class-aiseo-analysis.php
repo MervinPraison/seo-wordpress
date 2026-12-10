@@ -53,7 +53,7 @@ class AISEO_Analysis {
         $analyses = array(
             'keyword_density' => $this->analyze_keyword_density($text, $keyword),
             'readability' => $this->analyze_readability($text),
-            'paragraph_structure' => $this->analyze_paragraph_structure($text),
+            'paragraph_structure' => $this->analyze_paragraph_structure($html, $post_id),
             'sentence_length' => $this->analyze_sentence_length($text),
             'content_length' => $this->analyze_content_length($text),
             'keyword_in_title' => $this->check_keyword_in_title($title, $keyword),
@@ -245,14 +245,12 @@ class AISEO_Analysis {
     /**
      * Analyze paragraph structure
      *
-     * @param string $content Content to analyze
+     * @param string $content Content to analyze. HTML keeps each paragraph.
+     * @param int    $post_id Post ID, used for Elementor and Bricks paragraphs.
      * @return array Analysis result
      */
-    public function analyze_paragraph_structure($content) {
-        $content = AISEO_Helpers::strip_shortcodes_and_tags($content);
-        
-        // Split into paragraphs
-        $paragraphs = preg_split('/\n\s*\n/', $content, -1, PREG_SPLIT_NO_EMPTY);
+    public function analyze_paragraph_structure($content, $post_id = 0) {
+        $paragraphs = $this->paragraph_texts($content, $post_id);
         $paragraph_count = count($paragraphs);
         
         if ($paragraph_count === 0) {
@@ -303,6 +301,82 @@ class AISEO_Analysis {
         );
     }
     
+    /**
+     * Paragraphs from the post body and from builder text, each once.
+     *
+     * @param string $content Post content.
+     * @param int    $post_id Post ID.
+     * @return string[]
+     */
+    private function paragraph_texts($content, $post_id) {
+        $content = (string) $content;
+        $paragraphs = array();
+        $seen = array();
+        $this->collect_paragraph_html($content, $paragraphs, $seen);
+        if ($post_id) {
+            foreach (array('_elementor_data', '_bricks_page_content_2') as $key) {
+                $raw = get_post_meta($post_id, $key, true);
+                $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+                if (is_array($decoded)) {
+                    $this->collect_paragraph_html($decoded, $paragraphs, $seen);
+                }
+            }
+        }
+        if ($paragraphs !== array()) {
+            return $paragraphs;
+        }
+        $plain = wp_strip_all_tags($content);
+        $parts = preg_split('/\n\s*\n/', is_string($plain) ? $plain : '');
+        if (is_array($parts)) {
+            foreach ($parts as $part) {
+                $this->remember_paragraph($paragraphs, $seen, $part);
+            }
+        }
+        return $paragraphs;
+    }
+
+    /**
+     * @param mixed    $value      HTML or builder JSON.
+     * @param string[] $paragraphs Collected paragraph text.
+     * @param array    $seen       Paragraphs already collected.
+     */
+    private function collect_paragraph_html($value, &$paragraphs, &$seen) {
+        if (is_string($value)) {
+            if (stripos($value, '<p') === false || !preg_match_all('/<p\b[^>]*>(.*?)<\/p>/is', $value, $matches)) {
+                return;
+            }
+            foreach ($matches[1] as $html) {
+                $this->remember_paragraph($paragraphs, $seen, $html);
+            }
+            return;
+        }
+        if (!is_array($value)) {
+            return;
+        }
+        foreach ($value as $child) {
+            $this->collect_paragraph_html($child, $paragraphs, $seen);
+        }
+    }
+
+    /**
+     * @param string[] $paragraphs Collected paragraph text.
+     * @param array    $seen       Paragraphs already collected.
+     * @param string   $html       Paragraph HTML or text.
+     */
+    private function remember_paragraph(&$paragraphs, &$seen, $html) {
+        $text = trim((string) preg_replace('/\s+/', ' ', wp_strip_all_tags((string) $html)));
+        $text = trim(str_replace("\xc2\xa0", ' ', $text));
+        if ($text === '') {
+            return;
+        }
+        $key = strtolower($text);
+        if (isset($seen[$key])) {
+            return;
+        }
+        $seen[$key] = true;
+        $paragraphs[] = $text;
+    }
+
     /**
      * Analyze sentence length
      *

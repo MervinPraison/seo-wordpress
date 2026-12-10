@@ -648,7 +648,7 @@ class AISEO_CLI_Command {
         $results = [
             'keyword_density' => $analysis->analyze_keyword_density($content, $keyword),
             'readability' => $analysis->analyze_readability($content),
-            'paragraph_structure' => $analysis->analyze_paragraph_structure($content),
+            'paragraph_structure' => $analysis->analyze_paragraph_structure($content, $post_id),
             'sentence_length' => $analysis->analyze_sentence_length($content),
             'content_length' => $analysis->analyze_content_length($content),
         ];
