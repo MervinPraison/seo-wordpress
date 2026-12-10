@@ -107,6 +107,9 @@ class AISEO_Admin_Columns {
             $needs_title = !is_string($title) || $title === '';
             $needs_description = !is_string($description) || $description === '';
             $edit = get_edit_post_link($post_id, 'raw');
+            if (is_string($edit) && $edit !== '') {
+                $edit .= '#aiseo_meta_title';
+            }
             if ($needs_title && $needs_description) {
                 $label = __('Add a title and description', 'seo-wordpress');
             } elseif ($needs_title) {

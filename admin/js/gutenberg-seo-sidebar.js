@@ -326,6 +326,7 @@
                     el('div', { className: 'aiseo-snippet-description' }, description || __('Add a meta description to preview your search snippet.', 'seo-wordpress'))
                 ),
                 el(TextControl, {
+                    id: 'aiseo_meta_title',
                     label: easyMode ? __('Title', 'seo-wordpress') : __('SEO title', 'seo-wordpress'),
                     value: title,
                     onChange: function (value) {
@@ -619,4 +620,33 @@
         render: SEOFieldsPanel,
         icon: 'search'
     });
+
+    if (window.location.hash === '#aiseo_meta_title' && wp.domReady) {
+        wp.domReady(function () {
+            var tries = 0;
+            var timer = window.setInterval(function () {
+                tries += 1;
+                var editPost = wp.data && wp.data.dispatch ? wp.data.dispatch('core/edit-post') : null;
+                if (!editPost || !editPost.openGeneralSidebar) {
+                    if (tries > 20) {
+                        window.clearInterval(timer);
+                    }
+                    return;
+                }
+                window.clearInterval(timer);
+                editPost.openGeneralSidebar('edit-post/document');
+                var select = wp.data.select ? wp.data.select('core/edit-post') : null;
+                var panel = 'aiseo-seo-fields/aiseo-seo-fields';
+                if (select && select.isEditorPanelOpened && editPost.toggleEditorPanelOpened && !select.isEditorPanelOpened(panel)) {
+                    editPost.toggleEditorPanelOpened(panel);
+                }
+                window.setTimeout(function () {
+                    var field = document.getElementById('aiseo_meta_title');
+                    if (field && field.focus) {
+                        field.focus();
+                    }
+                }, 300);
+            }, 150);
+        });
+    }
 })(window.wp);
