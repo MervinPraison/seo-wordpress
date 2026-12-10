@@ -553,9 +553,18 @@ class AISEO_Analysis {
         
         $internal_count = 0;
         foreach ($all_links as $link) {
-            if (strpos($link, $site_url) !== false || strpos($link, '/') === 0) {
-                $internal_count++;
+            $link = html_entity_decode((string) $link);
+            if (strpos($link, $site_url) !== 0 && strpos($link, '/') !== 0) {
+                continue;
             }
+            $target_id = url_to_postid($link);
+            if ($target_id && class_exists('AISEO_Meta')) {
+                $target = get_post($target_id);
+                if ($target instanceof WP_Post && (AISEO_Meta::post_is_noindex($target_id) || AISEO_Meta::canonical_points_elsewhere($target))) {
+                    continue;
+                }
+            }
+            $internal_count++;
         }
         
         // Optimal: 2-5 internal links
