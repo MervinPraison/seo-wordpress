@@ -699,6 +699,11 @@ class AISEO_Analysis {
                 $internal_count++;
             }
         }
+        foreach ($this->divi_links_not_in_html($content, $all_links) as $link) {
+            if ($this->counts_as_internal_link($link)) {
+                $internal_count++;
+            }
+        }
         
         // Optimal: 2-5 internal links
         if ($internal_count >= 2 && $internal_count <= 5) {
@@ -746,6 +751,40 @@ class AISEO_Analysis {
             }
         }
         return true;
+    }
+
+    /**
+     * Button and module links stored in Divi shortcodes, not already in an anchor tag.
+     *
+     * @param string $content    Post content.
+     * @param array  $html_links Addresses from a tags.
+     * @return array<int,string>
+     */
+    private function divi_links_not_in_html($content, $html_links) {
+        $content = (string) $content;
+        if (stripos($content, 'et_pb_') === false) {
+            return array();
+        }
+        if (!preg_match_all('/\b(?:url|link_option_url)\s*=\s*(["\'])([^"\']+)\1/i', $content, $found)) {
+            return array();
+        }
+        $seen = array();
+        foreach ($html_links as $link) {
+            $plain = $this->plain_link($link);
+            if ($plain !== '') {
+                $seen[$plain] = true;
+            }
+        }
+        $extra = array();
+        foreach ($found[2] as $href) {
+            $plain = $this->plain_link($href);
+            if ($plain === '' || isset($seen[$plain]) || !$this->looks_like_link($plain)) {
+                continue;
+            }
+            $seen[$plain] = true;
+            $extra[] = $plain;
+        }
+        return $extra;
     }
 
     /**
@@ -917,6 +956,11 @@ class AISEO_Analysis {
             }
         }
         foreach ($this->builder_links_not_in_html($post_id, $content, $all_links) as $link) {
+            if (strpos($link, 'http') === 0 && !$this->link_is_internal($link)) {
+                $external_count++;
+            }
+        }
+        foreach ($this->divi_links_not_in_html($content, $all_links) as $link) {
             if (strpos($link, 'http') === 0 && !$this->link_is_internal($link)) {
                 $external_count++;
             }
