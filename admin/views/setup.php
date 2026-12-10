@@ -94,26 +94,13 @@ function aiseo_render_setup_view($step) {
                 <input type="hidden" name="aiseo_setup_step" value="<?php echo esc_attr((string) $step); ?>" />
 
                 <?php if ($step === 1) : ?>
-                    <h2><?php esc_html_e('Choose your experience mode', 'seo-wordpress'); ?></h2>
-                    <p class="aiseo-setup-lead"><?php esc_html_e('Start simple or show every technical control right away. You can switch anytime from the top bar.', 'seo-wordpress'); ?></p>
-
-                    <div class="aiseo-choice-grid">
-                        <label class="aiseo-choice-card<?php echo $ui_mode === 'easy' ? ' is-selected' : ''; ?>">
-                            <input type="radio" name="aiseo_ui_mode" value="easy" <?php checked($ui_mode, 'easy'); ?> />
-                            <div class="aiseo-choice-head">
-                                <strong><?php esc_html_e('Easy Mode', 'seo-wordpress'); ?></strong>
-                                <span class="aiseo-badge aiseo-badge-success"><?php esc_html_e('Recommended', 'seo-wordpress'); ?></span>
-                            </div>
-                            <p><?php esc_html_e('Clean essentials with smart defaults. Great for blogs, business sites, and quick workflows without decision fatigue.', 'seo-wordpress'); ?></p>
-                        </label>
-                        <label class="aiseo-choice-card<?php echo $ui_mode === 'advanced' ? ' is-selected' : ''; ?>">
-                            <input type="radio" name="aiseo_ui_mode" value="advanced" <?php checked($ui_mode, 'advanced'); ?> />
-                            <div class="aiseo-choice-head">
-                                <strong><?php esc_html_e('Advanced Mode', 'seo-wordpress'); ?></strong>
-                            </div>
-                            <p><?php esc_html_e('Exposes redirects, custom robots rules, bulk tools, monitoring, and AI tuning controls directly in navigation.', 'seo-wordpress'); ?></p>
-                        </label>
-                    </div>
+                    <h2><?php esc_html_e('Easy mode is on', 'seo-wordpress'); ?></h2>
+                    <p class="aiseo-setup-lead"><?php esc_html_e('Titles, sitemap, and schema use sensible defaults. You can switch anytime from the top bar.', 'seo-wordpress'); ?></p>
+                    <p>
+                        <button type="submit" name="aiseo_setup_action" value="save_advanced" class="button-link">
+                            <?php esc_html_e('Show every control', 'seo-wordpress'); ?>
+                        </button>
+                    </p>
 
                     <?php if (!empty($detected_plugins)) : ?>
                         <?php

@@ -141,11 +141,8 @@ class AISEO_Setup {
             exit;
         }
         $step = isset($_POST['aiseo_setup_step']) ? absint($_POST['aiseo_setup_step']) : 1;
-        if ($action === 'save_mode') {
-            $mode = isset($_POST['aiseo_ui_mode']) ? sanitize_key(wp_unslash($_POST['aiseo_ui_mode'])) : 'easy';
-            if (!in_array($mode, array('easy', 'advanced'), true)) {
-                $mode = 'easy';
-            }
+        if ($action === 'save_mode' || $action === 'save_advanced') {
+            $mode = ($action === 'save_advanced') ? 'advanced' : 'easy';
             update_option('aiseo_ui_mode', $mode);
             update_user_meta(get_current_user_id(), 'aiseo_ui_mode', $mode);
             $step = 2;

@@ -194,7 +194,7 @@ class AISEO_Core {
      * @param WP_Admin_Bar $wp_admin_bar Toolbar.
      */
     public function admin_bar_menu($wp_admin_bar) {
-        if (!is_object($wp_admin_bar) || !current_user_can('edit_posts')) {
+        if (!is_object($wp_admin_bar) || !current_user_can('aiseo_manage_settings')) {
             return;
         }
 

@@ -390,22 +390,23 @@ $module_cards = array(
                     }
                 }
                 $wizard_done = class_exists('AISEO_Setup') ? (new AISEO_Setup())->is_complete() : true;
+                $missing_meta = !empty($counts['missing_title']) || $missing_description_count > 0;
                 ?>
                 <div class="aiseo-overview-actions">
                     <?php if (!$wizard_done && $can_manage) : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup')); ?>"><?php esc_html_e('Start 60-Second Setup Wizard', 'seo-wordpress'); ?></a>
+                    <?php elseif ($missing_meta) : ?>
+                        <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>"><?php esc_html_e('Fix Missing Metadata', 'seo-wordpress'); ?></a>
                     <?php elseif ($setup_next) : ?>
                         <a class="button button-primary" href="<?php echo esc_url($setup_next['href']); ?>"><?php echo esc_html($setup_next['cta']); ?></a>
                     <?php else : ?>
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=seo-tools')); ?>"><?php esc_html_e('Optimize Content', 'seo-wordpress'); ?></a>
                     <?php endif; ?>
-                    <?php if (!empty($counts['missing_title']) || $missing_description_count > 0) : ?>
-                        <a class="button button-secondary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>"><?php esc_html_e('Fix Missing Metadata', 'seo-wordpress'); ?></a>
-                    <?php endif; ?>
                 </div>
             </div>
         </div>
 
+        <?php if (!class_exists('AISEO_Admin') || AISEO_Admin::get_ui_mode() !== 'easy') : ?>
         <div class="aiseo-overview-kpis">
             <a class="aiseo-kpi-tile" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=seo-tools')); ?>">
                 <strong class="aiseo-num"><?php echo esc_html(number_format_i18n($counts['analyzed'])); ?></strong>
@@ -424,8 +425,10 @@ $module_cards = array(
                 <span><?php esc_html_e('Missing Description', 'seo-wordpress'); ?></span>
             </a>
         </div>
+        <?php endif; ?>
     </section>
 
+    <?php if (!class_exists('AISEO_Admin') || AISEO_Admin::get_ui_mode() !== 'easy') : ?>
     <!-- Interactive Core Modules Grid -->
     <section class="aiseo-section-block">
         <div class="aiseo-section-head">
@@ -536,7 +539,9 @@ $module_cards = array(
             </div>
         <?php endif; ?>
     </section>
+    <?php endif; ?>
 
+    <?php if (!class_exists('AISEO_Admin') || AISEO_Admin::get_ui_mode() !== 'easy') : ?>
     <div class="aiseo-dashboard-split">
         <!-- Site Audit & Orphans -->
         <?php
@@ -784,6 +789,7 @@ $module_cards = array(
             <?php endif; ?>
         </div>
     </div>
+    <?php endif; ?>
 
 </div>
 <?php

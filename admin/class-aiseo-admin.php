@@ -335,7 +335,7 @@ class AISEO_Admin {
         add_menu_page(
             __('Praison AI SEO', 'seo-wordpress'),
             __('AISEO', 'seo-wordpress'),
-            'edit_posts',
+            'aiseo_manage_settings',
             'aiseo',
             array($this, 'render_admin_page'),
             'dashicons-chart-line',
