@@ -290,38 +290,16 @@ class AISEO_Robots {
     }
 
     /**
-     * Keep WooCommerce cart, checkout, and account URLs out of crawlers.
+     * Cart, checkout, and account pages are noindex. robots.txt must not block them,
+     * or a crawler cannot see the noindex tag and may keep the URL.
      *
      * @param string $output Existing robots.txt body.
      * @param bool   $public Whether the site is public.
      * @return string
      */
     public function woocommerce_paths($output, $public) {
-        if (!$public || !function_exists('wc_get_page_id')) {
-            return $output;
-        }
-        $paths = array();
-        foreach (array('cart', 'checkout', 'myaccount') as $page) {
-            $page_id = (int) wc_get_page_id($page);
-            if ($page_id < 1) {
-                continue;
-            }
-            $permalink = get_permalink($page_id);
-            $path = is_string($permalink) ? wp_parse_url($permalink, PHP_URL_PATH) : '';
-            if (!is_string($path) || $path === '' || $path === '/') {
-                continue;
-            }
-            $paths[] = untrailingslashit($path) . '/';
-        }
-        $paths = array_unique($paths);
-        if (!$paths) {
-            return $output;
-        }
-        $block = "\n# WooCommerce (Praison AI SEO)\nUser-agent: *\n";
-        foreach ($paths as $path) {
-            $block .= 'Disallow: ' . $path . "\n";
-        }
-        return rtrim((string) $output) . "\n" . $block;
+        unset($public);
+        return $output;
     }
 
     /**
