@@ -102,7 +102,32 @@ function aiseo_render_setup_view($step) {
                 <input type="hidden" name="aiseo_setup_step" value="<?php echo esc_attr((string) $step); ?>" />
 
                 <?php if ($step === 1) : ?>
-                    <?php if ($ui_mode === 'easy') : ?>
+                    <?php
+                    $setup_import = null;
+                    if ($ui_mode === 'easy' && !empty($detected_plugins)) {
+                        $setup_imported = get_option('aiseo_easy_imported', array());
+                        if (!is_array($setup_imported)) {
+                            $setup_imported = array();
+                        }
+                        foreach ($detected_plugins as $setup_detected) {
+                            if (!is_array($setup_detected) || empty($setup_detected['slug']) || !empty($setup_imported[$setup_detected['slug']])) {
+                                continue;
+                            }
+                            $setup_import = $setup_detected;
+                            break;
+                        }
+                    }
+                    ?>
+                    <?php if ($setup_import) : ?>
+                        <h2><?php esc_html_e('Import your SEO data', 'seo-wordpress'); ?></h2>
+                        <p class="aiseo-setup-lead"><?php
+                            echo esc_html(sprintf(
+                                /* translators: %s: name of the other SEO plugin */
+                                __('Import the titles and descriptions already saved in %s.', 'seo-wordpress'),
+                                $setup_import['label']
+                            ));
+                        ?></p>
+                    <?php elseif ($ui_mode === 'easy') : ?>
                         <h2><?php esc_html_e('Easy mode is on', 'seo-wordpress'); ?></h2>
                         <p class="aiseo-setup-lead"><?php esc_html_e('Titles, the sitemap, and schema are already on.', 'seo-wordpress'); ?></p>
                         <p>
@@ -120,7 +145,7 @@ function aiseo_render_setup_view($step) {
                         </p>
                     <?php endif; ?>
 
-                    <?php if (!empty($detected_plugins)) : ?>
+                    <?php if (!empty($detected_plugins) && !$setup_import) : ?>
                         <?php
                         $names = wp_list_pluck($detected_plugins, 'label');
                         ?>
@@ -146,11 +171,18 @@ function aiseo_render_setup_view($step) {
                     <?php endif; ?>
 
                     <div class="aiseo-setup-footer">
+                        <?php if (!$setup_import) : ?>
                         <button type="submit" name="aiseo_setup_action" value="skip" class="button-link"><?php esc_html_e('Skip setup', 'seo-wordpress'); ?></button>
-                        <?php if ($ui_mode === 'easy' && !empty($detected_plugins)) : ?>
-                            <button type="submit" name="aiseo_setup_action" value="save_mode" class="button-link"><?php esc_html_e('Start setup', 'seo-wordpress'); ?></button>
+                        <?php endif; ?>
+                        <?php if ($setup_import) : ?>
                             <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations#aiseo-import-section')); ?>" class="button button-primary button-hero">
-                                <?php esc_html_e('Import your SEO data', 'seo-wordpress'); ?>
+                                <?php
+                                echo esc_html(sprintf(
+                                    /* translators: %s: name of the other SEO plugin */
+                                    __('Import from %s', 'seo-wordpress'),
+                                    $setup_import['label']
+                                ));
+                                ?>
                             </a>
                         <?php else : ?>
                         <button type="submit" name="aiseo_setup_action" value="save_mode" class="button button-primary button-hero">
