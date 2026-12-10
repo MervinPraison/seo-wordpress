@@ -944,7 +944,11 @@ class AISEO_Metabox {
         $edited = get_post();
         if ($edited instanceof WP_Post && class_exists('AISEO_Helpers')) {
             $builder_text = AISEO_Helpers::builder_plain_text($edited->ID);
-            if (strlen($builder_text) > 4000) {
+            if (function_exists('mb_strlen') && function_exists('mb_substr')) {
+                if (mb_strlen($builder_text) > 4000) {
+                    $builder_text = mb_substr($builder_text, 0, 4000);
+                }
+            } elseif (strlen($builder_text) > 4000) {
                 $builder_text = substr($builder_text, 0, 4000);
             }
         }
