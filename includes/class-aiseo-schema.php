@@ -372,7 +372,7 @@ class AISEO_Schema {
             $graph[] = $faq_node;
         }
 
-        $video_node = $this->video_graph_node($post);
+        $video_node = $this->video_graph_node($post, $page_url);
         if ($video_node) {
             $graph[] = $video_node;
         }
@@ -383,10 +383,11 @@ class AISEO_Schema {
     /**
      * VideoObject when the post embeds a YouTube or Vimeo video that readers can see.
      *
-     * @param WP_Post $post Post.
+     * @param WP_Post $post     Post.
+     * @param string  $page_url Current page URL, including a later split page.
      * @return array|null
      */
-    private function video_graph_node($post) {
+    private function video_graph_node($post, $page_url) {
         $video_url = $this->first_video_url($post);
         if ($video_url === '') {
             return null;
@@ -406,7 +407,8 @@ class AISEO_Schema {
         $description = $this->get_seo_description($post);
         $node = array(
             '@type' => 'VideoObject',
-            '@id' => get_permalink($post) . '#video',
+            '@id' => $page_url . '#video',
+            'isPartOf' => array('@id' => $page_url),
             'name' => $title,
             'description' => $description !== '' ? $description : $title,
             'thumbnailUrl' => $thumb,
