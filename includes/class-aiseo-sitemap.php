@@ -568,7 +568,10 @@ class AISEO_Sitemap {
             return array();
         }
         $query = new WP_Query($args);
-        return is_array($query->posts) ? $query->posts : array();
+        $posts = is_array($query->posts) ? $query->posts : array();
+        return array_values(array_filter($posts, function ($item) {
+            return $this->keep_sitemap_post($item);
+        }));
     }
 
     /**
@@ -1218,14 +1221,31 @@ class AISEO_Sitemap {
         $exclude = $this->sitemap_excluded_ids($post_type);
         
         $query = new WP_Query($args);
-        if (!empty($exclude) && !empty($query->posts)) {
-            return array_values(array_filter($query->posts, function ($item) use ($exclude) {
-                $item_id = is_object($item) ? (int) $item->ID : (int) $item;
-                return !isset($exclude[$item_id]);
-            }));
+        $posts = is_array($query->posts) ? $query->posts : array();
+        return array_values(array_filter($posts, function ($item) use ($exclude) {
+            return $this->keep_sitemap_post($item, $exclude);
+        }));
+    }
+
+    /**
+     * A published post that search is allowed to index and that is not removed from the sitemap.
+     *
+     * @param mixed $post    Post.
+     * @param array $exclude IDs to leave out, such as cart and checkout.
+     * @return bool
+     */
+    private function keep_sitemap_post($post, $exclude = array()) {
+        if (!$post instanceof WP_Post) {
+            return false;
         }
-        
-        return $query->posts;
+        if (isset($exclude[$post->ID])) {
+            return false;
+        }
+        if ($this->post_is_noindex($post->ID)) {
+            return false;
+        }
+        $excluded = get_post_meta($post->ID, '_aiseo_exclude_sitemap', true);
+        return !in_array($excluded, array(true, 1, '1'), true);
     }
 
     /**
