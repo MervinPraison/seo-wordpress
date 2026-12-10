@@ -2489,8 +2489,8 @@ class AISEO_Schema {
             return $items;
         }
         $last = count($items) - 1;
-        $current = get_pagenum_link($paged);
-        $first = get_pagenum_link(1);
+        $current = $this->breadcrumb_page_url($paged);
+        $first = $this->breadcrumb_page_url(1);
         $item_url = isset($items[$last]['item']) ? (string) $items[$last]['item'] : '';
         $points_here = ! is_string($current) || $current === '' || $item_url === '' || $this->breadcrumb_urls_match($item_url, $current);
         if ($points_here && is_string($first) && $first !== '') {
@@ -2511,6 +2511,50 @@ class AISEO_Schema {
         }
         $items[] = $page_item;
         return $items;
+    }
+
+    /**
+     * Address of one page in this view. A split post uses /2/, not the archive page base.
+     *
+     * @param int $page Page number.
+     * @return string
+     */
+    private function breadcrumb_page_url($page) {
+        $page = (int) $page;
+        if (is_singular()) {
+            $post = get_queried_object();
+            if ($post instanceof WP_Post) {
+                $link = get_permalink($post);
+                if (!is_string($link) || $link === '') {
+                    return '';
+                }
+                if ($page < 2) {
+                    return $link;
+                }
+                $view = max((int) get_query_var('page'), (int) get_query_var('paged'));
+                if ($page === $view && class_exists('AISEO_Meta')) {
+                    $canonical = AISEO_Meta::canonical_url($post);
+                    if (is_string($canonical) && $canonical !== '') {
+                        return $canonical;
+                    }
+                }
+                if (get_option('permalink_structure') === '') {
+                    return add_query_arg('page', $page, $link);
+                }
+                global $wp_rewrite;
+                if ('page' === get_option('show_on_front') && (int) get_option('page_on_front') === (int) $post->ID) {
+                    $base = ($wp_rewrite instanceof WP_Rewrite && is_string($wp_rewrite->pagination_base) && $wp_rewrite->pagination_base !== '')
+                        ? $wp_rewrite->pagination_base
+                        : 'page';
+                    $suffix = $base . '/' . $page;
+                } else {
+                    $suffix = (string) $page;
+                }
+                return trailingslashit($link) . user_trailingslashit($suffix, 'single_paged');
+            }
+        }
+        $url = get_pagenum_link(max(1, $page));
+        return is_string($url) ? $url : '';
     }
 
     /**
