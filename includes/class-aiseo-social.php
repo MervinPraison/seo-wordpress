@@ -68,7 +68,7 @@ class AISEO_Social {
                 $posts_url = ($image_post instanceof WP_Post) ? get_permalink($image_post) : '';
                 $url = is_string($posts_url) ? $posts_url : '';
                 $custom = ($image_post instanceof WP_Post) ? get_post_meta($image_post->ID, '_aiseo_canonical_url', true) : '';
-                if (is_string($custom) && trim($custom) !== '') {
+                if (is_string($custom) && trim($custom) !== '' && !(class_exists('AISEO_Meta') && AISEO_Meta::urls_are_same($custom, $url))) {
                     $url = $custom;
                     $keep_canonical = true;
                 }
@@ -128,14 +128,12 @@ class AISEO_Social {
                     }
                 }
                 $custom = $shop_id ? get_post_meta($shop_id, '_aiseo_canonical_url', true) : '';
-                if (is_string($custom) && trim($custom) !== '') {
+                $shop_link = $shop_id ? get_permalink($shop_id) : '';
+                if (is_string($custom) && trim($custom) !== '' && !(class_exists('AISEO_Meta') && is_string($shop_link) && AISEO_Meta::urls_are_same($custom, $shop_link))) {
                     $url = $custom;
                     $points_elsewhere = true;
-                } elseif ($shop_id) {
-                    $shop_link = get_permalink($shop_id);
-                    if (is_string($shop_link) && $shop_link !== '') {
-                        $url = $shop_link;
-                    }
+                } elseif (is_string($shop_link) && $shop_link !== '') {
+                    $url = $shop_link;
                 }
             }
         } elseif (is_author()) {
