@@ -588,6 +588,9 @@ class AISEO_Social {
         }
         
         $alt_text = get_post_meta($attachment_id, '_wp_attachment_image_alt', true);
+        if ((!is_string($alt_text) || trim($alt_text) === '') && class_exists('AISEO_Image_SEO')) {
+            $alt_text = AISEO_Image_SEO::name_alt($attachment_id);
+        }
         
         return array(
             'url' => $image[0],

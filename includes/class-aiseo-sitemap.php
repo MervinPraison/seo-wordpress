@@ -1458,6 +1458,9 @@ class AISEO_Sitemap {
                 $alt = get_post_meta($thumbnail_id, '_wp_attachment_image_alt', true);
                 $caption = is_string($alt) ? $alt : '';
             }
+            if ($caption === '' && class_exists('AISEO_Image_SEO')) {
+                $caption = AISEO_Image_SEO::name_alt($thumbnail_id);
+            }
             $add(wp_get_attachment_image_url($thumbnail_id, 'full'), get_the_title($thumbnail_id), $caption);
         }
 
@@ -1474,6 +1477,9 @@ class AISEO_Sitemap {
                         $alt = get_post_meta($gallery_id, '_wp_attachment_image_alt', true);
                         $caption = is_string($alt) ? $alt : '';
                     }
+                    if ($caption === '' && class_exists('AISEO_Image_SEO')) {
+                        $caption = AISEO_Image_SEO::name_alt($gallery_id);
+                    }
                     $add(wp_get_attachment_image_url($gallery_id, 'full'), get_the_title($gallery_id), $caption);
                 }
             }
@@ -1487,6 +1493,13 @@ class AISEO_Sitemap {
                 $alt = '';
                 if (preg_match('/\balt=["\']([^"\']*)["\']/i', $tag, $alt_match)) {
                     $alt = $alt_match[1];
+                }
+                if ($alt === '' && class_exists('AISEO_Image_SEO')) {
+                    $content_url = $this->absolute_image_url($src[1]);
+                    $content_id = $content_url !== '' ? attachment_url_to_postid($content_url) : 0;
+                    if ($content_id) {
+                        $alt = AISEO_Image_SEO::name_alt($content_id);
+                    }
                 }
                 $add($src[1], '', $alt);
             }

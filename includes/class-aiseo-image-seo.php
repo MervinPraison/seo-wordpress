@@ -14,11 +14,19 @@ if (!defined('ABSPATH')) {
 }
 
 class AISEO_Image_SEO {
+
+    /**
+     * The running image SEO object, so front-end tags can reuse its name check.
+     *
+     * @var AISEO_Image_SEO|null
+     */
+    private static $current = null;
     
     /**
      * Initialize the class
      */
     public function __construct() {
+        self::$current = $this;
         add_action('admin_menu', [$this, 'add_admin_menu'], 20);
         add_action('admin_enqueue_scripts', [$this, 'enqueue_scripts']);
         
@@ -145,6 +153,19 @@ class AISEO_Image_SEO {
      */
     public function usable_name_alt($attachment_id) {
         return $this->alt_from_attachment($attachment_id);
+    }
+
+    /**
+     * Alt text a file name can supply, without starting a second image SEO object.
+     *
+     * @param int $attachment_id Attachment ID.
+     * @return string
+     */
+    public static function name_alt($attachment_id) {
+        if (!self::$current instanceof self) {
+            return '';
+        }
+        return self::$current->usable_name_alt($attachment_id);
     }
 
     private function alt_from_attachment($attachment_id) {
