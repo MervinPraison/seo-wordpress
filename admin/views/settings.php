@@ -529,7 +529,7 @@ $analytics_settings = $analytics->get_settings();
         </div>
         
         <!-- Feature Toggles -->
-        <div class="aiseo-form-section" id="aiseo-settings-features" data-section-group="general">
+        <div class="aiseo-form-section" id="aiseo-settings-features" data-section-group="<?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? 'sitemap' : 'general'; ?>">
             <h2 class="aiseo-section-title">
                 <?php
                 if (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') {
