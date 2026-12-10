@@ -138,8 +138,9 @@ class AISEO_Sitemap {
         } elseif ($sitemap === 'videofeed' || strpos($sitemap, 'videofeed-') === 0) {
             $video_page = $sitemap === 'videofeed' ? 1 : (int) substr($sitemap, strlen('videofeed-'));
             $this->output_video_sitemap(max(1, $video_page));
-        } elseif ($sitemap === 'imagefeed') {
-            $this->output_image_sitemap();
+        } elseif ($sitemap === 'imagefeed' || strpos($sitemap, 'imagefeed-') === 0) {
+            $image_page = $sitemap === 'imagefeed' ? 1 : (int) substr($sitemap, strlen('imagefeed-'));
+            $this->output_image_sitemap(max(1, $image_page));
         } else {
             // Parse WordPress standard format: posts-{type}-{page} or taxonomies-{type}-{page} or users-{page}
             $parts = explode('-', $sitemap);
@@ -191,6 +192,9 @@ class AISEO_Sitemap {
         }
         if ($path === 'image-sitemap.xml') {
             return 'imagefeed';
+        }
+        if (preg_match('/^image-sitemap([2-9][0-9]*)\.xml$/', $path, $matches)) {
+            return 'imagefeed-' . $matches[1];
         }
         if (preg_match('/^wp-sitemap-posts-([a-z0-9_-]+)-([0-9]+)\.xml$/', $path, $matches)) {
             return 'posts-' . $matches[1] . '-' . $matches[2];
@@ -288,9 +292,12 @@ class AISEO_Sitemap {
             echo "\t\t<loc>" . esc_url($this->video_sitemap_loc($page)) . "</loc>\n";
             echo "\t</sitemap>\n";
         }
-        echo "\t<sitemap>\n";
-        echo "\t\t<loc>" . esc_url(home_url('/image-sitemap.xml')) . "</loc>\n";
-        echo "\t</sitemap>\n";
+        $image_pages = max(1, (int) ceil($this->image_sitemap_count() / self::URLS_PER_SITEMAP));
+        for ($page = 1; $page <= $image_pages; $page++) {
+            echo "\t<sitemap>\n";
+            echo "\t\t<loc>" . esc_url($this->image_sitemap_loc($page)) . "</loc>\n";
+            echo "\t</sitemap>\n";
+        }
         
         echo '</sitemapindex>';
         });
@@ -514,52 +521,99 @@ class AISEO_Sitemap {
     /**
      * Image sitemap of featured, gallery and in-content images, like Rank Math.
      */
-    private function output_image_sitemap() {
-        $this->cached_xml('images', function () {
+    private function output_image_sitemap($page = 1) {
+        $page = max(1, (int) $page);
+        $this->cached_xml('images_' . $page, function () use ($page) {
         echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
-        $types = $this->get_enabled_post_types();
-        if ($types) {
-            $posts = get_posts(array(
-                'post_type' => $types,
-                'post_status' => 'publish',
-                'posts_per_page' => 200,
-                'orderby' => 'modified',
-                'order' => 'DESC',
-                'has_password' => false,
-                'no_found_rows' => true,
-            ));
-            foreach ($posts as $post) {
-                $exclude_sitemap = get_post_meta($post->ID, '_aiseo_exclude_sitemap', true);
-                if ($this->post_is_noindex($post->ID) || in_array($exclude_sitemap, array(true, 1, '1'), true)) {
-                    continue;
-                }
-                $images = $this->get_post_images($post);
-                if (!$images) {
-                    continue;
-                }
-                $loc = get_permalink($post);
-                if (!is_string($loc) || $loc === '') {
-                    continue;
-                }
-                echo "\t<url>\n";
-                echo "\t\t<loc>" . esc_url($loc) . "</loc>\n";
-                foreach ($images as $image) {
-                    echo "\t\t<image:image>\n";
-                    echo "\t\t\t<image:loc>" . esc_url($image['url']) . "</image:loc>\n";
-                    if (!empty($image['title'])) {
-                        echo "\t\t\t<image:title>" . esc_html($image['title']) . "</image:title>\n";
-                    }
-                    if (!empty($image['caption'])) {
-                        echo "\t\t\t<image:caption>" . esc_html($image['caption']) . "</image:caption>\n";
-                    }
-                    echo "\t\t</image:image>\n";
-                }
-                echo "\t</url>\n";
+        $exclude = $this->sitemap_excluded_ids('page');
+        foreach ($this->image_sitemap_posts($page) as $post) {
+            if (!$post instanceof WP_Post || isset($exclude[(int) $post->ID])) {
+                continue;
             }
+            $images = $this->get_post_images($post);
+            if (!$images) {
+                continue;
+            }
+            $loc = get_permalink($post);
+            if (!is_string($loc) || $loc === '') {
+                continue;
+            }
+            echo "\t<url>\n";
+            echo "\t\t<loc>" . esc_url($loc) . "</loc>\n";
+            foreach ($images as $image) {
+                echo "\t\t<image:image>\n";
+                echo "\t\t\t<image:loc>" . esc_url($image['url']) . "</image:loc>\n";
+                if (!empty($image['title'])) {
+                    echo "\t\t\t<image:title>" . esc_html($image['title']) . "</image:title>\n";
+                }
+                if (!empty($image['caption'])) {
+                    echo "\t\t\t<image:caption>" . esc_html($image['caption']) . "</image:caption>\n";
+                }
+                echo "\t\t</image:image>\n";
+            }
+            echo "\t</url>\n";
         }
         echo '</urlset>';
         });
+    }
+
+    /**
+     * @param int $page Page number.
+     * @return WP_Post[]
+     */
+    private function image_sitemap_posts($page) {
+        $args = $this->image_sitemap_args($page);
+        if (!$args) {
+            return array();
+        }
+        $query = new WP_Query($args);
+        return is_array($query->posts) ? $query->posts : array();
+    }
+
+    /**
+     * @return int
+     */
+    private function image_sitemap_count() {
+        $args = $this->image_sitemap_args(1);
+        if (!$args) {
+            return 0;
+        }
+        $args['posts_per_page'] = 1;
+        $args['fields'] = 'ids';
+        $args['no_found_rows'] = false;
+        $args['update_post_meta_cache'] = false;
+        $query = new WP_Query($args);
+        return (int) $query->found_posts;
+    }
+
+    /**
+     * @param int $page Page number.
+     * @return array
+     */
+    private function image_sitemap_args($page) {
+        $types = array_values($this->get_enabled_post_types());
+        if (!$types) {
+            return array();
+        }
+        $args = $this->sitemap_post_args($types[0], $page);
+        $args['post_type'] = $types;
+        unset($args['tax_query']);
+        return $args;
+    }
+
+    /**
+     * Page 1 keeps the existing image-sitemap.xml address.
+     *
+     * @param int $page Page number.
+     * @return string
+     */
+    private function image_sitemap_loc($page) {
+        $page = max(1, (int) $page);
+        if ($page === 1) {
+            return home_url('/image-sitemap.xml');
+        }
+        return home_url('/image-sitemap' . $page . '.xml');
     }
 
     /**
