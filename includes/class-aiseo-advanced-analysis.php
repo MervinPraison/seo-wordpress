@@ -1059,6 +1059,22 @@ class AISEO_Advanced_Analysis {
             $divi_images = AISEO_Helpers::divi_image_alts($content);
             $has_media = is_array($divi_images) && $divi_images !== array();
         }
+        if (!$has_media && class_exists('AISEO_Helpers')) {
+            $gallery_images = AISEO_Helpers::gallery_image_alts($content);
+            $has_media = is_array($gallery_images) && $gallery_images !== array();
+        }
+        if (!$has_media && preg_match('/\[et_pb_video(?:_slider)?\b/i', (string) $content)) {
+            $has_media = true;
+        }
+        if (!$has_media && $post_id) {
+            foreach (array('_elementor_data', '_bricks_page_content_2') as $meta_key) {
+                $raw = get_post_meta($post_id, $meta_key, true);
+                if (is_string($raw) && preg_match('/youtube\.com|youtu\.be|vimeo\.com|\.mp4|\.webm|\.ogg/i', $raw)) {
+                    $has_media = true;
+                    break;
+                }
+            }
+        }
         if (!$has_media && $post_id && get_post_thumbnail_id($post_id)) {
             $has_media = true;
         }
