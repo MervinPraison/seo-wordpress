@@ -676,6 +676,7 @@ class AISEO_Schema {
         $description = '';
         $url = '';
         $type = 'CollectionPage';
+        $keep_saved_canonical = false;
 
         if (is_home()) {
             $posts_page = (int) get_option('page_for_posts');
@@ -704,6 +705,7 @@ class AISEO_Schema {
                     return;
                 }
                 $url = $custom;
+                $keep_saved_canonical = true;
             }
         } elseif (is_post_type_archive()) {
             $post_type = get_queried_object();
@@ -741,6 +743,7 @@ class AISEO_Schema {
                             return;
                         }
                         $url = $custom;
+                        $keep_saved_canonical = true;
                     } elseif (is_string($shop_link) && $shop_link !== '') {
                         $url = $shop_link;
                     }
@@ -793,7 +796,7 @@ class AISEO_Schema {
         }
 
         $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
-        if ($paged > 1) {
+        if ($paged > 1 && ! $keep_saved_canonical) {
             $url = get_pagenum_link($paged);
         }
         if (class_exists('AISEO_Meta')) {
