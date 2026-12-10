@@ -123,7 +123,7 @@ foreach ($bulk_detected as $bulk_source) {
     
     <!-- Import/Export Section -->
     <div class="aiseo-form-section<?php echo ($bulk_easy && !$bulk_detected_slugs) ? ' aiseo-easy-hide' : ''; ?>" id="aiseo-import-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Import / Export', 'seo-wordpress'); ?></h2>
+        <h2 class="aiseo-section-title"><?php echo $bulk_easy ? esc_html__('Import your SEO data', 'seo-wordpress') : esc_html__('Import / Export', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
@@ -132,19 +132,19 @@ foreach ($bulk_detected as $bulk_source) {
             <div class="aiseo-card-body">
                 <p><?php esc_html_e('Import SEO data from:', 'seo-wordpress'); ?></p>
                 <div class="aiseo-button-group">
-                    <button type="button" class="button button-secondary aiseo-import-btn<?php echo ($bulk_easy && !in_array('yoast', $bulk_detected_slugs, true)) ? ' aiseo-easy-hide' : ''; ?>" data-source="yoast">
+                    <button type="button" class="button <?php echo $bulk_easy ? 'button-primary' : 'button-secondary'; ?> aiseo-import-btn<?php echo ($bulk_easy && !in_array('yoast', $bulk_detected_slugs, true)) ? ' aiseo-easy-hide' : ''; ?>" data-source="yoast">
                         <span class="dashicons dashicons-download"></span>
                         <?php esc_html_e('Import from Yoast SEO', 'seo-wordpress'); ?>
                     </button>
-                    <button type="button" class="button button-secondary aiseo-import-btn<?php echo ($bulk_easy && !in_array('rankmath', $bulk_detected_slugs, true)) ? ' aiseo-easy-hide' : ''; ?>" data-source="rankmath">
+                    <button type="button" class="button <?php echo $bulk_easy ? 'button-primary' : 'button-secondary'; ?> aiseo-import-btn<?php echo ($bulk_easy && !in_array('rankmath', $bulk_detected_slugs, true)) ? ' aiseo-easy-hide' : ''; ?>" data-source="rankmath">
                         <span class="dashicons dashicons-download"></span>
                         <?php esc_html_e('Import from Rank Math', 'seo-wordpress'); ?>
                     </button>
-                    <button type="button" class="button button-secondary aiseo-import-btn<?php echo ($bulk_easy && !in_array('aioseo', $bulk_detected_slugs, true)) ? ' aiseo-easy-hide' : ''; ?>" data-source="aioseo">
+                    <button type="button" class="button <?php echo $bulk_easy ? 'button-primary' : 'button-secondary'; ?> aiseo-import-btn<?php echo ($bulk_easy && !in_array('aioseo', $bulk_detected_slugs, true)) ? ' aiseo-easy-hide' : ''; ?>" data-source="aioseo">
                         <span class="dashicons dashicons-download"></span>
                         <?php esc_html_e('Import from All in One SEO', 'seo-wordpress'); ?>
                     </button>
-                    <button type="button" class="button button-secondary aiseo-import-btn<?php echo ($bulk_easy && !in_array('seopress', $bulk_detected_slugs, true)) ? ' aiseo-easy-hide' : ''; ?>" data-source="seopress">
+                    <button type="button" class="button <?php echo $bulk_easy ? 'button-primary' : 'button-secondary'; ?> aiseo-import-btn<?php echo ($bulk_easy && !in_array('seopress', $bulk_detected_slugs, true)) ? ' aiseo-easy-hide' : ''; ?>" data-source="seopress">
                         <span class="dashicons dashicons-download"></span>
                         <?php esc_html_e('Import from SEOPress', 'seo-wordpress'); ?>
                     </button>
@@ -153,7 +153,7 @@ foreach ($bulk_detected as $bulk_source) {
                     <h4><?php esc_html_e('Import Results:', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-result-content"></div>
                 </div>
-                <details class="aiseo-cli-hint">
+                <details class="aiseo-cli-hint aiseo-easy-hide">
                     <summary><?php esc_html_e('WP-CLI command', 'seo-wordpress'); ?></summary>
                     <code>wp aiseo import --from=yoast</code>
                 </details>
