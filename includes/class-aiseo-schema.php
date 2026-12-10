@@ -326,8 +326,8 @@ class AISEO_Schema {
             if (! empty($main['description'])) {
                 $webpage['description'] = $main['description'];
             }
-            $language = get_bloginfo('language');
-            if (is_string($language) && $language !== '') {
+            $language = $this->schema_language();
+            if ($language !== '') {
                 $webpage['inLanguage'] = $language;
             }
             $main['@id'] = $article_id;
@@ -808,6 +808,10 @@ class AISEO_Schema {
         if ($description !== '') {
             $graph[0]['description'] = $description;
         }
+        $language = $this->schema_language();
+        if ($language !== '') {
+            $graph[0]['inLanguage'] = $language;
+        }
         if ($items) {
             $graph[] = array(
                 '@type' => 'ItemList',
@@ -856,6 +860,10 @@ class AISEO_Schema {
         $description = wp_strip_all_tags(get_bloginfo('description'));
         if ($description !== '') {
             $website['description'] = $description;
+        }
+        $language = $this->schema_language();
+        if ($language !== '') {
+            $website['inLanguage'] = $language;
         }
         $organization = $this->generate_organization_schema();
         $organization['@id'] = $this->site_entity_id();
@@ -985,8 +993,8 @@ class AISEO_Schema {
         if ($schema_type !== 'product') {
             $schema['publisher'] = $this->generate_organization_schema();
         }
-        $language = get_bloginfo('language');
-        if (is_string($language) && $language !== '') {
+        $language = $this->schema_language();
+        if ($language !== '') {
             $schema['inLanguage'] = $language;
         }
         
@@ -1404,6 +1412,36 @@ class AISEO_Schema {
         return $schema;
     }
     
+    /**
+     * BCP 47 language of the current page, including the active translation.
+     *
+     * @return string
+     */
+    private function schema_language() {
+        if (class_exists('AISEO_Multilingual')) {
+            $languages = (new AISEO_Multilingual())->get_languages();
+            if (is_array($languages)) {
+                foreach ($languages as $language) {
+                    if (! is_array($language) || empty($language['active'])) {
+                        continue;
+                    }
+                    $code = '';
+                    if (! empty($language['locale']) && is_string($language['locale'])) {
+                        $code = $language['locale'];
+                    } elseif (! empty($language['code']) && is_string($language['code'])) {
+                        $code = $language['code'];
+                    }
+                    $code = strtolower(str_replace('_', '-', trim($code)));
+                    if ($code !== '' && $code !== 'x-default') {
+                        return $code;
+                    }
+                }
+            }
+        }
+        $language = get_bloginfo('language');
+        return is_string($language) ? $language : '';
+    }
+
     /**
      * Public address for a person. The author archive is used only when search may index it.
      *
