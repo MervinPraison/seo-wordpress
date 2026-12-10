@@ -245,7 +245,11 @@ class AISEO_Helpers {
             return self::$plain_text_cache[$cache_key];
         }
         $text = self::merge_plain_text(self::strip_shortcodes_and_tags($content), self::builder_plain_text((int) $post->ID));
-        if (strlen($text) > 20000) {
+        if (function_exists('mb_strlen') && function_exists('mb_substr')) {
+            if (mb_strlen($text) > 20000) {
+                $text = mb_substr($text, 0, 20000);
+            }
+        } elseif (strlen($text) > 20000) {
             $text = substr($text, 0, 20000);
         }
         self::$plain_text_cache[$cache_key] = $text;
