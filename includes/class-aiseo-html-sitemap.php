@@ -79,6 +79,7 @@ class AISEO_Html_Sitemap {
             $html .= '</section>';
         }
         $html .= $this->taxonomy_groups($limit);
+        $html .= $this->author_group($limit);
         $html .= '</nav>';
 
         return $html;
@@ -129,6 +130,74 @@ class AISEO_Html_Sitemap {
             $html .= '</section>';
         }
         return $html;
+    }
+
+    /**
+     * Indexable author archives. Hidden authors are left out.
+     *
+     * @param int $limit Maximum authors.
+     * @return string
+     */
+    private function author_group($limit) {
+        if ($this->authors_hidden()) {
+            return '';
+        }
+        $types = array('post');
+        if (post_type_exists('product')) {
+            $types[] = 'product';
+        }
+        $users = get_users(array(
+            'has_published_posts' => $types,
+            'number' => $limit,
+            'orderby' => 'display_name',
+            'order' => 'ASC',
+        ));
+        if (!$users) {
+            return '';
+        }
+        $ids = array();
+        foreach ($users as $user) {
+            if ($user instanceof WP_User) {
+                $ids[] = (int) $user->ID;
+            }
+        }
+        if ($ids) {
+            update_meta_cache('user', $ids);
+        }
+        $items = '';
+        foreach ($users as $user) {
+            if (!$user instanceof WP_User) {
+                continue;
+            }
+            if (in_array(get_user_meta($user->ID, '_aiseo_noindex', true), array(true, 1, '1'), true)) {
+                continue;
+            }
+            $url = get_author_posts_url($user->ID);
+            if (!is_string($url) || $url === '') {
+                continue;
+            }
+            $name = $user->display_name !== '' ? $user->display_name : $user->user_login;
+            $items .= '<li><a href="' . esc_url($url) . '">' . esc_html($name) . '</a></li>';
+        }
+        if ($items === '') {
+            return '';
+        }
+        $html = '<section class="aiseo-html-sitemap-group">';
+        $html .= '<h2>' . esc_html__('Authors', 'seo-wordpress') . '</h2>';
+        $html .= '<ul>' . $items . '</ul>';
+        $html .= '</section>';
+        return $html;
+    }
+
+    /**
+     * @return bool
+     */
+    private function authors_hidden() {
+        if (!class_exists('AISEO_Robots')) {
+            return false;
+        }
+        $settings = (new AISEO_Robots())->get_settings();
+        return !empty($settings['noindex_author_archives']);
     }
 
     /**
