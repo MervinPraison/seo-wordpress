@@ -264,6 +264,23 @@ class AISEO_Schema {
     }
 
     /**
+     * The URL of this view. A later page of a split post keeps its own address.
+     *
+     * @param WP_Post $post Post.
+     * @return string
+     */
+    private function current_page_url($post) {
+        if (class_exists('AISEO_Meta')) {
+            $url = AISEO_Meta::canonical_url($post);
+            if (is_string($url) && $url !== '') {
+                return $url;
+            }
+        }
+        $permalink = get_permalink($post instanceof WP_Post ? $post->ID : 0);
+        return is_string($permalink) ? $permalink : '';
+    }
+
+    /**
      * WebPage, article, breadcrumb and FAQ nodes with matching @id links.
      *
      * @param WP_Post $post      Post.
@@ -274,11 +291,16 @@ class AISEO_Schema {
         $main = $generated['main'];
         unset($main['@context']);
         $permalink = get_permalink($post);
+        $page_url = $this->current_page_url($post);
         if (! is_string($permalink) || $permalink === '') {
+            $permalink = $page_url;
+        }
+        if ($page_url === '') {
             return array($main);
         }
+        $main['url'] = $page_url;
         $home = home_url('/');
-        $page_id = $permalink;
+        $page_id = $page_url;
         $main_type = isset($generated['main']['@type']) ? $generated['main']['@type'] : '';
         $article_id = $permalink . '#article';
         if ($main_type === 'Product') {
@@ -306,7 +328,7 @@ class AISEO_Schema {
             $main['@id'] = $page_id;
             $main['isPartOf'] = array('@id' => $website_id);
             if (! empty($generated['breadcrumb'])) {
-                $main['breadcrumb'] = array('@id' => $permalink . '#breadcrumb');
+                $main['breadcrumb'] = array('@id' => $page_url . '#breadcrumb');
             }
             $graph[] = $main;
         } else {
@@ -314,11 +336,11 @@ class AISEO_Schema {
             $webpage = array(
                 '@type' => 'WebPage',
                 '@id' => $page_id,
-                'url' => $permalink,
+                'url' => $page_url,
                 'name' => $headline,
                 'isPartOf' => array('@id' => $website_id),
                 'primaryImageOfPage' => isset($main['image']) ? $main['image'] : null,
-                'breadcrumb' => array('@id' => $permalink . '#breadcrumb'),
+                'breadcrumb' => array('@id' => $page_url . '#breadcrumb'),
             );
             if (empty($webpage['primaryImageOfPage'])) {
                 unset($webpage['primaryImageOfPage']);
@@ -341,7 +363,7 @@ class AISEO_Schema {
         if (! empty($generated['breadcrumb']) && is_array($generated['breadcrumb'])) {
             $breadcrumb = $generated['breadcrumb'];
             unset($breadcrumb['@context']);
-            $breadcrumb['@id'] = $permalink . '#breadcrumb';
+            $breadcrumb['@id'] = $page_url . '#breadcrumb';
             $graph[] = $breadcrumb;
         }
 
@@ -1689,13 +1711,13 @@ class AISEO_Schema {
             '@type' => 'Article',
             'headline' => $this->get_seo_title($post),
             'description' => $this->get_seo_description($post),
-            'url' => get_permalink($post->ID),
+            'url' => $this->current_page_url($post),
             'datePublished' => get_the_date('c', $post->ID),
             'dateModified' => get_the_modified_date('c', $post->ID),
             'author' => $this->generate_author_schema($post),
             'mainEntityOfPage' => array(
                 '@type' => 'WebPage',
-                '@id' => get_permalink($post->ID),
+                '@id' => $this->current_page_url($post),
             ),
         );
         
@@ -1728,13 +1750,13 @@ class AISEO_Schema {
             '@type' => 'BlogPosting',
             'headline' => $this->get_seo_title($post),
             'description' => $this->get_seo_description($post),
-            'url' => get_permalink($post->ID),
+            'url' => $this->current_page_url($post),
             'datePublished' => get_the_date('c', $post->ID),
             'dateModified' => get_the_modified_date('c', $post->ID),
             'author' => $this->generate_author_schema($post),
             'mainEntityOfPage' => array(
                 '@type' => 'WebPage',
-                '@id' => get_permalink($post->ID),
+                '@id' => $this->current_page_url($post),
             ),
         );
         
@@ -1767,7 +1789,7 @@ class AISEO_Schema {
             '@type' => 'WebPage',
             'name' => $this->get_seo_title($post),
             'description' => $this->get_seo_description($post),
-            'url' => get_permalink($post->ID),
+            'url' => $this->current_page_url($post),
             'datePublished' => get_the_date('c', $post->ID),
             'dateModified' => get_the_modified_date('c', $post->ID),
         );
@@ -2870,7 +2892,7 @@ class AISEO_Schema {
                 'name' => isset($org['name']) ? $org['name'] : get_bloginfo('name'),
             ),
         );
-        $url = get_permalink($post);
+        $url = $this->current_page_url($post);
         if (is_string($url) && $url !== '') {
             $schema['url'] = $url;
         }
