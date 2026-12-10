@@ -316,10 +316,13 @@
         var postHasText = plain.trim() !== '';
         var titleCovered = title.trim() !== '' || postHasTitle;
         var descriptionCovered = description.trim() !== '' || postHasText;
-        var showSuggest = easyMode && aiReady && (!titleCovered || !descriptionCovered);
+        var hiddenFromSearch = meta._aiseo_noindex === '1' || meta._aiseo_noindex === 1 || meta._aiseo_noindex === true;
+        var showSuggest = easyMode && aiReady && !hiddenFromSearch && (!titleCovered || !descriptionCovered);
         var easyMessage = '';
         if (easyMode) {
-            if (title.trim() !== '' && description.trim() !== '') {
+            if (hiddenFromSearch) {
+                easyMessage = __('This post is hidden from search.', 'seo-wordpress');
+            } else if (title.trim() !== '' && description.trim() !== '') {
                 easyMessage = __('The title and description are filled in.', 'seo-wordpress');
             } else if (postHasTitle && postHasText) {
                 easyMessage = __('Search uses this post’s title and text.', 'seo-wordpress');

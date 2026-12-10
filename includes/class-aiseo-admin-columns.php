@@ -102,6 +102,10 @@ class AISEO_Admin_Columns {
             return;
         }
         if ($column === 'aiseo_next') {
+            if (class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post_id)) {
+                echo '<span class="aiseo-col-noindex">' . esc_html__('Hidden from search', 'seo-wordpress') . '</span>';
+                return;
+            }
             $title = get_post_meta($post_id, '_aiseo_meta_title', true);
             $description = get_post_meta($post_id, '_aiseo_meta_description', true);
             $needs_title = !is_string($title) || trim($title) === '';

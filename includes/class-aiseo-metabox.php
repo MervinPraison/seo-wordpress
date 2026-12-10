@@ -309,7 +309,9 @@ class AISEO_Metabox {
                 </div>
                 <?php endif; ?>
                 <div class="aiseo-metabox-actions">
-                    <?php if ($metabox_easy && $title_ready && $description_ready) : ?>
+                    <?php if ($metabox_easy && class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post->ID)) : ?>
+                        <p class="aiseo-easy-only"><?php esc_html_e('This post is hidden from search.', 'seo-wordpress'); ?></p>
+                    <?php elseif ($metabox_easy && $title_ready && $description_ready) : ?>
                         <p class="aiseo-easy-only"><?php esc_html_e('The title and description are filled in.', 'seo-wordpress'); ?></p>
                     <?php elseif ($metabox_easy && ($title_ready || $generated_title !== '') && ($description_ready || $generated_description !== '')) : ?>
                         <p class="aiseo-easy-only"><?php esc_html_e('Search uses this post’s title and text.', 'seo-wordpress'); ?></p>
