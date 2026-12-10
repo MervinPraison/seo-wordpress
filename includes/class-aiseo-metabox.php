@@ -254,12 +254,20 @@ class AISEO_Metabox {
                 <?php
                 $title_ready = is_string($meta_title) && trim($meta_title) !== '';
                 $description_ready = is_string($meta_description) && trim(wp_strip_all_tags($meta_description)) !== '';
-                $metabox_format = $metabox_easy && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready();
+                $generated_title = '';
+                $generated_description = '';
+                if ($metabox_easy && class_exists('AISEO_Title_Templates') && $post instanceof WP_Post) {
+                    $metabox_templates = new AISEO_Title_Templates();
+                    if (!$title_ready) {
+                        $generated_title = $metabox_templates->format_post_title($post);
+                    }
+                    if (!$description_ready) {
+                        $generated_description = $metabox_templates->format_post_description($post);
+                    }
+                }
                 ?>
-                <?php if ($metabox_easy && ($title_ready || $metabox_format)) : ?>
-                    <?php if ($title_ready) : ?>
+                <?php if ($metabox_easy) : ?>
                     <input type="hidden" id="aiseo_meta_title" name="aiseo_meta_title" value="<?php echo esc_attr($meta_title); ?>" class="aiseo-title-input" />
-                    <?php endif; ?>
                 <?php else : ?>
                 <div class="aiseo-metabox-field">
                     <div class="aiseo-metabox-label-row">
@@ -277,10 +285,8 @@ class AISEO_Metabox {
                     <p class="description aiseo-easy-hide"><?php esc_html_e('Recommended: 50–60 characters', 'seo-wordpress'); ?></p>
                 </div>
                 <?php endif; ?>
-                <?php if ($metabox_easy && ($description_ready || $metabox_format)) : ?>
-                    <?php if ($description_ready) : ?>
+                <?php if ($metabox_easy) : ?>
                     <input type="hidden" id="aiseo_meta_description" name="aiseo_meta_description" value="<?php echo esc_attr($meta_description); ?>" class="aiseo-description-input" />
-                    <?php endif; ?>
                 <?php else : ?>
                 <div class="aiseo-metabox-field">
                     <div class="aiseo-metabox-label-row">
@@ -301,28 +307,30 @@ class AISEO_Metabox {
                 <div class="aiseo-metabox-actions">
                     <?php if ($metabox_easy && $title_ready && $description_ready) : ?>
                         <p class="aiseo-easy-only"><?php esc_html_e('The title and description are filled in.', 'seo-wordpress'); ?></p>
-                    <?php elseif ($metabox_format && (!$title_ready || !$description_ready)) : ?>
-                        <p class="aiseo-easy-only"><?php
-                        if (!$title_ready && !$description_ready) {
-                            esc_html_e('The title and description are written when you update.', 'seo-wordpress');
-                        } elseif (!$title_ready) {
-                            esc_html_e('The title is written when you update.', 'seo-wordpress');
-                        } else {
-                            esc_html_e('The description is written when you update.', 'seo-wordpress');
-                        }
-                        ?></p>
-                    <?php else : ?>
-                    <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-suggest-fields" data-need-title="<?php echo $title_ready ? '0' : '1'; ?>" data-need-description="<?php echo $description_ready ? '0' : '1'; ?>" data-generating="<?php esc_attr_e('Generating...', 'seo-wordpress'); ?>" data-done="<?php esc_attr_e('The title and description are filled in.', 'seo-wordpress'); ?>">
+                    <?php elseif ($metabox_easy && ($title_ready || $generated_title !== '') && ($description_ready || $generated_description !== '')) : ?>
+                        <p class="aiseo-easy-only"><?php esc_html_e('Search uses this post’s title and text.', 'seo-wordpress'); ?></p>
+                    <?php elseif ($metabox_easy && class_exists('AISEO_Admin') && AISEO_Admin::ai_is_ready()) : ?>
+                    <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-suggest-fields" data-need-title="<?php echo ($title_ready || $generated_title !== '') ? '0' : '1'; ?>" data-need-description="<?php echo ($description_ready || $generated_description !== '') ? '0' : '1'; ?>" data-generating="<?php esc_attr_e('Generating...', 'seo-wordpress'); ?>" data-done="<?php echo (($title_ready || $generated_title === '') && ($description_ready || $generated_description === '')) ? esc_attr__('The title and description are filled in.', 'seo-wordpress') : esc_attr__('Search uses this post’s title and text.', 'seo-wordpress'); ?>">
                         <?php
-                        if (!$title_ready && !$description_ready) {
+                        if (!$title_ready && $generated_title === '' && !$description_ready && $generated_description === '') {
                             esc_html_e('Suggest title and description', 'seo-wordpress');
-                        } elseif (!$title_ready) {
+                        } elseif (!$title_ready && $generated_title === '') {
                             esc_html_e('Suggest a title', 'seo-wordpress');
                         } else {
                             esc_html_e('Suggest a description', 'seo-wordpress');
                         }
                         ?>
                     </button>
+                    <?php elseif ($metabox_easy) : ?>
+                        <p class="aiseo-easy-only"><?php
+                        if ($generated_title === '' && !$title_ready && $generated_description === '' && !$description_ready) {
+                            esc_html_e('Add a title and some text to the post.', 'seo-wordpress');
+                        } elseif ($generated_title === '' && !$title_ready) {
+                            esc_html_e('Add a title to the post.', 'seo-wordpress');
+                        } else {
+                            esc_html_e('Add some text to the post.', 'seo-wordpress');
+                        }
+                        ?></p>
                     <?php endif; ?>
                 </div>
                 <div class="aiseo-metabox-actions aiseo-easy-hide">

@@ -123,7 +123,9 @@
             }
             function showDoneOrRestore() {
                 var done = btn.attr('data-done');
-                if ($.trim($('#aiseo_meta_title').val()) !== '' && $.trim($('#aiseo_meta_description').val()) !== '' && done) {
+                var titleOk = btn.attr('data-need-title') !== '1' || $.trim($('#aiseo_meta_title').val()) !== '';
+                var descriptionOk = btn.attr('data-need-description') !== '1' || $.trim($('#aiseo_meta_description').val()) !== '';
+                if (titleOk && descriptionOk && done) {
                     btn.replaceWith($('<p class="aiseo-easy-only"></p>').text(done));
                     return;
                 }

@@ -162,8 +162,8 @@
                 setSuggestState({ busy: false, message: __('Could not suggest SEO fields.', 'seo-wordpress') });
                 return;
             }
-            var needTitle = !easyMode || title.trim() === '';
-            var needDescription = !easyMode || description.trim() === '';
+            var needTitle = title.trim() === '' && (!easyMode || !postHasTitle);
+            var needDescription = description.trim() === '' && (!easyMode || !postHasText);
             var fields = [];
             if (needTitle) {
                 fields.push('title');
@@ -312,6 +312,25 @@
 
         var easyMode = !!(window.aiseoSidebar && aiseoSidebar.easyMode);
         var aiReady = !window.aiseoSidebar || aiseoSidebar.aiReady !== false;
+        var postHasTitle = String(editorState.postTitle || '').trim() !== '';
+        var postHasText = plain.trim() !== '';
+        var titleCovered = title.trim() !== '' || postHasTitle;
+        var descriptionCovered = description.trim() !== '' || postHasText;
+        var showSuggest = easyMode && aiReady && (!titleCovered || !descriptionCovered);
+        var easyMessage = '';
+        if (easyMode) {
+            if (title.trim() !== '' && description.trim() !== '') {
+                easyMessage = __('The title and description are filled in.', 'seo-wordpress');
+            } else if (postHasTitle && postHasText) {
+                easyMessage = __('Search uses this post’s title and text.', 'seo-wordpress');
+            } else if (!postHasTitle && !postHasText) {
+                easyMessage = __('Add a title and some text to the post.', 'seo-wordpress');
+            } else if (!postHasTitle) {
+                easyMessage = __('Add a title to the post.', 'seo-wordpress');
+            } else {
+                easyMessage = __('Add some text to the post.', 'seo-wordpress');
+            }
+        }
 
         function renderMeter(len, min, max, hard) {
             var pct = Math.min(100, Math.round((len / hard) * 100));
@@ -336,7 +355,7 @@
                     el('div', { className: 'aiseo-snippet-title' }, snippetTitle || __('Untitled', 'seo-wordpress')),
                     el('div', { className: 'aiseo-snippet-description' }, description || __('Add a meta description to preview your search snippet.', 'seo-wordpress'))
                 ),
-                (easyMode && (title.trim() !== '' || !aiReady)) ? null : el(TextControl, {
+                easyMode ? null : el(TextControl, {
                     id: 'aiseo_meta_title',
                     label: easyMode ? __('Title', 'seo-wordpress') : __('SEO title', 'seo-wordpress'),
                     value: title,
@@ -346,7 +365,7 @@
                     help: easyMode ? '' : title.length + ' / 60 ' + __('(recommended 50–60)', 'seo-wordpress')
                 }),
                 easyMode ? null : renderMeter(title.length, 50, 60, 65),
-                (easyMode && (description.trim() !== '' || !aiReady)) ? null : el(TextareaControl, {
+                easyMode ? null : el(TextareaControl, {
                     label: easyMode ? __('Description', 'seo-wordpress') : __('Meta description', 'seo-wordpress'),
                     value: description,
                     onChange: function (value) {
@@ -355,11 +374,11 @@
                     help: easyMode ? '' : description.length + ' / 160 ' + __('(recommended 120–160)', 'seo-wordpress')
                 }),
                 easyMode ? null : renderMeter(description.length, 120, 160, 170),
-                (easyMode && title.trim() !== '' && description.trim() !== '') ? el('p', { className: 'description' }, __('The title and description are filled in.', 'seo-wordpress')) : ((easyMode && !aiReady) ? el('p', { className: 'description' }, (title.trim() === '' && description.trim() === '' ? __('The title and description are written when you update.', 'seo-wordpress') : (title.trim() === '' ? __('The title is written when you update.', 'seo-wordpress') : __('The description is written when you update.', 'seo-wordpress')))) : el(Button, {
+                (showSuggest || !easyMode) ? el(Button, {
                     variant: easyMode ? 'primary' : 'secondary',
                     disabled: suggestState.busy || !editorState.postId,
                     onClick: suggestSeoFields
-                }, suggestState.busy ? __('Suggesting…', 'seo-wordpress') : (easyMode ? (title.trim() === '' && description.trim() === '' ? __('Suggest title and description', 'seo-wordpress') : (title.trim() === '' ? __('Suggest a title', 'seo-wordpress') : __('Suggest a description', 'seo-wordpress'))) : __('Suggest title and description', 'seo-wordpress')))),
+                }, suggestState.busy ? __('Suggesting…', 'seo-wordpress') : (easyMode ? (!titleCovered && !descriptionCovered ? __('Suggest title and description', 'seo-wordpress') : (!titleCovered ? __('Suggest a title', 'seo-wordpress') : __('Suggest a description', 'seo-wordpress'))) : __('Suggest title and description', 'seo-wordpress'))) : el('p', { className: 'description' }, easyMessage),
                 suggestState.message ? el('p', { className: 'description' }, suggestState.message) : null,
                 easyMode ? null : el(TextControl, {
                     label: __('Focus keyword', 'seo-wordpress'),
