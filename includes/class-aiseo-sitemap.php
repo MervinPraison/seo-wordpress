@@ -629,7 +629,7 @@ class AISEO_Sitemap {
         list($where, $args) = $this->video_match_clause($types);
         $args[] = self::URLS_PER_SITEMAP;
         $args[] = ($page - 1) * self::URLS_PER_SITEMAP;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Cached video sitemap lookup, placeholders are generated.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Cached video sitemap lookup. Placeholders are built to match the arguments.
         $ids = $wpdb->get_col($wpdb->prepare(
             "SELECT p.ID FROM {$wpdb->posts} p WHERE {$where} ORDER BY p.post_modified_gmt DESC LIMIT %d OFFSET %d",
             ...$args
@@ -666,7 +666,7 @@ class AISEO_Sitemap {
             return 0;
         }
         list($where, $args) = $this->video_match_clause($types);
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Cached video sitemap count, placeholders are generated.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Cached video sitemap count. Placeholders are built to match the arguments.
         $count = $wpdb->get_var($wpdb->prepare(
             "SELECT COUNT(p.ID) FROM {$wpdb->posts} p WHERE {$where}",
             ...$args
@@ -871,7 +871,7 @@ class AISEO_Sitemap {
             return array();
         }
         $placeholders = implode(', ', array_fill(0, count($term_ids), '%d'));
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Cached taxonomy sitemap lastmod, placeholders are generated.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Cached taxonomy sitemap lastmod. Placeholders are built to match the arguments.
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT tt.term_id, MAX(p.post_modified_gmt) AS modified
             FROM {$wpdb->term_relationships} tr
@@ -988,7 +988,7 @@ class AISEO_Sitemap {
         }
         $type_placeholders = implode(', ', array_fill(0, count($post_types), '%s'));
         $user_placeholders = implode(', ', array_fill(0, count($user_ids), '%d'));
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Cached author sitemap lastmod, placeholders are generated.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Cached author sitemap lastmod. Placeholders are built to match the arguments.
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT post_author, MAX(post_modified_gmt) AS modified
             FROM {$wpdb->posts}
