@@ -431,8 +431,8 @@ class AISEO_Helpers {
     }
 
     /**
-     * Alt text for WooCommerce gallery images that are not the featured image
-     * and are not already in the content. An empty string means no alt.
+     * Alt text for WooCommerce gallery and variation images that are not the
+     * featured image and are not already in the content. An empty string means no alt.
      *
      * @param int    $post_id Post ID.
      * @param string $content Post content.
@@ -449,12 +449,23 @@ class AISEO_Helpers {
         }
         $content = (string) $content;
         $thumb = (int) get_post_thumbnail_id($post_id);
+        $ids = $product->get_gallery_image_ids();
+        if ($product->is_type('variable') && method_exists($product, 'get_children')) {
+            foreach ($product->get_children() as $child_id) {
+                $child = wc_get_product($child_id);
+                if ($child && method_exists($child, 'get_image_id')) {
+                    $ids[] = (int) $child->get_image_id();
+                }
+            }
+        }
         $alts = array();
-        foreach ($product->get_gallery_image_ids() as $id) {
+        $seen = array();
+        foreach ($ids as $id) {
             $id = (int) $id;
-            if ($id < 1 || $id === $thumb) {
+            if ($id < 1 || $id === $thumb || isset($seen[$id])) {
                 continue;
             }
+            $seen[$id] = true;
             $url = wp_get_attachment_url($id);
             if (is_string($url) && $url !== '' && $content !== '' && strpos($content, $url) !== false) {
                 continue;
