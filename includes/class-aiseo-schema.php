@@ -2463,6 +2463,22 @@ class AISEO_Schema {
                 break;
             }
         }
+        if ($url === '' && preg_match('/\[gallery\b([^\]]*)\]/i', $content, $wp_gallery) && preg_match('/\bids=["\']([0-9,\s]+)["\']/i', $wp_gallery[1], $wp_ids)) {
+            foreach (preg_split('/\s*,\s*/', $wp_ids[1]) as $gallery_id) {
+                $gallery_id = (int) $gallery_id;
+                if ($gallery_id < 1) {
+                    continue;
+                }
+                $gallery_url = wp_get_attachment_image_url($gallery_id, 'full');
+                if (!is_string($gallery_url) || $gallery_url === '') {
+                    continue;
+                }
+                $url = $gallery_url;
+                $stored = get_post_meta($gallery_id, '_wp_attachment_image_alt', true);
+                $alt = is_string($stored) ? trim($stored) : '';
+                break;
+            }
+        }
         if ($url === '' && class_exists('AISEO_Helpers')) {
             $url = AISEO_Helpers::builder_image_url($post_id);
             $builder_alts = AISEO_Helpers::builder_image_alts($post_id);

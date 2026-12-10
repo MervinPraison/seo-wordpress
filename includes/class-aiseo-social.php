@@ -820,6 +820,10 @@ class AISEO_Social {
             if ($divi) {
                 return $divi;
             }
+            $gallery = $this->first_gallery_share_image($content);
+            if ($gallery) {
+                return $gallery;
+            }
         }
         $src = '';
         if ($tag !== '' && preg_match('/\bsrc=["\']([^"\']+)["\']/i', $tag, $matches)) {
@@ -887,6 +891,37 @@ class AISEO_Social {
             return false;
         }
         if (!preg_match('/\bgallery_ids=["\']([0-9,\s]+)["\']/i', $gallery[1], $ids)) {
+            return false;
+        }
+        foreach (preg_split('/\s*,\s*/', $ids[1]) as $id) {
+            $id = (int) $id;
+            if ($id < 1) {
+                continue;
+            }
+            $url = wp_get_attachment_image_url($id, 'full');
+            if (!is_string($url) || $url === '') {
+                continue;
+            }
+            $stored = get_post_meta($id, '_wp_attachment_image_alt', true);
+            return array(
+                'url' => $url,
+                'alt' => is_string($stored) ? trim($stored) : '',
+            );
+        }
+        return false;
+    }
+
+    /**
+     * First picture in a WordPress gallery shortcode.
+     *
+     * @param string $content Post content.
+     * @return array|false
+     */
+    private function first_gallery_share_image($content) {
+        if (!preg_match('/\[gallery\b([^\]]*)\]/i', (string) $content, $gallery)) {
+            return false;
+        }
+        if (!preg_match('/\bids=["\']([0-9,\s]+)["\']/i', $gallery[1], $ids)) {
             return false;
         }
         foreach (preg_split('/\s*,\s*/', $ids[1]) as $id) {
