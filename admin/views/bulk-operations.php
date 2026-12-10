@@ -62,6 +62,25 @@ $all_posts = array_values(array_filter(get_posts($bulk_args), function ($post) {
 if ($all_posts) {
     update_meta_cache('post', wp_list_pluck($all_posts, 'ID'));
 }
+$bulk_covered = false;
+if ($bulk_easy && $all_posts && class_exists('AISEO_Title_Templates')) {
+    $bulk_templates = new AISEO_Title_Templates();
+    $bulk_before = count($all_posts);
+    $all_posts = array_values(array_filter($all_posts, function ($post) use ($bulk_templates) {
+        $bulk_title = get_post_meta($post->ID, '_aiseo_meta_title', true);
+        $bulk_description = get_post_meta($post->ID, '_aiseo_meta_description', true);
+        $missing_title = !is_string($bulk_title) || trim($bulk_title) === '';
+        $missing_description = !is_string($bulk_description) || trim(wp_strip_all_tags($bulk_description)) === '';
+        if ($missing_title && $bulk_templates->format_post_title($post) !== '') {
+            $missing_title = false;
+        }
+        if ($missing_description && $bulk_templates->format_post_description($post) !== '') {
+            $missing_description = false;
+        }
+        return $missing_title || $missing_description;
+    }));
+    $bulk_covered = $bulk_before > 0 && !$all_posts;
+}
 $bulk_detected = class_exists('AISEO_Setup') ? AISEO_Setup::detect_other_seo_plugins() : array();
 $bulk_detected_slugs = array();
 foreach ($bulk_detected as $bulk_source) {
@@ -86,6 +105,8 @@ if ($bulk_first && !empty($bulk_imported[$bulk_first['slug']])) {
         <h2 class="aiseo-section-title"><?php
         if ($bulk_easy && $all_posts && $bulk_first) {
             esc_html_e('Import your SEO data', 'seo-wordpress');
+        } elseif ($bulk_easy && !$all_posts && $bulk_covered) {
+            esc_html_e('Search uses each post’s title and text.', 'seo-wordpress');
         } elseif ($bulk_easy && !$all_posts) {
             esc_html_e('Titles and descriptions are filled in', 'seo-wordpress');
         } elseif ($bulk_easy) {
@@ -108,7 +129,7 @@ if ($bulk_first && !empty($bulk_imported[$bulk_first['slug']])) {
                 </h3>
             </div>
             <div class="aiseo-card-body">
-                <?php if ($bulk_easy && $all_posts && !$bulk_first) : ?>
+                <?php if ($bulk_easy && $all_posts && !$bulk_first && class_exists('AISEO_Admin') && AISEO_Admin::ai_is_ready()) : ?>
                     <p><?php esc_html_e('This writes the missing titles and descriptions.', 'seo-wordpress'); ?></p>
                 <?php endif; ?>
                 <div class="aiseo-bulk-toolbar aiseo-easy-hide">
@@ -159,10 +180,8 @@ if ($bulk_first && !empty($bulk_imported[$bulk_first['slug']])) {
                         <a class="button button-primary" href="<?php echo esc_url(admin_url('edit.php')); ?>"><?php esc_html_e('Edit posts', 'seo-wordpress'); ?></a>
                         <?php endif; ?>
                     <?php elseif ($bulk_easy && $all_posts && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
-                        <p><?php esc_html_e('This writes a title and description from each post.', 'seo-wordpress'); ?></p>
-                        <button type="button" class="button button-primary" id="aiseo-fill-from-format">
-                            <?php esc_html_e('Fill missing titles and descriptions', 'seo-wordpress'); ?>
-                        </button>
+                        <p><?php esc_html_e('These posts need a title and some text.', 'seo-wordpress'); ?></p>
+                        <a class="button button-primary" href="<?php echo esc_url(admin_url('edit.php')); ?>"><?php esc_html_e('Edit posts', 'seo-wordpress'); ?></a>
                     <?php else : ?>
                     <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-bulk-fix-missing">
                         <?php esc_html_e('Fix missing titles and descriptions', 'seo-wordpress'); ?>

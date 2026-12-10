@@ -32,6 +32,7 @@ $tools_selected = 0;
 $tools_selected_name = '';
 $tools_need_title = false;
 $tools_need_description = false;
+$tools_uses_post = false;
 $tools_templates = ($tools_easy && class_exists('AISEO_Title_Templates')) ? new AISEO_Title_Templates() : null;
 foreach ($recent_posts as $tools_post) {
     $tools_id = (int) $tools_post['ID'];
@@ -44,9 +45,11 @@ foreach ($recent_posts as $tools_post) {
         if ($tools_object instanceof WP_Post) {
             if ($missing_title && $tools_templates->format_post_title($tools_object) !== '') {
                 $missing_title = false;
+                $tools_uses_post = true;
             }
             if ($missing_description && $tools_templates->format_post_description($tools_object) !== '') {
                 $missing_description = false;
+                $tools_uses_post = true;
             }
         }
     }
@@ -75,10 +78,12 @@ if (!$tools_selected && $recent_posts) {
     <!-- Meta Generation Section -->
     <div class="aiseo-form-section aiseo-tool-panel is-active" id="aiseo-seotool-meta" role="tabpanel">
         <h2 class="aiseo-section-title"><?php
-            if ($tools_easy && !$tools_need_title && !$tools_need_description) {
+            if ($tools_easy && !$tools_need_title && !$tools_need_description && $tools_uses_post) {
+                esc_html_e('Search uses each post’s title and text.', 'seo-wordpress');
+            } elseif ($tools_easy && !$tools_need_title && !$tools_need_description) {
                 esc_html_e('Titles and descriptions', 'seo-wordpress');
             } elseif ($tools_easy && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) {
-                esc_html_e('Fill the title and description', 'seo-wordpress');
+                esc_html_e('This post needs a title and some text', 'seo-wordpress');
             } elseif ($tools_easy) {
                 esc_html_e('Suggest a title and description', 'seo-wordpress');
             } else {
@@ -92,7 +97,7 @@ if (!$tools_selected && $recent_posts) {
             </div>
             <div class="aiseo-card-body">
                 <?php if ($tools_easy && !$tools_need_title && !$tools_need_description) : ?>
-                    <p><?php esc_html_e('Titles and descriptions are filled in.', 'seo-wordpress'); ?></p>
+                    <p><?php echo $tools_uses_post ? esc_html__('Search uses each post’s title and text.', 'seo-wordpress') : esc_html__('Titles and descriptions are filled in.', 'seo-wordpress'); ?></p>
                     <p><a class="button button-primary" href="<?php echo esc_url(admin_url('edit.php')); ?>"><?php esc_html_e('Edit posts', 'seo-wordpress'); ?></a></p>
                 <?php elseif ($tools_easy) : ?>
                     <p>
@@ -121,17 +126,19 @@ if (!$tools_selected && $recent_posts) {
                 
                 <div class="aiseo-button-group">
                     <?php if ($tools_easy && ($tools_need_title || $tools_need_description) && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
-                        <button type="button" class="button button-primary" id="aiseo-fill-tools-format" data-post-id="<?php echo esc_attr((string) $tools_selected); ?>">
-                            <?php
-                            if ($tools_need_title && $tools_need_description) {
-                                esc_html_e('Fill the title and description', 'seo-wordpress');
-                            } elseif ($tools_need_title) {
-                                esc_html_e('Fill the title', 'seo-wordpress');
-                            } else {
-                                esc_html_e('Fill the description', 'seo-wordpress');
-                            }
-                            ?>
-                        </button>
+                        <p><?php
+                        if ($tools_need_title && $tools_need_description) {
+                            esc_html_e('Add a title and some text to the post.', 'seo-wordpress');
+                        } elseif ($tools_need_title) {
+                            esc_html_e('Add a title to the post.', 'seo-wordpress');
+                        } else {
+                            esc_html_e('Add some text to the post.', 'seo-wordpress');
+                        }
+                        ?></p>
+                        <?php $tools_edit = $tools_selected ? get_edit_post_link($tools_selected) : ''; ?>
+                        <?php if (is_string($tools_edit) && $tools_edit !== '') : ?>
+                        <a class="button button-primary" href="<?php echo esc_url($tools_edit); ?>"><?php esc_html_e('Edit this post', 'seo-wordpress'); ?></a>
+                        <?php endif; ?>
                     <?php else : ?>
                     <?php if (!$tools_easy || $tools_need_title || $tools_need_description) : ?>
                     <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-suggest-meta" data-need-title="<?php echo $tools_need_title ? '1' : '0'; ?>" data-need-description="<?php echo $tools_need_description ? '1' : '0'; ?>">
