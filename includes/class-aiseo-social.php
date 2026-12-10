@@ -401,7 +401,7 @@ class AISEO_Social {
             return AISEO_Helpers::truncate_text($post->post_excerpt, 200);
         }
         
-        return AISEO_Helpers::truncate_text($post->post_content, 200);
+        return AISEO_Helpers::truncate_text(AISEO_Helpers::post_plain_text($post), 200);
     }
     
     /**

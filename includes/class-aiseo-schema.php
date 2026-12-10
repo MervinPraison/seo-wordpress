@@ -918,7 +918,7 @@ class AISEO_Schema {
         // Check if it's a blog post
         if ($post->post_type === 'post') {
             // Check word count - longer posts are articles
-            $word_count = str_word_count(wp_strip_all_tags($post->post_content));
+            $word_count = str_word_count(AISEO_Helpers::post_plain_text($post));
             
             if ($word_count > 1000) {
                 return 'article';
@@ -958,7 +958,7 @@ class AISEO_Schema {
         }
         
         // Add word count
-        $word_count = str_word_count(wp_strip_all_tags($post->post_content));
+        $word_count = str_word_count(AISEO_Helpers::post_plain_text($post));
         $schema['wordCount'] = $word_count;
         
         $category = class_exists('AISEO_Breadcrumbs') ? AISEO_Breadcrumbs::primary_category($post->ID) : null;
@@ -997,7 +997,7 @@ class AISEO_Schema {
         }
         
         // Add word count
-        $word_count = str_word_count(wp_strip_all_tags($post->post_content));
+        $word_count = str_word_count(AISEO_Helpers::post_plain_text($post));
         $schema['wordCount'] = $word_count;
 
         $category = class_exists('AISEO_Breadcrumbs') ? AISEO_Breadcrumbs::primary_category($post->ID) : null;
@@ -1786,7 +1786,7 @@ class AISEO_Schema {
             return $post->post_excerpt;
         }
         
-        return AISEO_Helpers::truncate_text($post->post_content, 160);
+        return AISEO_Helpers::truncate_text(AISEO_Helpers::post_plain_text($post), 160);
     }
     
     /**
