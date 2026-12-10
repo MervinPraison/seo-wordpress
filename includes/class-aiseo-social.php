@@ -568,6 +568,11 @@ class AISEO_Social {
         if ($thumbnail_id) {
             return $this->get_image_data($thumbnail_id);
         }
+
+        $product_image = $this->product_share_image($post);
+        if ($product_image) {
+            return $product_image;
+        }
         
         // Fallback to first image in content
         $first_image = $this->get_first_content_image($post->post_content);
@@ -594,6 +599,43 @@ class AISEO_Social {
         }
 
         return $this->get_site_logo_image();
+    }
+
+    /**
+     * Gallery or variation image when a product has no featured image.
+     *
+     * @param WP_Post $post Post.
+     * @return array|false
+     */
+    private function product_share_image($post) {
+        if (!$post instanceof WP_Post || $post->post_type !== 'product' || !function_exists('wc_get_product')) {
+            return false;
+        }
+        $product = wc_get_product($post->ID);
+        if (!$product) {
+            return false;
+        }
+        if (method_exists($product, 'get_gallery_image_ids')) {
+            foreach ($product->get_gallery_image_ids() as $attachment_id) {
+                $image = $this->get_image_data((int) $attachment_id);
+                if ($image) {
+                    return $image;
+                }
+            }
+        }
+        if (method_exists($product, 'is_type') && $product->is_type('variable') && method_exists($product, 'get_children')) {
+            foreach ($product->get_children() as $child_id) {
+                $child = wc_get_product($child_id);
+                if (!$child || !method_exists($child, 'get_image_id')) {
+                    continue;
+                }
+                $image = $this->get_image_data((int) $child->get_image_id());
+                if ($image) {
+                    return $image;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -632,7 +674,7 @@ class AISEO_Social {
         }
         
         // Default to summary_large_image if there's a featured image
-        if (has_post_thumbnail($post->ID)) {
+        if (has_post_thumbnail($post->ID) || $this->product_share_image($post)) {
             return 'summary_large_image';
         }
         
