@@ -1798,6 +1798,12 @@ class AISEO_Schema {
         if (is_home() && ! (int) get_option('page_for_posts')) {
             $name = __('Blog', 'seo-wordpress');
         }
+        if (function_exists('is_shop') && is_shop() && function_exists('wc_get_page_id') && class_exists('AISEO_Breadcrumbs')) {
+            $shop_id = (int) wc_get_page_id('shop');
+            if ($shop_id > 0) {
+                $name = AISEO_Breadcrumbs::post_title($shop_id);
+            }
+        }
         $items[] = array(
             '@type' => 'ListItem',
             'position' => $position,

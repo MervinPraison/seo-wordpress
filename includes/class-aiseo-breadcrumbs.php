@@ -461,7 +461,7 @@ class AISEO_Breadcrumbs {
         if (function_exists('is_shop') && is_shop()) {
             $shop_id = function_exists('wc_get_page_id') ? wc_get_page_id('shop') : 0;
             $breadcrumbs[] = array(
-                'title' => $shop_id > 0 ? get_the_title($shop_id) : __('Shop', 'seo-wordpress'),
+                'title' => $shop_id > 0 ? self::post_title($shop_id) : __('Shop', 'seo-wordpress'),
                 'url' => $shop_id > 0 ? get_permalink($shop_id) : '',
                 'current' => true,
             );
