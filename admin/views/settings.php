@@ -371,7 +371,8 @@ $analytics_settings = $analytics->get_settings();
         $settings_front_id = (int) get_option('page_on_front');
         $settings_page_description = ($settings_front_id && get_option('show_on_front') === 'page') ? get_post_meta($settings_front_id, '_aiseo_meta_description', true) : '';
         $settings_page_needs = get_option('show_on_front') === 'page' && $settings_front_id && (!is_string($settings_page_description) || trim($settings_page_description) === '');
-        if (get_option('show_on_front') !== 'page' && trim($settings_home_description) === '') {
+        $settings_tagline = trim(wp_strip_all_tags((string) get_bloginfo('description')));
+        if (get_option('show_on_front') !== 'page' && trim($settings_home_description) === '' && $settings_tagline === '') {
             $settings_focus = 'home';
         } elseif ($settings_page_needs) {
             $settings_focus = 'home';

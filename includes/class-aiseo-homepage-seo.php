@@ -108,10 +108,16 @@ class AISEO_Homepage_SEO {
         
         // Front page (static or posts)
         if (is_front_page() && is_home()) {
-            // Default homepage (Your latest posts)
+            $description = $settings['home_description'];
+            if (!is_string($description) || trim($description) === '') {
+                $description = get_bloginfo('description');
+            }
+            if (class_exists('AISEO_Helpers')) {
+                $description = AISEO_Helpers::truncate_text(wp_strip_all_tags((string) $description), 160);
+            }
             $this->output_meta_tags(
                 $settings['home_title'],
-                $settings['home_description'],
+                $description,
                 $settings['home_keywords']
             );
         } elseif (is_front_page()) {

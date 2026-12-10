@@ -435,7 +435,8 @@ $module_cards = array(
                 }
                 $wizard_done = class_exists('AISEO_Setup') ? (new AISEO_Setup())->is_complete() : true;
                 $missing_meta = !empty($counts['missing_title']) || $missing_description_count > 0;
-                $home_needs_description = $easy && $can_manage && get_option('show_on_front') !== 'page' && trim((string) get_option('aiseo_home_description', '')) === '';
+                $home_tagline = trim(wp_strip_all_tags((string) get_bloginfo('description')));
+                $home_needs_description = $easy && $can_manage && get_option('show_on_front') !== 'page' && trim((string) get_option('aiseo_home_description', '')) === '' && $home_tagline === '';
                 $easy_lead = '';
                 if ($easy) {
                     if (!$wizard_done && $can_manage) {
