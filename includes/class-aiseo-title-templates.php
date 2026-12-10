@@ -139,6 +139,25 @@ class AISEO_Title_Templates {
     }
 
     /**
+     * Title format for the editor snippet. The post title stays as %%AISEO_TITLE%%.
+     *
+     * @param WP_Post $post Post.
+     * @return string
+     */
+    public function snippet_title_pattern($post) {
+        if (!$post instanceof WP_Post) {
+            return '';
+        }
+        $templates = $this->get_templates();
+        $key = ($post->post_type === 'page') ? 'page_title' : 'post_title';
+        $template = isset($templates[$key]) && is_string($templates[$key]) ? $templates[$key] : '';
+        if ($template === '') {
+            return '';
+        }
+        return $this->parse_template($template, array('title' => '%%AISEO_TITLE%%'), $templates, array('_post' => $post));
+    }
+
+    /**
      * Description format for a post or page.
      *
      * @param WP_Post $post Post.

@@ -774,6 +774,10 @@ class AISEO_Admin {
                 $builder_text = substr($builder_text, 0, 4000);
             }
         }
+        $sidebar_title_pattern = '';
+        if ($edited instanceof WP_Post && class_exists('AISEO_Title_Templates')) {
+            $sidebar_title_pattern = (new AISEO_Title_Templates())->snippet_title_pattern($edited);
+        }
         wp_localize_script('aiseo-gutenberg-sidebar', 'aiseoSidebar', array(
             'canRedirect' => current_user_can('aiseo_manage_redirects'),
             'easyMode' => self::get_ui_mode() === 'easy',
@@ -784,6 +788,7 @@ class AISEO_Admin {
             'tagline' => get_bloginfo('description'),
             'separator' => $sidebar_separator,
             'titleTemplate' => ($edited instanceof WP_Post && $edited->post_type === 'page' && isset($sidebar_templates['page_title']) && is_string($sidebar_templates['page_title'])) ? $sidebar_templates['page_title'] : ((isset($sidebar_templates['post_title']) && is_string($sidebar_templates['post_title'])) ? $sidebar_templates['post_title'] : $sidebar_title_template),
+            'titlePattern' => $sidebar_title_pattern,
             'builderText' => $builder_text,
             'builderIntro' => ($edited instanceof WP_Post && class_exists('AISEO_Helpers')) ? AISEO_Helpers::builder_first_paragraph($edited->ID) : '',
         ));

@@ -112,6 +112,7 @@ class AISEO_Metabox {
         $snippet_site_name = get_bloginfo('name');
         $snippet_tagline = get_bloginfo('description');
         $snippet_title_template = '%title% %sep% %sitename%';
+        $snippet_title_pattern = '';
         if (class_exists('AISEO_Title_Templates')) {
             $snippet_templates = new AISEO_Title_Templates();
             $snippet_settings = $snippet_templates->get_templates();
@@ -125,6 +126,7 @@ class AISEO_Metabox {
             if (trim($snippet_title) === '') {
                 $snippet_title = $snippet_templates->format_post_title($post);
             }
+            $snippet_title_pattern = $snippet_templates->snippet_title_pattern($post);
         }
         if (!is_string($snippet_title) || trim($snippet_title) === '') {
             $snippet_title = $meta_title;
@@ -193,7 +195,7 @@ class AISEO_Metabox {
                             <button type="button" class="aiseo-device-btn" data-device="mobile" aria-pressed="false"><?php esc_html_e('Mobile', 'seo-wordpress'); ?></button>
                         </div>
                     </div>
-                    <div class="aiseo-preview-content" data-device="desktop" data-separator="<?php echo esc_attr($snippet_separator); ?>" data-site-name="<?php echo esc_attr($snippet_site_name); ?>" data-tagline="<?php echo esc_attr($snippet_tagline); ?>" data-title-template="<?php echo esc_attr($snippet_title_template); ?>">
+                    <div class="aiseo-preview-content" data-device="desktop" data-separator="<?php echo esc_attr($snippet_separator); ?>" data-site-name="<?php echo esc_attr($snippet_site_name); ?>" data-tagline="<?php echo esc_attr($snippet_tagline); ?>" data-title-template="<?php echo esc_attr($snippet_title_template); ?>" data-title-pattern="<?php echo esc_attr($snippet_title_pattern); ?>">
                         <div class="aiseo-snippet-url"><?php echo esc_html((string) wp_parse_url(get_permalink($post), PHP_URL_HOST) . (string) wp_parse_url(get_permalink($post), PHP_URL_PATH)); ?></div>
                         <div class="aiseo-snippet-title"><?php echo esc_html($snippet_title); ?></div>
                         <div class="aiseo-snippet-description"><?php echo esc_html($meta_description); ?></div>

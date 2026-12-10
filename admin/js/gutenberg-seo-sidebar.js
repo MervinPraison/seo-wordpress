@@ -40,7 +40,11 @@
         var separator = typeof settings.separator === 'string' ? settings.separator.trim() : '';
         var tagline = typeof settings.tagline === 'string' ? settings.tagline.replace(/\s+/g, ' ').trim() : '';
         var template = typeof settings.titleTemplate === 'string' ? settings.titleTemplate : '';
+        var pattern = typeof settings.titlePattern === 'string' ? settings.titlePattern : '';
         postTitle = String(postTitle || '').replace(/\s+/g, ' ').trim();
+        if (pattern.indexOf('%%AISEO_TITLE%%') !== -1) {
+            return pattern.split('%%AISEO_TITLE%%').join(postTitle);
+        }
         if (template.indexOf('%') !== -1) {
             return applyTitleTemplate(template, postTitle, siteName, separator, tagline);
         }

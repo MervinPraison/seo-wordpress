@@ -336,7 +336,11 @@
             var siteName = box ? String(box.getAttribute('data-site-name') || '').replace(/\s+/g, ' ').trim() : '';
             var tagline = box ? String(box.getAttribute('data-tagline') || '').replace(/\s+/g, ' ').trim() : '';
             var template = box ? String(box.getAttribute('data-title-template') || '') : '';
+            var pattern = box ? String(box.getAttribute('data-title-pattern') || '') : '';
             postTitle = String(postTitle || '').replace(/\s+/g, ' ').trim();
+            if (pattern.indexOf('%%AISEO_TITLE%%') !== -1) {
+                return pattern.split('%%AISEO_TITLE%%').join(postTitle);
+            }
             if (template.indexOf('%') !== -1) {
                 return applyTitleTemplate(template, postTitle, siteName, separator, tagline);
             }
