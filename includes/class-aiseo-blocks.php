@@ -102,7 +102,37 @@ class AISEO_Blocks {
                 'empty' => __('Add a heading to this page. Heading blocks and Divi heading modules are listed.', 'seo-wordpress'),
                 'help' => __('The list uses Heading blocks and Divi heading modules. Analysis can recognise this table of contents.', 'seo-wordpress'),
             ),
+            'builderHeadings' => $this->editor_toc_builder_headings(),
         ));
+    }
+
+    /**
+     * Saved Elementor and Bricks headings for the editor preview.
+     * Same headings the front end lists: text, and only when an HTML id is already set.
+     *
+     * @return array<int,array{level:int,text:string,id:string}>
+     */
+    private function editor_toc_builder_headings() {
+        $post = get_post();
+        if (!$post instanceof WP_Post) {
+            return array();
+        }
+        $items = array();
+        foreach ($this->builder_toc_headings($post->ID) as $heading) {
+            if (!is_array($heading) || !isset($heading['id']) || !is_string($heading['id']) || trim($heading['id']) === '') {
+                continue;
+            }
+            $text = isset($heading['text']) ? $heading['text'] : '';
+            if (!is_string($text) || $text === '') {
+                continue;
+            }
+            $items[] = array(
+                'level' => isset($heading['level']) ? (int) $heading['level'] : 2,
+                'text' => $text,
+                'id' => trim($heading['id']),
+            );
+        }
+        return $items;
     }
 
     /**

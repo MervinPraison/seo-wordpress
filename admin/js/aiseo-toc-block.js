@@ -59,6 +59,20 @@
         return found;
     }
 
+    function builderHeadings() {
+        var found = [];
+        var items = window.aiseoTocBlock && aiseoTocBlock.builderHeadings ? aiseoTocBlock.builderHeadings : [];
+        (items || []).forEach(function (heading) {
+            var label = plainHeading(heading && heading.text);
+            var level = heading && heading.level ? parseInt(heading.level, 10) : 0;
+            var id = heading && typeof heading.id === 'string' ? heading.id.trim() : '';
+            if ((level === 2 || level === 3) && label && id) {
+                found.push({ level: level, text: label });
+            }
+        });
+        return found;
+    }
+
     registerBlockType('aiseo/toc', {
         apiVersion: 2,
         title: text('title', 'Table of contents'),
@@ -75,7 +89,7 @@
                 var found = (editor && editor.getBlocks) ? collectHeadings(editor.getBlocks(), []) : [];
                 var store = select('core/editor');
                 var content = (store && store.getEditedPostContent) ? store.getEditedPostContent() : '';
-                return found.concat(diviHeadings(content));
+                return found.concat(diviHeadings(content), builderHeadings());
             }, []);
 
             var items = headings.map(function (heading, index) {
