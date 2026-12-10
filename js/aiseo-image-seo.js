@@ -186,8 +186,7 @@
                     $('.progress-fill').css('width', percentage + '%');
                     $('.progress-text .current').text(processed);
                     
-                    // Continue after delay (rate limiting)
-                    setTimeout(processNext, 2000);
+                    processNext();
                 }
             });
         }
