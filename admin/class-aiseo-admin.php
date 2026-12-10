@@ -32,6 +32,7 @@ class AISEO_Admin {
         $this->define_tabs();
 
         add_action('admin_menu', array($this, 'add_admin_menu'));
+        add_action('admin_menu', array($this, 'hide_easy_submenus'), 99);
         add_action('admin_enqueue_scripts', array($this, 'enqueue_admin_assets'));
         add_action('enqueue_block_editor_assets', array($this, 'enqueue_gutenberg_assets'));
         add_action('wp_ajax_aiseo_admin_action', array($this, 'handle_ajax_request'));
@@ -345,6 +346,19 @@ class AISEO_Admin {
             'dashicons-chart-line',
             30
         );
+    }
+
+    /**
+     * Keep the WordPress menu to one AISEO item in Easy mode.
+     * The screens stay available by their own address.
+     */
+    public function hide_easy_submenus() {
+        if (self::get_ui_mode() !== 'easy') {
+            return;
+        }
+        remove_submenu_page('aiseo', 'aiseo-image-seo');
+        remove_submenu_page('aiseo', 'aiseo-shop-seo');
+        remove_submenu_page('aiseo', 'aiseo-setup');
     }
     
     /**
