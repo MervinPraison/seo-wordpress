@@ -121,8 +121,8 @@ class AISEO_Metabox {
         $seo_status = isset($score_data['status']) ? $score_data['status'] : 'poor';
         
         ?>
-        <div class="aiseo-metabox">
-            <div class="aiseo-metabox-score">
+        <div class="aiseo-metabox<?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? ' aiseo-mode-easy' : ''; ?>">
+            <div class="aiseo-metabox-score aiseo-easy-hide">
                 <div class="aiseo-score-ring-wrap">
                     <div class="aiseo-score-ring">
                         <svg width="70" height="70" viewBox="0 0 70 70" aria-hidden="true">
@@ -142,9 +142,11 @@ class AISEO_Metabox {
                 </div>
             </div>
 
-            <?php $this->render_checklist($score_data, $meta_title, $meta_description, $focus_keyword); ?>
+            <div class="aiseo-easy-hide">
+                <?php $this->render_checklist($score_data, $meta_title, $meta_description, $focus_keyword); ?>
+            </div>
 
-            <div class="aiseo-metabox-tabs" role="tablist">
+            <div class="aiseo-metabox-tabs aiseo-easy-hide" role="tablist">
                 <button type="button" class="aiseo-metabox-tab is-active" role="tab" id="aiseo-tab-seo" aria-selected="true" aria-controls="aiseo-panel-seo"><?php esc_html_e('SEO', 'seo-wordpress'); ?></button>
                 <button type="button" class="aiseo-metabox-tab" role="tab" id="aiseo-tab-readability" aria-selected="false" aria-controls="aiseo-panel-readability"><?php esc_html_e('Readability', 'seo-wordpress'); ?></button>
                 <button type="button" class="aiseo-metabox-tab" role="tab" id="aiseo-tab-social" aria-selected="false" aria-controls="aiseo-panel-social"><?php esc_html_e('Social', 'seo-wordpress'); ?></button>
@@ -158,7 +160,7 @@ class AISEO_Metabox {
                 <div class="aiseo-preview-results">
                     <div class="aiseo-preview-head">
                         <h3><?php esc_html_e('Search snippet preview', 'seo-wordpress'); ?></h3>
-                        <div class="aiseo-preview-device" role="group" aria-label="<?php esc_attr_e('Preview device', 'seo-wordpress'); ?>">
+                        <div class="aiseo-preview-device aiseo-easy-hide" role="group" aria-label="<?php esc_attr_e('Preview device', 'seo-wordpress'); ?>">
                             <button type="button" class="aiseo-device-btn is-active" data-device="desktop" aria-pressed="true"><?php esc_html_e('Desktop', 'seo-wordpress'); ?></button>
                             <button type="button" class="aiseo-device-btn" data-device="mobile" aria-pressed="false"><?php esc_html_e('Mobile', 'seo-wordpress'); ?></button>
                         </div>
@@ -170,7 +172,7 @@ class AISEO_Metabox {
                     </div>
                 </div>
 
-                <div class="aiseo-metabox-field">
+                <div class="aiseo-metabox-field aiseo-easy-hide">
                     <label for="aiseo_focus_keyword"><?php esc_html_e('Focus keyword', 'seo-wordpress'); ?></label>
                     <div class="aiseo-metabox-field-row">
                         <input type="text" id="aiseo_focus_keyword" name="aiseo_focus_keyword" value="<?php echo esc_attr($focus_keyword); ?>" class="regular-text" placeholder="<?php esc_attr_e('e.g. wordpress seo', 'seo-wordpress'); ?>" />
@@ -181,7 +183,7 @@ class AISEO_Metabox {
                     </div>
                     <p class="description"><?php esc_html_e('Primary keyword to optimize this post for.', 'seo-wordpress'); ?></p>
                 </div>
-                <div class="aiseo-metabox-field">
+                <div class="aiseo-metabox-field aiseo-easy-hide">
                     <label for="aiseo_additional_keywords"><?php esc_html_e('Secondary keywords', 'seo-wordpress'); ?></label>
                     <textarea id="aiseo_additional_keywords" name="aiseo_additional_keywords" class="large-text" rows="2"><?php echo esc_textarea(implode(', ', AISEO_Helpers::get_additional_keywords($post->ID))); ?></textarea>
                     <p class="description"><?php esc_html_e('Add up to four secondary phrases, separated by commas. The focus keyword above stays primary.', 'seo-wordpress'); ?></p>
@@ -230,7 +232,7 @@ class AISEO_Metabox {
                         'number' => 100,
                     ));
                     ?>
-                    <div class="aiseo-metabox-field">
+                    <div class="aiseo-metabox-field aiseo-easy-hide">
                         <label for="aiseo_primary_category"><?php esc_html_e('Primary category', 'seo-wordpress'); ?></label>
                         <select id="aiseo_primary_category" name="aiseo_primary_category">
                             <option value=""><?php esc_html_e('First category', 'seo-wordpress'); ?></option>
@@ -252,7 +254,7 @@ class AISEO_Metabox {
                     </div>
                     <div class="aiseo-metabox-field-row">
                         <input type="text" id="aiseo_meta_title" name="aiseo_meta_title" value="<?php echo esc_attr($meta_title); ?>" class="aiseo-title-input" placeholder="<?php esc_attr_e('Auto-generated if empty', 'seo-wordpress'); ?>" maxlength="70" />
-                        <button type="button" class="button button-secondary aiseo-generate-btn" data-field="title">
+                        <button type="button" class="button button-secondary aiseo-generate-btn aiseo-easy-hide" data-field="title">
                             <span class="dashicons dashicons-superhero-alt" aria-hidden="true"></span>
                             <?php esc_html_e('Generate with AI', 'seo-wordpress'); ?>
                         </button>
@@ -269,13 +271,18 @@ class AISEO_Metabox {
                     <div class="aiseo-meter-track"><div class="aiseo-meter-fill aiseo-desc-meter"></div></div>
                     <div class="aiseo-metabox-desc-footer">
                         <p class="description"><?php esc_html_e('Recommended: 120–160 characters', 'seo-wordpress'); ?></p>
-                        <button type="button" class="button button-secondary aiseo-generate-btn" data-field="description">
+                        <button type="button" class="button button-secondary aiseo-generate-btn aiseo-easy-hide" data-field="description">
                             <span class="dashicons dashicons-superhero-alt" aria-hidden="true"></span>
                             <?php esc_html_e('Generate with AI', 'seo-wordpress'); ?>
                         </button>
                     </div>
                 </div>
                 <div class="aiseo-metabox-actions">
+                    <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-suggest-fields">
+                        <?php esc_html_e('Suggest title and description', 'seo-wordpress'); ?>
+                    </button>
+                </div>
+                <div class="aiseo-metabox-actions aiseo-easy-hide">
                     <button type="button" class="button aiseo-analyze-btn">
                         <span class="dashicons dashicons-chart-bar" aria-hidden="true"></span>
                         <?php esc_html_e('Analyze Content', 'seo-wordpress'); ?>
@@ -287,7 +294,7 @@ class AISEO_Metabox {
                 </div>
             </div>
 
-            <div class="aiseo-metabox-panel" id="aiseo-panel-readability" role="tabpanel" aria-labelledby="aiseo-tab-readability" hidden>
+            <div class="aiseo-metabox-panel aiseo-easy-hide" id="aiseo-panel-readability" role="tabpanel" aria-labelledby="aiseo-tab-readability" hidden>
                 <?php
                 $readability = isset($score_data['analyses']['readability']) ? $score_data['analyses']['readability'] : array();
                 $sentences = isset($score_data['analyses']['sentence_length']) ? $score_data['analyses']['sentence_length'] : array();
@@ -316,7 +323,7 @@ class AISEO_Metabox {
                 </ul>
             </div>
 
-            <div class="aiseo-metabox-panel" id="aiseo-panel-social" role="tabpanel" aria-labelledby="aiseo-tab-social" hidden>
+            <div class="aiseo-metabox-panel aiseo-easy-hide" id="aiseo-panel-social" role="tabpanel" aria-labelledby="aiseo-tab-social" hidden>
                 <?php
                 $og_title = get_post_meta($post->ID, '_aiseo_og_title', true);
                 $og_description = get_post_meta($post->ID, '_aiseo_og_description', true);
@@ -375,7 +382,7 @@ class AISEO_Metabox {
                 </div>
             </div>
 
-            <div class="aiseo-metabox-panel" id="aiseo-panel-schema" role="tabpanel" aria-labelledby="aiseo-tab-schema" hidden>
+            <div class="aiseo-metabox-panel aiseo-easy-hide" id="aiseo-panel-schema" role="tabpanel" aria-labelledby="aiseo-tab-schema" hidden>
                 <?php
                 $schema_type = get_post_meta($post->ID, '_aiseo_schema_type', true);
                 $schema_type = is_string($schema_type) ? strtolower($schema_type) : '';
@@ -485,7 +492,7 @@ class AISEO_Metabox {
                 </fieldset>
             </div>
 
-            <div class="aiseo-metabox-panel" id="aiseo-panel-advanced" role="tabpanel" aria-labelledby="aiseo-tab-advanced" hidden>
+            <div class="aiseo-metabox-panel aiseo-easy-hide" id="aiseo-panel-advanced" role="tabpanel" aria-labelledby="aiseo-tab-advanced" hidden>
                 <?php
                 $breadcrumb_title = get_post_meta($post->ID, '_aiseo_breadcrumb_title', true);
                 $is_cornerstone = in_array(get_post_meta($post->ID, '_aiseo_cornerstone', true), array(true, 1, '1'), true);

@@ -91,6 +91,12 @@
         });
         
         // Bulk generate alt text
+        $('#aiseo-fill-missing-alt').on('click', function () {
+            $('.image-checkbox').prop('checked', true);
+            updateBulkButton();
+            $('#bulk-generate-alt').trigger('click');
+        });
+
         $('#bulk-generate-alt').on('click', function() {
             const selectedIds = $('.image-checkbox:checked').map(function() {
                 return $(this).val();

@@ -57,7 +57,7 @@ function aiseo_render_image_seo_page_view($images, $total_images) {
         </div>
 
         <!-- Statistics Dashboard -->
-        <div class="aiseo-kpi-grid aiseo-kpi-grid-3">
+        <div class="aiseo-kpi-grid aiseo-kpi-grid-3 aiseo-easy-hide">
             <div class="aiseo-kpi-card">
                 <span class="aiseo-kpi-label"><?php esc_html_e('Total Images', 'seo-wordpress'); ?></span>
                 <strong class="aiseo-kpi-value"><?php echo esc_html(number_format_i18n($total_images)); ?></strong>
@@ -81,8 +81,11 @@ function aiseo_render_image_seo_page_view($images, $total_images) {
                 </h3>
                 <?php if (!empty($images)) : ?>
                     <div class="aiseo-inline-actions">
-                        <span class="selected-count aiseo-muted">0 <?php esc_html_e('selected', 'seo-wordpress'); ?></span>
-                        <button type="button" class="button button-primary" id="bulk-generate-alt" disabled>
+                        <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-fill-missing-alt">
+                            <?php esc_html_e('Fill missing alt text', 'seo-wordpress'); ?>
+                        </button>
+                        <span class="selected-count aiseo-muted aiseo-easy-hide">0 <?php esc_html_e('selected', 'seo-wordpress'); ?></span>
+                        <button type="button" class="button button-primary aiseo-easy-hide" id="bulk-generate-alt" disabled>
                             <?php esc_html_e('Generate Alt Text for Selected', 'seo-wordpress'); ?>
                         </button>
                     </div>
@@ -100,7 +103,7 @@ function aiseo_render_image_seo_page_view($images, $total_images) {
                     <table class="wp-list-table widefat fixed striped">
                         <thead>
                             <tr>
-                                <th class="aiseo-col-check"><input type="checkbox" id="select-all-images" aria-label="<?php esc_attr_e('Select all images', 'seo-wordpress'); ?>"></th>
+                                <th class="aiseo-col-check aiseo-easy-hide"><input type="checkbox" id="select-all-images" aria-label="<?php esc_attr_e('Select all images', 'seo-wordpress'); ?>"></th>
                                 <th class="aiseo-col-thumb"><?php esc_html_e('Image', 'seo-wordpress'); ?></th>
                                 <th><?php esc_html_e('Filename', 'seo-wordpress'); ?></th>
                                 <th><?php esc_html_e('Used In', 'seo-wordpress'); ?></th>
@@ -111,7 +114,7 @@ function aiseo_render_image_seo_page_view($images, $total_images) {
                         <tbody>
                             <?php foreach ($images as $image) : ?>
                             <tr data-image-id="<?php echo esc_attr($image->ID); ?>">
-                                <td>
+                                <td class="aiseo-easy-hide">
                                     <input type="checkbox" class="image-checkbox" value="<?php echo esc_attr($image->ID); ?>" aria-label="<?php echo esc_attr(basename($image->guid)); ?>">
                                 </td>
                                 <td>
@@ -133,7 +136,7 @@ function aiseo_render_image_seo_page_view($images, $total_images) {
                                 </td>
                                 <td class="aiseo-num"><?php echo esc_html($image->filesize); ?></td>
                                 <td>
-                                    <button type="button" class="button aiseo-generate-single-alt" data-image-id="<?php echo esc_attr($image->ID); ?>">
+                                    <button type="button" class="button aiseo-generate-single-alt aiseo-easy-hide" data-image-id="<?php echo esc_attr($image->ID); ?>">
                                         <?php esc_html_e('Generate Alt Text', 'seo-wordpress'); ?>
                                     </button>
                                     <span class="spinner"></span>

@@ -97,6 +97,50 @@
             updateCharCount($(this), $field.find('.aiseo-char-count'), $field.find('.aiseo-desc-meter'), 120, 160, 170);
         }).trigger('input');
 
+        $('#aiseo-suggest-fields').on('click', function (e) {
+            e.preventDefault();
+            var btn = $(this);
+            var postId = $('#post_ID').val();
+            if (!postId) {
+                showMetaboxNotice('Please save a draft first before generating AI content.', 'info');
+                return;
+            }
+            btn.prop('disabled', true).text('Generating...');
+            function request(field) {
+                return $.ajax({
+                    url: ajaxurl,
+                    type: 'POST',
+                    data: {
+                        action: 'aiseo_metabox_generate_' + field,
+                        post_id: postId,
+                        nonce: $('#aiseo_metabox_nonce').val()
+                    }
+                });
+            }
+            function finish() {
+                btn.prop('disabled', false).text('Suggest title and description');
+            }
+            request('title').done(function (titleResponse) {
+                if (titleResponse && titleResponse.success) {
+                    $('#aiseo_meta_title').val(titleResponse.data).trigger('input');
+                }
+                request('description').always(function (descResponse) {
+                    if (descResponse && descResponse.success) {
+                        $('#aiseo_meta_description').val(descResponse.data).trigger('input');
+                    }
+                    if ((titleResponse && titleResponse.success) || (descResponse && descResponse.success)) {
+                        showMetaboxNotice('Generated with AI. Review and save your post.', 'success');
+                    } else {
+                        showMetaboxNotice((titleResponse && titleResponse.data) || 'Failed to generate.', 'error');
+                    }
+                    finish();
+                });
+            }).fail(function () {
+                showMetaboxNotice('Could not reach the server. Please try again.', 'error');
+                finish();
+            });
+        });
+
         // Generate with AI button
         $('.aiseo-generate-btn').on('click', function(e) {
             e.preventDefault();

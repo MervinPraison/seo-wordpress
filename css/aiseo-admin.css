@@ -609,5 +609,7 @@
 .aiseo-share-host { color: #646970; font-size: 12px; text-transform: uppercase; }
 .aiseo-share-title { font-size: 15px; font-weight: 600; margin: 4px 0; }
 .aiseo-share-description { color: #646970; font-size: 13px; }
+.aiseo-metabox.aiseo-mode-easy .aiseo-easy-hide { display: none !important; }
+.aiseo-metabox:not(.aiseo-mode-easy) .aiseo-easy-only { display: none !important; }
 .aiseo-faq-row { margin: 0 0 12px; }
 .aiseo-faq-row input { margin-bottom: 6px; }

@@ -32,7 +32,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
         </div>
     <?php endif; ?>
 
-    <div class="aiseo-subtabs" role="tablist" aria-label="<?php esc_attr_e('AI Content tools', 'seo-wordpress'); ?>">
+    <div class="aiseo-subtabs aiseo-easy-hide" role="tablist" aria-label="<?php esc_attr_e('AI Content tools', 'seo-wordpress'); ?>">
         <button type="button" class="aiseo-subtab is-active" role="tab" aria-selected="true" data-panel="aiseo-tool-creator"><?php esc_html_e('Post Creator', 'seo-wordpress'); ?></button>
         <button type="button" class="aiseo-subtab" role="tab" aria-selected="false" data-panel="aiseo-tool-rewriter"><?php esc_html_e('Rewriter', 'seo-wordpress'); ?></button>
         <button type="button" class="aiseo-subtab" role="tab" aria-selected="false" data-panel="aiseo-tool-ideas"><?php esc_html_e('Content Ideas', 'seo-wordpress'); ?></button>
@@ -60,7 +60,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
                     <span class="aiseo-form-description"><?php esc_html_e('Describe what you want the post to cover', 'seo-wordpress'); ?></span>
                 </div>
                 
-                <div class="aiseo-form-row-3">
+                <div class="aiseo-form-row-3 aiseo-easy-hide">
                     <div class="aiseo-form-group">
                         <label class="aiseo-form-label"><?php esc_html_e('Focus Keyword (Optional)', 'seo-wordpress'); ?></label>
                         <input type="text" name="keyword" class="regular-text" placeholder="<?php esc_attr_e('e.g., wordpress core web vitals', 'seo-wordpress'); ?>" <?php disabled(!$ai_ready); ?>>
@@ -98,7 +98,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
                 <h4><?php esc_html_e('Generated Content:', 'seo-wordpress'); ?></h4>
                 <div class="aiseo-result-content aiseo-scroll-box"></div>
                 <div class="aiseo-button-group aiseo-mt-10">
-                    <select class="aiseo-post-type-select">
+                    <select class="aiseo-post-type-select aiseo-easy-hide">
                         <option value="post"><?php esc_html_e('Post', 'seo-wordpress'); ?></option>
                         <option value="page"><?php esc_html_e('Page', 'seo-wordpress'); ?></option>
                     </select>
@@ -112,7 +112,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
     </div>
     
     <!-- Content Rewriter -->
-    <div class="aiseo-card aiseo-tool-panel" id="aiseo-tool-rewriter" role="tabpanel" hidden>
+    <div class="aiseo-card aiseo-tool-panel aiseo-easy-hide" id="aiseo-tool-rewriter" role="tabpanel" hidden>
         <div class="aiseo-card-header">
             <h3 class="aiseo-card-title">
                 <span class="dashicons dashicons-update"></span>
@@ -169,7 +169,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
     </div>
     
     <!-- Content Suggestions -->
-    <div class="aiseo-card aiseo-tool-panel" id="aiseo-tool-ideas" role="tabpanel" hidden>
+    <div class="aiseo-card aiseo-tool-panel aiseo-easy-hide" id="aiseo-tool-ideas" role="tabpanel" hidden>
         <div class="aiseo-card-header">
             <h3 class="aiseo-card-title">
                 <span class="dashicons dashicons-lightbulb"></span>
@@ -204,7 +204,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
     </div>
     
     <!-- Outline Generator -->
-    <div class="aiseo-card aiseo-tool-panel" id="aiseo-tool-outline" role="tabpanel" hidden>
+    <div class="aiseo-card aiseo-tool-panel aiseo-easy-hide" id="aiseo-tool-outline" role="tabpanel" hidden>
         <div class="aiseo-card-header">
             <h3 class="aiseo-card-title">
                 <span class="dashicons dashicons-list-view"></span>
@@ -254,7 +254,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
     </div>
     
     <!-- FAQ Generator -->
-    <div class="aiseo-card aiseo-tool-panel" id="aiseo-tool-faq" role="tabpanel" hidden>
+    <div class="aiseo-card aiseo-tool-panel aiseo-easy-hide" id="aiseo-tool-faq" role="tabpanel" hidden>
         <div class="aiseo-card-header">
             <h3 class="aiseo-card-title">
                 <span class="dashicons dashicons-editor-help"></span>
