@@ -14,6 +14,7 @@ if (!defined('ABSPATH')) {
 function aiseo_render_ai_content_view() {
 
 $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_exists('AISEO_Helpers') && !empty(AISEO_Helpers::get_api_key()));
+$content_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
 ?>
 
 <div class="aiseo-ai-content">
@@ -49,7 +50,7 @@ $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : (class_ex
     </div>
     
     <!-- AI Post Creator -->
-    <div class="aiseo-card aiseo-tool-panel is-active" id="aiseo-tool-creator" role="tabpanel">
+    <div class="aiseo-card aiseo-tool-panel is-active<?php echo ($content_easy && !$ai_ready) ? ' aiseo-easy-hide' : ''; ?>" id="aiseo-tool-creator" role="tabpanel">
         <div class="aiseo-card-header">
             <h3 class="aiseo-card-title">
                 <span class="dashicons dashicons-edit" aria-hidden="true"></span>
