@@ -200,32 +200,42 @@ class AISEO_Admin {
         if (!current_user_can('edit_posts') || !wp_script_is('wp-commands', 'registered')) {
             return;
         }
-        $commands = array(
-            array(
-                'name' => 'aiseo/dashboard',
-                'label' => __('AISEO: Dashboard', 'seo-wordpress'),
-                'searchLabel' => 'aiseo seo dashboard overview health score',
-                'url' => admin_url('admin.php?page=aiseo&tab=dashboard'),
-            ),
-            array(
-                'name' => 'aiseo/seo-tools',
-                'label' => __('AISEO: SEO Tools & Content Analysis', 'seo-wordpress'),
-                'searchLabel' => 'aiseo seo tools meta title description content analysis',
-                'url' => admin_url('admin.php?page=aiseo&tab=seo-tools'),
-            ),
-            array(
-                'name' => 'aiseo/ai-content',
-                'label' => __('AISEO: AI Content Studio', 'seo-wordpress'),
-                'searchLabel' => 'aiseo ai post creator rewrite outline faq',
-                'url' => admin_url('admin.php?page=aiseo&tab=ai-content'),
-            ),
-            array(
-                'name' => 'aiseo/bulk',
-                'label' => __('AISEO: Bulk Editor & Import/Export', 'seo-wordpress'),
-                'searchLabel' => 'aiseo bulk import yoast rank math aioseo seopress export',
-                'url' => admin_url('admin.php?page=aiseo&tab=bulk-operations'),
-            ),
-        );
+        $commands = array();
+        if (current_user_can('aiseo_manage_settings')) {
+            $commands = array(
+                array(
+                    'name' => 'aiseo/dashboard',
+                    'label' => __('AISEO: Dashboard', 'seo-wordpress'),
+                    'searchLabel' => 'aiseo seo dashboard overview health score',
+                    'url' => admin_url('admin.php?page=aiseo&tab=dashboard'),
+                ),
+                array(
+                    'name' => 'aiseo/seo-tools',
+                    'label' => __('AISEO: SEO Tools & Content Analysis', 'seo-wordpress'),
+                    'searchLabel' => 'aiseo seo tools meta title description content analysis',
+                    'url' => admin_url('admin.php?page=aiseo&tab=seo-tools'),
+                ),
+                array(
+                    'name' => 'aiseo/ai-content',
+                    'label' => __('AISEO: AI Content Studio', 'seo-wordpress'),
+                    'searchLabel' => 'aiseo ai post creator rewrite outline faq',
+                    'url' => admin_url('admin.php?page=aiseo&tab=ai-content'),
+                ),
+                array(
+                    'name' => 'aiseo/bulk',
+                    'label' => __('AISEO: Bulk Editor & Import/Export', 'seo-wordpress'),
+                    'searchLabel' => 'aiseo bulk import yoast rank math aioseo seopress export',
+                    'url' => admin_url('admin.php?page=aiseo&tab=bulk-operations'),
+                ),
+            );
+        } else {
+            $commands[] = array(
+                'name' => 'aiseo/edit-posts',
+                'label' => __('AISEO: Edit a post', 'seo-wordpress'),
+                'searchLabel' => 'aiseo seo title description edit post',
+                'url' => admin_url('edit.php'),
+            );
+        }
         if (current_user_can('upload_files')) {
             $commands[] = array(
                 'name' => 'aiseo/image-seo',
@@ -289,7 +299,7 @@ class AISEO_Admin {
             'dashboard' => array(
                 'title' => __('Dashboard', 'seo-wordpress'),
                 'icon' => 'dashicons-dashboard',
-                'capability' => 'edit_posts',
+                'capability' => 'aiseo_manage_settings',
                 'callback' => array($this, 'render_dashboard_tab'),
             ),
             'settings' => array(
@@ -307,19 +317,19 @@ class AISEO_Admin {
             'seo-tools' => array(
                 'title' => __('SEO Tools', 'seo-wordpress'),
                 'icon' => 'dashicons-search',
-                'capability' => 'edit_posts',
+                'capability' => 'aiseo_manage_settings',
                 'callback' => array($this, 'render_seo_tools_tab'),
             ),
             'bulk-operations' => array(
                 'title' => __('Bulk Operations', 'seo-wordpress'),
                 'icon' => 'dashicons-admin-page',
-                'capability' => 'edit_posts',
+                'capability' => 'aiseo_manage_settings',
                 'callback' => array($this, 'render_bulk_operations_tab'),
             ),
             'monitoring' => array(
                 'title' => __('Monitoring', 'seo-wordpress'),
                 'icon' => 'dashicons-chart-line',
-                'capability' => 'edit_posts',
+                'capability' => 'aiseo_manage_settings',
                 'callback' => array($this, 'render_monitoring_tab'),
             ),
             'advanced' => array(
@@ -331,7 +341,7 @@ class AISEO_Admin {
             'ai-content' => array(
                 'title' => __('AI Content', 'seo-wordpress'),
                 'icon' => 'dashicons-edit',
-                'capability' => 'edit_posts',
+                'capability' => 'aiseo_manage_settings',
                 'callback' => array($this, 'render_ai_content_tab'),
             ),
         );
@@ -742,6 +752,21 @@ class AISEO_Admin {
     }
     
     /**
+     * Whether the current user can open any item in the More tools menu.
+     *
+     * @param array<string,array<string,string>> $advanced_nav Advanced navigation items.
+     * @return bool
+     */
+    private static function shell_has_advanced_nav($advanced_nav) {
+        foreach ($advanced_nav as $item) {
+            if (current_user_can($item['cap'])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Render unified WordPress-native shell header and navigation bar.
      *
      * Shared across all AISEO admin screens (including Image SEO).
@@ -756,19 +781,19 @@ class AISEO_Admin {
             'dashboard' => array(
                 'title' => __('Dashboard', 'seo-wordpress'),
                 'icon' => 'dashicons-dashboard',
-                'cap' => 'edit_posts',
+                'cap' => 'aiseo_manage_settings',
                 'url' => admin_url('admin.php?page=aiseo&tab=dashboard'),
             ),
             'seo-tools' => array(
                 'title' => __('SEO Tools', 'seo-wordpress'),
                 'icon' => 'dashicons-search',
-                'cap' => 'edit_posts',
+                'cap' => 'aiseo_manage_settings',
                 'url' => admin_url('admin.php?page=aiseo&tab=seo-tools'),
             ),
             'ai-content' => array(
                 'title' => __('AI Content', 'seo-wordpress'),
                 'icon' => 'dashicons-edit',
-                'cap' => 'edit_posts',
+                'cap' => 'aiseo_manage_settings',
                 'url' => admin_url('admin.php?page=aiseo&tab=ai-content'),
             ),
             'image-seo' => array(
@@ -795,13 +820,13 @@ class AISEO_Admin {
             'bulk-operations' => array(
                 'title' => __('Bulk & Import', 'seo-wordpress'),
                 'icon' => 'dashicons-admin-page',
-                'cap' => 'edit_posts',
+                'cap' => 'aiseo_manage_settings',
                 'url' => admin_url('admin.php?page=aiseo&tab=bulk-operations'),
             ),
             'monitoring' => array(
                 'title' => __('Monitoring', 'seo-wordpress'),
                 'icon' => 'dashicons-chart-line',
-                'cap' => 'edit_posts',
+                'cap' => 'aiseo_manage_settings',
                 'url' => admin_url('admin.php?page=aiseo&tab=monitoring'),
             ),
             'advanced' => array(
@@ -829,6 +854,7 @@ class AISEO_Admin {
                 </h1>
             </div>
             <div class="aiseo-topbar-actions">
+                <?php if (current_user_can('aiseo_manage_settings')) : ?>
                 <div class="aiseo-mode-switch">
                     <?php if ($ui_mode === 'easy') : ?>
                         <button type="button" class="button-link aiseo-mode-btn" data-mode="advanced">
@@ -840,6 +866,14 @@ class AISEO_Admin {
                         </button>
                     <?php endif; ?>
                 </div>
+                <?php else : ?>
+                    <p class="aiseo-author-next">
+                        <?php esc_html_e('To set a title and description, open a post and use the SEO box.', 'seo-wordpress'); ?>
+                        <a class="button button-primary" href="<?php echo esc_url(admin_url('edit.php')); ?>">
+                            <?php esc_html_e('Edit posts', 'seo-wordpress'); ?>
+                        </a>
+                    </p>
+                <?php endif; ?>
                 <?php if (current_user_can('aiseo_manage_settings')) : ?>
                     <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup')); ?>" class="button button-secondary aiseo-wizard-shortcut">
                         <span class="dashicons dashicons-welcome-learn-more" aria-hidden="true"></span>
@@ -878,6 +912,7 @@ class AISEO_Admin {
                     </a>
                 <?php endforeach; ?>
 
+                <?php if ($more_is_active || self::shell_has_advanced_nav($advanced_nav)) : ?>
                 <div class="aiseo-nav-more<?php echo $more_is_active ? ' is-active' : ''; ?>">
                     <button type="button" class="aiseo-nav-link aiseo-nav-more-toggle" aria-expanded="false" aria-haspopup="true">
                         <span class="dashicons dashicons-ellipsis" aria-hidden="true"></span>
@@ -899,6 +934,7 @@ class AISEO_Admin {
                         <?php endforeach; ?>
                     </div>
                 </div>
+                <?php endif; ?>
             </div>
             <div class="aiseo-nav-status">
                 <span class="aiseo-status-pill <?php echo $ai_ready ? 'is-ready' : 'is-neutral'; ?>" title="<?php echo esc_attr($ai_ready ? __('AI generation is ready', 'seo-wordpress') : __('Core SEO active; connect an AI provider for AI writing', 'seo-wordpress')); ?>">
