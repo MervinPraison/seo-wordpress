@@ -632,22 +632,33 @@ class AISEO_Analysis {
      * Analyze images
      *
      * @param string $content Post content.
-     * @param int    $post_id Post ID, used for builder images.
+     * @param int    $post_id Post ID, used for builder images and the featured image.
      * @return array Analysis result
      */
     public function analyze_images($content, $post_id = 0) {
-        // Count images
-        preg_match_all('/<img[^>]+>/i', $content, $matches);
+        preg_match_all('/<img[^>]+>/i', (string) $content, $matches);
         $image_count = count($matches[0]);
-        
-        // Count images with alt text
-        preg_match_all('/<img[^>]+alt=["\'][^"\']*["\'][^>]*>/i', $content, $alt_matches);
-        $images_with_alt = count($alt_matches[0]);
+        $images_with_alt = 0;
+        foreach ($matches[0] as $tag) {
+            if (preg_match('/\balt\s*=\s*(["\'])(.*?)\1/i', $tag, $alt) && trim($alt[2]) !== '') {
+                $images_with_alt++;
+            }
+        }
 
         if ($post_id && class_exists('AISEO_Helpers')) {
             foreach (AISEO_Helpers::builder_image_alts($post_id) as $builder_alt) {
                 $image_count++;
                 if (is_string($builder_alt) && trim($builder_alt) !== '') {
+                    $images_with_alt++;
+                }
+            }
+        }
+        if ($post_id) {
+            $thumbnail_id = (int) get_post_thumbnail_id($post_id);
+            if ($thumbnail_id > 0) {
+                $image_count++;
+                $stored_alt = get_post_meta($thumbnail_id, '_wp_attachment_image_alt', true);
+                if (is_string($stored_alt) && trim($stored_alt) !== '') {
                     $images_with_alt++;
                 }
             }
