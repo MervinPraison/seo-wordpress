@@ -350,6 +350,8 @@ class AISEO_Social {
                 echo '<meta property="og:image:alt" content="' . esc_attr($og_image['alt']) . '">' . "\n";
             }
         }
+
+        $this->output_video_tags($post);
         
         $this->output_locale_tags();
         
@@ -478,6 +480,36 @@ class AISEO_Social {
                 $twitter_creator = '@' . $twitter_creator;
             }
             echo '<meta name="twitter:creator" content="' . esc_attr($twitter_creator) . '">' . "\n";
+        }
+    }
+
+    /**
+     * Share the same video the sitemap uses, when the page has one.
+     *
+     * @param WP_Post $post Post.
+     */
+    private function output_video_tags($post) {
+        if (!class_exists('AISEO_Schema')) {
+            return;
+        }
+        $url = (new AISEO_Schema())->video_url_for_post($post);
+        if (!is_string($url) || $url === '') {
+            return;
+        }
+        echo '<meta property="og:video" content="' . esc_url($url) . '">' . "\n";
+        if (stripos($url, 'https://') === 0) {
+            echo '<meta property="og:video:secure_url" content="' . esc_url($url) . '">' . "\n";
+        }
+        $type = '';
+        if (preg_match('/\.mp4(\?|#|$)/i', $url)) {
+            $type = 'video/mp4';
+        } elseif (preg_match('/\.webm(\?|#|$)/i', $url)) {
+            $type = 'video/webm';
+        } elseif (preg_match('/\.ogg(\?|#|$)/i', $url)) {
+            $type = 'video/ogg';
+        }
+        if ($type !== '') {
+            echo '<meta property="og:video:type" content="' . esc_attr($type) . '">' . "\n";
         }
     }
     
