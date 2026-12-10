@@ -1322,7 +1322,7 @@ class AISEO_Sitemap {
      * @return array Posts
      */
     private function get_posts_for_sitemap($post_type, $page = 1) {
-        $args = $this->sitemap_post_args($post_type, $page);
+        $args = $this->limit_sitemap_query($this->sitemap_post_args($post_type, $page), $post_type);
         $exclude = $this->sitemap_excluded_ids($post_type);
         
         $query = new WP_Query($args);
@@ -1407,7 +1407,34 @@ class AISEO_Sitemap {
                     'compare' => 'NOT IN',
                 ),
             ),
+            array(
+                'relation' => 'OR',
+                array(
+                    'key' => '_aiseo_robots_index',
+                    'compare' => 'NOT EXISTS',
+                ),
+                array(
+                    'key' => '_aiseo_robots_index',
+                    'value' => 'noindex',
+                    'compare' => '!=',
+                ),
+            ),
         );
+
+        if ($post_type === 'product' && $this->noindex_out_of_stock_products()) {
+            $args['meta_query'][] = array(
+                'relation' => 'OR',
+                array(
+                    'key' => '_stock_status',
+                    'compare' => 'NOT EXISTS',
+                ),
+                array(
+                    'key' => '_stock_status',
+                    'value' => 'outofstock',
+                    'compare' => '!=',
+                ),
+            );
+        }
 
         if ($post_type === 'product' && taxonomy_exists('product_visibility')) {
             // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Cached WooCommerce product sitemap visibility filter.
@@ -1445,19 +1472,79 @@ class AISEO_Sitemap {
     }
 
     /**
-     * Published posts that belong in the sitemap.
+     * Published posts the post sitemap actually lists.
      *
      * @param string $post_type Post type.
      * @return int
      */
     private function count_sitemap_posts($post_type) {
-        $args = $this->sitemap_post_args($post_type, 1);
+        $args = $this->limit_sitemap_query($this->sitemap_post_args($post_type, 1), $post_type);
         $args['posts_per_page'] = 1;
         $args['fields'] = 'ids';
         $args['no_found_rows'] = false;
         $args['update_post_meta_cache'] = false;
         $query = new WP_Query($args);
         return (int) $query->found_posts;
+    }
+
+    /**
+     * Leave out cart, checkout, account, and posts whose canonical names another address.
+     *
+     * @param array  $args      Query arguments.
+     * @param string $post_type Post type.
+     * @return array
+     */
+    private function limit_sitemap_query($args, $post_type) {
+        $removed = $this->sitemap_unlisted_ids($post_type);
+        if ($removed) {
+            $args['post__not_in'] = $removed;
+        }
+        return $args;
+    }
+
+    /**
+     * Posts the sitemap file drops after the query: shop pages, and a foreign canonical.
+     *
+     * @param string $post_type Post type.
+     * @return int[]
+     */
+    private function sitemap_unlisted_ids($post_type) {
+        $ids = array_map('intval', array_keys($this->sitemap_excluded_ids($post_type)));
+        if (!class_exists('AISEO_Meta')) {
+            return array_values(array_filter($ids));
+        }
+        $query = new WP_Query(array(
+            'post_type' => $post_type,
+            'post_status' => 'publish',
+            'posts_per_page' => -1,
+            'fields' => 'ids',
+            'no_found_rows' => true,
+            'has_password' => false,
+            'update_post_meta_cache' => true,
+            'update_post_term_cache' => false,
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Posts with a custom canonical, cached with the sitemap.
+            'meta_query' => array(
+                array(
+                    'key' => '_aiseo_canonical_url',
+                    'compare' => 'EXISTS',
+                ),
+            ),
+        ));
+        $canonical_ids = is_array($query->posts) ? $query->posts : array();
+        foreach ($canonical_ids as $post_id) {
+            if (AISEO_Meta::canonical_points_elsewhere((int) $post_id)) {
+                $ids[] = (int) $post_id;
+            }
+        }
+        return array_values(array_unique(array_filter($ids)));
+    }
+
+    /**
+     * @return bool
+     */
+    private function noindex_out_of_stock_products() {
+        $robots = get_option('aiseo_robots_settings', array());
+        return is_array($robots) && !empty($robots['noindex_out_of_stock']);
     }
 
     /**
