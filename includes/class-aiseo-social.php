@@ -176,6 +176,7 @@ class AISEO_Social {
         }
         echo '<meta property="og:url" content="' . esc_url($url) . '">' . "\n";
         echo '<meta property="og:site_name" content="' . esc_attr(get_bloginfo('name')) . '">' . "\n";
+        $this->output_locale_tags();
         $image = ($image_post instanceof WP_Post) ? $this->get_og_image($image_post) : $this->get_site_logo_image();
         if ($image) {
             echo '<meta property="og:image" content="' . esc_url($image['url']) . '">' . "\n";
@@ -203,6 +204,72 @@ class AISEO_Social {
         }
     }
     
+    /**
+     * Current Open Graph locale, plus alternates when a multilingual plugin is active.
+     */
+    private function output_locale_tags() {
+        $current = $this->og_locale(get_locale());
+        $alternates = array();
+        if (class_exists('AISEO_Multilingual')) {
+            $languages = (new AISEO_Multilingual())->get_languages();
+            if (is_array($languages)) {
+                foreach ($languages as $language) {
+                    if (!is_array($language)) {
+                        continue;
+                    }
+                    $raw = '';
+                    if (!empty($language['locale']) && is_string($language['locale'])) {
+                        $raw = $language['locale'];
+                    } elseif (!empty($language['code']) && is_string($language['code'])) {
+                        $raw = $language['code'];
+                    }
+                    $locale = $this->og_locale($raw);
+                    if ($locale === '') {
+                        continue;
+                    }
+                    if (!empty($language['active'])) {
+                        $current = $locale;
+                    } elseif ($locale !== $current) {
+                        $alternates[$locale] = $locale;
+                    }
+                }
+            }
+        }
+        if ($current === '') {
+            return;
+        }
+        echo '<meta property="og:locale" content="' . esc_attr($current) . '">' . "\n";
+        foreach ($alternates as $alternate) {
+            if ($alternate === $current) {
+                continue;
+            }
+            echo '<meta property="og:locale:alternate" content="' . esc_attr($alternate) . '">' . "\n";
+        }
+    }
+
+    /**
+     * Open Graph locale, such as en_GB.
+     *
+     * @param string $locale Locale or language code.
+     * @return string
+     */
+    private function og_locale($locale) {
+        $locale = is_string($locale) ? trim($locale) : '';
+        if ($locale === '' || strtolower($locale) === 'x-default') {
+            return '';
+        }
+        $locale = str_replace('-', '_', $locale);
+        if (!preg_match('/^[A-Za-z]{2,3}(_[A-Za-z0-9]{2,8})?$/', $locale)) {
+            return '';
+        }
+        $parts = explode('_', $locale);
+        $parts[0] = strtolower($parts[0]);
+        if (isset($parts[1])) {
+            $parts[1] = strtoupper($parts[1]);
+        }
+        return implode('_', $parts);
+    }
+
     /**
      * Output Open Graph tags
      *
@@ -253,9 +320,7 @@ class AISEO_Social {
             }
         }
         
-        // og:locale
-        $locale = get_locale();
-        echo '<meta property="og:locale" content="' . esc_attr($locale) . '">' . "\n";
+        $this->output_locale_tags();
         
         // Article-specific tags
         if ($og_type === 'article') {
@@ -694,10 +759,10 @@ class AISEO_Social {
                 'og:type' => $this->get_og_type($post),
                 'og:title' => $this->get_og_title($post),
                 'og:description' => $this->get_og_description($post),
-                'og:url' => get_permalink($post_id),
+                'og:url' => class_exists('AISEO_Meta') ? AISEO_Meta::canonical_url($post) : get_permalink($post_id),
                 'og:site_name' => get_bloginfo('name'),
                 'og:image' => $og_image ? $og_image['url'] : '',
-                'og:locale' => get_locale(),
+                'og:locale' => $this->og_locale(get_locale()),
             ),
             'twitter' => array(
                 'twitter:card' => $this->get_twitter_card_type($post),
