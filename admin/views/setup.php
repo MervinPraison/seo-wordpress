@@ -44,7 +44,7 @@ function aiseo_render_setup_view($step) {
     $progress_pct = (int) round(($step / count($steps)) * 100);
     $display_host = (string) wp_parse_url(home_url('/'), PHP_URL_HOST);
     ?>
-    <div class="wrap aiseo-setup-wrap">
+    <div class="wrap aiseo-setup-wrap aiseo-mode-<?php echo esc_attr($ui_mode); ?>">
         <div class="aiseo-setup-header">
             <div class="aiseo-setup-brand">
                 <span class="aiseo-brand-icon" aria-hidden="true">
@@ -133,10 +133,15 @@ function aiseo_render_setup_view($step) {
                     </div>
 
                 <?php elseif ($step === 2) : ?>
-                    <h2><?php esc_html_e('Who does this site represent?', 'seo-wordpress'); ?></h2>
-                    <p class="aiseo-setup-lead"><?php esc_html_e('Helps search engines build accurate Knowledge Graph and Organization/Person schema markup.', 'seo-wordpress'); ?></p>
+                    <?php if ($ui_mode === 'easy') : ?>
+                        <h2><?php esc_html_e('What should search engines call this site?', 'seo-wordpress'); ?></h2>
+                        <p class="aiseo-setup-lead"><?php esc_html_e('This name is used in structured data. The site is treated as an organization until you show every control.', 'seo-wordpress'); ?></p>
+                    <?php else : ?>
+                        <h2><?php esc_html_e('Who does this site represent?', 'seo-wordpress'); ?></h2>
+                        <p class="aiseo-setup-lead"><?php esc_html_e('Helps search engines build accurate Knowledge Graph and Organization/Person schema markup.', 'seo-wordpress'); ?></p>
+                    <?php endif; ?>
 
-                    <div class="aiseo-choice-grid">
+                    <div class="aiseo-choice-grid aiseo-easy-hide">
                         <label class="aiseo-choice-card<?php echo $represents === 'organization' ? ' is-selected' : ''; ?>">
                             <input type="radio" name="aiseo_site_represents" value="organization" <?php checked($represents, 'organization'); ?> />
                             <div class="aiseo-choice-head">
@@ -167,8 +172,13 @@ function aiseo_render_setup_view($step) {
                     </div>
 
                 <?php elseif ($step === 3) : ?>
-                    <h2><?php esc_html_e('Enable core SEO features', 'seo-wordpress'); ?></h2>
-                    <p class="aiseo-setup-lead"><?php esc_html_e('Recommended essentials are pre-enabled. Toggle anything off if another plugin handles it.', 'seo-wordpress'); ?></p>
+                    <?php if ($ui_mode === 'easy') : ?>
+                        <h2><?php esc_html_e('Core SEO is already on', 'seo-wordpress'); ?></h2>
+                        <p class="aiseo-setup-lead"><?php esc_html_e('Sitemap, schema, social tags, IndexNow, and llms.txt stay on. Continue when you are ready.', 'seo-wordpress'); ?></p>
+                    <?php else : ?>
+                        <h2><?php esc_html_e('Enable core SEO features', 'seo-wordpress'); ?></h2>
+                        <p class="aiseo-setup-lead"><?php esc_html_e('Recommended essentials are pre-enabled. Toggle anything off if another plugin handles it.', 'seo-wordpress'); ?></p>
+                    <?php endif; ?>
 
                     <?php
                     $wizard_features = array(
@@ -199,7 +209,7 @@ function aiseo_render_setup_view($step) {
                         ),
                     );
                     ?>
-                    <div class="aiseo-wizard-toggles">
+                    <div class="aiseo-wizard-toggles aiseo-easy-hide">
                         <?php foreach ($wizard_features as $feat) : ?>
                             <label class="aiseo-switch-row">
                                 <span class="aiseo-switch-copy">
@@ -285,7 +295,7 @@ function aiseo_render_setup_view($step) {
                         </div>
                     <?php endif; ?>
 
-                    <div class="aiseo-wizard-summary">
+                    <div class="aiseo-wizard-summary aiseo-easy-hide">
                         <div class="aiseo-summary-tile">
                             <span class="aiseo-kpi-label"><?php esc_html_e('Search Indexing', 'seo-wordpress'); ?></span>
                             <strong class="<?php echo $site_is_public ? 'is-good' : 'is-warn'; ?>">
@@ -327,7 +337,7 @@ function aiseo_render_setup_view($step) {
                     <div class="aiseo-setup-footer">
                         <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup&step=4')); ?>" class="button button-secondary">&larr; <?php esc_html_e('Back', 'seo-wordpress'); ?></a>
                         <div class="aiseo-inline-actions">
-                            <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-gsc')); ?>" class="button button-secondary">
+                            <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-gsc')); ?>" class="button button-secondary aiseo-easy-hide">
                                 <?php esc_html_e('Connect Search Console', 'seo-wordpress'); ?>
                             </a>
                             <button type="submit" name="aiseo_setup_action" value="finish" class="button button-primary button-hero">
