@@ -49,6 +49,7 @@ class AISEO_Admin {
         add_action('wp_ajax_aiseo_delete_redirect', array($this, 'ajax_delete_redirect'));
         add_action('admin_post_aiseo_export_redirects', array($this, 'handle_export_redirects'));
         add_action('admin_post_aiseo_import_redirects', array($this, 'handle_import_redirects'));
+        add_action('admin_post_aiseo_import_redirection', array($this, 'handle_import_redirection'));
         add_action('admin_post_aiseo_monitor_backlink', array($this, 'handle_monitor_backlink'));
         add_action('admin_post_aiseo_monitor_competitor', array($this, 'handle_monitor_competitor'));
         add_action('admin_post_aiseo_404_notify', array($this, 'handle_404_notify'));
@@ -1551,6 +1552,25 @@ class AISEO_Admin {
             exit;
         }
         $result = (new AISEO_Redirects())->bulk_import_redirects($raw);
+        $imported = isset($result['imported']) ? (int) $result['imported'] : 0;
+        wp_safe_redirect(add_query_arg('aiseo_redirects', 'imported', add_query_arg('aiseo_imported', (string) $imported, $redirect)));
+        exit;
+    }
+
+    /**
+     * Copy enabled redirects from the Redirection plugin.
+     */
+    public function handle_import_redirection() {
+        check_admin_referer('aiseo_import_redirection');
+        if (!current_user_can('aiseo_manage_redirects')) {
+            wp_die(esc_html__('Permission denied', 'seo-wordpress'), '', array('response' => 403));
+        }
+        $redirect = admin_url('admin.php?page=aiseo&tab=technical-seo');
+        $result = (new AISEO_Redirects())->import_redirection_plugin();
+        if (is_wp_error($result)) {
+            wp_safe_redirect(add_query_arg('aiseo_redirects', 'redirection_missing', $redirect));
+            exit;
+        }
         $imported = isset($result['imported']) ? (int) $result['imported'] : 0;
         wp_safe_redirect(add_query_arg('aiseo_redirects', 'imported', add_query_arg('aiseo_imported', (string) $imported, $redirect)));
         exit;

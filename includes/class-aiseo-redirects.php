@@ -672,6 +672,58 @@ class AISEO_Redirects {
             'total_lines' => count($lines) - 1
         ];
     }
+
+    /**
+     * Copy enabled rules from the Redirection plugin table.
+     *
+     * @return array|WP_Error Imported count, or an error when that table is absent.
+     */
+    public function import_redirection_plugin() {
+        global $wpdb;
+        $table = $wpdb->prefix . 'redirection_items';
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Presence check for another plugin's table.
+        $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
+        if ($found !== $table) {
+            return new WP_Error('missing_table', 'Redirection plugin table was not found');
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is the prefixed Redirection table, not user input.
+        $rows = $wpdb->get_results("SELECT url, action_data, action_code, regex, action_type, status FROM {$table} WHERE status = 'enabled' LIMIT 500", ARRAY_A);
+        if (!is_array($rows)) {
+            $rows = array();
+        }
+        $imported = 0;
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $action = isset($row['action_type']) ? (string) $row['action_type'] : '';
+            $type = isset($row['action_code']) ? (string) $row['action_code'] : '301';
+            if (!in_array($type, array('301', '302', '307', '308', '410'), true)) {
+                $type = '301';
+            }
+            $target = isset($row['action_data']) ? maybe_unserialize($row['action_data']) : '';
+            if (is_array($target)) {
+                $target = isset($target['url']) ? (string) $target['url'] : '';
+            }
+            $target = is_string($target) ? $target : '';
+            if ($action === 'error') {
+                if ($type !== '410') {
+                    continue;
+                }
+                $target = '';
+            } elseif ($action !== '' && $action !== 'url') {
+                continue;
+            }
+            $source = isset($row['url']) ? (string) $row['url'] : '';
+            $created = $this->create_redirect($source, $target, $type, array(
+                'is_regex' => !empty($row['regex']),
+            ));
+            if (!is_wp_error($created)) {
+                $imported++;
+            }
+        }
+        return array('imported' => $imported);
+    }
     
     /**
      * Export redirects to CSV

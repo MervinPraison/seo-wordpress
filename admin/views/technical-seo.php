@@ -77,6 +77,8 @@ function aiseo_render_technical_seo_view() {
                 echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__('Choose a CSV file to import.', 'seo-wordpress') . '</p></div>';
             } elseif ($redirect_notice === 'too_large') {
                 echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__('The CSV file is larger than 512 KB.', 'seo-wordpress') . '</p></div>';
+            } elseif ($redirect_notice === 'redirection_missing') {
+                echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__('The Redirection plugin has no saved redirects to import.', 'seo-wordpress') . '</p></div>';
             }
         }
         ?>
@@ -99,6 +101,12 @@ function aiseo_render_technical_seo_view() {
                         <input type="file" name="aiseo_redirects_csv" id="aiseo_redirects_csv" accept=".csv,text/csv" />
                     </div>
                     <button type="submit" class="button"><?php esc_html_e('Import redirects', 'seo-wordpress'); ?></button>
+                </form>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                    <?php wp_nonce_field('aiseo_import_redirection'); ?>
+                    <input type="hidden" name="action" value="aiseo_import_redirection" />
+                    <p class="description"><?php esc_html_e('If the Redirection plugin is installed, this copies its enabled 301, 302, 307, 308, and 410 rules. Rules you already have are left as they are.', 'seo-wordpress'); ?></p>
+                    <button type="submit" class="button"><?php esc_html_e('Import from Redirection', 'seo-wordpress'); ?></button>
                 </form>
             </div>
         </div>
