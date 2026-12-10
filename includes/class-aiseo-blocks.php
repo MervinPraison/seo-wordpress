@@ -99,8 +99,8 @@ class AISEO_Blocks {
                 'title' => __('Table of contents', 'seo-wordpress'),
                 'description' => __('Lists the headings on this page.', 'seo-wordpress'),
                 'heading' => __('Heading', 'seo-wordpress'),
-                'empty' => __('Add Heading blocks to this page. They will be listed here.', 'seo-wordpress'),
-                'help' => __('Shown on the page from the Heading blocks. Analysis can recognise this table of contents.', 'seo-wordpress'),
+                'empty' => __('Add a heading to this page. Heading blocks and Divi heading modules are listed.', 'seo-wordpress'),
+                'help' => __('The list uses Heading blocks and Divi heading modules. Analysis can recognise this table of contents.', 'seo-wordpress'),
             ),
         ));
     }

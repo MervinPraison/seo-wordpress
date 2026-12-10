@@ -40,6 +40,25 @@
         return found;
     }
 
+    function diviHeadings(content) {
+        var found = [];
+        var pattern = /\[et_pb_heading\b([^\]]*)\]/gi;
+        var match;
+        while ((match = pattern.exec(String(content || '')))) {
+            var attrs = match[1];
+            var levelMatch = /\bheader_level=["']h([1-6])["']/i.exec(attrs);
+            var level = levelMatch ? parseInt(levelMatch[1], 10) : 2;
+            if (level !== 2 && level !== 3) {
+                continue;
+            }
+            var title = /\btitle=["']([^"']+)["']/i.exec(attrs);
+            if (title && title[1].replace(/\s+/g, ' ').trim()) {
+                found.push({ level: level, text: title[1].replace(/\s+/g, ' ').trim() });
+            }
+        }
+        return found;
+    }
+
     registerBlockType('aiseo/toc', {
         apiVersion: 2,
         title: text('title', 'Table of contents'),
@@ -53,10 +72,10 @@
         edit: function (props) {
             var headings = useSelect(function (select) {
                 var editor = select('core/block-editor');
-                if (!editor || !editor.getBlocks) {
-                    return [];
-                }
-                return collectHeadings(editor.getBlocks(), []);
+                var found = (editor && editor.getBlocks) ? collectHeadings(editor.getBlocks(), []) : [];
+                var store = select('core/editor');
+                var content = (store && store.getEditedPostContent) ? store.getEditedPostContent() : '';
+                return found.concat(diviHeadings(content));
             }, []);
 
             var items = headings.map(function (heading, index) {
@@ -72,8 +91,8 @@
                         props.setAttributes({ title: value });
                     }
                 }),
-                items.length ? el('ol', {}, items) : el('p', {}, text('empty', 'Add Heading blocks to this page. They will be listed here.')),
-                el('p', { className: 'description' }, text('help', 'Shown on the page from the Heading blocks. Analysis can recognise this table of contents.'))
+                items.length ? el('ol', {}, items) : el('p', {}, text('empty', 'Add a heading to this page. Heading blocks and Divi heading modules are listed.')),
+                el('p', { className: 'description' }, text('help', 'The list uses Heading blocks and Divi heading modules. Analysis can recognise this table of contents.'))
             );
         },
         save: function () {
