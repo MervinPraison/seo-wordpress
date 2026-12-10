@@ -497,6 +497,126 @@ class AISEO_Multilingual {
     }
 
     /**
+     * Page number of a split post (the nextpage tag). Archives use a different query.
+     *
+     * @param int $post_id Post ID.
+     * @return int
+     */
+    private function split_page_number($post_id) {
+        if (!is_singular() || (int) get_queried_object_id() !== (int) $post_id) {
+            return 1;
+        }
+        $page = (int) get_query_var('page');
+        if ($page < 2) {
+            return 1;
+        }
+        $post = get_post($post_id);
+        if (!$post instanceof WP_Post || !is_string($post->post_content) || strpos($post->post_content, '<!--nextpage-->') === false) {
+            return 1;
+        }
+        return $page;
+    }
+
+    /**
+     * Whether this translation is the static front page, which paginates as /page/2/.
+     *
+     * @param int    $post_id  Translated post ID.
+     * @param string $language Language code.
+     * @return bool
+     */
+    private function translation_is_static_front($post_id, $language) {
+        if (get_option('show_on_front') !== 'page') {
+            return false;
+        }
+        $front_id = (int) get_option('page_on_front');
+        $post_id = (int) $post_id;
+        if ($front_id <= 0 || $post_id <= 0) {
+            return false;
+        }
+        if ($post_id === $front_id) {
+            return true;
+        }
+        $language = is_string($language) ? $language : '';
+        if ($language === '') {
+            return false;
+        }
+        if ($this->active_plugin === 'polylang' && function_exists('pll_get_post')) {
+            return (int) pll_get_post($front_id, $language) === $post_id;
+        }
+        if ($this->active_plugin === 'wpml') {
+            $type = get_post_type($front_id);
+            $translated = apply_filters('wpml_object_id', $front_id, $type ? $type : 'page', true, $language); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML API.
+            return (int) $translated === $post_id;
+        }
+        return false;
+    }
+
+    /**
+     * The same later page of a split post. A normal post is /2/. The front page uses the pagination base.
+     *
+     * @param string $url      First page of that language.
+     * @param int    $page     Page number.
+     * @param bool   $is_front Static front page.
+     * @return string
+     */
+    private function later_split_page_url($url, $page, $is_front) {
+        $page = (int) $page;
+        if ($page < 2 || !is_string($url) || $url === '') {
+            return is_string($url) ? $url : '';
+        }
+        if (get_option('permalink_structure') === '') {
+            return add_query_arg('page', $page, $url);
+        }
+        if ($is_front) {
+            global $wp_rewrite;
+            $base = ($wp_rewrite instanceof WP_Rewrite && is_string($wp_rewrite->pagination_base) && $wp_rewrite->pagination_base !== '')
+                ? $wp_rewrite->pagination_base
+                : 'page';
+            return trailingslashit($url) . user_trailingslashit($base . '/' . $page, 'single_paged');
+        }
+        return trailingslashit($url) . user_trailingslashit((string) $page, 'single_paged');
+    }
+
+    /**
+     * Point each language at the same later page of a split post.
+     *
+     * @param array $tags    Hreflang tags.
+     * @param int   $post_id Source post ID.
+     * @param int   $page    Page number.
+     * @return array
+     */
+    private function point_hreflang_at_split_page($tags, $post_id, $page) {
+        $by_lang = array();
+        foreach ($this->get_post_translations($post_id) as $translation) {
+            if (!is_array($translation) || empty($translation['language']) || empty($translation['url']) || !is_string($translation['url'])) {
+                continue;
+            }
+            $by_lang[$translation['language']] = $translation;
+        }
+        $default = $this->get_default_language();
+        foreach ($tags as $index => $tag) {
+            if (!is_array($tag)) {
+                continue;
+            }
+            $lang = isset($tag['hreflang']) ? $tag['hreflang'] : '';
+            if ($lang === 'x-default') {
+                $lang = is_string($default) ? $default : '';
+            }
+            if ($lang === '' || !isset($by_lang[$lang])) {
+                continue;
+            }
+            $translation = $by_lang[$lang];
+            $translated_id = isset($translation['post_id']) ? (int) $translation['post_id'] : 0;
+            $tags[$index]['href'] = $this->later_split_page_url(
+                $translation['url'],
+                $page,
+                $this->translation_is_static_front($translated_id, (string) $translation['language'])
+            );
+        }
+        return $tags;
+    }
+
+    /**
      * Hreflang for archives and terms (WPML current-URL map, Polylang term/home).
      */
     private function inject_archive_hreflang_tags() {
@@ -619,7 +739,11 @@ class AISEO_Multilingual {
         }
         
         $hreflang_tags = $this->generate_hreflang_tags($post_id);
-        
+        $page = $this->split_page_number($post_id);
+        if ($page > 1) {
+            $hreflang_tags = $this->point_hreflang_at_split_page($hreflang_tags, $post_id, $page);
+        }
+
         foreach ($hreflang_tags as $tag) {
             echo '<link rel="alternate" hreflang="' . esc_attr($this->hreflang_code($tag['hreflang'])) . '" href="' . esc_url($tag['href']) . '" />' . "\n";
         }
