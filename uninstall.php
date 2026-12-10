@@ -10,9 +10,9 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
 }
 
 /**
- * Drop plugin tables and options.
+ * Drop plugin tables, options, post/term meta, crons, capabilities, and rewrite rules for the current site.
  */
-function aiseo_uninstall_plugin() {
+function aiseo_uninstall_site() {
     global $wpdb;
 
     $aiseo_tables = array(
@@ -48,24 +48,55 @@ function aiseo_uninstall_plugin() {
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup of plugin term meta.
         $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->termmeta} WHERE meta_key LIKE %s", $aiseo_post_like));
     }
+
+    wp_clear_scheduled_hook('aiseo_cache_warming');
+    wp_clear_scheduled_hook('aiseo_process_queue');
+    wp_clear_scheduled_hook('aiseo_cleanup_logs');
+    wp_clear_scheduled_hook('aiseo_gsc_refresh_cache');
+    wp_unschedule_hook('aiseo_indexnow_submit');
+
+    $aiseo_roles = wp_roles();
+    if ($aiseo_roles && !empty($aiseo_roles->role_objects) && is_array($aiseo_roles->role_objects)) {
+        foreach ($aiseo_roles->role_objects as $aiseo_role) {
+            if ($aiseo_role instanceof WP_Role) {
+                foreach (array('aiseo_manage_settings', 'aiseo_manage_redirects') as $aiseo_cap) {
+                    $aiseo_role->remove_cap($aiseo_cap);
+                }
+            }
+        }
+    }
+
+    delete_option('rewrite_rules');
+}
+
+/**
+ * Drop plugin tables and options across single site or multisite.
+ */
+function aiseo_uninstall_plugin() {
+    global $wpdb;
+
+    if (is_multisite()) {
+        $aiseo_site_ids = get_sites(array(
+            'fields' => 'ids',
+            'number' => 0,
+        ));
+        foreach ($aiseo_site_ids as $aiseo_site_id) {
+            switch_to_blog((int) $aiseo_site_id);
+            aiseo_uninstall_site();
+            restore_current_blog();
+        }
+    } else {
+        aiseo_uninstall_site();
+    }
+
+    $aiseo_post_like = $wpdb->esc_like('_aiseo_') . '%';
     $aiseo_user_like = $wpdb->esc_like('aiseo_') . '%';
-    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup of plugin user meta.
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup of global plugin user meta.
     $wpdb->query($wpdb->prepare(
         "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE %s OR meta_key LIKE %s",
         $aiseo_post_like,
         $aiseo_user_like
     ));
-
-    wp_clear_scheduled_hook('aiseo_cache_warming');
-    wp_clear_scheduled_hook('aiseo_process_queue');
-    wp_clear_scheduled_hook('aiseo_cleanup_logs');
-
-    $aiseo_admin = get_role('administrator');
-    if ($aiseo_admin) {
-        foreach (array('aiseo_manage_settings', 'aiseo_manage_redirects') as $aiseo_cap) {
-            $aiseo_admin->remove_cap($aiseo_cap);
-        }
-    }
 }
 
 aiseo_uninstall_plugin();

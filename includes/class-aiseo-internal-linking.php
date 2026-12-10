@@ -44,10 +44,26 @@ class AISEO_Internal_Linking {
     }
     
     /**
+     * Check whether an AI provider (WP 7.0+ AI Connectors or OpenAI API key) is ready.
+     *
+     * @return bool
+     */
+    private function is_ai_ready() {
+        if (class_exists('AISEO_Helpers') && method_exists('AISEO_Helpers', 'is_ai_ready')) {
+            return AISEO_Helpers::is_ai_ready();
+        }
+        if (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) {
+            return true;
+        }
+        return (bool) AISEO_Helpers::get_api_key();
+    }
+
+    /**
      * Clear all internal linking caches
      */
     public function clear_all_caches() {
         global $wpdb;
+        delete_transient('aiseo_orphan_posts');
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Clearing transients
         $wpdb->query($wpdb->prepare(
             "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
@@ -209,7 +225,7 @@ class AISEO_Internal_Linking {
             return [];
         }
 
-        if (!AISEO_Helpers::get_api_key()) {
+        if (!$this->is_ai_ready()) {
             return $this->fallback_related_posts($post_id, $content, $posts, $options['limit']);
         }
         
@@ -365,7 +381,7 @@ class AISEO_Internal_Linking {
      * @return array Anchor text suggestions
      */
     private function suggest_anchor_text($content, $related_post) {
-        if (!AISEO_Helpers::get_api_key()) {
+        if (!$this->is_ai_ready()) {
             return array(
                 $related_post->post_title,
                 __('Read more', 'seo-wordpress'),
@@ -502,10 +518,10 @@ class AISEO_Internal_Linking {
     }
     
     /**
-     * Detect orphan pages (pages with no internal links)
-     * Optimized for large sites with caching
+     * Detect orphan pages (pages with no internal links).
+     * Uses a single batched SQL fetch and caches results in the aiseo_orphan_posts transient.
      *
-     * @param array $options Options (post_type, limit)
+     * @param array $options Options (post_type, limit, offset, use_cache)
      * @return array Orphan pages
      */
     public function detect_orphans($options = []) {
@@ -519,54 +535,128 @@ class AISEO_Internal_Linking {
         ];
         $options = wp_parse_args($options, $defaults);
         
-        // Check cache first
-        $cache_key = 'aiseo_orphans_' . md5(serialize($options));
-        if ($options['use_cache']) {
-            $cached = get_transient($cache_key);
-            if ($cached !== false) {
-                return $cached;
-            }
+        // Check transient cache map keyed by option signature (invalidated via delete_transient('aiseo_orphan_posts')).
+        $args_hash = md5(wp_json_encode(array(
+            'post_type' => $options['post_type'],
+            'limit' => (int) $options['limit'],
+            'offset' => (int) $options['offset'],
+        )));
+        $cached_map = get_transient('aiseo_orphan_posts');
+        if (!is_array($cached_map)) {
+            $cached_map = array();
+        }
+        if ($options['use_cache'] && isset($cached_map[$args_hash]) && is_array($cached_map[$args_hash])) {
+            return $cached_map[$args_hash];
         }
         
-        // Get all published posts (optimized for performance)
+        // Get candidate published posts
         $args = [
             'post_type' => $options['post_type'],
             'post_status' => 'publish',
-            'posts_per_page' => $options['limit'],
-            'offset' => $options['offset'],
+            'posts_per_page' => (int) $options['limit'],
+            'offset' => (int) $options['offset'],
             'orderby' => 'date',
             'order' => 'DESC',
-            'no_found_rows' => true, // Performance optimization
+            'no_found_rows' => true,
             'update_post_meta_cache' => false,
             'update_post_term_cache' => false
         ];
         
         $posts = get_posts($args);
         $orphans = [];
-        
-        foreach ($posts as $post) {
-            $permalink = get_permalink($post->ID);
-            
-            // Check if any other post links to this post
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table, no WP equivalent
-            $link_count = $wpdb->get_var($wpdb->prepare(
-                "SELECT COUNT(*) FROM {$wpdb->posts} 
-                WHERE post_status = 'publish' 
-                AND post_content LIKE %s 
-                AND ID != %d",
-                '%' . $wpdb->esc_like($permalink) . '%',
-                $post->ID
-            ));
-            
-            if ($link_count == 0) {
-                $orphans[] = [
-                    'post_id' => $post->ID,
-                    'post_title' => $post->post_title,
-                    'post_url' => $permalink,
-                    'post_type' => $post->post_type,
-                    'post_date' => $post->post_date,
-                    'internal_links' => 0
-                ];
+
+        if (!empty($posts)) {
+            $public_types = get_post_types(array('public' => true), 'names');
+            unset($public_types['attachment']);
+            $public_types = array_values($public_types);
+            if (empty($public_types)) {
+                $public_types = array('post', 'page');
+            }
+            $placeholders = implode(', ', array_fill(0, count($public_types), '%s'));
+            $scan_limit = (int) apply_filters('aiseo_orphan_scan_limit', 1000);
+            if ($scan_limit < 50) {
+                $scan_limit = 50;
+            }
+
+            // Single bounded SQL query replacing N sequential LONGTEXT LIKE scans.
+            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Single bounded batch scan cached in aiseo_orphan_posts transient.
+            $source_rows = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT ID, post_content FROM {$wpdb->posts}
+                    WHERE post_status = 'publish'
+                    AND post_type IN ({$placeholders})
+                    ORDER BY post_date DESC
+                    LIMIT %d",
+                    array_merge($public_types, array($scan_limit))
+                )
+            );
+            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+
+            $site_host = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+            $inbound_sources = array();
+
+            if (is_array($source_rows)) {
+                foreach ($source_rows as $row) {
+                    if (empty($row->post_content) || stripos($row->post_content, 'href=') === false) {
+                        continue;
+                    }
+                    $source_id = (int) $row->ID;
+                    if (!preg_match_all('/href=["\']([^"\'#]+)["\']/i', $row->post_content, $href_matches)) {
+                        continue;
+                    }
+                    foreach ($href_matches[1] as $href) {
+                        $href = trim($href);
+                        if ($href === '' || stripos($href, 'mailto:') === 0 || stripos($href, 'tel:') === 0 || stripos($href, 'javascript:') === 0) {
+                            continue;
+                        }
+                        $href_host = wp_parse_url($href, PHP_URL_HOST);
+                        if (is_string($href_host) && $href_host !== '' && strtolower($href_host) !== $site_host) {
+                            continue;
+                        }
+                        $href_path = wp_parse_url($href, PHP_URL_PATH);
+                        $href_path = is_string($href_path) ? untrailingslashit($href_path) : '';
+                        if ($href_path === '') {
+                            $href_path = '/';
+                        }
+                        $href_query = wp_parse_url($href, PHP_URL_QUERY);
+                        $inbound_sources[$href_path][$source_id] = true;
+                        if (is_string($href_query) && $href_query !== '') {
+                            $inbound_sources[$href_path . '?' . $href_query][$source_id] = true;
+                        }
+                    }
+                }
+            }
+
+            foreach ($posts as $post) {
+                $permalink = get_permalink($post->ID);
+                if (!is_string($permalink) || $permalink === '') {
+                    continue;
+                }
+                $post_path = wp_parse_url($permalink, PHP_URL_PATH);
+                $post_path = is_string($post_path) ? untrailingslashit($post_path) : '';
+                if ($post_path === '') {
+                    $post_path = '/';
+                }
+                $post_query = wp_parse_url($permalink, PHP_URL_QUERY);
+                $lookup_key = (is_string($post_query) && $post_query !== '') ? ($post_path . '?' . $post_query) : $post_path;
+
+                $link_count = 0;
+                if (isset($inbound_sources[$lookup_key])) {
+                    $sources = $inbound_sources[$lookup_key];
+                    unset($sources[(int) $post->ID]);
+                    $link_count = count($sources);
+                }
+
+                if ($link_count === 0) {
+                    $orphans[] = [
+                        'post_id' => $post->ID,
+                        'post_title' => $post->post_title,
+                        'post_url' => $permalink,
+                        'post_type' => $post->post_type,
+                        'post_date' => $post->post_date,
+                        'internal_links' => 0
+                    ];
+                }
             }
         }
         
@@ -574,14 +664,15 @@ class AISEO_Internal_Linking {
             'orphans' => $orphans,
             'total' => count($orphans),
             'checked' => count($posts),
-            'offset' => $options['offset'],
-            'limit' => $options['limit'],
+            'offset' => (int) $options['offset'],
+            'limit' => (int) $options['limit'],
             'post_type' => $options['post_type']
         ];
         
-        // Cache the results for 1 hour (orphan detection is expensive)
+        // Cache results for 1 hour (invalidated on save_post / delete_post)
         if ($options['use_cache']) {
-            set_transient($cache_key, $result, 3600);
+            $cached_map[$args_hash] = $result;
+            set_transient('aiseo_orphan_posts', $cached_map, HOUR_IN_SECONDS);
         }
         
         return $result;

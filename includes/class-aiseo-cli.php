@@ -827,13 +827,12 @@ class AISEO_CLI_Command {
     }
 
     /**
-     * Check if API key is configured
+     * Check if AI backend (WordPress 7.0+ Connector or OpenAI API key) is configured
      *
-     * @return bool True if API key exists
+     * @return bool True if AI is ready
      */
     private function check_api_key() {
-        $api_key = AISEO_Helpers::get_api_key();
-        return !empty($api_key);
+        return AISEO_Helpers::is_ai_ready();
     }
 }
 

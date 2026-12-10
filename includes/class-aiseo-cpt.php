@@ -69,9 +69,17 @@ class AISEO_CPT {
      * @return bool Success
      */
     public function enable_post_type($post_type) {
+        $post_type = sanitize_key((string) $post_type);
+        if ($post_type === '' || !post_type_exists($post_type)) {
+            return false;
+        }
+
         $supported_types = get_option('aiseo_supported_post_types', ['post', 'page']);
+        if (!is_array($supported_types)) {
+            $supported_types = array('post', 'page');
+        }
         
-        if (!in_array($post_type, $supported_types)) {
+        if (!in_array($post_type, $supported_types, true)) {
             $supported_types[] = $post_type;
             update_option('aiseo_supported_post_types', $supported_types);
             return true;
@@ -302,16 +310,15 @@ class AISEO_CPT {
         if ($format === 'csv') {
             $csv = "ID,Title,Meta Title,Meta Description,Focus Keyword,SEO Score,URL\n";
             foreach ($posts as $post) {
-                $csv .= sprintf(
-                    '"%s","%s","%s","%s","%s","%s","%s"' . "\n",
-                    $post['ID'],
-                    str_replace('"', '""', $post['title']),
-                    str_replace('"', '""', $post['meta_title']),
-                    str_replace('"', '""', $post['meta_description']),
-                    str_replace('"', '""', $post['focus_keyword']),
-                    $post['seo_score'],
-                    $post['url']
-                );
+                $csv .= implode(',', array(
+                    AISEO_Helpers::escape_csv_cell(isset($post['ID']) ? $post['ID'] : ''),
+                    AISEO_Helpers::escape_csv_cell(isset($post['title']) ? $post['title'] : ''),
+                    AISEO_Helpers::escape_csv_cell(isset($post['meta_title']) ? $post['meta_title'] : ''),
+                    AISEO_Helpers::escape_csv_cell(isset($post['meta_description']) ? $post['meta_description'] : ''),
+                    AISEO_Helpers::escape_csv_cell(isset($post['focus_keyword']) ? $post['focus_keyword'] : ''),
+                    AISEO_Helpers::escape_csv_cell(isset($post['seo_score']) ? $post['seo_score'] : ''),
+                    AISEO_Helpers::escape_csv_cell(isset($post['url']) ? $post['url'] : ''),
+                )) . "\n";
             }
             return $csv;
         }

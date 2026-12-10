@@ -49,22 +49,18 @@ class AISEO_Keyword_Research {
             }
         ]";
         
-        $response = $api->make_request([
-            'model' => get_option('aiseo_api_model', 'gpt-4o-mini'),
-            'messages' => [
-                ['role' => 'system', 'content' => 'You are an SEO keyword research expert. Provide accurate, relevant keyword suggestions.'],
-                ['role' => 'user', 'content' => $prompt]
-            ],
+        $response = $api->make_request($prompt, array(
             'temperature' => 0.7,
-            'max_tokens' => 1500
-        ]);
+            'max_tokens' => 1500,
+            'system_instruction' => 'You are an SEO keyword research expert. Provide accurate, relevant keyword suggestions.',
+        ));
         
         if (is_wp_error($response)) {
             return $response;
         }
         
         // Parse AI response
-        $content = $response['choices'][0]['message']['content'] ?? '';
+        $content = is_string($response) ? $response : '';
         
         // Extract JSON from response
         preg_match('/\[.*\]/s', $content, $matches);
@@ -127,21 +123,17 @@ class AISEO_Keyword_Research {
         Include LSI keywords, synonyms, and related terms.
         Return as JSON array: [\"keyword1\", \"keyword2\", ...]";
         
-        $response = $api->make_request([
-            'model' => get_option('aiseo_api_model', 'gpt-4o-mini'),
-            'messages' => [
-                ['role' => 'system', 'content' => 'You are an SEO expert specializing in semantic keyword research.'],
-                ['role' => 'user', 'content' => $prompt]
-            ],
+        $response = $api->make_request($prompt, array(
             'temperature' => 0.7,
-            'max_tokens' => 500
-        ]);
+            'max_tokens' => 500,
+            'system_instruction' => 'You are an SEO expert specializing in semantic keyword research.',
+        ));
         
         if (is_wp_error($response)) {
             return [];
         }
         
-        $content = $response['choices'][0]['message']['content'] ?? '';
+        $content = is_string($response) ? $response : '';
         preg_match('/\[.*\]/s', $content, $matches);
         
         if (empty($matches[0])) {
@@ -189,21 +181,17 @@ class AISEO_Keyword_Research {
             \"recommendations\": [\"tip1\", \"tip2\"]
         }";
         
-        $response = $api->make_request([
-            'model' => get_option('aiseo_api_model', 'gpt-4o-mini'),
-            'messages' => [
-                ['role' => 'system', 'content' => 'You are an SEO difficulty analysis expert.'],
-                ['role' => 'user', 'content' => $prompt]
-            ],
+        $response = $api->make_request($prompt, array(
             'temperature' => 0.5,
-            'max_tokens' => 800
-        ]);
+            'max_tokens' => 800,
+            'system_instruction' => 'You are an SEO difficulty analysis expert.',
+        ));
         
         if (is_wp_error($response)) {
             return $response;
         }
         
-        $content = $response['choices'][0]['message']['content'] ?? '';
+        $content = is_string($response) ? $response : '';
         preg_match('/\{.*\}/s', $content, $matches);
         
         if (empty($matches[0])) {
@@ -264,21 +252,17 @@ class AISEO_Keyword_Research {
             }
         ]";
         
-        $response = $api->make_request([
-            'model' => get_option('aiseo_api_model', 'gpt-4o-mini'),
-            'messages' => [
-                ['role' => 'system', 'content' => 'You are an expert at generating question-based search queries.'],
-                ['role' => 'user', 'content' => $prompt]
-            ],
+        $response = $api->make_request($prompt, array(
             'temperature' => 0.8,
-            'max_tokens' => 1000
-        ]);
+            'max_tokens' => 1000,
+            'system_instruction' => 'You are an expert at generating question-based search queries.',
+        ));
         
         if (is_wp_error($response)) {
             return [];
         }
         
-        $content = $response['choices'][0]['message']['content'] ?? '';
+        $content = is_string($response) ? $response : '';
         preg_match('/\[.*\]/s', $content, $matches);
         
         if (empty($matches[0])) {
@@ -319,21 +303,17 @@ class AISEO_Keyword_Research {
             \"insights\": [\"insight1\", \"insight2\"]
         }";
         
-        $response = $api->make_request([
-            'model' => get_option('aiseo_api_model', 'gpt-4o-mini'),
-            'messages' => [
-                ['role' => 'system', 'content' => 'You are a search trend analysis expert.'],
-                ['role' => 'user', 'content' => $prompt]
-            ],
+        $response = $api->make_request($prompt, array(
             'temperature' => 0.5,
-            'max_tokens' => 600
-        ]);
+            'max_tokens' => 600,
+            'system_instruction' => 'You are a search trend analysis expert.',
+        ));
         
         if (is_wp_error($response)) {
             return $response;
         }
         
-        $content = $response['choices'][0]['message']['content'] ?? '';
+        $content = is_string($response) ? $response : '';
         preg_match('/\{.*\}/s', $content, $matches);
         
         if (empty($matches[0])) {

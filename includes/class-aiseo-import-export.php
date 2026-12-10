@@ -15,6 +15,124 @@ if (!defined('ABSPATH')) {
 class AISEO_Import_Export {
     
     /**
+     * Get all public non-attachment post types as default scope for import/export.
+     *
+     * @return string[]
+     */
+    private function get_default_post_types() {
+        $post_types = get_post_types(array('public' => true), 'names');
+        $post_types = array_values(array_diff($post_types, array('attachment')));
+        return !empty($post_types) ? $post_types : array('post', 'page');
+    }
+
+    /**
+     * Export AISEO metadata in the requested format ('json' or 'csv').
+     *
+     * JSON return shape:
+     *   array(
+     *       'version'     => string,
+     *       'exported_at' => string,
+     *       'post_count'  => int,
+     *       'posts'       => array,
+     *   )
+     *
+     * CSV return shape:
+     *   array(
+     *       'format'      => 'csv',
+     *       'csv'         => string,
+     *       'post_count'  => int,
+     *       'exported_at' => string,
+     *   )
+     *
+     * @param string $format Export format ('json' or 'csv').
+     * @param array  $args   Optional query arguments (post_type, post_status, posts_per_page, include_posts).
+     * @return array|WP_Error Structured export payload or WP_Error.
+     */
+    public function export_to($format = 'json', $args = array()) {
+        $format = strtolower(sanitize_key((string) $format));
+        if ($format === '') {
+            $format = 'json';
+        }
+
+        if ($format === 'json') {
+            return $this->export_to_json($args);
+        }
+
+        if ($format === 'csv') {
+            $json_data = $this->export_to_json($args);
+            if (is_wp_error($json_data)) {
+                return $json_data;
+            }
+            return array(
+                'format' => 'csv',
+                'csv' => $this->format_posts_as_csv($json_data['posts']),
+                'post_count' => (int) $json_data['post_count'],
+                'exported_at' => $json_data['exported_at'],
+            );
+        }
+
+        return new WP_Error('invalid_format', __('Unsupported export format. Supported formats: json, csv.', 'seo-wordpress'));
+    }
+
+    /**
+     * Count distinct posts containing SEO metadata from each supported source plugin.
+     *
+     * Executes a single lightweight grouped query against postmeta.
+     *
+     * @return array{yoast:int,rankmath:int,aioseo:int,seopress:int,praison:int}
+     */
+    public function get_source_counts() {
+        global $wpdb;
+
+        $counts = array(
+            'yoast' => 0,
+            'rankmath' => 0,
+            'aioseo' => 0,
+            'seopress' => 0,
+            'praison' => 0,
+        );
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lightweight single grouped count of competitor SEO meta keys for admin import screen.
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT
+                    CASE
+                        WHEN meta_key IN (%s, %s, %s, %s) THEN 'yoast'
+                        WHEN meta_key IN (%s, %s, %s, %s) THEN 'rankmath'
+                        WHEN meta_key IN (%s, %s, %s) THEN 'aioseo'
+                        WHEN meta_key IN (%s, %s, %s, %s) THEN 'seopress'
+                        WHEN meta_key IN (%s, %s, %s, %s) THEN 'praison'
+                    END AS source,
+                    COUNT(DISTINCT post_id) AS post_count
+                FROM {$wpdb->postmeta}
+                WHERE meta_value <> ''
+                    AND meta_key IN (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                GROUP BY source",
+                '_yoast_wpseo_title', '_yoast_wpseo_metadesc', '_yoast_wpseo_focuskw', '_yoast_wpseo_canonical',
+                'rank_math_title', 'rank_math_description', 'rank_math_focus_keyword', 'rank_math_canonical_url',
+                '_aioseo_title', '_aioseo_description', '_aioseo_keywords',
+                '_seopress_titles_title', '_seopress_titles_desc', '_seopress_analysis_target_kw', '_seopress_robots_canonical',
+                '_praison_seo_title', '_praison_seo_description', '_praison_seo_keywords', '_praison_seo_canonical',
+                '_yoast_wpseo_title', '_yoast_wpseo_metadesc', '_yoast_wpseo_focuskw', '_yoast_wpseo_canonical',
+                'rank_math_title', 'rank_math_description', 'rank_math_focus_keyword', 'rank_math_canonical_url',
+                '_aioseo_title', '_aioseo_description', '_aioseo_keywords',
+                '_seopress_titles_title', '_seopress_titles_desc', '_seopress_analysis_target_kw', '_seopress_robots_canonical',
+                '_praison_seo_title', '_praison_seo_description', '_praison_seo_keywords', '_praison_seo_canonical'
+            )
+        );
+
+        if (is_array($rows)) {
+            foreach ($rows as $row) {
+                if (isset($row->source, $counts[$row->source])) {
+                    $counts[$row->source] = (int) $row->post_count;
+                }
+            }
+        }
+
+        return $counts;
+    }
+
+    /**
      * Export AISEO metadata to JSON
      *
      * @param array $args Export arguments
@@ -22,7 +140,7 @@ class AISEO_Import_Export {
      */
     public function export_to_json($args = []) {
         $defaults = [
-            'post_type' => 'post',
+            'post_type' => $this->get_default_post_types(),
             'post_status' => 'any',
             'posts_per_page' => -1,
             'include_posts' => []
@@ -34,7 +152,8 @@ class AISEO_Import_Export {
             'post_type' => $args['post_type'],
             'post_status' => $args['post_status'],
             'posts_per_page' => $args['posts_per_page'],
-            'fields' => 'ids'
+            'fields' => 'ids',
+            'no_found_rows' => true,
         ];
         
         if (!empty($args['include_posts'])) {
@@ -93,6 +212,33 @@ class AISEO_Import_Export {
     }
     
     /**
+     * Format exported post rows as a CSV string.
+     *
+     * @param array $posts Exported post entries from export_to_json()['posts'].
+     * @return string
+     */
+    private function format_posts_as_csv($posts) {
+        $csv_data = "Post ID,Post Title,Post Type,Meta Title,Meta Description,Focus Keyword,Canonical URL,Robots Index,Robots Follow\n";
+
+        foreach ($posts as $post) {
+            $meta = isset($post['metadata']) && is_array($post['metadata']) ? $post['metadata'] : array();
+            $csv_data .= implode(',', array(
+                AISEO_Helpers::escape_csv_cell(isset($post['post_id']) ? $post['post_id'] : ''),
+                AISEO_Helpers::escape_csv_cell(isset($post['post_title']) ? $post['post_title'] : ''),
+                AISEO_Helpers::escape_csv_cell(isset($post['post_type']) ? $post['post_type'] : ''),
+                AISEO_Helpers::escape_csv_cell(isset($meta['meta_title']) ? $meta['meta_title'] : ''),
+                AISEO_Helpers::escape_csv_cell(isset($meta['meta_description']) ? $meta['meta_description'] : ''),
+                AISEO_Helpers::escape_csv_cell(isset($meta['focus_keyword']) ? $meta['focus_keyword'] : ''),
+                AISEO_Helpers::escape_csv_cell(isset($meta['canonical_url']) ? $meta['canonical_url'] : ''),
+                AISEO_Helpers::escape_csv_cell(isset($meta['robots_index']) ? $meta['robots_index'] : 'index'),
+                AISEO_Helpers::escape_csv_cell(isset($meta['robots_follow']) ? $meta['robots_follow'] : 'follow'),
+            )) . "\n";
+        }
+
+        return $csv_data;
+    }
+
+    /**
      * Export AISEO metadata to CSV
      *
      * @param array $args Export arguments
@@ -105,24 +251,7 @@ class AISEO_Import_Export {
             return $json_data;
         }
         
-        $csv_data = "Post ID,Post Title,Post Type,Meta Title,Meta Description,Focus Keyword,Canonical URL,Robots Index,Robots Follow\n";
-        
-        foreach ($json_data['posts'] as $post) {
-            $csv_data .= sprintf(
-                '"%s","%s","%s","%s","%s","%s","%s","%s","%s"' . "\n",
-                $post['post_id'],
-                str_replace('"', '""', $post['post_title']),
-                $post['post_type'],
-                str_replace('"', '""', $post['metadata']['meta_title']),
-                str_replace('"', '""', $post['metadata']['meta_description']),
-                str_replace('"', '""', $post['metadata']['focus_keyword']),
-                str_replace('"', '""', $post['metadata']['canonical_url']),
-                $post['metadata']['robots_index'],
-                $post['metadata']['robots_follow']
-            );
-        }
-        
-        return $csv_data;
+        return $this->format_posts_as_csv($json_data['posts']);
     }
     
     /**
@@ -152,9 +281,14 @@ class AISEO_Import_Export {
         ];
         
         foreach ($import_data['posts'] as $post_data) {
-            if (!isset($post_data['post_id']) || !isset($post_data['metadata'])) {
+            if (!is_array($post_data)) {
                 $results['failed']++;
-                $results['errors'][] = 'Missing post_id or metadata in import data';
+                $results['errors'][] = __('Invalid post entry in import data', 'seo-wordpress');
+                continue;
+            }
+            if (!isset($post_data['post_id']) || !isset($post_data['metadata']) || !is_array($post_data['metadata'])) {
+                $results['failed']++;
+                $results['errors'][] = __('Missing post_id or metadata in import data', 'seo-wordpress');
                 continue;
             }
             
@@ -201,6 +335,9 @@ class AISEO_Import_Export {
                 $results['skipped']++;
             }
         }
+
+        $results['imported'] = $results['success'];
+        $results['count'] = $results['success'];
         
         return $results;
     }
@@ -213,7 +350,7 @@ class AISEO_Import_Export {
      */
     public function import_from_yoast($options = []) {
         $defaults = [
-            'post_type' => 'post',
+            'post_type' => $this->get_default_post_types(),
             'limit' => -1,
             'overwrite' => false
         ];
@@ -310,7 +447,7 @@ class AISEO_Import_Export {
      */
     public function import_from_rankmath($options = []) {
         $defaults = [
-            'post_type' => 'post',
+            'post_type' => $this->get_default_post_types(),
             'limit' => -1,
             'overwrite' => false
         ];
@@ -410,7 +547,7 @@ class AISEO_Import_Export {
      */
     public function import_from_aioseo($options = []) {
         $defaults = [
-            'post_type' => 'post',
+            'post_type' => $this->get_default_post_types(),
             'limit' => -1,
             'overwrite' => false
         ];
@@ -486,22 +623,46 @@ class AISEO_Import_Export {
     /**
      * Dispatch by plugin slug used in Bulk Operations.
      *
-     * @param string $source yoast|rankmath|aioseo|seopress
+     * @param string $source yoast|rankmath|aioseo|seopress|praison
      * @param array  $options Import options.
      * @return array|WP_Error
      */
     public function import_from($source, $options = array()) {
         $source = sanitize_key($source);
-        if ($source === 'yoast') {
-            $result = $this->import_from_yoast($options);
-        } elseif ($source === 'rankmath') {
-            $result = $this->import_from_rankmath($options);
-        } elseif ($source === 'aioseo') {
-            $result = $this->import_from_aioseo($options);
-        } elseif ($source === 'seopress') {
-            $result = $this->import_from_seopress($options);
-        } else {
-            return new WP_Error('aiseo_import_source', __('Unknown import source.', 'seo-wordpress'));
+        switch ($source) {
+            case 'yoast':
+                $result = $this->import_from_yoast($options);
+                break;
+            case 'rankmath':
+                $result = $this->import_from_rankmath($options);
+                break;
+            case 'aioseo':
+                $result = $this->import_from_aioseo($options);
+                break;
+            case 'seopress':
+                $result = $this->import_from_seopress($options);
+                break;
+            case 'praison':
+                if (!class_exists('AISEO_Importer')) {
+                    return new WP_Error('aiseo_importer_missing', __('Legacy Praison SEO importer is not available.', 'seo-wordpress'));
+                }
+                $importer = new AISEO_Importer();
+                $overwrite = !empty($options['overwrite']);
+                $raw = $importer->import_all($overwrite);
+                $imported_total = (int) (isset($raw['posts_imported']) ? $raw['posts_imported'] : 0)
+                    + (int) (isset($raw['options_imported']) ? $raw['options_imported'] : 0)
+                    + (int) (isset($raw['taxonomies_imported']) ? $raw['taxonomies_imported'] : 0);
+                $result = array(
+                    'imported' => $imported_total,
+                    'success' => $imported_total,
+                    'count' => $imported_total,
+                    'skipped' => 0,
+                    'errors' => isset($raw['errors']) && is_array($raw['errors']) ? $raw['errors'] : array(),
+                    'details' => $raw,
+                );
+                break;
+            default:
+                return new WP_Error('aiseo_import_source', __('Unknown import source.', 'seo-wordpress'));
         }
         if (is_array($result) && !isset($result['count']) && isset($result['success'])) {
             $result['count'] = $result['success'];
@@ -517,7 +678,7 @@ class AISEO_Import_Export {
      */
     public function import_from_seopress($options = array()) {
         $defaults = array(
-            'post_type' => 'post',
+            'post_type' => $this->get_default_post_types(),
             'limit' => -1,
             'overwrite' => false,
         );

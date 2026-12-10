@@ -16,6 +16,27 @@ if (!defined('ABSPATH')) {
 class AISEO_Schema {
 
     /**
+     * Per-request memoized organization/person schema.
+     *
+     * @var array|null
+     */
+    private $organization_schema_cache = null;
+
+    /**
+     * Per-request memoized parsed blocks keyed by post ID.
+     *
+     * @var array<int,array>
+     */
+    private $parsed_blocks_cache = array();
+
+    /**
+     * Per-request memoized post image schema keyed by post ID.
+     *
+     * @var array<int,array|false>
+     */
+    private $post_image_cache = array();
+
+    /**
      * Print JSON-LD for the current public singular page.
      */
     public function init() {
@@ -62,12 +83,13 @@ class AISEO_Schema {
      * Serve /aiseo-schema.json.
      */
     public function maybe_serve_aggregation() {
-        if (!$this->aggregation_is_enabled() || get_option('blog_public') === '0') {
-            return;
-        }
         $requested = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
         $current = wp_parse_url($requested, PHP_URL_PATH);
-        if (untrailingslashit((string) $current) !== untrailingslashit(wp_parse_url($this->aggregation_url(), PHP_URL_PATH))) {
+        $expected = wp_parse_url($this->aggregation_url(), PHP_URL_PATH);
+        if (untrailingslashit((string) $current) !== untrailingslashit((string) $expected)) {
+            return;
+        }
+        if (!$this->aggregation_is_enabled() || get_option('blog_public') === '0') {
             return;
         }
         $json = wp_json_encode($this->aggregation_document(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -118,12 +140,25 @@ class AISEO_Schema {
     /**
      * Deduplicated @graph of the site and recent public posts.
      *
+     * @param bool $force_refresh Whether to bypass the cached transient.
      * @return array
      */
-    public function aggregation_document() {
+    public function aggregation_document($force_refresh = false) {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only cache bypass parameter restricted to authorized managers.
+        $bypass = (bool) $force_refresh || (isset($_GET['refresh']) && (current_user_can('aiseo_manage_settings') || current_user_can('manage_options')));
+        if (!$bypass) {
+            $cached = get_transient('aiseo_schema_aggregation_doc');
+            if (is_array($cached) && isset($cached['@context'], $cached['@graph'])) {
+                return $cached;
+            }
+        }
+
         $graph = $this->site_graph_nodes();
         $types = get_post_types(array('public' => true), 'names');
         unset($types['attachment']);
+        if (function_exists('is_post_type_viewable')) {
+            $types = array_filter($types, 'is_post_type_viewable');
+        }
         if ($types) {
             $posts = get_posts(array(
                 'post_type' => array_values($types),
@@ -158,10 +193,12 @@ class AISEO_Schema {
                 $plain[] = $node;
             }
         }
-        return array(
+        $document = array(
             '@context' => 'https://schema.org',
             '@graph' => array_merge(array_values($by_id), $plain),
         );
+        set_transient('aiseo_schema_aggregation_doc', $document, HOUR_IN_SECONDS);
+        return $document;
     }
 
     /**
@@ -349,12 +386,37 @@ class AISEO_Schema {
         return $this->first_video_url($post);
     }
 
+    /**
+     * Memoized parse_blocks() per post ID (skips classic posts without block comments).
+     *
+     * @param WP_Post $post Post object.
+     * @return array
+     */
+    private function get_parsed_blocks($post) {
+        if (!function_exists('parse_blocks') || !is_string($post->post_content) || $post->post_content === '') {
+            return array();
+        }
+        if (strpos($post->post_content, '<!-- wp:') === false) {
+            return array();
+        }
+        $post_id = isset($post->ID) ? (int) $post->ID : 0;
+        if ($post_id > 0 && isset($this->parsed_blocks_cache[$post_id])) {
+            return $this->parsed_blocks_cache[$post_id];
+        }
+        $blocks = parse_blocks($post->post_content);
+        if ($post_id > 0) {
+            $this->parsed_blocks_cache[$post_id] = $blocks;
+        }
+        return $blocks;
+    }
+
     private function first_video_url($post) {
         if (! is_string($post->post_content) || $post->post_content === '') {
             return '';
         }
-        if (function_exists('parse_blocks')) {
-            $from_blocks = $this->video_url_from_blocks(parse_blocks($post->post_content));
+        $blocks = $this->get_parsed_blocks($post);
+        if (!empty($blocks)) {
+            $from_blocks = $this->video_url_from_blocks($blocks);
             if ($from_blocks !== '') {
                 return $from_blocks;
             }
@@ -465,8 +527,9 @@ class AISEO_Schema {
                 }
             }
         }
-        if (function_exists('parse_blocks') && is_string($post->post_content) && $post->post_content !== '') {
-            $faqs = array_merge($faqs, $this->faqs_from_blocks(parse_blocks($post->post_content)));
+        $blocks = $this->get_parsed_blocks($post);
+        if (!empty($blocks)) {
+            $faqs = array_merge($faqs, $this->faqs_from_blocks($blocks));
         }
         $unique = array();
         $seen = array();
@@ -1112,6 +1175,10 @@ class AISEO_Schema {
      * @return array Schema data
      */
     private function generate_organization_schema() {
+        if ($this->organization_schema_cache !== null) {
+            return $this->organization_schema_cache;
+        }
+
         $person = $this->site_person_user();
         $same_as = array();
         if ($person) {
@@ -1199,6 +1266,8 @@ class AISEO_Schema {
             $schema['sameAs'] = $same_as;
         }
         
+        $this->organization_schema_cache = $schema;
+
         return $schema;
     }
     
@@ -1709,20 +1778,43 @@ class AISEO_Schema {
      * @return array|false Image data or false
      */
     private function get_post_image($post_id) {
+        $post_id = (int) $post_id;
+        if (array_key_exists($post_id, $this->post_image_cache)) {
+            return $this->post_image_cache[$post_id];
+        }
+
         $thumbnail_id = get_post_thumbnail_id($post_id);
         if ($thumbnail_id) {
             $image = $this->image_object_from_attachment($thumbnail_id);
             if ($image) {
+                $this->post_image_cache[$post_id] = $image;
                 return $image;
             }
         }
 
         $post = get_post($post_id);
-        if (!$post || !preg_match('/<img\b[^>]*\bsrc=["\']([^"\']+)["\']/i', $post->post_content, $matches)) {
+        if (!$post || !preg_match('/<img\b[^>]*>/i', $post->post_content, $img_tag)) {
+            $this->post_image_cache[$post_id] = false;
             return false;
         }
+
+        // Fast path: resolve attachment ID directly from Gutenberg/WP wp-image-{ID} class with 0 SQL.
+        if (preg_match('/\bwp-image-(\d+)\b/i', $img_tag[0], $class_match)) {
+            $image = $this->image_object_from_attachment((int) $class_match[1]);
+            if ($image) {
+                $this->post_image_cache[$post_id] = $image;
+                return $image;
+            }
+        }
+
+        if (!preg_match('/\bsrc=["\']([^"\']+)["\']/i', $img_tag[0], $matches)) {
+            $this->post_image_cache[$post_id] = false;
+            return false;
+        }
+
         $url = $matches[1];
         if (stripos($url, 'data:') === 0 || stripos($url, 'javascript:') === 0) {
+            $this->post_image_cache[$post_id] = false;
             return false;
         }
         if (strpos($url, '//') === 0) {
@@ -1732,19 +1824,33 @@ class AISEO_Schema {
         }
         $url = esc_url_raw($url);
         if (!is_string($url) || !wp_http_validate_url($url)) {
+            $this->post_image_cache[$post_id] = false;
             return false;
         }
-        $attachment_id = attachment_url_to_postid($url);
-        if ($attachment_id) {
-            $image = $this->image_object_from_attachment($attachment_id);
-            if ($image) {
-                return $image;
+
+        // Only run attachment_url_to_postid() for local site/upload hosts; skip external URLs.
+        $url_host = strtolower((string) wp_parse_url($url, PHP_URL_HOST));
+        $site_host = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+        $upload_dir = wp_upload_dir();
+        $upload_host = !empty($upload_dir['baseurl']) ? strtolower((string) wp_parse_url($upload_dir['baseurl'], PHP_URL_HOST)) : '';
+
+        if ($url_host !== '' && ($url_host === $site_host || ($upload_host !== '' && $url_host === $upload_host))) {
+            $attachment_id = attachment_url_to_postid($url);
+            if ($attachment_id) {
+                $image = $this->image_object_from_attachment($attachment_id);
+                if ($image) {
+                    $this->post_image_cache[$post_id] = $image;
+                    return $image;
+                }
             }
         }
-        return array(
+
+        $fallback = array(
             '@type' => 'ImageObject',
             'url' => $url,
         );
+        $this->post_image_cache[$post_id] = $fallback;
+        return $fallback;
     }
 
     /**

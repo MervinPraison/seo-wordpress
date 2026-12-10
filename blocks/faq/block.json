@@ -1,0 +1,20 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "aiseo/faq",
+  "version": "1.0.0",
+  "title": "AISEO FAQ",
+  "category": "widgets",
+  "icon": "editor-help",
+  "description": "Questions and answers that Praison AI SEO can mark up as FAQ schema.",
+  "textdomain": "seo-wordpress",
+  "attributes": {
+    "questions": {
+      "type": "array",
+      "default": []
+    }
+  },
+  "supports": {
+    "html": false
+  }
+}

@@ -109,6 +109,9 @@ class AISEO_Webmaster {
      * Output verification meta tags
      */
     public function output_verification_tags() {
+        if (!is_front_page()) {
+            return;
+        }
         $codes = $this->get_verification_codes();
         
         // Google Search Console

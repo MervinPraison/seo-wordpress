@@ -14,6 +14,32 @@ if (!defined('ABSPATH')) {
 }
 
 class AISEO_Social {
+
+    /**
+     * Per-request memoized OG image results keyed by post ID.
+     *
+     * @var array<int,array|false>
+     */
+    private $og_image_cache = array();
+
+    /**
+     * Reused title templates helper instance.
+     *
+     * @var AISEO_Title_Templates|null
+     */
+    private $title_templates = null;
+
+    /**
+     * Get shared AISEO_Title_Templates instance for this request.
+     *
+     * @return AISEO_Title_Templates|null
+     */
+    private function get_title_templates() {
+        if ($this->title_templates === null && class_exists('AISEO_Title_Templates')) {
+            $this->title_templates = new AISEO_Title_Templates();
+        }
+        return $this->title_templates;
+    }
     
     /**
      * Initialize social media tags handler
@@ -77,6 +103,7 @@ class AISEO_Social {
         $title = wp_get_document_title();
         $description = '';
         $url = '';
+        $image = null;
 
         if (is_post_type_archive()) {
             $post_type = get_queried_object();
@@ -98,7 +125,24 @@ class AISEO_Social {
                 if (class_exists('AISEO_Taxonomy_SEO')) {
                     $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $term->taxonomy);
                 }
-                $description = !empty($meta['description']) ? $meta['description'] : $term->description;
+                if (!empty($meta['og_title'])) {
+                    $title = $meta['og_title'];
+                } elseif (!empty($meta['title'])) {
+                    $title = $meta['title'];
+                }
+                if (!empty($meta['og_description'])) {
+                    $description = $meta['og_description'];
+                } elseif (!empty($meta['description'])) {
+                    $description = $meta['description'];
+                } else {
+                    $description = $term->description;
+                }
+                if (!empty($meta['og_image'])) {
+                    $term_image = $this->get_image_data(absint($meta['og_image']));
+                    if ($term_image) {
+                        $image = $term_image;
+                    }
+                }
                 $term_link = get_term_link($term);
                 $url = is_wp_error($term_link) ? '' : $term_link;
             }
@@ -108,17 +152,18 @@ class AISEO_Social {
         if ($paged > 1 && $url !== '') {
             $url = get_pagenum_link($paged);
         }
-        $this->output_website_social_tags($title, $description, $url);
+        $this->output_website_social_tags($title, $description, $url, $image);
     }
 
     /**
      * Open Graph and Twitter tags for a website-type URL.
      *
-     * @param string $title       Share title.
-     * @param string $description Share description.
-     * @param string $url         Canonical URL.
+     * @param string     $title       Share title.
+     * @param string     $description Share description.
+     * @param string     $url         Canonical URL.
+     * @param array|null $image       Optional image array (url, width, height, alt).
      */
-    private function output_website_social_tags($title, $description, $url) {
+    private function output_website_social_tags($title, $description, $url, $image = null) {
         $description = is_string($description) ? AISEO_Helpers::truncate_text(wp_strip_all_tags($description), 160) : '';
         $url = esc_url($url);
         if ($title === '' || $url === '') {
@@ -133,7 +178,9 @@ class AISEO_Social {
         }
         echo '<meta property="og:url" content="' . esc_url($url) . '">' . "\n";
         echo '<meta property="og:site_name" content="' . esc_attr(get_bloginfo('name')) . '">' . "\n";
-        $image = $this->get_site_logo_image();
+        if (!$image) {
+            $image = $this->get_site_logo_image();
+        }
         if ($image) {
             echo '<meta property="og:image" content="' . esc_url($image['url']) . '">' . "\n";
             if (!empty($image['width'])) {
@@ -358,8 +405,9 @@ class AISEO_Social {
             return $seo_title;
         }
 
-        if (class_exists('AISEO_Title_Templates')) {
-            $formatted = (new AISEO_Title_Templates())->format_post_title($post);
+        $templates = $this->get_title_templates();
+        if ($templates !== null) {
+            $formatted = $templates->format_post_title($post);
             if ($formatted !== '') {
                 return $formatted;
             }
@@ -389,8 +437,9 @@ class AISEO_Social {
             return $seo_description;
         }
 
-        if (class_exists('AISEO_Title_Templates')) {
-            $formatted = (new AISEO_Title_Templates())->format_post_description($post);
+        $templates = $this->get_title_templates();
+        if ($templates !== null) {
+            $formatted = $templates->format_post_description($post);
             if ($formatted !== '') {
                 return $formatted;
             }
@@ -411,35 +460,45 @@ class AISEO_Social {
      * @return array|false Image data or false
      */
     private function get_og_image($post) {
+        $post_id = (int) $post->ID;
+        if (array_key_exists($post_id, $this->og_image_cache)) {
+            return $this->og_image_cache[$post_id];
+        }
+
         // Check for custom OG image
-        $custom_image_id = get_post_meta($post->ID, '_aiseo_og_image', true);
+        $custom_image_id = get_post_meta($post_id, '_aiseo_og_image', true);
         
         if ($custom_image_id) {
-            return $this->get_image_data($custom_image_id);
+            $this->og_image_cache[$post_id] = $this->get_image_data($custom_image_id);
+            return $this->og_image_cache[$post_id];
         }
         
         // Use featured image
-        $thumbnail_id = get_post_thumbnail_id($post->ID);
+        $thumbnail_id = get_post_thumbnail_id($post_id);
         
         if ($thumbnail_id) {
-            return $this->get_image_data($thumbnail_id);
+            $this->og_image_cache[$post_id] = $this->get_image_data($thumbnail_id);
+            return $this->og_image_cache[$post_id];
         }
         
         // Fallback to first image in content
         $first_image = $this->get_first_content_image($post->post_content);
         
         if ($first_image) {
-            return $first_image;
+            $this->og_image_cache[$post_id] = $first_image;
+            return $this->og_image_cache[$post_id];
         }
         
         // Fallback to default site image
         $default_image_id = get_option('aiseo_default_og_image');
         
         if ($default_image_id) {
-            return $this->get_image_data($default_image_id);
+            $this->og_image_cache[$post_id] = $this->get_image_data($default_image_id);
+            return $this->og_image_cache[$post_id];
         }
 
-        return $this->get_site_logo_image();
+        $this->og_image_cache[$post_id] = $this->get_site_logo_image();
+        return $this->og_image_cache[$post_id];
     }
 
     /**

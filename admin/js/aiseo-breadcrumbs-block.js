@@ -1,18 +1,19 @@
 /**
- * Gutenberg breadcrumbs block.
+ * Gutenberg breadcrumbs block (apiVersion 3).
  *
  * @package AISEO
  */
 (function (wp) {
     'use strict';
 
-    if (!wp || !wp.blocks || !wp.element) {
+    if (!wp || !wp.blocks || !wp.element || !wp.i18n) {
         return;
     }
 
     var el = wp.element.createElement;
     var registerBlockType = wp.blocks.registerBlockType;
     var ServerSideRender = wp.serverSideRender;
+    var useBlockProps = wp.blockEditor && wp.blockEditor.useBlockProps;
     var InspectorControls = wp.blockEditor && wp.blockEditor.InspectorControls;
     var TextControl = wp.components && wp.components.TextControl;
     var PanelBody = wp.components && wp.components.PanelBody;
@@ -23,9 +24,9 @@
     }
 
     registerBlockType('aiseo/breadcrumbs', {
-        apiVersion: 2,
-        title: text('title', 'AISEO Breadcrumbs'),
-        description: text('description', 'Breadcrumb trail for the current page.'),
+        apiVersion: 3,
+        title: text('title', wp.i18n.__('AISEO Breadcrumbs', 'seo-wordpress')),
+        description: text('description', wp.i18n.__('Breadcrumb trail for the current page.', 'seo-wordpress')),
         icon: 'arrow-right-alt',
         category: 'widgets',
         attributes: {
@@ -36,19 +37,20 @@
             html: false
         },
         edit: function (props) {
+            var blockProps = useBlockProps ? useBlockProps({ className: 'aiseo-breadcrumbs-editor' }) : { className: 'aiseo-breadcrumbs-editor' };
             var attributes = props.attributes;
             var inspector = InspectorControls && PanelBody && TextControl
                 ? el(InspectorControls, {},
-                    el(PanelBody, { title: text('settings', 'Breadcrumb settings'), initialOpen: true },
+                    el(PanelBody, { title: text('settings', wp.i18n.__('Breadcrumb settings', 'seo-wordpress')), initialOpen: true },
                         el(TextControl, {
-                            label: text('separator', 'Separator'),
+                            label: text('separator', wp.i18n.__('Separator', 'seo-wordpress')),
                             value: attributes.separator,
                             onChange: function (value) {
                                 props.setAttributes({ separator: value });
                             }
                         }),
                         el(TextControl, {
-                            label: text('home', 'Home label'),
+                            label: text('home', wp.i18n.__('Home label', 'seo-wordpress')),
                             value: attributes.homeText,
                             onChange: function (value) {
                                 props.setAttributes({ homeText: value });
@@ -62,8 +64,8 @@
                     block: 'aiseo/breadcrumbs',
                     attributes: attributes
                 })
-                : el('p', {}, text('placeholder', 'Breadcrumb trail'));
-            return el('div', { className: 'aiseo-breadcrumbs-editor' }, inspector, preview);
+                : el('p', {}, text('placeholder', wp.i18n.__('Breadcrumb trail', 'seo-wordpress')));
+            return el('div', blockProps, inspector, preview);
         },
         save: function () {
             return null;

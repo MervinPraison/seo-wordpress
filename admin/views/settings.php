@@ -29,30 +29,90 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         update_option('aiseo_api_model', $model);
     }
     if (isset($_POST['aiseo_max_tokens'])) {
-        update_option('aiseo_max_tokens', absint($_POST['aiseo_max_tokens']));
+        $max_tokens_val = max(100, min(4000, absint(wp_unslash($_POST['aiseo_max_tokens']))));
+        update_option('aiseo_api_max_tokens', $max_tokens_val);
+        update_option('aiseo_max_tokens', $max_tokens_val);
     }
     if (isset($_POST['aiseo_temperature'])) {
-        update_option('aiseo_temperature', floatval($_POST['aiseo_temperature']));
+        $temperature_val = max(0.0, min(2.0, floatval(wp_unslash($_POST['aiseo_temperature']))));
+        update_option('aiseo_api_temperature', $temperature_val);
+        update_option('aiseo_temperature', $temperature_val);
     }
-    
+
     // Performance Settings
     if (isset($_POST['aiseo_cache_ttl'])) {
-        update_option('aiseo_cache_ttl', absint($_POST['aiseo_cache_ttl']));
+        update_option('aiseo_cache_ttl', absint(wp_unslash($_POST['aiseo_cache_ttl'])));
     }
     if (isset($_POST['aiseo_rate_limit'])) {
-        update_option('aiseo_rate_limit', absint($_POST['aiseo_rate_limit']));
+        $rate_limit_val = max(1, min(60, absint(wp_unslash($_POST['aiseo_rate_limit']))));
+        update_option('aiseo_rate_limit_per_minute', $rate_limit_val);
+        update_option('aiseo_rate_limit', $rate_limit_val);
     }
-    
+
     // Feature Toggles
     update_option('aiseo_auto_generate_title', isset($_POST['aiseo_auto_generate_title']) ? '1' : '0');
     update_option('aiseo_auto_generate_description', isset($_POST['aiseo_auto_generate_description']) ? '1' : '0');
     update_option('aiseo_enable_schema', isset($_POST['aiseo_enable_schema']) ? '1' : '0');
     update_option('aiseo_enable_schema_aggregation', isset($_POST['aiseo_enable_schema_aggregation']) ? '1' : '0');
+
     update_option('aiseo_enable_social_tags', isset($_POST['aiseo_enable_social_tags']) ? '1' : '0');
-    update_option('aiseo_enable_sitemap', isset($_POST['aiseo_enable_sitemap']) ? '1' : '0');
+
+    $prev_sitemap = get_option('aiseo_enable_sitemap', '1');
+    $next_sitemap = isset($_POST['aiseo_enable_sitemap']) ? '1' : '0';
+    update_option('aiseo_enable_sitemap', $next_sitemap);
+
     update_option('aiseo_enable_llms', isset($_POST['aiseo_enable_llms']) ? '1' : '0');
     update_option('aiseo_enable_llms_full', isset($_POST['aiseo_enable_llms_full']) ? '1' : '0');
+
+    if ((string) $prev_sitemap !== (string) $next_sitemap) {
+        delete_option('rewrite_rules');
+    }
+    delete_transient('aiseo_llms_doc');
+    delete_transient('aiseo_llms_full_doc');
+    delete_transient('aiseo_schema_aggregation_doc');
+
+    if (isset($_POST['aiseo_agent_settings_form'])) {
+        $raw_mcp_endpoint = isset($_POST['aiseo_agent_mcp_endpoint_url'])
+            ? trim(esc_url_raw(wp_unslash($_POST['aiseo_agent_mcp_endpoint_url'])))
+            : '';
+        $raw_agent_settings = array(
+            'link_headers' => isset($_POST['aiseo_agent_link_headers']) ? '1' : '0',
+            'markdown_twins' => isset($_POST['aiseo_agent_markdown_twins']) ? '1' : '0',
+            'accept_markdown' => isset($_POST['aiseo_agent_accept_markdown']) ? '1' : '0',
+            'mcp_server_card' => isset($_POST['aiseo_agent_mcp_server_card']) ? '1' : '0',
+            'mcp_endpoint_url' => $raw_mcp_endpoint,
+            'content_signal' => isset($_POST['aiseo_agent_content_signal']) ? '1' : '0',
+            'signal_search' => isset($_POST['aiseo_agent_signal_search']) ? sanitize_key(wp_unslash($_POST['aiseo_agent_signal_search'])) : '',
+            'signal_ai_input' => isset($_POST['aiseo_agent_signal_ai_input']) ? sanitize_key(wp_unslash($_POST['aiseo_agent_signal_ai_input'])) : '',
+            'signal_ai_train' => isset($_POST['aiseo_agent_signal_ai_train']) ? sanitize_key(wp_unslash($_POST['aiseo_agent_signal_ai_train'])) : '',
+        );
+        if (class_exists('AISEO_Agent_Discovery') && method_exists('AISEO_Agent_Discovery', 'sanitize_settings')) {
+            $sanitized_agent_settings = AISEO_Agent_Discovery::sanitize_settings($raw_agent_settings);
+        } else {
+            $mcp_url = $raw_mcp_endpoint;
+            if ($mcp_url !== '' && (strpos($mcp_url, 'https://') !== 0 || !wp_http_validate_url($mcp_url))) {
+                $mcp_url = '';
+            }
+            $valid_signal = static function ($val) {
+                return in_array($val, array('yes', 'no', ''), true) ? $val : '';
+            };
+            $sanitized_agent_settings = array(
+                'link_headers' => $raw_agent_settings['link_headers'] === '1' ? '1' : '0',
+                'markdown_twins' => $raw_agent_settings['markdown_twins'] === '1' ? '1' : '0',
+                'accept_markdown' => $raw_agent_settings['accept_markdown'] === '1' ? '1' : '0',
+                'mcp_server_card' => $raw_agent_settings['mcp_server_card'] === '1' ? '1' : '0',
+                'mcp_endpoint_url' => $mcp_url,
+                'content_signal' => $raw_agent_settings['content_signal'] === '1' ? '1' : '0',
+                'signal_search' => $valid_signal($raw_agent_settings['signal_search']),
+                'signal_ai_input' => $valid_signal($raw_agent_settings['signal_ai_input']),
+                'signal_ai_train' => $valid_signal($raw_agent_settings['signal_ai_train']),
+            );
+        }
+        update_option('aiseo_agent_settings', $sanitized_agent_settings, true);
+    }
+
     update_option('aiseo_enable_indexnow', isset($_POST['aiseo_enable_indexnow']) ? '1' : '0');
+    update_option('aiseo_enable_404_logging', isset($_POST['aiseo_enable_404_logging']) ? '1' : '0');
 
     $llms_types = array();
     $allowed_llms_types = get_post_types(array('public' => true), 'names');
@@ -66,7 +126,7 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         }
     }
     update_option('aiseo_llms_types', $llms_types);
-    $llms_limit = isset($_POST['aiseo_llms_limit']) ? absint($_POST['aiseo_llms_limit']) : 100;
+    $llms_limit = isset($_POST['aiseo_llms_limit']) ? absint(wp_unslash($_POST['aiseo_llms_limit'])) : 100;
     $llms_limit = max(1, min(500, $llms_limit));
     update_option('aiseo_llms_limit', $llms_limit);
     $llms_extra = isset($_POST['aiseo_llms_extra']) ? sanitize_textarea_field(wp_unslash($_POST['aiseo_llms_extra'])) : '';
@@ -77,8 +137,8 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         $site_represents = 'organization';
     }
     update_option('aiseo_site_represents', $site_represents);
-    update_option('aiseo_schema_person_id', isset($_POST['aiseo_schema_person_id']) ? absint($_POST['aiseo_schema_person_id']) : 0);
-    
+    update_option('aiseo_schema_person_id', isset($_POST['aiseo_schema_person_id']) ? absint(wp_unslash($_POST['aiseo_schema_person_id'])) : 0);
+
     // Logging
     update_option('aiseo_enable_logging', isset($_POST['aiseo_enable_logging']) ? '1' : '0');
     $log_level = isset($_POST['aiseo_log_level']) ? sanitize_text_field(wp_unslash($_POST['aiseo_log_level'])) : 'error';
@@ -86,7 +146,7 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         $log_level = 'error';
     }
     update_option('aiseo_log_level', $log_level);
-    
+
     // Homepage SEO Settings
     $homepage_seo = new AISEO_Homepage_SEO();
     $homepage_settings = array();
@@ -109,7 +169,7 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         $homepage_settings['blog_keywords'] = sanitize_text_field(wp_unslash($_POST['aiseo_blog_keywords']));
     }
     $homepage_seo->update_settings($homepage_settings);
-    
+
     // Webmaster Verification Codes
     $webmaster = new AISEO_Webmaster();
     $verification = array();
@@ -149,7 +209,7 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         delete_transient('aiseo_gsc_summary');
     }
     $webmaster->update_verification_codes($verification);
-    
+
     // Analytics Settings
     $analytics = new AISEO_Analytics();
     $analytics_data = array();
@@ -176,7 +236,7 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         update_option('aiseo_organization_sameas', $profiles);
         $org_details = array(
             'name' => isset($_POST['aiseo_org_name']) ? sanitize_text_field(wp_unslash($_POST['aiseo_org_name'])) : '',
-            'logo_id' => isset($_POST['aiseo_org_logo_id']) ? absint($_POST['aiseo_org_logo_id']) : 0,
+            'logo_id' => isset($_POST['aiseo_org_logo_id']) ? absint(wp_unslash($_POST['aiseo_org_logo_id'])) : 0,
             'legal_name' => isset($_POST['aiseo_org_legal_name']) ? sanitize_text_field(wp_unslash($_POST['aiseo_org_legal_name'])) : '',
             'phone' => isset($_POST['aiseo_org_phone']) ? sanitize_text_field(wp_unslash($_POST['aiseo_org_phone'])) : '',
             'email' => isset($_POST['aiseo_org_email']) ? sanitize_email(wp_unslash($_POST['aiseo_org_email'])) : '',
@@ -187,7 +247,7 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
             'country' => isset($_POST['aiseo_org_country']) ? sanitize_text_field(wp_unslash($_POST['aiseo_org_country'])) : '',
         );
         update_option('aiseo_organization_details', $org_details);
-        update_option('aiseo_default_og_image', isset($_POST['aiseo_default_og_image']) ? absint($_POST['aiseo_default_og_image']) : 0);
+        update_option('aiseo_default_og_image', isset($_POST['aiseo_default_og_image']) ? absint(wp_unslash($_POST['aiseo_default_og_image'])) : 0);
         $twitter_handle = isset($_POST['aiseo_twitter_site']) ? sanitize_text_field(wp_unslash($_POST['aiseo_twitter_site'])) : '';
         $twitter_handle = ltrim($twitter_handle, '@');
         if ($twitter_handle !== '' && preg_match('/^[A-Za-z0-9_]{1,15}$/', $twitter_handle)) {
@@ -265,7 +325,7 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         ));
     }
 
-    if (isset($_POST['aiseo_robots_form'])) {
+    if (isset($_POST['aiseo_robots_form']) || isset($_POST['aiseo_robots_block_ai_crawlers'])) {
         $robots_settings = new AISEO_Robots();
         $robots_update = array();
         foreach (array(
@@ -296,29 +356,75 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
             update_option('aiseo_robots_extra', $extra_robots);
         }
     }
-    
+
     echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__('Settings saved successfully!', 'seo-wordpress') . '</p></div>';
 }
 
-// Get current settings
+// Get current settings (canonical keys with legacy fallback)
 $api_key = AISEO_Helpers::get_api_key();
 $model = get_option('aiseo_api_model', get_option('aiseo_model', 'gpt-4o-mini'));
-$max_tokens = get_option('aiseo_max_tokens', 1000);
-$temperature = get_option('aiseo_temperature', 0.7);
+
+$max_tokens = get_option('aiseo_api_max_tokens', null);
+if ($max_tokens === null || $max_tokens === false || $max_tokens === '') {
+    $max_tokens = get_option('aiseo_max_tokens', 1000);
+}
+
+$temperature = get_option('aiseo_api_temperature', null);
+if ($temperature === null || $temperature === false || $temperature === '') {
+    $temperature = get_option('aiseo_temperature', 0.7);
+}
+
 $cache_ttl = get_option('aiseo_cache_ttl', 86400);
-$rate_limit = get_option('aiseo_rate_limit', 10);
+
+$rate_limit = get_option('aiseo_rate_limit_per_minute', null);
+if ($rate_limit === null || $rate_limit === false || $rate_limit === '') {
+    $rate_limit = get_option('aiseo_rate_limit', 10);
+}
+
 $auto_title = get_option('aiseo_auto_generate_title', '0');
 $auto_desc = get_option('aiseo_auto_generate_description', '0');
 $enable_schema = get_option('aiseo_enable_schema', '1');
-$schema_enabled = ! in_array($enable_schema, array(false, 0, '0', ''), true);
+$schema_enabled = !in_array($enable_schema, array(false, 0, '0', ''), true);
 $enable_sitemap = get_option('aiseo_enable_sitemap', '1');
+$sitemap_enabled = !in_array($enable_sitemap, array(false, 0, '0', ''), true);
 $llms_enabled = !in_array(get_option('aiseo_enable_llms', '1'), array(false, 0, '0', ''), true);
 $llms_full_enabled = !in_array(get_option('aiseo_enable_llms_full', '0'), array(false, 0, '0', ''), true);
 $schema_aggregation_enabled = !in_array(get_option('aiseo_enable_schema_aggregation', '0'), array(false, 0, '0', ''), true);
 $social_tags_enabled = !in_array(get_option('aiseo_enable_social_tags', '1'), array(false, 0, '0', ''), true);
 $indexnow_enabled = !in_array(get_option('aiseo_enable_indexnow', '1'), array(false, 0, '0', ''), true);
+$enable_404_logging = !in_array(get_option('aiseo_enable_404_logging', '1'), array(false, 0, '0', ''), true);
 $enable_logging = get_option('aiseo_enable_logging', '0');
 $log_level = get_option('aiseo_log_level', 'error');
+
+$agent_defaults = array(
+    'link_headers' => '1',
+    'markdown_twins' => '0',
+    'accept_markdown' => '0',
+    'mcp_server_card' => '0',
+    'mcp_endpoint_url' => '',
+    'content_signal' => '0',
+    'signal_search' => 'yes',
+    'signal_ai_input' => 'yes',
+    'signal_ai_train' => 'no',
+);
+if (class_exists('AISEO_Agent_Discovery') && method_exists('AISEO_Agent_Discovery', 'get_settings')) {
+    $agent_settings = wp_parse_args(AISEO_Agent_Discovery::get_settings(), $agent_defaults);
+} else {
+    $raw_agent_option = get_option('aiseo_agent_settings', array());
+    $agent_settings = wp_parse_args(is_array($raw_agent_option) ? $raw_agent_option : array(), $agent_defaults);
+}
+$agent_link_headers = !in_array($agent_settings['link_headers'], array(false, 0, '0', ''), true);
+$agent_markdown_twins = !in_array($agent_settings['markdown_twins'], array(false, 0, '0', ''), true);
+$agent_accept_markdown = !in_array($agent_settings['accept_markdown'], array(false, 0, '0', ''), true);
+$agent_mcp_server_card = !in_array($agent_settings['mcp_server_card'], array(false, 0, '0', ''), true);
+$agent_mcp_endpoint_url = is_string($agent_settings['mcp_endpoint_url']) ? $agent_settings['mcp_endpoint_url'] : '';
+$agent_content_signal = !in_array($agent_settings['content_signal'], array(false, 0, '0', ''), true);
+$agent_signal_search = is_string($agent_settings['signal_search']) ? $agent_settings['signal_search'] : '';
+$agent_signal_ai_input = is_string($agent_settings['signal_ai_input']) ? $agent_settings['signal_ai_input'] : '';
+$agent_signal_ai_train = is_string($agent_settings['signal_ai_train']) ? $agent_settings['signal_ai_train'] : '';
+
+$wp_ai_ready = class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready();
+$connectors_url = (class_exists('AISEO_WP_AI') && method_exists('AISEO_WP_AI', 'connectors_url')) ? AISEO_WP_AI::connectors_url() : '';
 
 // Get homepage SEO settings
 $homepage_seo = new AISEO_Homepage_SEO();
@@ -331,6 +437,30 @@ $verification_codes = $webmaster->get_verification_codes();
 // Get analytics settings
 $analytics = new AISEO_Analytics();
 $analytics_settings = $analytics->get_settings();
+
+$site_name = get_bloginfo('name');
+$site_tagline = get_bloginfo('description');
+$display_host = (string) wp_parse_url(home_url('/'), PHP_URL_HOST);
+
+$render_switch = static function ($name, $title, $checked, $desc = '', $id = '') {
+    $input_id = $id !== '' ? $id : $name;
+    ?>
+    <div class="aiseo-form-group">
+        <label class="aiseo-switch-row" for="<?php echo esc_attr($input_id); ?>">
+            <span class="aiseo-switch-copy">
+                <strong><?php echo esc_html($title); ?></strong>
+                <?php if ($desc !== '') : ?>
+                    <span><?php echo esc_html($desc); ?></span>
+                <?php endif; ?>
+            </span>
+            <span class="aiseo-switch">
+                <input type="checkbox" id="<?php echo esc_attr($input_id); ?>" name="<?php echo esc_attr($name); ?>" value="1" <?php checked($checked); ?> />
+                <span class="aiseo-switch-track" aria-hidden="true"></span>
+            </span>
+        </label>
+    </div>
+    <?php
+};
 ?>
 
 <div class="aiseo-settings">
@@ -375,10 +505,13 @@ $analytics_settings = $analytics->get_settings();
                 ?>
                 <a
                     href="<?php echo esc_url('#' . $group['anchor']); ?>"
+                    id="<?php echo esc_attr('aiseo-settings-tab-' . $group_key); ?>"
                     class="aiseo-settings-nav-item<?php echo $first_group ? ' is-active' : ''; ?>"
                     data-group="<?php echo esc_attr($group_key); ?>"
                     role="tab"
                     aria-selected="<?php echo $first_group ? 'true' : 'false'; ?>"
+                    aria-controls="<?php echo esc_attr($group['anchor']); ?>"
+                    tabindex="<?php echo $first_group ? '0' : '-1'; ?>"
                 >
                     <span class="dashicons <?php echo esc_attr($group['icon']); ?>" aria-hidden="true"></span>
                     <span><?php echo esc_html($group['label']); ?></span>
@@ -387,178 +520,202 @@ $analytics_settings = $analytics->get_settings();
                 $first_group = false;
             endforeach;
             ?>
-            <button type="button" class="aiseo-settings-show-all" id="aiseo-settings-show-all" aria-pressed="false">
-                <?php esc_html_e('Show all sections', 'seo-wordpress'); ?>
-            </button>
         </nav>
+        <button type="button" class="aiseo-settings-show-all" id="aiseo-settings-show-all" aria-pressed="false">
+            <?php esc_html_e('Show all sections', 'seo-wordpress'); ?>
+        </button>
     </aside>
     <form method="post" action="" class="aiseo-settings-form" id="aiseo-settings-form">
         <?php wp_nonce_field('aiseo_settings_nonce', 'aiseo_settings_nonce'); ?>
         <p id="aiseo-settings-search-empty" class="aiseo-muted" hidden><?php esc_html_e('No matching settings found. Try another keyword.', 'seo-wordpress'); ?></p>
-        
+
         <!-- API Settings -->
-        <div class="aiseo-form-section" id="aiseo-settings-api" data-section-group="general">
+        <div class="aiseo-form-section" id="aiseo-settings-api" data-section-group="general" role="tabpanel" aria-labelledby="aiseo-settings-tab-general">
             <h2 class="aiseo-section-title"><?php esc_html_e('API Settings', 'seo-wordpress'); ?></h2>
-            
+
+            <?php if ($connectors_url !== '' && current_user_can('manage_options')) : ?>
+                <div class="aiseo-inline-callout aiseo-callout-info aiseo-mb-20">
+                    <div class="aiseo-callout-copy">
+                        <strong>
+                            <?php
+                            if ($wp_ai_ready) {
+                                esc_html_e('WordPress 7.0 AI Connectors active', 'seo-wordpress');
+                            } else {
+                                esc_html_e('WordPress 7.0 AI Connectors available', 'seo-wordpress');
+                            }
+                            ?>
+                        </strong>
+                        <p>
+                            <?php
+                            if ($wp_ai_ready) {
+                                esc_html_e('AI generation uses your configured WordPress Connectors first. An OpenAI API key below is optional.', 'seo-wordpress');
+                            } else {
+                                esc_html_e('Connect OpenAI, Anthropic, or Gemini natively in WordPress Connectors, or enter an OpenAI API key below.', 'seo-wordpress');
+                            }
+                            ?>
+                        </p>
+                    </div>
+                    <div class="aiseo-callout-actions">
+                        <a href="<?php echo esc_url($connectors_url); ?>" class="button button-secondary">
+                            <?php esc_html_e('Open Settings → Connectors', 'seo-wordpress'); ?>
+                        </a>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo_api_key">
                     <?php esc_html_e('OpenAI API Key', 'seo-wordpress'); ?>
-                    <?php if (!(class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready())) : ?>
+                    <?php if (!$wp_ai_ready) : ?>
                         <span class="required">*</span>
                     <?php endif; ?>
                 </label>
-                <input type="password" 
+                <input type="password"
                        id="aiseo_api_key"
-                       name="aiseo_api_key" 
-                       value="<?php echo esc_attr($api_key ? str_repeat('*', 20) : ''); ?>" 
+                       name="aiseo_api_key"
+                       value="<?php echo esc_attr($api_key ? str_repeat('*', 20) : ''); ?>"
                        class="large-text"
                        placeholder="sk-..." />
                 <span class="aiseo-form-description">
-                    <?php if (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) : ?>
+                    <?php if ($wp_ai_ready) : ?>
                         <?php esc_html_e('WordPress 7.0 Connectors are active, so this key is optional. Generation uses Settings → Connectors first.', 'seo-wordpress'); ?>
                     <?php else : ?>
                         <?php esc_html_e('Get your API key from', 'seo-wordpress'); ?>
-                        <a href="https://platform.openai.com/api-keys" target="_blank">OpenAI Platform</a>.
+                        <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer"><?php esc_html_e('OpenAI Platform', 'seo-wordpress'); ?></a>.
                         <?php esc_html_e('On WordPress 7.0 or later you can use Settings → Connectors instead.', 'seo-wordpress'); ?>
                     <?php endif; ?>
                 </span>
             </div>
-            
+
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo_model"><?php esc_html_e('AI Model', 'seo-wordpress'); ?></label>
                 <select id="aiseo_model" name="aiseo_model" class="regular-text">
-                    <option value="gpt-4o-mini" <?php selected($model, 'gpt-4o-mini'); ?>>GPT-4o Mini (Recommended)</option>
+                    <option value="gpt-4o-mini" <?php selected($model, 'gpt-4o-mini'); ?>><?php esc_html_e('GPT-4o Mini (Recommended)', 'seo-wordpress'); ?></option>
                     <option value="gpt-4o" <?php selected($model, 'gpt-4o'); ?>>GPT-4o</option>
                     <option value="gpt-4" <?php selected($model, 'gpt-4'); ?>>GPT-4</option>
                     <option value="gpt-3.5-turbo" <?php selected($model, 'gpt-3.5-turbo'); ?>>GPT-3.5 Turbo</option>
                 </select>
                 <span class="aiseo-form-description"><?php esc_html_e('GPT-4o-mini offers the best balance of speed and quality', 'seo-wordpress'); ?></span>
             </div>
-            
+
             <div class="aiseo-form-group aiseo-advanced-only">
                 <label class="aiseo-form-label" for="aiseo_max_tokens"><?php esc_html_e('Max Tokens', 'seo-wordpress'); ?></label>
-                <input type="number" 
+                <input type="number"
                        id="aiseo_max_tokens"
-                       name="aiseo_max_tokens" 
-                       value="<?php echo esc_attr($max_tokens); ?>" 
+                       name="aiseo_max_tokens"
+                       value="<?php echo esc_attr((string) $max_tokens); ?>"
                        class="small-text"
-                       min="100" 
+                       min="100"
                        max="4000" />
                 <span class="aiseo-form-description"><?php esc_html_e('Maximum tokens per API request (100-4000)', 'seo-wordpress'); ?></span>
             </div>
-            
+
             <div class="aiseo-form-group aiseo-advanced-only">
                 <label class="aiseo-form-label" for="aiseo_temperature"><?php esc_html_e('Temperature', 'seo-wordpress'); ?></label>
-                <input type="number" 
+                <input type="number"
                        id="aiseo_temperature"
-                       name="aiseo_temperature" 
-                       value="<?php echo esc_attr($temperature); ?>" 
+                       name="aiseo_temperature"
+                       value="<?php echo esc_attr((string) $temperature); ?>"
                        class="small-text"
-                       min="0" 
-                       max="2" 
+                       min="0"
+                       max="2"
                        step="0.1" />
                 <span class="aiseo-form-description"><?php esc_html_e('Controls randomness: 0 = focused, 2 = creative (0-2)', 'seo-wordpress'); ?></span>
             </div>
         </div>
-        
+
         <!-- Performance Settings -->
-        <div class="aiseo-form-section aiseo-advanced-only" id="aiseo-settings-performance" data-section-group="general">
+        <div class="aiseo-form-section aiseo-advanced-only" id="aiseo-settings-performance" data-section-group="general" role="tabpanel" aria-labelledby="aiseo-settings-tab-general">
             <h2 class="aiseo-section-title"><?php esc_html_e('Performance', 'seo-wordpress'); ?></h2>
-            
+
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo_cache_ttl"><?php esc_html_e('Cache TTL (seconds)', 'seo-wordpress'); ?></label>
-                <input type="number" 
+                <input type="number"
                        id="aiseo_cache_ttl"
-                       name="aiseo_cache_ttl" 
-                       value="<?php echo esc_attr($cache_ttl); ?>" 
+                       name="aiseo_cache_ttl"
+                       value="<?php echo esc_attr((string) $cache_ttl); ?>"
                        class="small-text"
                        min="3600" />
                 <span class="aiseo-form-description"><?php esc_html_e('How long to cache AI responses (default: 86400 = 24 hours)', 'seo-wordpress'); ?></span>
             </div>
-            
+
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo_rate_limit"><?php esc_html_e('Rate Limit (requests/minute)', 'seo-wordpress'); ?></label>
-                <input type="number" 
+                <input type="number"
                        id="aiseo_rate_limit"
-                       name="aiseo_rate_limit" 
-                       value="<?php echo esc_attr($rate_limit); ?>" 
+                       name="aiseo_rate_limit"
+                       value="<?php echo esc_attr((string) $rate_limit); ?>"
                        class="small-text"
-                       min="1" 
+                       min="1"
                        max="60" />
                 <span class="aiseo-form-description"><?php esc_html_e('Maximum API requests per minute (default: 10)', 'seo-wordpress'); ?></span>
             </div>
-            
+
             <div class="aiseo-form-group">
-                <button type="button" class="button button-secondary" onclick="if(confirm('Clear all AISEO caches?')) { location.href='<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings&action=clear_cache')); ?>'; }">
-                    <span class="dashicons dashicons-trash"></span>
+                <button type="button" id="aiseo-clear-cache" class="button button-secondary">
+                    <span class="dashicons dashicons-trash" aria-hidden="true"></span>
                     <?php esc_html_e('Clear All Caches', 'seo-wordpress'); ?>
                 </button>
             </div>
         </div>
-        
+
         <!-- Feature Toggles -->
-        <div class="aiseo-form-section" id="aiseo-settings-features" data-section-group="general">
+        <div class="aiseo-form-section" id="aiseo-settings-features" data-section-group="general" role="tabpanel" aria-labelledby="aiseo-settings-tab-general">
             <h2 class="aiseo-section-title"><?php esc_html_e('Features', 'seo-wordpress'); ?></h2>
-            
-            <div class="aiseo-form-group">
-                <label>
-                    <input type="checkbox" name="aiseo_auto_generate_title" value="1" <?php checked($auto_title, '1'); ?> />
-                    <?php esc_html_e('Fill empty SEO titles from the title format when a post is saved', 'seo-wordpress'); ?>
-                </label>
-            </div>
-            
-            <div class="aiseo-form-group">
-                <label>
-                    <input type="checkbox" name="aiseo_auto_generate_description" value="1" <?php checked($auto_desc, '1'); ?> />
-                    <?php esc_html_e('Fill empty meta descriptions from the description format when a post is saved', 'seo-wordpress'); ?>
-                </label>
-            </div>
-            
-            <div class="aiseo-form-group">
-                <label>
-                    <input type="checkbox" name="aiseo_enable_schema" value="1" <?php checked($schema_enabled); ?> />
-                    <?php esc_html_e('Enable Schema Markup (JSON-LD)', 'seo-wordpress'); ?>
-                </label>
-            </div>
-            <div class="aiseo-form-group">
-                <label>
-                    <input type="checkbox" name="aiseo_enable_schema_aggregation" value="1" <?php checked($schema_aggregation_enabled); ?> />
-                    <?php esc_html_e('Publish a site-wide schema map at /aiseo-schema.json for AI systems', 'seo-wordpress'); ?>
-                </label>
-                <p class="description"><?php esc_html_e('Off by default. Only public, indexable posts are included, with Organisation and WebSite nodes deduplicated.', 'seo-wordpress'); ?></p>
-            </div>
-            <div class="aiseo-form-group">
-                <label>
-                    <input type="checkbox" name="aiseo_enable_social_tags" value="1" <?php checked($social_tags_enabled); ?> />
-                    <?php esc_html_e('Output Open Graph and X card tags', 'seo-wordpress'); ?>
-                </label>
-                <p class="description"><?php esc_html_e('Turn this off if another plugin already prints social tags, to avoid duplicates.', 'seo-wordpress'); ?></p>
-            </div>
-            
-            <div class="aiseo-form-group">
-                <label>
-                    <input type="checkbox" name="aiseo_enable_sitemap" value="1" <?php checked($enable_sitemap, '1'); ?> />
-                    <?php esc_html_e('Enable XML Sitemap', 'seo-wordpress'); ?>
-                </label>
-                <p class="description"><?php esc_html_e('Add an HTML sitemap to a page with the shortcode [aiseo_html_sitemap].', 'seo-wordpress'); ?></p>
-            </div>
-            <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_news_publication"><?php esc_html_e('Google News publication name', 'seo-wordpress'); ?></label>
-                <input type="text" name="aiseo_news_publication" id="aiseo_news_publication" class="regular-text" value="<?php echo esc_attr((string) get_option('aiseo_news_publication', '')); ?>" placeholder="<?php echo esc_attr(get_bloginfo('name')); ?>" />
-            </div>
-            <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_news_language"><?php esc_html_e('Google News language', 'seo-wordpress'); ?></label>
-                <input type="text" name="aiseo_news_language" id="aiseo_news_language" class="small-text" value="<?php echo esc_attr((string) get_option('aiseo_news_language', '')); ?>" placeholder="<?php echo esc_attr((string) get_bloginfo('language')); ?>" />
-                <p class="description"><?php esc_html_e('ISO language such as en or en-GB. Leave empty to use the site language.', 'seo-wordpress'); ?></p>
+
+            <?php
+            $render_switch(
+                'aiseo_auto_generate_title',
+                __('Fill empty SEO titles from the title format when a post is saved', 'seo-wordpress'),
+                $auto_title === '1'
+            );
+            $render_switch(
+                'aiseo_auto_generate_description',
+                __('Fill empty meta descriptions from the description format when a post is saved', 'seo-wordpress'),
+                $auto_desc === '1'
+            );
+            $render_switch(
+                'aiseo_enable_schema',
+                __('Enable Schema Markup (JSON-LD)', 'seo-wordpress'),
+                $schema_enabled
+            );
+            $render_switch(
+                'aiseo_enable_schema_aggregation',
+                __('Publish a site-wide schema map at /aiseo-schema.json for AI systems', 'seo-wordpress'),
+                $schema_aggregation_enabled,
+                __('Off by default. Only public, indexable posts are included, with Organisation and WebSite nodes deduplicated.', 'seo-wordpress')
+            );
+            $render_switch(
+                'aiseo_enable_social_tags',
+                __('Output Open Graph and X card tags', 'seo-wordpress'),
+                $social_tags_enabled,
+                __('Turn this off if another plugin already prints social tags, to avoid duplicates.', 'seo-wordpress')
+            );
+            $render_switch(
+                'aiseo_enable_sitemap',
+                __('Enable XML Sitemap', 'seo-wordpress'),
+                $sitemap_enabled,
+                __('Add an HTML sitemap to a page with the shortcode [aiseo_html_sitemap].', 'seo-wordpress')
+            );
+            ?>
+            <div class="aiseo-conditional-group" data-depends-on="aiseo_enable_sitemap"<?php echo !$sitemap_enabled ? ' hidden' : ''; ?>>
+                <div class="aiseo-form-group">
+                    <label class="aiseo-form-label" for="aiseo_news_publication"><?php esc_html_e('Google News publication name', 'seo-wordpress'); ?></label>
+                    <input type="text" name="aiseo_news_publication" id="aiseo_news_publication" class="regular-text" value="<?php echo esc_attr((string) get_option('aiseo_news_publication', '')); ?>" placeholder="<?php echo esc_attr($site_name); ?>" />
+                </div>
+                <div class="aiseo-form-group">
+                    <label class="aiseo-form-label" for="aiseo_news_language"><?php esc_html_e('Google News language', 'seo-wordpress'); ?></label>
+                    <input type="text" name="aiseo_news_language" id="aiseo_news_language" class="small-text" value="<?php echo esc_attr((string) get_option('aiseo_news_language', '')); ?>" placeholder="<?php echo esc_attr((string) get_bloginfo('language')); ?>" />
+                    <p class="description"><?php esc_html_e('ISO language such as en or en-GB. Leave empty to use the site language.', 'seo-wordpress'); ?></p>
+                </div>
             </div>
 
-            <div class="aiseo-form-group">
-                <label>
-                    <input type="checkbox" name="aiseo_enable_llms" value="1" <?php checked($llms_enabled); ?> />
-                    <?php esc_html_e('Publish llms.txt for AI assistants', 'seo-wordpress'); ?>
-                </label>
-            </div>
             <?php
+            $render_switch(
+                'aiseo_enable_llms',
+                __('Publish llms.txt for AI assistants', 'seo-wordpress'),
+                $llms_enabled
+            );
             $llms_types_saved = get_option('aiseo_llms_types', null);
             $llms_type_objects = get_post_types(array('public' => true), 'objects');
             unset($llms_type_objects['attachment']);
@@ -571,36 +728,47 @@ $analytics_settings = $analytics->get_settings();
                 $llms_extra = '';
             }
             ?>
-            <div class="aiseo-form-group aiseo-llms-options">
-                <p class="aiseo-form-label"><?php esc_html_e('Include in llms.txt', 'seo-wordpress'); ?></p>
-                <?php foreach ($llms_type_objects as $llms_type => $llms_object) : ?>
-                    <label class="aiseo-checkbox-stack">
-                        <input type="checkbox" name="aiseo_llms_types[]" value="<?php echo esc_attr($llms_type); ?>" <?php checked(!is_array($llms_types_saved) || in_array($llms_type, $llms_types_saved, true)); ?> />
-                        <?php echo esc_html($llms_object->labels->name); ?>
-                    </label>
-                <?php endforeach; ?>
-            </div>
-            <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_llms_limit"><?php esc_html_e('Maximum items per type', 'seo-wordpress'); ?></label>
-                <input type="number" name="aiseo_llms_limit" id="aiseo_llms_limit" value="<?php echo esc_attr((string) $llms_limit); ?>" min="1" max="500" class="small-text" />
-            </div>
-            <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_llms_extra"><?php esc_html_e('Extra text at the top of llms.txt', 'seo-wordpress'); ?></label>
-                <textarea name="aiseo_llms_extra" id="aiseo_llms_extra" class="large-text" rows="4"><?php echo esc_textarea($llms_extra); ?></textarea>
-            </div>
-            <div class="aiseo-form-group">
-                <label>
-                    <input type="checkbox" name="aiseo_enable_llms_full" value="1" <?php checked($llms_full_enabled); ?> />
-                    <?php esc_html_e('Also publish llms-full.txt with longer excerpts', 'seo-wordpress'); ?>
-                </label>
+            <div class="aiseo-conditional-group" data-depends-on="aiseo_enable_llms"<?php echo !$llms_enabled ? ' hidden' : ''; ?>>
+                <div class="aiseo-form-group aiseo-llms-options">
+                    <p class="aiseo-form-label"><?php esc_html_e('Include in llms.txt', 'seo-wordpress'); ?></p>
+                    <?php foreach ($llms_type_objects as $llms_type => $llms_object) : ?>
+                        <label class="aiseo-checkbox-stack">
+                            <input type="checkbox" name="aiseo_llms_types[]" value="<?php echo esc_attr($llms_type); ?>" <?php checked(!is_array($llms_types_saved) || in_array($llms_type, $llms_types_saved, true)); ?> />
+                            <?php echo esc_html($llms_object->labels->name); ?>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+                <div class="aiseo-form-group">
+                    <label class="aiseo-form-label" for="aiseo_llms_limit"><?php esc_html_e('Maximum items per type', 'seo-wordpress'); ?></label>
+                    <input type="number" name="aiseo_llms_limit" id="aiseo_llms_limit" value="<?php echo esc_attr((string) $llms_limit); ?>" min="1" max="500" class="small-text" />
+                </div>
+                <div class="aiseo-form-group">
+                    <label class="aiseo-form-label" for="aiseo_llms_extra"><?php esc_html_e('Extra text at the top of llms.txt', 'seo-wordpress'); ?></label>
+                    <textarea name="aiseo_llms_extra" id="aiseo_llms_extra" class="large-text" rows="4"><?php echo esc_textarea($llms_extra); ?></textarea>
+                </div>
+                <?php
+                $render_switch(
+                    'aiseo_enable_llms_full',
+                    __('Also publish llms-full.txt with longer excerpts', 'seo-wordpress'),
+                    $llms_full_enabled
+                );
+                ?>
             </div>
 
-            <div class="aiseo-form-group">
-                <label>
-                    <input type="checkbox" name="aiseo_enable_indexnow" value="1" <?php checked($indexnow_enabled); ?> />
-                    <?php esc_html_e('Notify IndexNow when a post or page is published', 'seo-wordpress'); ?>
-                </label>
-            </div>
+            <?php
+            $render_switch(
+                'aiseo_enable_indexnow',
+                __('Notify IndexNow when a post or page is published', 'seo-wordpress'),
+                $indexnow_enabled
+            );
+            $render_switch(
+                'aiseo_enable_404_logging',
+                __('Log 404 errors for monitoring and redirect suggestions', 'seo-wordpress'),
+                $enable_404_logging,
+                __('Static assets and common bot probes are skipped automatically. Logs older than 30 days are pruned weekly.', 'seo-wordpress')
+            );
+            ?>
+
             <div class="aiseo-form-group">
                 <p class="aiseo-form-label"><?php esc_html_e('AI assistants (MCP)', 'seo-wordpress'); ?></p>
                 <?php if (class_exists('AISEO_Abilities') && AISEO_Abilities::is_supported()) : ?>
@@ -626,27 +794,87 @@ $analytics_settings = $analytics->get_settings();
                     </p>
                 <?php endif; ?>
             </div>
+
+            <input type="hidden" name="aiseo_agent_settings_form" value="1" />
+            <details class="aiseo-cli-hint aiseo-advanced-only" id="aiseo-agent-discovery-settings" open>
+                <summary><?php esc_html_e('AI Agent Discovery & Dual-Surface Markdown', 'seo-wordpress'); ?></summary>
+                <?php
+                $render_switch(
+                    'aiseo_agent_link_headers',
+                    __('HTTP Link: discovery headers', 'seo-wordpress'),
+                    $agent_link_headers,
+                    __('Advertises enabled /llms.txt, .md mirrors, and MCP card via RFC 8288 Link headers (max 1 KB).', 'seo-wordpress')
+                );
+                $render_switch(
+                    'aiseo_agent_markdown_twins',
+                    __('Per-post Markdown twins (/*.md, /index.md)', 'seo-wordpress'),
+                    $agent_markdown_twins,
+                    __('Serves clean YAML-frontmatter Markdown on separate .md URLs (0% page-cache poisoning risk, X-Robots-Tag: noindex, Link: <canonical>; rel="canonical", respects noindex, WooCommerce, and paywalls).', 'seo-wordpress')
+                );
+                $render_switch(
+                    'aiseo_agent_mcp_server_card',
+                    __('MCP Server Card (/.well-known/mcp/server-card.json)', 'seo-wordpress'),
+                    $agent_mcp_server_card,
+                    __('Publishes a discovery card for MCP clients. Auto-detects wordpress/mcp-adapter when active.', 'seo-wordpress')
+                );
+                $mcp_adapter_active = class_exists('AISEO_Abilities') && AISEO_Abilities::adapter_is_active();
+                $mcp_detected_endpoint = $mcp_adapter_active ? AISEO_Abilities::adapter_endpoint() : '';
+                ?>
+                <div class="aiseo-conditional-group" data-depends-on="aiseo_agent_mcp_server_card"<?php echo !$agent_mcp_server_card ? ' hidden' : ''; ?>>
+                    <div class="aiseo-form-group">
+                        <label class="aiseo-form-label" for="aiseo_agent_mcp_endpoint_url"><?php esc_html_e('Custom MCP HTTPS endpoint URL', 'seo-wordpress'); ?></label>
+                        <input type="url"
+                               id="aiseo_agent_mcp_endpoint_url"
+                               name="aiseo_agent_mcp_endpoint_url"
+                               class="large-text"
+                               value="<?php echo esc_attr($agent_mcp_endpoint_url); ?>"
+                               placeholder="<?php echo esc_attr($mcp_detected_endpoint !== '' ? $mcp_detected_endpoint : 'https://example.com/wp-json/mcp/mcp-adapter-default-server'); ?>" />
+                        <p class="description">
+                            <?php if ($mcp_adapter_active) : ?>
+                                <?php esc_html_e('Leave empty to use the auto-detected WordPress MCP Adapter endpoint:', 'seo-wordpress'); ?>
+                                <code><?php echo esc_html($mcp_detected_endpoint); ?></code>
+                            <?php else : ?>
+                                <?php esc_html_e('Optional. Enter a valid https:// MCP endpoint URL, or install the official wordpress/mcp-adapter plugin for automatic detection.', 'seo-wordpress'); ?>
+                            <?php endif; ?>
+                        </p>
+                    </div>
+                </div>
+                <?php
+                $render_switch(
+                    'aiseo_agent_accept_markdown',
+                    __('Same-URL Accept: text/markdown negotiation (Experimental)', 'seo-wordpress'),
+                    $agent_accept_markdown,
+                    __('Serves Markdown at the original post URL when a client sends Accept: text/markdown.', 'seo-wordpress')
+                );
+                ?>
+                <div class="aiseo-alert aiseo-alert-warning aiseo-notice-warn">
+                    <p><?php esc_html_e('Only enable if your host/CDN does not cache HTML without Vary: Accept. If you use Cloudflare Pro+, use Cloudflare Markdown for Agents at the edge instead. For cached WordPress sites, prefer Per-post Markdown twins (/*.md) above.', 'seo-wordpress'); ?></p>
+                </div>
+            </details>
         </div>
-        
+
         <!-- RSS -->
         <?php $rss_settings = (new AISEO_RSS())->get_settings(); ?>
-        <div class="aiseo-form-section aiseo-advanced-only" id="aiseo-settings-rss" data-section-group="appearance">
+        <div class="aiseo-form-section aiseo-advanced-only" id="aiseo-settings-rss" data-section-group="appearance" role="tabpanel" aria-labelledby="aiseo-settings-tab-appearance">
             <h2 class="aiseo-section-title"><?php esc_html_e('RSS feed', 'seo-wordpress'); ?></h2>
             <input type="hidden" name="aiseo_rss_form" value="1" />
-            <div class="aiseo-form-group">
-                <label>
-                    <input type="checkbox" name="aiseo_rss_enabled" value="1" <?php checked(!empty($rss_settings['enabled'])); ?> />
-                    <?php esc_html_e('Add text before or after each post in the RSS feed', 'seo-wordpress'); ?>
-                </label>
-            </div>
-            <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_rss_before"><?php esc_html_e('Before each post', 'seo-wordpress'); ?></label>
-                <textarea name="aiseo_rss_before" id="aiseo_rss_before" class="large-text" rows="3"><?php echo esc_textarea($rss_settings['before_content']); ?></textarea>
-            </div>
-            <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_rss_after"><?php esc_html_e('After each post', 'seo-wordpress'); ?></label>
-                <textarea name="aiseo_rss_after" id="aiseo_rss_after" class="large-text" rows="3"><?php echo esc_textarea($rss_settings['after_content']); ?></textarea>
-                <p class="description"><?php echo esc_html__('Placeholders:', 'seo-wordpress'); ?> %post_title%, %post_url%, %post_author%, %site_name%, %site_url%. <?php esc_html_e('The feed is unchanged until this is switched on.', 'seo-wordpress'); ?></p>
+            <?php
+            $render_switch(
+                'aiseo_rss_enabled',
+                __('Add text before or after each post in the RSS feed', 'seo-wordpress'),
+                !empty($rss_settings['enabled'])
+            );
+            ?>
+            <div class="aiseo-conditional-group" data-depends-on="aiseo_rss_enabled"<?php echo empty($rss_settings['enabled']) ? ' hidden' : ''; ?>>
+                <div class="aiseo-form-group">
+                    <label class="aiseo-form-label" for="aiseo_rss_before"><?php esc_html_e('Before each post', 'seo-wordpress'); ?></label>
+                    <textarea name="aiseo_rss_before" id="aiseo_rss_before" class="large-text" rows="3"><?php echo esc_textarea($rss_settings['before_content']); ?></textarea>
+                </div>
+                <div class="aiseo-form-group">
+                    <label class="aiseo-form-label" for="aiseo_rss_after"><?php esc_html_e('After each post', 'seo-wordpress'); ?></label>
+                    <textarea name="aiseo_rss_after" id="aiseo_rss_after" class="large-text" rows="3"><?php echo esc_textarea($rss_settings['after_content']); ?></textarea>
+                    <p class="description"><?php echo esc_html__('Placeholders:', 'seo-wordpress'); ?> %post_title%, %post_url%, %post_author%, %site_name%, %site_url%. <?php esc_html_e('The feed is unchanged until this is switched on.', 'seo-wordpress'); ?></p>
+                </div>
             </div>
         </div>
 
@@ -655,7 +883,7 @@ $analytics_settings = $analytics->get_settings();
         $robots_controller = new AISEO_Robots();
         $robots_settings = $robots_controller->get_settings();
         ?>
-        <div class="aiseo-form-section" id="aiseo-settings-appearance" data-section-group="appearance">
+        <div class="aiseo-form-section" id="aiseo-settings-appearance" data-section-group="appearance" role="tabpanel" aria-labelledby="aiseo-settings-tab-appearance">
             <h2 class="aiseo-section-title"><?php esc_html_e('Search appearance', 'seo-wordpress'); ?></h2>
             <input type="hidden" name="aiseo_robots_form" value="1" />
             <p class="description"><?php esc_html_e('Search results and date archives stay out of the index unless you change that here. A category or tag can still override this on its own edit screen.', 'seo-wordpress'); ?></p>
@@ -673,27 +901,69 @@ $analytics_settings = $analytics->get_settings();
                 'block_ai_crawlers' => __('Block known AI training crawlers in robots.txt', 'seo-wordpress'),
                 'noindex_out_of_stock' => __('Noindex out-of-stock WooCommerce products (also omits them from the XML sitemap)', 'seo-wordpress'),
             );
-            foreach ($robots_choices as $robots_key => $robots_label) :
-                ?>
-                <div class="aiseo-form-group">
-                    <label>
-                        <input type="checkbox" name="<?php echo esc_attr('aiseo_robots_' . $robots_key); ?>" value="1" <?php checked(!empty($robots_settings[$robots_key])); ?> />
-                        <?php echo esc_html($robots_label); ?>
-                    </label>
+            foreach ($robots_choices as $robots_key => $robots_label) {
+                $render_switch(
+                    'aiseo_robots_' . $robots_key,
+                    $robots_label,
+                    !empty($robots_settings[$robots_key])
+                );
+            }
+            ?>
+            <div class="aiseo-conditional-group" data-depends-on="aiseo_robots_block_ai_crawlers"<?php echo empty($robots_settings['block_ai_crawlers']) ? ' hidden' : ''; ?>>
+                <div class="aiseo-form-group aiseo-ai-crawler-list">
+                    <p class="aiseo-form-label"><?php esc_html_e('AI crawlers to block', 'seo-wordpress'); ?></p>
+                    <p class="description"><?php esc_html_e('Used when the option above is on. Leave all ticked to block the full list, like Yoast’s AI bot blocker.', 'seo-wordpress'); ?></p>
+                    <?php
+                    $blocked_agents = $robots_controller->get_blocked_ai_crawlers();
+                    foreach ($robots_controller->get_known_ai_crawlers() as $agent_name) :
+                        ?>
+                        <label class="aiseo-inline-check">
+                            <input type="checkbox" name="aiseo_robots_ai_agents[]" value="<?php echo esc_attr($agent_name); ?>" <?php checked(in_array($agent_name, $blocked_agents, true)); ?> />
+                            <?php echo esc_html($agent_name); ?>
+                        </label>
+                    <?php endforeach; ?>
                 </div>
-            <?php endforeach; ?>
-            <div class="aiseo-form-group aiseo-ai-crawler-list">
-                <p class="aiseo-form-label"><?php esc_html_e('AI crawlers to block', 'seo-wordpress'); ?></p>
-                <p class="description"><?php esc_html_e('Used when the option above is on. Leave all ticked to block the full list, like Yoast’s AI bot blocker.', 'seo-wordpress'); ?></p>
+            </div>
+            <div class="aiseo-advanced-only">
                 <?php
-                $blocked_agents = $robots_controller->get_blocked_ai_crawlers();
-                foreach ($robots_controller->get_known_ai_crawlers() as $agent_name) :
-                    ?>
-                    <label class="aiseo-inline-check">
-                        <input type="checkbox" name="aiseo_robots_ai_agents[]" value="<?php echo esc_attr($agent_name); ?>" <?php checked(in_array($agent_name, $blocked_agents, true)); ?> />
-                        <?php echo esc_html($agent_name); ?>
-                    </label>
-                <?php endforeach; ?>
+                $render_switch(
+                    'aiseo_agent_content_signal',
+                    __('Content-Signal (robots.txt)', 'seo-wordpress'),
+                    $agent_content_signal,
+                    __('Adds a Content-Signal directive to robots.txt declaring preferences for search, AI input/grounding, and AI training.', 'seo-wordpress')
+                );
+                $signal_options = array(
+                    'yes' => __('Yes', 'seo-wordpress'),
+                    'no' => __('No', 'seo-wordpress'),
+                    '' => __('Unset', 'seo-wordpress'),
+                );
+                ?>
+                <div class="aiseo-conditional-group" data-depends-on="aiseo_agent_content_signal"<?php echo !$agent_content_signal ? ' hidden' : ''; ?>>
+                    <div class="aiseo-form-group">
+                        <label class="aiseo-form-label" for="aiseo_agent_signal_search"><?php esc_html_e('Content-Signal: search', 'seo-wordpress'); ?></label>
+                        <select name="aiseo_agent_signal_search" id="aiseo_agent_signal_search" class="regular-text">
+                            <?php foreach ($signal_options as $sig_val => $sig_label) : ?>
+                                <option value="<?php echo esc_attr($sig_val); ?>" <?php selected($agent_signal_search, $sig_val); ?>><?php echo esc_html($sig_label); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="aiseo-form-group">
+                        <label class="aiseo-form-label" for="aiseo_agent_signal_ai_input"><?php esc_html_e('Content-Signal: ai-input', 'seo-wordpress'); ?></label>
+                        <select name="aiseo_agent_signal_ai_input" id="aiseo_agent_signal_ai_input" class="regular-text">
+                            <?php foreach ($signal_options as $sig_val => $sig_label) : ?>
+                                <option value="<?php echo esc_attr($sig_val); ?>" <?php selected($agent_signal_ai_input, $sig_val); ?>><?php echo esc_html($sig_label); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="aiseo-form-group">
+                        <label class="aiseo-form-label" for="aiseo_agent_signal_ai_train"><?php esc_html_e('Content-Signal: ai-train', 'seo-wordpress'); ?></label>
+                        <select name="aiseo_agent_signal_ai_train" id="aiseo_agent_signal_ai_train" class="regular-text">
+                            <?php foreach ($signal_options as $sig_val => $sig_label) : ?>
+                                <option value="<?php echo esc_attr($sig_val); ?>" <?php selected($agent_signal_ai_train, $sig_val); ?>><?php echo esc_html($sig_label); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
             </div>
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo_robots_extra"><?php esc_html_e('Extra robots.txt rules', 'seo-wordpress'); ?></label>
@@ -703,43 +973,46 @@ $analytics_settings = $analytics->get_settings();
         </div>
 
         <!-- Security & Logging -->
-        <div class="aiseo-form-section" id="aiseo-settings-security" data-section-group="security">
+        <div class="aiseo-form-section" id="aiseo-settings-security" data-section-group="security" role="tabpanel" aria-labelledby="aiseo-settings-tab-security">
             <h2 class="aiseo-section-title"><?php esc_html_e('Security & Logging', 'seo-wordpress'); ?></h2>
-            
+
             <div class="aiseo-card aiseo-callout">
                 <p>
                     <strong><?php esc_html_e('Security Status:', 'seo-wordpress'); ?></strong>
                     <?php esc_html_e('API keys are encrypted with AES-256-CBC', 'seo-wordpress'); ?>
                 </p>
             </div>
-            
-            <div class="aiseo-form-group">
-                <label>
-                    <input type="checkbox" name="aiseo_enable_logging" value="1" <?php checked($enable_logging, '1'); ?> />
-                    <?php esc_html_e('Enable Error Logging', 'seo-wordpress'); ?>
-                </label>
-            </div>
-            
-            <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_log_level"><?php esc_html_e('Log Level', 'seo-wordpress'); ?></label>
-                <select name="aiseo_log_level" id="aiseo_log_level" class="regular-text">
-                    <option value="error" <?php selected($log_level, 'error'); ?>>Error Only</option>
-                    <option value="warning" <?php selected($log_level, 'warning'); ?>>Warning & Error</option>
-                    <option value="info" <?php selected($log_level, 'info'); ?>>Info, Warning & Error</option>
-                    <option value="debug" <?php selected($log_level, 'debug'); ?>>Debug (All)</option>
-                </select>
+
+            <?php
+            $render_switch(
+                'aiseo_enable_logging',
+                __('Enable Error Logging', 'seo-wordpress'),
+                $enable_logging === '1'
+            );
+            ?>
+
+            <div class="aiseo-conditional-group" data-depends-on="aiseo_enable_logging"<?php echo $enable_logging !== '1' ? ' hidden' : ''; ?>>
+                <div class="aiseo-form-group">
+                    <label class="aiseo-form-label" for="aiseo_log_level"><?php esc_html_e('Log Level', 'seo-wordpress'); ?></label>
+                    <select name="aiseo_log_level" id="aiseo_log_level" class="regular-text">
+                        <option value="error" <?php selected($log_level, 'error'); ?>><?php esc_html_e('Error Only', 'seo-wordpress'); ?></option>
+                        <option value="warning" <?php selected($log_level, 'warning'); ?>><?php esc_html_e('Warning & Error', 'seo-wordpress'); ?></option>
+                        <option value="info" <?php selected($log_level, 'info'); ?>><?php esc_html_e('Info, Warning & Error', 'seo-wordpress'); ?></option>
+                        <option value="debug" <?php selected($log_level, 'debug'); ?>><?php esc_html_e('Debug (All)', 'seo-wordpress'); ?></option>
+                    </select>
+                </div>
             </div>
         </div>
-        
+
         <!-- Homepage SEO Settings -->
-        <div class="aiseo-form-section" id="aiseo-settings-homepage" data-section-group="appearance">
+        <div class="aiseo-form-section" id="aiseo-settings-homepage" data-section-group="appearance" role="tabpanel" aria-labelledby="aiseo-settings-tab-appearance">
             <h2 class="aiseo-section-title"><?php esc_html_e('Homepage SEO', 'seo-wordpress'); ?></h2>
-            
+
             <?php
             $frontpage_id = get_option('page_on_front');
             $blog_id = get_option('page_for_posts');
             $show_on_front = get_option('show_on_front');
-            
+
             if ($show_on_front === 'page' && ($frontpage_id || $blog_id)) {
                 echo '<div class="aiseo-card aiseo-callout">';
                 echo '<p><strong>' . esc_html__('Note:', 'seo-wordpress') . '</strong> ';
@@ -755,141 +1028,271 @@ $analytics_settings = $analytics->get_settings();
                 }
                 echo '</p></div>';
             }
+            $home_fallback_title = $site_tagline !== '' ? ($site_name . ' | ' . $site_tagline) : $site_name;
+            $home_fallback_desc = $site_tagline !== '' ? $site_tagline : __('Add a compelling description for your homepage to improve click-through rates from search.', 'seo-wordpress');
             ?>
-            
+
+            <div class="aiseo-serp-card aiseo-mb-20" id="aiseo-home-serp-preview">
+                <div class="aiseo-serp-eyebrow"><?php esc_html_e('Live Homepage Search Preview', 'seo-wordpress'); ?></div>
+                <div class="aiseo-snippet-url"><?php echo esc_html($display_host); ?></div>
+                <div class="aiseo-snippet-title" id="aiseo-home-preview-title" data-fallback="<?php echo esc_attr($home_fallback_title); ?>">
+                    <?php echo esc_html($homepage_settings['home_title'] !== '' ? $homepage_settings['home_title'] : $home_fallback_title); ?>
+                </div>
+                <div class="aiseo-snippet-description" id="aiseo-home-preview-desc" data-fallback="<?php echo esc_attr($home_fallback_desc); ?>">
+                    <?php echo esc_html($homepage_settings['home_description'] !== '' ? $homepage_settings['home_description'] : $home_fallback_desc); ?>
+                </div>
+            </div>
+
             <h3><?php esc_html_e('Homepage Settings', 'seo-wordpress'); ?></h3>
-            
+
             <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_home_title"><?php esc_html_e('Homepage Title', 'seo-wordpress'); ?></label>
-                <input type="text" 
-                       name="aiseo_home_title" 
-                       id="aiseo_home_title" 
-                       value="<?php echo esc_attr($homepage_settings['home_title']); ?>" 
+                <div class="aiseo-label-row">
+                    <label class="aiseo-form-label" for="aiseo_home_title"><?php esc_html_e('Homepage Title', 'seo-wordpress'); ?></label>
+                    <span class="aiseo-char-count aiseo-meter-count" data-target="aiseo_home_title" data-max="60"><?php echo esc_html((string) mb_strlen((string) $homepage_settings['home_title'])); ?>/60</span>
+                </div>
+                <input type="text"
+                       name="aiseo_home_title"
+                       id="aiseo_home_title"
+                       value="<?php echo esc_attr($homepage_settings['home_title']); ?>"
                        class="large-text"
-                       placeholder="<?php echo esc_attr(get_bloginfo('name') . ' | ' . get_bloginfo('description')); ?>" />
+                       placeholder="<?php echo esc_attr($home_fallback_title); ?>" />
                 <span class="aiseo-form-description"><?php esc_html_e('Custom title for your homepage. Leave empty to use default.', 'seo-wordpress'); ?></span>
             </div>
-            
+
             <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_home_description"><?php esc_html_e('Homepage Meta Description', 'seo-wordpress'); ?></label>
-                <textarea name="aiseo_home_description" 
-                          id="aiseo_home_description" 
-                          class="large-text" 
+                <div class="aiseo-label-row">
+                    <label class="aiseo-form-label" for="aiseo_home_description"><?php esc_html_e('Homepage Meta Description', 'seo-wordpress'); ?></label>
+                    <span class="aiseo-char-count aiseo-meter-count" data-target="aiseo_home_description" data-max="160"><?php echo esc_html((string) mb_strlen((string) $homepage_settings['home_description'])); ?>/160</span>
+                </div>
+                <textarea name="aiseo_home_description"
+                          id="aiseo_home_description"
+                          class="large-text"
                           rows="3"
                           placeholder="<?php esc_attr_e('Enter a compelling description for your homepage (155-160 characters recommended)', 'seo-wordpress'); ?>"><?php echo esc_textarea($homepage_settings['home_description']); ?></textarea>
                 <span class="aiseo-form-description">
                     <?php esc_html_e('Meta description for your homepage. Recommended: 155-160 characters.', 'seo-wordpress'); ?>
-                    <span class="aiseo-char-count" data-target="aiseo_home_description"><?php echo esc_html((string) strlen($homepage_settings['home_description'])); ?>/160</span>
                 </span>
             </div>
-            
+
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo_home_keywords"><?php esc_html_e('Homepage Meta Keywords', 'seo-wordpress'); ?></label>
-                <input type="text" 
-                       name="aiseo_home_keywords" 
-                       id="aiseo_home_keywords" 
-                       value="<?php echo esc_attr($homepage_settings['home_keywords']); ?>" 
+                <input type="text"
+                       name="aiseo_home_keywords"
+                       id="aiseo_home_keywords"
+                       value="<?php echo esc_attr($homepage_settings['home_keywords']); ?>"
                        class="large-text"
                        placeholder="<?php esc_attr_e('keyword1, keyword2, keyword3', 'seo-wordpress'); ?>" />
                 <span class="aiseo-form-description"><?php esc_html_e('Comma-separated keywords for your homepage.', 'seo-wordpress'); ?></span>
             </div>
-            
+
             <h3><?php esc_html_e('Blog Page Settings', 'seo-wordpress'); ?></h3>
             <p class="description"><?php esc_html_e('These settings apply when you have a separate blog page (Settings → Reading → Posts page).', 'seo-wordpress'); ?></p>
-            
+
             <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_blog_title"><?php esc_html_e('Blog Page Title', 'seo-wordpress'); ?></label>
-                <input type="text" 
-                       name="aiseo_blog_title" 
-                       id="aiseo_blog_title" 
-                       value="<?php echo esc_attr($homepage_settings['blog_title']); ?>" 
+                <div class="aiseo-label-row">
+                    <label class="aiseo-form-label" for="aiseo_blog_title"><?php esc_html_e('Blog Page Title', 'seo-wordpress'); ?></label>
+                    <span class="aiseo-char-count aiseo-meter-count" data-target="aiseo_blog_title" data-max="60"><?php echo esc_html((string) mb_strlen((string) $homepage_settings['blog_title'])); ?>/60</span>
+                </div>
+                <input type="text"
+                       name="aiseo_blog_title"
+                       id="aiseo_blog_title"
+                       value="<?php echo esc_attr($homepage_settings['blog_title']); ?>"
                        class="large-text"
                        placeholder="<?php esc_attr_e('Blog | Your Site Name', 'seo-wordpress'); ?>" />
                 <span class="aiseo-form-description"><?php esc_html_e('Custom title for your blog page.', 'seo-wordpress'); ?></span>
             </div>
-            
+
             <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_blog_description"><?php esc_html_e('Blog Page Meta Description', 'seo-wordpress'); ?></label>
-                <textarea name="aiseo_blog_description" 
-                          id="aiseo_blog_description" 
-                          class="large-text" 
+                <div class="aiseo-label-row">
+                    <label class="aiseo-form-label" for="aiseo_blog_description"><?php esc_html_e('Blog Page Meta Description', 'seo-wordpress'); ?></label>
+                    <span class="aiseo-char-count aiseo-meter-count" data-target="aiseo_blog_description" data-max="160"><?php echo esc_html((string) mb_strlen((string) $homepage_settings['blog_description'])); ?>/160</span>
+                </div>
+                <textarea name="aiseo_blog_description"
+                          id="aiseo_blog_description"
+                          class="large-text"
                           rows="3"
                           placeholder="<?php esc_attr_e('Enter a description for your blog page', 'seo-wordpress'); ?>"><?php echo esc_textarea($homepage_settings['blog_description']); ?></textarea>
                 <span class="aiseo-form-description"><?php esc_html_e('Meta description for your blog page.', 'seo-wordpress'); ?></span>
             </div>
-            
+
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo_blog_keywords"><?php esc_html_e('Blog Page Meta Keywords', 'seo-wordpress'); ?></label>
-                <input type="text" 
-                       name="aiseo_blog_keywords" 
-                       id="aiseo_blog_keywords" 
-                       value="<?php echo esc_attr($homepage_settings['blog_keywords']); ?>" 
+                <input type="text"
+                       name="aiseo_blog_keywords"
+                       id="aiseo_blog_keywords"
+                       value="<?php echo esc_attr($homepage_settings['blog_keywords']); ?>"
                        class="large-text"
                        placeholder="<?php esc_attr_e('blog, articles, news', 'seo-wordpress'); ?>" />
                 <span class="aiseo-form-description"><?php esc_html_e('Comma-separated keywords for your blog page.', 'seo-wordpress'); ?></span>
             </div>
         </div>
-        
+
         <!-- Title formats -->
         <?php
         $title_templates = (new AISEO_Title_Templates())->get_templates();
+        $sep_presets = array('|', '-', '–', '—', '•', '»', '/', '·');
+        $current_sep = isset($title_templates['separator']) ? (string) $title_templates['separator'] : '|';
+
+        $sample_tokens = array(
+            '%title%' => __('Sample Post Title', 'seo-wordpress'),
+            '%sep%' => $current_sep,
+            '%sitename%' => $site_name !== '' ? $site_name : __('My Site', 'seo-wordpress'),
+            '%tagline%' => $site_tagline !== '' ? $site_tagline : __('Just another WordPress site', 'seo-wordpress'),
+            '%term%' => __('WordPress SEO', 'seo-wordpress'),
+            '%author%' => __('Alex Rivera', 'seo-wordpress'),
+            '%date%' => wp_date('F Y'),
+            '%archive_type%' => __('Archives', 'seo-wordpress'),
+            '%search%' => __('seo tips', 'seo-wordpress'),
+            '%page%' => __('Page 2', 'seo-wordpress'),
+            '%excerpt%' => __('A concise summary of the post content for search snippets.', 'seo-wordpress'),
+            '%content%' => __('A concise summary of the post content for search snippets.', 'seo-wordpress'),
+            '%term_description%' => __('Guides and best practices in this category.', 'seo-wordpress'),
+            '%author_bio%' => __('Technical SEO writer and WordPress developer.', 'seo-wordpress'),
+        );
+        $render_preview = static function ($template) use ($sample_tokens) {
+            return trim(preg_replace('/\s+/', ' ', strtr((string) $template, $sample_tokens)));
+        };
+
         $title_fields = array(
-            'post_title' => __('Posts', 'seo-wordpress'),
-            'page_title' => __('Pages', 'seo-wordpress'),
-            'category_title' => __('Categories', 'seo-wordpress'),
-            'tag_title' => __('Tags', 'seo-wordpress'),
-            'taxonomy_title' => __('Custom taxonomies', 'seo-wordpress'),
-            'author_title' => __('Authors', 'seo-wordpress'),
-            'search_title' => __('Search results', 'seo-wordpress'),
-            'archive_title' => __('Archives', 'seo-wordpress'),
-            'date_title' => __('Date archives', 'seo-wordpress'),
-            '404_title' => __('404 pages', 'seo-wordpress'),
+            'post_title' => array(
+                'label' => __('Posts', 'seo-wordpress'),
+                'tokens' => array('%title%', '%sep%', '%sitename%', '%tagline%', '%author%', '%page%'),
+            ),
+            'page_title' => array(
+                'label' => __('Pages', 'seo-wordpress'),
+                'tokens' => array('%title%', '%sep%', '%sitename%', '%tagline%', '%page%'),
+            ),
+            'category_title' => array(
+                'label' => __('Categories', 'seo-wordpress'),
+                'tokens' => array('%term%', '%sep%', '%sitename%', '%tagline%', '%page%'),
+            ),
+            'tag_title' => array(
+                'label' => __('Tags', 'seo-wordpress'),
+                'tokens' => array('%term%', '%sep%', '%sitename%', '%tagline%', '%page%'),
+            ),
+            'taxonomy_title' => array(
+                'label' => __('Custom taxonomies', 'seo-wordpress'),
+                'tokens' => array('%term%', '%sep%', '%sitename%', '%tagline%', '%page%'),
+            ),
+            'author_title' => array(
+                'label' => __('Authors', 'seo-wordpress'),
+                'tokens' => array('%author%', '%sep%', '%sitename%', '%tagline%', '%page%'),
+            ),
+            'search_title' => array(
+                'label' => __('Search results', 'seo-wordpress'),
+                'tokens' => array('%search%', '%sep%', '%sitename%', '%page%'),
+            ),
+            'archive_title' => array(
+                'label' => __('Archives', 'seo-wordpress'),
+                'tokens' => array('%archive_type%', '%sep%', '%sitename%', '%page%'),
+            ),
+            'date_title' => array(
+                'label' => __('Date archives', 'seo-wordpress'),
+                'tokens' => array('%date%', '%sep%', '%sitename%', '%page%'),
+            ),
+            '404_title' => array(
+                'label' => __('404 pages', 'seo-wordpress'),
+                'tokens' => array('%sep%', '%sitename%', '%tagline%'),
+            ),
+        );
+
+        $description_fields = array(
+            'post_description' => array(
+                'label' => __('Post descriptions', 'seo-wordpress'),
+                'tokens' => array('%excerpt%', '%content%', '%title%', '%sep%', '%sitename%', '%author%'),
+            ),
+            'page_description' => array(
+                'label' => __('Page descriptions', 'seo-wordpress'),
+                'tokens' => array('%excerpt%', '%content%', '%title%', '%sep%', '%sitename%'),
+            ),
+            'category_description' => array(
+                'label' => __('Category descriptions', 'seo-wordpress'),
+                'tokens' => array('%term_description%', '%term%', '%sep%', '%sitename%'),
+            ),
+            'tag_description' => array(
+                'label' => __('Tag descriptions', 'seo-wordpress'),
+                'tokens' => array('%term_description%', '%term%', '%sep%', '%sitename%'),
+            ),
+            'taxonomy_description' => array(
+                'label' => __('Custom taxonomy descriptions', 'seo-wordpress'),
+                'tokens' => array('%term_description%', '%term%', '%sep%', '%sitename%'),
+            ),
+            'author_description' => array(
+                'label' => __('Author descriptions', 'seo-wordpress'),
+                'tokens' => array('%author_bio%', '%author%', '%sep%', '%sitename%'),
+            ),
         );
         ?>
-        <div class="aiseo-form-section" id="aiseo-settings-titles" data-section-group="appearance">
+        <div class="aiseo-form-section" id="aiseo-settings-titles" data-section-group="appearance" role="tabpanel" aria-labelledby="aiseo-settings-tab-appearance" data-sitename="<?php echo esc_attr($sample_tokens['%sitename%']); ?>" data-tagline="<?php echo esc_attr($sample_tokens['%tagline%']); ?>">
             <h2 class="aiseo-section-title"><?php esc_html_e('Title formats', 'seo-wordpress'); ?></h2>
             <input type="hidden" name="aiseo_title_templates_form" value="1" />
-            <p class="description"><?php echo esc_html__('Placeholders:', 'seo-wordpress'); ?> %title%, %term%, %author%, %search%, %sitename%, %sep%, %page%, %excerpt%. <?php esc_html_e('A SEO title saved on a post or category replaces that format. These formats also fill Open Graph titles when a post has no custom SEO title.', 'seo-wordpress'); ?></p>
+            <p class="description"><?php esc_html_e('Click any variable chip to insert it into the format. A SEO title saved on a post or category replaces that format.', 'seo-wordpress'); ?></p>
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo_title_separator"><?php esc_html_e('Separator', 'seo-wordpress'); ?></label>
-                <input type="text" name="aiseo_title_separator" id="aiseo_title_separator" value="<?php echo esc_attr($title_templates['separator']); ?>" class="small-text" />
+                <div class="aiseo-sep-pills" role="group" aria-label="<?php esc_attr_e('Title separator presets', 'seo-wordpress'); ?>">
+                    <?php foreach ($sep_presets as $preset) : ?>
+                        <?php $is_sep_active = ($current_sep === $preset); ?>
+                        <button type="button" class="aiseo-sep-pill<?php echo $is_sep_active ? ' is-active' : ''; ?>" data-sep="<?php echo esc_attr($preset); ?>" aria-pressed="<?php echo $is_sep_active ? 'true' : 'false'; ?>">
+                            <?php echo esc_html($preset); ?>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+                <input type="text" name="aiseo_title_separator" id="aiseo_title_separator" value="<?php echo esc_attr($current_sep); ?>" class="small-text aiseo-mt-10" />
             </div>
-            <?php foreach ($title_fields as $template_key => $template_label) : ?>
+            <?php foreach ($title_fields as $template_key => $field_meta) : ?>
+                <?php
+                $input_id = 'aiseo_template_' . $template_key;
+                $field_val = isset($title_templates[$template_key]) ? (string) $title_templates[$template_key] : '';
+                ?>
                 <div class="aiseo-form-group">
-                    <label class="aiseo-form-label" for="<?php echo esc_attr('aiseo_template_' . $template_key); ?>"><?php echo esc_html($template_label); ?></label>
-                    <input type="text" class="large-text" name="<?php echo esc_attr('aiseo_template_' . $template_key); ?>" id="<?php echo esc_attr('aiseo_template_' . $template_key); ?>" value="<?php echo esc_attr($title_templates[$template_key]); ?>" />
+                    <label class="aiseo-form-label" for="<?php echo esc_attr($input_id); ?>"><?php echo esc_html($field_meta['label']); ?></label>
+                    <input type="text" class="large-text aiseo-template-input" name="<?php echo esc_attr($input_id); ?>" id="<?php echo esc_attr($input_id); ?>" value="<?php echo esc_attr($field_val); ?>" />
+                    <div class="aiseo-var-chips">
+                        <?php foreach ($field_meta['tokens'] as $token) : ?>
+                            <button type="button" class="aiseo-var-chip" data-token="<?php echo esc_attr($token); ?>" data-target="<?php echo esc_attr($input_id); ?>"><?php echo esc_html($token); ?></button>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="aiseo-template-preview" data-preview-for="<?php echo esc_attr($input_id); ?>" aria-live="polite">
+                        <?php echo esc_html($render_preview($field_val)); ?>
+                    </div>
                 </div>
             <?php endforeach; ?>
-            <?php
-            $description_fields = array(
-                'post_description' => __('Post descriptions', 'seo-wordpress'),
-                'page_description' => __('Page descriptions', 'seo-wordpress'),
-                'category_description' => __('Category descriptions', 'seo-wordpress'),
-                'tag_description' => __('Tag descriptions', 'seo-wordpress'),
-                'taxonomy_description' => __('Custom taxonomy descriptions', 'seo-wordpress'),
-            );
-            ?>
-            <p class="description"><?php esc_html_e('Used when a post or archive has no saved meta description.', 'seo-wordpress'); ?> <?php echo esc_html__('Placeholders:', 'seo-wordpress'); ?> %excerpt%, %content%, %term%, %term_description%, %title%, %sitename%.</p>
-            <?php foreach ($description_fields as $template_key => $template_label) : ?>
+
+            <h3><?php esc_html_e('Meta description formats', 'seo-wordpress'); ?></h3>
+            <p class="description"><?php esc_html_e('Used when a post or archive has no saved meta description.', 'seo-wordpress'); ?></p>
+            <?php foreach ($description_fields as $template_key => $field_meta) : ?>
+                <?php
+                $input_id = 'aiseo_template_' . $template_key;
+                $field_val = isset($title_templates[$template_key]) ? (string) $title_templates[$template_key] : '';
+                ?>
                 <div class="aiseo-form-group">
-                    <label class="aiseo-form-label" for="<?php echo esc_attr('aiseo_template_' . $template_key); ?>"><?php echo esc_html($template_label); ?></label>
-                    <input type="text" class="large-text" name="<?php echo esc_attr('aiseo_template_' . $template_key); ?>" id="<?php echo esc_attr('aiseo_template_' . $template_key); ?>" value="<?php echo esc_attr($title_templates[$template_key]); ?>" />
+                    <label class="aiseo-form-label" for="<?php echo esc_attr($input_id); ?>"><?php echo esc_html($field_meta['label']); ?></label>
+                    <input type="text" class="large-text aiseo-template-input" name="<?php echo esc_attr($input_id); ?>" id="<?php echo esc_attr($input_id); ?>" value="<?php echo esc_attr($field_val); ?>" />
+                    <div class="aiseo-var-chips">
+                        <?php foreach ($field_meta['tokens'] as $token) : ?>
+                            <button type="button" class="aiseo-var-chip" data-token="<?php echo esc_attr($token); ?>" data-target="<?php echo esc_attr($input_id); ?>"><?php echo esc_html($token); ?></button>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="aiseo-template-preview" data-preview-for="<?php echo esc_attr($input_id); ?>" aria-live="polite">
+                        <?php echo esc_html($render_preview($field_val)); ?>
+                    </div>
                 </div>
             <?php endforeach; ?>
         </div>
 
         <!-- Breadcrumbs -->
         <?php $breadcrumb_settings = (new AISEO_Breadcrumbs())->get_settings(); ?>
-        <div class="aiseo-form-section" id="aiseo-settings-breadcrumbs" data-section-group="appearance">
+        <div class="aiseo-form-section" id="aiseo-settings-breadcrumbs" data-section-group="appearance" role="tabpanel" aria-labelledby="aiseo-settings-tab-appearance">
             <h2 class="aiseo-section-title"><?php esc_html_e('Breadcrumbs', 'seo-wordpress'); ?></h2>
             <input type="hidden" name="aiseo_breadcrumbs_form" value="1" />
-            <div class="aiseo-form-group">
-                <label>
-                    <input type="checkbox" name="aiseo_breadcrumbs_in_content" value="1" <?php checked(!empty($breadcrumb_settings['show_in_content'])); ?> />
-                    <?php esc_html_e('Show the breadcrumb trail at the start of each post and page', 'seo-wordpress'); ?>
-                </label>
-                <p class="description"><?php esc_html_e('Leave this off if the theme already prints breadcrumbs. The shortcode [aiseo_breadcrumbs] still works either way.', 'seo-wordpress'); ?></p>
-            </div>
+            <?php
+            $render_switch(
+                'aiseo_breadcrumbs_in_content',
+                __('Show the breadcrumb trail at the start of each post and page', 'seo-wordpress'),
+                !empty($breadcrumb_settings['show_in_content']),
+                __('Leave this off if the theme already prints breadcrumbs. The shortcode [aiseo_breadcrumbs] still works either way.', 'seo-wordpress')
+            );
+            ?>
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo_breadcrumb_separator"><?php esc_html_e('Separator', 'seo-wordpress'); ?></label>
                 <input type="text" name="aiseo_breadcrumb_separator" id="aiseo_breadcrumb_separator" value="<?php echo esc_attr($breadcrumb_settings['separator']); ?>" class="small-text" />
@@ -915,7 +1318,7 @@ $analytics_settings = $analytics->get_settings();
         );
         $twitter_site = get_option('aiseo_twitter_site', '');
         ?>
-        <div class="aiseo-form-section" id="aiseo-settings-organisation" data-section-group="social">
+        <div class="aiseo-form-section" id="aiseo-settings-organisation" data-section-group="social" role="tabpanel" aria-labelledby="aiseo-settings-tab-social">
             <h2 class="aiseo-section-title"><?php esc_html_e('Organisation profiles', 'seo-wordpress'); ?></h2>
             <input type="hidden" name="aiseo_organization_profiles" value="1" />
             <?php
@@ -926,31 +1329,6 @@ $analytics_settings = $analytics->get_settings();
                 'orderby' => 'display_name',
                 'number' => 100,
             ));
-            ?>
-            <div class="aiseo-form-group">
-                <p class="aiseo-form-label"><?php esc_html_e('This site represents', 'seo-wordpress'); ?></p>
-                <label>
-                    <input type="radio" name="aiseo_site_represents" value="organization" <?php checked($site_represents, 'organization'); ?> />
-                    <?php esc_html_e('An organisation', 'seo-wordpress'); ?>
-                </label>
-                <br>
-                <label>
-                    <input type="radio" name="aiseo_site_represents" value="person" <?php checked($site_represents, 'person'); ?> />
-                    <?php esc_html_e('A person', 'seo-wordpress'); ?>
-                </label>
-            </div>
-            <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_schema_person_id"><?php esc_html_e('Person in schema', 'seo-wordpress'); ?></label>
-                <select name="aiseo_schema_person_id" id="aiseo_schema_person_id">
-                    <option value="0"><?php esc_html_e('Select a user', 'seo-wordpress'); ?></option>
-                    <?php foreach ($schema_people as $schema_person) : ?>
-                        <option value="<?php echo esc_attr((string) $schema_person->ID); ?>" <?php selected($schema_person_id, (int) $schema_person->ID); ?>><?php echo esc_html($schema_person->display_name); ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <p class="description"><?php esc_html_e('Used when the site represents a person. Organisation details are used until you pick someone.', 'seo-wordpress'); ?></p>
-            </div>
-            <p class="description"><?php esc_html_e('These addresses are added to the organisation or person schema. Only normal web addresses are saved.', 'seo-wordpress'); ?></p>
-            <?php
             $org_details = get_option('aiseo_organization_details', array());
             if (!is_array($org_details)) {
                 $org_details = array();
@@ -966,32 +1344,61 @@ $analytics_settings = $analytics->get_settings();
                 'postal' => array('aiseo_org_postal', __('Postcode', 'seo-wordpress')),
                 'country' => array('aiseo_org_country', __('Country', 'seo-wordpress')),
             );
-            foreach ($org_fields as $org_key => $org_field) :
-                $org_id = $org_field[0];
-                $org_label = $org_field[1];
-                $org_type = ($org_key === 'email') ? 'email' : 'text';
-                ?>
-                <div class="aiseo-form-group">
-                    <label class="aiseo-form-label" for="<?php echo esc_attr($org_id); ?>"><?php echo esc_html($org_label); ?></label>
-                    <input type="<?php echo esc_attr($org_type); ?>" name="<?php echo esc_attr($org_id); ?>" id="<?php echo esc_attr($org_id); ?>" value="<?php echo esc_attr(isset($org_details[$org_key]) ? $org_details[$org_key] : ''); ?>" class="regular-text" />
-                </div>
-            <?php endforeach; ?>
-            <p class="description"><?php esc_html_e('Street and city together also mark the organisation as a LocalBusiness in schema.', 'seo-wordpress'); ?></p>
-            <?php
             $org_logo_id = isset($org_details['logo_id']) ? absint($org_details['logo_id']) : 0;
             $org_logo_src = $org_logo_id ? wp_get_attachment_image_url($org_logo_id, 'medium') : '';
             $default_og_id = absint(get_option('aiseo_default_og_image', 0));
             $default_og_src = $default_og_id ? wp_get_attachment_image_url($default_og_id, 'medium') : '';
             ?>
-            <div class="aiseo-form-group">
-                <label class="aiseo-form-label" for="aiseo_org_logo_id"><?php esc_html_e('Organisation logo', 'seo-wordpress'); ?></label>
-                <input type="hidden" name="aiseo_org_logo_id" id="aiseo_org_logo_id" value="<?php echo esc_attr((string) $org_logo_id); ?>" />
-                <p>
-                    <button type="button" class="button aiseo-media-select" data-target="aiseo_org_logo_id" data-preview="aiseo_org_logo_preview"><?php esc_html_e('Choose logo', 'seo-wordpress'); ?></button>
-                    <button type="button" class="button aiseo-media-clear" data-target="aiseo_org_logo_id" data-preview="aiseo_org_logo_preview"><?php esc_html_e('Remove', 'seo-wordpress'); ?></button>
-                </p>
-                <img id="aiseo_org_logo_preview" class="aiseo-media-preview" src="<?php echo esc_url($org_logo_src ? $org_logo_src : ''); ?>" alt=""<?php echo $org_logo_src ? '' : ' hidden'; ?> />
+            <fieldset class="aiseo-form-group aiseo-fieldset-clean">
+                <legend class="aiseo-form-label"><?php esc_html_e('This site represents', 'seo-wordpress'); ?></legend>
+                <label class="aiseo-inline-check">
+                    <input type="radio" name="aiseo_site_represents" value="organization" <?php checked($site_represents, 'organization'); ?> />
+                    <?php esc_html_e('An organisation', 'seo-wordpress'); ?>
+                </label>
+                <label class="aiseo-inline-check">
+                    <input type="radio" name="aiseo_site_represents" value="person" <?php checked($site_represents, 'person'); ?> />
+                    <?php esc_html_e('A person', 'seo-wordpress'); ?>
+                </label>
+            </fieldset>
+
+            <div class="aiseo-conditional-group" data-depends-on="aiseo_site_represents" data-depends-value="person"<?php echo $site_represents !== 'person' ? ' hidden' : ''; ?>>
+                <div class="aiseo-form-group">
+                    <label class="aiseo-form-label" for="aiseo_schema_person_id"><?php esc_html_e('Person in schema', 'seo-wordpress'); ?></label>
+                    <select name="aiseo_schema_person_id" id="aiseo_schema_person_id">
+                        <option value="0"><?php esc_html_e('Select a user', 'seo-wordpress'); ?></option>
+                        <?php foreach ($schema_people as $schema_person) : ?>
+                            <option value="<?php echo esc_attr((string) $schema_person->ID); ?>" <?php selected($schema_person_id, (int) $schema_person->ID); ?>><?php echo esc_html($schema_person->display_name); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <p class="description"><?php esc_html_e('Used when the site represents a person. Organisation details are used until you pick someone.', 'seo-wordpress'); ?></p>
+                </div>
             </div>
+
+            <div class="aiseo-conditional-group" data-depends-on="aiseo_site_represents" data-depends-value="organization"<?php echo $site_represents !== 'organization' ? ' hidden' : ''; ?>>
+                <p class="description"><?php esc_html_e('These addresses are added to the organisation schema. Only normal web addresses are saved.', 'seo-wordpress'); ?></p>
+                <?php
+                foreach ($org_fields as $org_key => $org_field) :
+                    $org_id = $org_field[0];
+                    $org_label = $org_field[1];
+                    $org_type = ($org_key === 'email') ? 'email' : 'text';
+                    ?>
+                    <div class="aiseo-form-group">
+                        <label class="aiseo-form-label" for="<?php echo esc_attr($org_id); ?>"><?php echo esc_html($org_label); ?></label>
+                        <input type="<?php echo esc_attr($org_type); ?>" name="<?php echo esc_attr($org_id); ?>" id="<?php echo esc_attr($org_id); ?>" value="<?php echo esc_attr(isset($org_details[$org_key]) ? $org_details[$org_key] : ''); ?>" class="regular-text" />
+                    </div>
+                <?php endforeach; ?>
+                <p class="description"><?php esc_html_e('Street and city together also mark the organisation as a LocalBusiness in schema.', 'seo-wordpress'); ?></p>
+                <div class="aiseo-form-group">
+                    <label class="aiseo-form-label" for="aiseo_org_logo_id"><?php esc_html_e('Organisation logo', 'seo-wordpress'); ?></label>
+                    <input type="hidden" name="aiseo_org_logo_id" id="aiseo_org_logo_id" value="<?php echo esc_attr((string) $org_logo_id); ?>" />
+                    <p>
+                        <button type="button" class="button aiseo-media-select" data-target="aiseo_org_logo_id" data-preview="aiseo_org_logo_preview"><?php esc_html_e('Choose logo', 'seo-wordpress'); ?></button>
+                        <button type="button" class="button aiseo-media-clear" data-target="aiseo_org_logo_id" data-preview="aiseo_org_logo_preview"><?php esc_html_e('Remove', 'seo-wordpress'); ?></button>
+                    </p>
+                    <img id="aiseo_org_logo_preview" class="aiseo-media-preview" src="<?php echo esc_url($org_logo_src ? $org_logo_src : ''); ?>" alt=""<?php echo $org_logo_src ? '' : ' hidden'; ?> />
+                </div>
+            </div>
+
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo_default_og_image"><?php esc_html_e('Default social image', 'seo-wordpress'); ?></label>
                 <input type="hidden" name="aiseo_default_og_image" id="aiseo_default_og_image" value="<?php echo esc_attr((string) $default_og_id); ?>" />
@@ -1023,11 +1430,12 @@ $analytics_settings = $analytics->get_settings();
             <?php endforeach; ?>
         </div>
 
-        <div class="aiseo-form-section" id="aiseo-settings-gsc" data-section-group="connections">
+        <div class="aiseo-form-section" id="aiseo-settings-gsc" data-section-group="connections" role="tabpanel" aria-labelledby="aiseo-settings-tab-connections">
             <h2 class="aiseo-section-title"><?php esc_html_e('Google Search Console', 'seo-wordpress'); ?></h2>
             <p class="description"><?php esc_html_e('Connect your own Google Cloud OAuth client to show clicks and impressions from Search Analytics. This plugin does not invent ranking numbers.', 'seo-wordpress'); ?></p>
             <?php
             $gsc = class_exists('AISEO_Search_Console') ? new AISEO_Search_Console() : null;
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only OAuth status notice displayed after nonce/state-verified callback redirect.
             $gsc_notice = isset($_GET['aiseo_gsc']) ? sanitize_key(wp_unslash($_GET['aiseo_gsc'])) : '';
             if ($gsc_notice === 'connected') {
                 echo '<div class="notice notice-success inline"><p>' . esc_html__('Search Console connected.', 'seo-wordpress') . '</p></div>';
@@ -1054,7 +1462,7 @@ $analytics_settings = $analytics->get_settings();
                 <span class="aiseo-form-description"><?php esc_html_e('Must match the property in Search Console, for example https://example.com/ or sc-domain:example.com', 'seo-wordpress'); ?></span>
             </div>
             <div class="aiseo-form-group">
-                <label class="aiseo-form-label"><?php esc_html_e('Redirect URI', 'seo-wordpress'); ?></label>
+                <span class="aiseo-form-label"><?php esc_html_e('Redirect URI', 'seo-wordpress'); ?></span>
                 <code><?php echo esc_html($gsc ? $gsc->redirect_uri() : ''); ?></code>
                 <span class="aiseo-form-description"><?php esc_html_e('Add this exact URI to the Google Cloud OAuth client.', 'seo-wordpress'); ?></span>
             </div>
@@ -1070,137 +1478,127 @@ $analytics_settings = $analytics->get_settings();
         </div>
 
         <!-- Webmaster Verification -->
-        <div class="aiseo-form-section" id="aiseo-settings-webmaster" data-section-group="connections">
+        <div class="aiseo-form-section" id="aiseo-settings-webmaster" data-section-group="connections" role="tabpanel" aria-labelledby="aiseo-settings-tab-connections">
             <h2 class="aiseo-section-title"><?php esc_html_e('Webmaster Verification', 'seo-wordpress'); ?></h2>
             <p class="description"><?php esc_html_e('Enter verification codes from search engines and webmaster tools. You can paste the full meta tag or just the verification code.', 'seo-wordpress'); ?></p>
-            
+
             <div class="aiseo-form-group">
-                <label class="aiseo-form-label"><?php esc_html_e('Google Search Console', 'seo-wordpress'); ?></label>
-                <input type="text" 
-                       name="aiseo_verification_google" 
-                       value="<?php echo esc_attr($verification_codes['google']); ?>" 
+                <label class="aiseo-form-label" for="aiseo_verification_google"><?php esc_html_e('Google Search Console', 'seo-wordpress'); ?></label>
+                <input type="text"
+                       id="aiseo_verification_google"
+                       name="aiseo_verification_google"
+                       value="<?php echo esc_attr($verification_codes['google']); ?>"
                        class="large-text"
                        placeholder="<?php esc_attr_e('Enter Google verification code', 'seo-wordpress'); ?>" />
                 <span class="aiseo-form-description">
-                    <?php esc_html_e('Get your code from', 'seo-wordpress'); ?> 
-                    <a href="https://search.google.com/search-console" target="_blank">Google Search Console</a>
+                    <?php esc_html_e('Get your code from', 'seo-wordpress'); ?>
+                    <a href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Google Search Console', 'seo-wordpress'); ?></a>
                 </span>
             </div>
-            
+
             <div class="aiseo-form-group">
-                <label class="aiseo-form-label"><?php esc_html_e('Bing Webmaster Tools', 'seo-wordpress'); ?></label>
-                <input type="text" 
-                       name="aiseo_verification_bing" 
-                       value="<?php echo esc_attr($verification_codes['bing']); ?>" 
+                <label class="aiseo-form-label" for="aiseo_verification_bing"><?php esc_html_e('Bing Webmaster Tools', 'seo-wordpress'); ?></label>
+                <input type="text"
+                       id="aiseo_verification_bing"
+                       name="aiseo_verification_bing"
+                       value="<?php echo esc_attr($verification_codes['bing']); ?>"
                        class="large-text"
                        placeholder="<?php esc_attr_e('Enter Bing verification code', 'seo-wordpress'); ?>" />
                 <span class="aiseo-form-description">
-                    <?php esc_html_e('Get your code from', 'seo-wordpress'); ?> 
-                    <a href="https://www.bing.com/webmasters" target="_blank">Bing Webmaster Tools</a>
+                    <?php esc_html_e('Get your code from', 'seo-wordpress'); ?>
+                    <a href="https://www.bing.com/webmasters" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Bing Webmaster Tools', 'seo-wordpress'); ?></a>
                 </span>
             </div>
-            
+
             <div class="aiseo-form-group">
-                <label class="aiseo-form-label"><?php esc_html_e('Yandex Webmaster', 'seo-wordpress'); ?></label>
-                <input type="text" 
-                       name="aiseo_verification_yandex" 
-                       value="<?php echo esc_attr($verification_codes['yandex']); ?>" 
+                <label class="aiseo-form-label" for="aiseo_verification_yandex"><?php esc_html_e('Yandex Webmaster', 'seo-wordpress'); ?></label>
+                <input type="text"
+                       id="aiseo_verification_yandex"
+                       name="aiseo_verification_yandex"
+                       value="<?php echo esc_attr($verification_codes['yandex']); ?>"
                        class="large-text"
                        placeholder="<?php esc_attr_e('Enter Yandex verification code', 'seo-wordpress'); ?>" />
                 <span class="aiseo-form-description">
-                    <?php esc_html_e('Get your code from', 'seo-wordpress'); ?> 
-                    <a href="https://webmaster.yandex.com" target="_blank">Yandex Webmaster</a>
+                    <?php esc_html_e('Get your code from', 'seo-wordpress'); ?>
+                    <a href="https://webmaster.yandex.com" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Yandex Webmaster', 'seo-wordpress'); ?></a>
                 </span>
             </div>
-            
+
             <div class="aiseo-form-group">
-                <label class="aiseo-form-label"><?php esc_html_e('Pinterest', 'seo-wordpress'); ?></label>
-                <input type="text" 
-                       name="aiseo_verification_pinterest" 
-                       value="<?php echo esc_attr($verification_codes['pinterest']); ?>" 
+                <label class="aiseo-form-label" for="aiseo_verification_pinterest"><?php esc_html_e('Pinterest', 'seo-wordpress'); ?></label>
+                <input type="text"
+                       id="aiseo_verification_pinterest"
+                       name="aiseo_verification_pinterest"
+                       value="<?php echo esc_attr($verification_codes['pinterest']); ?>"
                        class="large-text"
                        placeholder="<?php esc_attr_e('Enter Pinterest verification code', 'seo-wordpress'); ?>" />
                 <span class="aiseo-form-description">
-                    <?php esc_html_e('Get your code from', 'seo-wordpress'); ?> 
-                    <a href="https://pinterest.com/settings/claim" target="_blank">Pinterest Settings</a>
+                    <?php esc_html_e('Get your code from', 'seo-wordpress'); ?>
+                    <a href="https://pinterest.com/settings/claim" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Pinterest Settings', 'seo-wordpress'); ?></a>
                 </span>
             </div>
-            
+
             <div class="aiseo-form-group">
-                <label class="aiseo-form-label"><?php esc_html_e('Baidu Webmaster', 'seo-wordpress'); ?></label>
-                <input type="text" 
-                       name="aiseo_verification_baidu" 
-                       value="<?php echo esc_attr($verification_codes['baidu']); ?>" 
+                <label class="aiseo-form-label" for="aiseo_verification_baidu"><?php esc_html_e('Baidu Webmaster', 'seo-wordpress'); ?></label>
+                <input type="text"
+                       id="aiseo_verification_baidu"
+                       name="aiseo_verification_baidu"
+                       value="<?php echo esc_attr($verification_codes['baidu']); ?>"
                        class="large-text"
                        placeholder="<?php esc_attr_e('Enter Baidu verification code', 'seo-wordpress'); ?>" />
                 <span class="aiseo-form-description">
-                    <?php esc_html_e('Get your code from', 'seo-wordpress'); ?> 
-                    <a href="https://ziyuan.baidu.com" target="_blank">Baidu Webmaster</a>
+                    <?php esc_html_e('Get your code from', 'seo-wordpress'); ?>
+                    <a href="https://ziyuan.baidu.com" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Baidu Webmaster', 'seo-wordpress'); ?></a>
                 </span>
             </div>
         </div>
-        
+
         <!-- Google Analytics -->
-        <div class="aiseo-form-section" id="aiseo-settings-analytics" data-section-group="connections">
+        <div class="aiseo-form-section" id="aiseo-settings-analytics" data-section-group="connections" role="tabpanel" aria-labelledby="aiseo-settings-tab-connections">
             <h2 class="aiseo-section-title"><?php esc_html_e('Google Analytics', 'seo-wordpress'); ?></h2>
-            
-            <div class="aiseo-form-group">
-                <label class="aiseo-toggle">
-                    <input type="checkbox" 
-                           name="aiseo_ga_enabled" 
-                           value="1" 
-                           <?php checked($analytics_settings['enabled'], true); ?> />
-                    <span class="aiseo-toggle-slider"></span>
-                    <?php esc_html_e('Enable Google Analytics', 'seo-wordpress'); ?>
-                </label>
-            </div>
-            
-            <div class="aiseo-form-group">
-                <label class="aiseo-form-label"><?php esc_html_e('Tracking ID', 'seo-wordpress'); ?></label>
-                <input type="text" 
-                       name="aiseo_ga_tracking_id" 
-                       value="<?php echo esc_attr($analytics_settings['tracking_id']); ?>" 
-                       class="regular-text"
-                       placeholder="<?php esc_attr_e('G-XXXXXXXXXX or UA-XXXXX-X', 'seo-wordpress'); ?>" />
-                <span class="aiseo-form-description">
-                    <?php esc_html_e('Enter your GA4 (G-XXXXXXXXXX) or Universal Analytics (UA-XXXXX-X) tracking ID.', 'seo-wordpress'); ?>
-                </span>
-            </div>
-            
-            <div class="aiseo-form-group">
-                <label class="aiseo-toggle">
-                    <input type="checkbox" 
-                           name="aiseo_ga_anonymize_ip" 
-                           value="1" 
-                           <?php checked($analytics_settings['anonymize_ip'], true); ?> />
-                    <span class="aiseo-toggle-slider"></span>
-                    <?php esc_html_e('Anonymize IP addresses (recommended for GDPR compliance)', 'seo-wordpress'); ?>
-                </label>
-            </div>
-            
-            <div class="aiseo-form-group">
-                <label class="aiseo-toggle">
-                    <input type="checkbox" 
-                           name="aiseo_ga_track_logged_in" 
-                           value="1" 
-                           <?php checked($analytics_settings['track_logged_in'], true); ?> />
-                    <span class="aiseo-toggle-slider"></span>
-                    <?php esc_html_e('Track logged-in users', 'seo-wordpress'); ?>
-                </label>
-            </div>
-            
-            <div class="aiseo-form-group">
-                <label class="aiseo-toggle">
-                    <input type="checkbox" 
-                           name="aiseo_ga_track_admin" 
-                           value="1" 
-                           <?php checked($analytics_settings['track_admin'], true); ?> />
-                    <span class="aiseo-toggle-slider"></span>
-                    <?php esc_html_e('Track admin pages', 'seo-wordpress'); ?>
-                </label>
+
+            <?php
+            $render_switch(
+                'aiseo_ga_enabled',
+                __('Enable Google Analytics', 'seo-wordpress'),
+                !empty($analytics_settings['enabled'])
+            );
+            ?>
+
+            <div class="aiseo-conditional-group" data-depends-on="aiseo_ga_enabled"<?php echo empty($analytics_settings['enabled']) ? ' hidden' : ''; ?>>
+                <div class="aiseo-form-group">
+                    <label class="aiseo-form-label" for="aiseo_ga_tracking_id"><?php esc_html_e('Tracking ID', 'seo-wordpress'); ?></label>
+                    <input type="text"
+                           id="aiseo_ga_tracking_id"
+                           name="aiseo_ga_tracking_id"
+                           value="<?php echo esc_attr($analytics_settings['tracking_id']); ?>"
+                           class="regular-text"
+                           placeholder="<?php esc_attr_e('G-XXXXXXXXXX or UA-XXXXX-X', 'seo-wordpress'); ?>" />
+                    <span class="aiseo-form-description">
+                        <?php esc_html_e('Enter your GA4 (G-XXXXXXXXXX) or Universal Analytics (UA-XXXXX-X) tracking ID.', 'seo-wordpress'); ?>
+                    </span>
+                </div>
+
+                <?php
+                $render_switch(
+                    'aiseo_ga_anonymize_ip',
+                    __('Anonymize IP addresses (recommended for GDPR compliance)', 'seo-wordpress'),
+                    !empty($analytics_settings['anonymize_ip'])
+                );
+                $render_switch(
+                    'aiseo_ga_track_logged_in',
+                    __('Track logged-in users', 'seo-wordpress'),
+                    !empty($analytics_settings['track_logged_in'])
+                );
+                $render_switch(
+                    'aiseo_ga_track_admin',
+                    __('Track admin pages', 'seo-wordpress'),
+                    !empty($analytics_settings['track_admin'])
+                );
+                ?>
             </div>
         </div>
-        
+
         <!-- Submit Button -->
         <div class="aiseo-settings-save">
             <span class="aiseo-unsaved-badge" id="aiseo-unsaved-badge" hidden>

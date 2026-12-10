@@ -43,7 +43,7 @@ class AISEO_Importer {
         '_praison_seo_title' => '_aiseo_meta_title',
         '_praison_seo_description' => '_aiseo_meta_description',
         '_praison_seo_keywords' => '_aiseo_keywords',
-        '_praison_seo_canonical' => '_aiseo_canonical',
+        '_praison_seo_canonical' => '_aiseo_canonical_url',
         '_praison_seo_noindex' => '_aiseo_noindex',
         '_praison_seo_nofollow' => '_aiseo_nofollow',
     );

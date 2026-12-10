@@ -47,13 +47,7 @@ class AISEO_RSS {
      * Initialize RSS customization
      */
     public function init() {
-        $settings = $this->get_settings();
-        
-        if (!$settings['enabled']) {
-            return;
-        }
-        
-        // Add content before RSS item
+        // Register feed filters unconditionally; WordPress only runs them on feed requests.
         add_filter('the_excerpt_rss', array($this, 'add_before_content'));
         add_filter('the_content_feed', array($this, 'add_before_content'));
         
@@ -114,7 +108,7 @@ class AISEO_RSS {
     public function add_before_content($content) {
         $settings = $this->get_settings();
         
-        if (empty($settings['before_content'])) {
+        if (empty($settings['enabled']) || empty($settings['before_content'])) {
             return $content;
         }
         
@@ -132,7 +126,7 @@ class AISEO_RSS {
     public function add_after_content($content) {
         $settings = $this->get_settings();
         
-        if (empty($settings['after_content'])) {
+        if (empty($settings['enabled']) || empty($settings['after_content'])) {
             return $content;
         }
         

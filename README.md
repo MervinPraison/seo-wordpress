@@ -1,38 +1,40 @@
-# AISEO - AI-Powered SEO Plugin for WordPress
+# Praison AI SEO (`seo-wordpress`) — Free All-in-One AI SEO & GEO Plugin for WordPress
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/MervinPraison/WordPressAISEO)
-[![WordPress](https://img.shields.io/badge/WordPress-5.0%2B-blue.svg)](https://wordpress.org)
-[![PHP](https://img.shields.io/badge/PHP-7.4%2B-purple.svg)](https://php.net)
-[![License](https://img.shields.io/badge/license-GPL--2.0-green.svg)](LICENSE)
+[![WordPress.org](https://img.shields.io/wordpress/plugin/v/seo-wordpress?label=WordPress.org&color=2271b1)](https://wordpress.org/plugins/seo-wordpress/)
+[![WordPress](https://img.shields.io/badge/WordPress-5.4%20%E2%80%93%207.2-blue.svg)](https://wordpress.org/plugins/seo-wordpress/)
+[![PHP](https://img.shields.io/badge/PHP-7.4%20%E2%80%93%208.5-purple.svg)](https://php.net)
+[![License](https://img.shields.io/badge/license-GPL--2.0--or--later-green.svg)](LICENSE)
 
-AI-powered SEO optimization for WordPress. Automatically generate meta descriptions, titles, schema markup, and comprehensive SEO analysis using OpenAI's GPT-4o-mini model.
+**Rank higher in Google, Bing, and AI search engines (ChatGPT, Claude, Perplexity) — 100% free, zero paywalls, zero front-end CSS/JS bloat, and native WordPress 7.0+ AI Connectors.**
 
-**🤖 AI by Design** - Every feature is built with AI at its core, not as an afterthought.
+> **[Download on WordPress.org](https://wordpress.org/plugins/seo-wordpress/)** · **[Documentation](https://seo.praison.ai/)** · **[Report an Issue](https://github.com/MervinPraison/seo-wordpress/issues)**
 
 ---
 
-## 🌟 Why AISEO?
+## Why Praison AI SEO?
 
-### Most Comprehensive AI SEO Plugin
-- ✅ **34 features** (more than any competitor)
-- ✅ **63+ REST API endpoints** (vs ~10-15 for competitors)
-- ✅ **74+ WP-CLI commands** (vs ~15-25 for competitors)
-- ✅ **40+ SEO factors analyzed** (vs ~20-30 for competitors)
+| Capability | Praison AI SEO (Free) | Typical SEO Plugins |
+|---|:---:|:---:|
+| **Front-End CSS / JS Footprint** | **0 B** | 0–40 KB |
+| **Front-End SQL Queries (Singular Post)** | **<= 1** | 3–33 |
+| **Unified Gutenberg `PluginSidebar` + 20 Live Checks** | **Included Free** | Partial / Paid |
+| **XML, News, Video, Image & HTML Sitemaps** | **Included Free** | News/Video Paid |
+| **301/302/307/308/410 Redirect Manager + 404 Monitor** | **Included Free** | Paid ($99+/yr) |
+| **Inline Spreadsheet Bulk SEO Editor** | **Included Free** | Limited / Paid |
+| **Google Search Console + Backlink + Competitor Monitor** | **Included Free** | Paid ($99+/yr) |
+| **`/llms.txt`, `/llms-full.txt`, Per-Post `.md` Twins, `Link:` Headers & `Content-Signal`** | **Included Free** | Paid / Unavailable |
+| **WordPress 7.0+ AI Connectors + Abilities API / MCP** | **Included Free** | Paid Credits |
+| **One-Click Migration (Yoast, Rank Math, AIOSEO, SEOPress)** | **Included Free** | Included |
 
-### Developer-Friendly
-- ✅ Complete REST API for headless WordPress
-- ✅ Extensive WP-CLI for automation
-- ✅ Well-documented codebase (25,000+ lines)
+---
 
-### Security-First
-- ✅ AES-256-CBC encryption
-- ✅ All WordPress security best practices
-- ✅ No vulnerabilities
+## Key Highlights
 
-### Performance-Optimized
-- ✅ Smart caching system (24-hour TTL)
-- ✅ Async processing via WP-Cron
-- ✅ Database query optimization
+- **Easy & Advanced Modes + 60-Second Setup Wizard:** Zero decision paralysis for beginners, complete technical control for SEO pros.
+- **Unified Gutenberg `PluginSidebar` & Classic Metabox:** Live toolbar score pill, 20 real-time SEO & readability checks (pixel-width SERP meters, duplicate keyword detection, Flesch, passive voice, transition words), desktop/mobile Google preview, Facebook/X card preview, 1-click AI generation, and non-destructive Gutenberg block rewriting.
+- **Dual-Surface AI Agent Readiness (GEO / AEO):** Hardened `/llms.txt` & `/llms-full.txt`, cache-safe per-post `.md` Markdown twins with YAML frontmatter & canonical `Link:` headers, RFC 8288 discovery headers, `Content-Signal` in `robots.txt`, WordPress 6.9+/7.0 Abilities API & `/.well-known/mcp/server-card.json`, and opt-in `Accept: text/markdown` negotiation with cache-bypass safeguards.
+- **Technical SEO & Monitoring:** Automatic JSON-LD Schema (Article, BlogPosting, WebPage, Product, Event, JobPosting, HowTo, FAQ) + Block API v3 FAQ & Breadcrumbs blocks, IndexNow instant indexing, Taxonomy SEO, WooCommerce protections, Role Manager, 60+ REST API endpoints (`aiseo/v1`), and 70+ WP-CLI commands.
+- **Security & Performance First:** AES-256-CBC encrypted API keys, SSRF/XSS/LFI/CSV-injection hardening, `0E` WordPress Plugin Check (PCP) & `0E/0W` PHP 7.4–8.5 compatibility, and clean single-site/multisite uninstall.
 
 ---
 

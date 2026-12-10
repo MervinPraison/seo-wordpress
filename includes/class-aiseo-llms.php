@@ -1,6 +1,6 @@
 <?php
 /**
- * llms.txt for AI crawlers.
+ * llms.txt and llms-full.txt for AI agents and crawlers.
  *
  * @package AISEO
  */
@@ -12,14 +12,41 @@ if (!defined('ABSPATH')) {
 class AISEO_Llms {
 
     /**
-     * Register the front-end file and the robots.txt pointer.
+     * Transient keys for cached llms documents.
+     */
+    const CACHE_KEY_SHORT = 'aiseo_llms_doc';
+    const CACHE_KEY_FULL = 'aiseo_llms_full_doc';
+
+    /**
+     * Register the front-end endpoints, robots.txt pointer, and cache invalidation hooks.
      */
     public function init() {
         add_action('template_redirect', array($this, 'maybe_serve'), 0);
         add_filter('robots_txt', array($this, 'robots_pointer'), 20, 2);
+
+        add_action('save_post', array(__CLASS__, 'clear_cache'));
+        add_action('deleted_post', array(__CLASS__, 'clear_cache'));
+        add_action('trashed_post', array(__CLASS__, 'clear_cache'));
+        add_action('untrashed_post', array(__CLASS__, 'clear_cache'));
+        add_action('update_option_aiseo_agent_settings', array(__CLASS__, 'clear_cache'));
+        add_action('update_option_aiseo_llms_extra', array(__CLASS__, 'clear_cache'));
+        add_action('update_option_aiseo_llms_types', array(__CLASS__, 'clear_cache'));
+        add_action('update_option_aiseo_llms_limit', array(__CLASS__, 'clear_cache'));
+        add_action('update_option_aiseo_enable_llms_full', array(__CLASS__, 'clear_cache'));
+        add_action('update_option_aiseo_enable_schema_aggregation', array(__CLASS__, 'clear_cache'));
     }
 
     /**
+     * Invalidate cached llms.txt and llms-full.txt transients.
+     */
+    public static function clear_cache() {
+        delete_transient(self::CACHE_KEY_SHORT);
+        delete_transient(self::CACHE_KEY_FULL);
+    }
+
+    /**
+     * Whether /llms.txt is enabled.
+     *
      * @return bool
      */
     public function is_enabled() {
@@ -37,6 +64,8 @@ class AISEO_Llms {
     }
 
     /**
+     * Append llms.txt pointer comments to robots.txt when the site is public.
+     *
      * @param string $output Existing robots.txt body.
      * @param bool   $public Whether the site is public.
      * @return string
@@ -53,52 +82,90 @@ class AISEO_Llms {
     }
 
     /**
-     * Serve /llms.txt.
+     * Serve /llms.txt or /llms-full.txt.
      */
     public function maybe_serve() {
-        $serve_full = $this->full_is_enabled() && $this->is_request('/llms-full.txt');
-        if (!$this->is_enabled() || (!$this->is_request('/llms.txt') && !$serve_full)) {
+        $is_full = $this->is_request('/llms-full.txt');
+        $is_short = !$is_full && $this->is_request('/llms.txt');
+        if (!$is_full && !$is_short) {
             return;
         }
+        if ((string) get_option('blog_public', '1') === '0') {
+            return;
+        }
+        if ($is_full && !$this->full_is_enabled()) {
+            return;
+        }
+        if ($is_short && !$this->is_enabled()) {
+            return;
+        }
+
+        $body = $is_full ? $this->document_full() : $this->document();
         status_header(200);
-        header('Content-Type: text/plain; charset=utf-8');
+        header('Content-Type: text/markdown; charset=utf-8');
         header('X-Robots-Tag: noindex');
-        echo $serve_full ? $this->document_full() : $this->document(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain text we assembled.
+        header('x-markdown-tokens: ' . AISEO_Markdown::estimate_tokens($body));
+        if (is_user_logged_in()) {
+            header('Cache-Control: private, no-store');
+        } else {
+            header('Cache-Control: public, max-age=3600');
+        }
+        echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Markdown document we assembled.
         exit;
     }
 
     /**
-     * @param string $path Request path to match.
+     * Match a virtual endpoint path against the current request, supporting subdirectory installs.
+     *
+     * @param string $path Request path to match (e.g. '/llms.txt').
      * @return bool
      */
     private function is_request($path) {
         $requested = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
-        $current = wp_parse_url($requested, PHP_URL_PATH);
-        return untrailingslashit((string) $current) === untrailingslashit($path);
+        $current = (string) wp_parse_url($requested, PHP_URL_PATH);
+        $expected = (string) wp_parse_url(home_url($path), PHP_URL_PATH);
+        if ($expected === '') {
+            $expected = $path;
+        }
+        return untrailingslashit($current) === untrailingslashit($expected);
     }
 
     /**
-     * @param int $post_id Post ID.
+     * Check whether a post is publicly exposable using shared Agent Discovery guardrails.
+     *
+     * @param WP_Post $post Post object.
      * @return bool
      */
-    private function is_noindex($post_id) {
-        if (class_exists('AISEO_Meta')) {
-            return AISEO_Meta::post_is_noindex($post_id);
+    private function is_post_exposable($post) {
+        if (class_exists('AISEO_Agent_Discovery')) {
+            return AISEO_Agent_Discovery::is_post_publicly_exposable($post);
         }
-        return in_array(get_post_meta($post_id, '_aiseo_noindex', true), array(true, 1, '1'), true);
+        if (!$post instanceof WP_Post || $post->post_status !== 'publish' || $post->post_password !== '') {
+            return false;
+        }
+        if (class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post->ID)) {
+            return false;
+        }
+        if (in_array(get_post_meta($post->ID, '_aiseo_noindex', true), array(true, 1, '1'), true)) {
+            return false;
+        }
+        if (in_array(get_post_meta($post->ID, '_aiseo_exclude_sitemap', true), array(true, 1, '1'), true)) {
+            return false;
+        }
+        return true;
     }
 
     /**
-     * Public post types included in llms.txt.
+     * Public, viewable post types included in llms.txt.
      *
      * @return string[]
      */
     public function included_post_types() {
         $all = get_post_types(array('public' => true), 'names');
         unset($all['attachment']);
-        $all = array_values($all);
+        $all = array_values(array_filter($all, 'is_post_type_viewable'));
         $saved = get_option('aiseo_llms_types', null);
-        if (! is_array($saved)) {
+        if (!is_array($saved)) {
             return $all;
         }
         return array_values(array_intersect($saved, $all));
@@ -122,12 +189,132 @@ class AISEO_Llms {
 
     /**
      * Markdown document of the site's public posts and pages.
+     * Cached in transient `aiseo_llms_doc` for 1 hour.
      *
      * @return string
      */
     public function document() {
-        $lines = array('# ' . wp_strip_all_tags(get_bloginfo('name')));
-        $tagline = wp_strip_all_tags(get_bloginfo('description'));
+        $cached = get_transient(self::CACHE_KEY_SHORT);
+        if (is_string($cached) && $cached !== '') {
+            return $cached;
+        }
+
+        $objects = get_post_types(array('public' => true), 'objects');
+        $posts_by_type = $this->query_exposable_posts($objects);
+        $doc = $this->build_short_document($posts_by_type, $objects);
+
+        set_transient(self::CACHE_KEY_SHORT, $doc, HOUR_IN_SECONDS);
+        return $doc;
+    }
+
+    /**
+     * Longer Markdown file with clean Markdown excerpts (single query pass per CPT).
+     * Cached in transient `aiseo_llms_full_doc` for 1 hour.
+     *
+     * @return string
+     */
+    public function document_full() {
+        $cached = get_transient(self::CACHE_KEY_FULL);
+        if (is_string($cached) && $cached !== '') {
+            return $cached;
+        }
+
+        $objects = get_post_types(array('public' => true), 'objects');
+        $posts_by_type = $this->query_exposable_posts($objects);
+        $short_doc = $this->build_short_document($posts_by_type, $objects);
+        $converter = new AISEO_Markdown();
+        $agent_settings = class_exists('AISEO_Agent_Discovery')
+            ? AISEO_Agent_Discovery::get_settings()
+            : array('markdown_twins' => '0');
+        $use_md_links = isset($agent_settings['markdown_twins']) && $agent_settings['markdown_twins'] === '1';
+
+        $lines = array($short_doc, '', '---', '', '# Full excerpts', '');
+
+        foreach ($posts_by_type as $post_type => $posts) {
+            if (!$posts || !isset($objects[$post_type])) {
+                continue;
+            }
+            $items = array();
+            foreach ($posts as $post) {
+                $title = $this->clean_title($post->post_title);
+                if ($title === '') {
+                    continue;
+                }
+                $url = $this->post_link_url($post, $use_md_links);
+                if ($url === '') {
+                    continue;
+                }
+                $body_md = $converter->post_body_to_markdown($post);
+                $excerpt = $this->trim_markdown_excerpt($body_md, 120);
+                $block = '### [' . $title . '](' . $url . ')';
+                if ($excerpt !== '') {
+                    $block .= "\n\n" . $excerpt;
+                }
+                $items[] = $block;
+            }
+            if ($items) {
+                $lines[] = '## ' . $this->clean_line($objects[$post_type]->labels->name);
+                $lines[] = '';
+                $lines[] = implode("\n\n", $items);
+                $lines[] = '';
+            }
+        }
+
+        $full_doc = rtrim(implode("\n", $lines)) . "\n";
+        set_transient(self::CACHE_KEY_FULL, $full_doc, HOUR_IN_SECONDS);
+        return $full_doc;
+    }
+
+    /**
+     * Query exposable posts once per included post type with lean WP_Query flags.
+     *
+     * @param array<string, WP_Post_Type> $objects Public post type objects.
+     * @return array<string, WP_Post[]>
+     */
+    private function query_exposable_posts(array $objects) {
+        $result = array();
+        $limit = $this->item_limit();
+
+        foreach ($this->included_post_types() as $post_type) {
+            if (!isset($objects[$post_type])) {
+                continue;
+            }
+            $posts = get_posts(array(
+                'post_type'              => $post_type,
+                'post_status'            => 'publish',
+                'posts_per_page'         => $limit,
+                'orderby'                => 'modified',
+                'order'                  => 'DESC',
+                'has_password'           => false,
+                'no_found_rows'          => true,
+                'update_post_term_cache' => false,
+            ));
+
+            $filtered = array();
+            foreach ($posts as $post) {
+                if ($post instanceof WP_Post && $this->is_post_exposable($post)) {
+                    $filtered[] = $post;
+                }
+            }
+            if ($filtered) {
+                $result[$post_type] = $filtered;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Assemble the short /llms.txt Markdown document from pre-queried posts.
+     *
+     * @param array<string, WP_Post[]>    $posts_by_type Exposable posts grouped by post type.
+     * @param array<string, WP_Post_Type> $objects       Public post type objects.
+     * @return string
+     */
+    private function build_short_document(array $posts_by_type, array $objects) {
+        $site_name = $this->clean_line((string) get_bloginfo('name'));
+        $lines = array('# ' . $site_name);
+        $tagline = $this->clean_line((string) get_bloginfo('description'));
         if ($tagline !== '') {
             $lines[] = '> ' . $tagline;
         }
@@ -139,32 +326,43 @@ class AISEO_Llms {
             $lines[] = '';
         }
 
-        $objects = get_post_types(array('public' => true), 'objects');
-        $limit = $this->item_limit();
-        foreach ($this->included_post_types() as $post_type) {
-            if (! isset($objects[$post_type])) {
+        $agent_settings = class_exists('AISEO_Agent_Discovery')
+            ? AISEO_Agent_Discovery::get_settings()
+            : array('markdown_twins' => '0', 'mcp_server_card' => '0', 'mcp_endpoint_url' => '');
+        $use_md_links = isset($agent_settings['markdown_twins']) && $agent_settings['markdown_twins'] === '1';
+
+        $references = $this->machine_readable_references($agent_settings);
+        if ($references) {
+            $lines[] = '## Machine-Readable References';
+            $lines[] = '';
+            $lines = array_merge($lines, $references);
+            $lines[] = '';
+        }
+
+        foreach ($posts_by_type as $post_type => $posts) {
+            if (!$posts || !isset($objects[$post_type])) {
                 continue;
             }
-            $heading = wp_strip_all_tags($objects[$post_type]->labels->name);
-            $posts = get_posts(array(
-                'post_type' => $post_type,
-                'post_status' => 'publish',
-                'posts_per_page' => $limit,
-                'orderby' => 'modified',
-                'order' => 'DESC',
-                'has_password' => false,
-            ));
+            $heading = $this->clean_line($objects[$post_type]->labels->name);
             $items = array();
             foreach ($posts as $post) {
-                if ($this->is_noindex($post->ID)) {
+                $title = $this->clean_title($post->post_title);
+                if ($title === '') {
+                    continue;
+                }
+                $url = $this->post_link_url($post, $use_md_links);
+                if ($url === '') {
                     continue;
                 }
                 $summary = get_post_meta($post->ID, '_aiseo_meta_description', true);
-                if (!is_string($summary) || $summary === '') {
-                    $summary = $post->post_excerpt !== '' ? $post->post_excerpt : wp_trim_words(wp_strip_all_tags($post->post_content), 30, '');
+                if (!is_string($summary) || trim($summary) === '') {
+                    $raw_summary = $post->post_excerpt !== ''
+                        ? $post->post_excerpt
+                        : wp_trim_words($this->clean_line($post->post_content), 30, '');
+                    $summary = $raw_summary;
                 }
-                $summary = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags((string) $summary)));
-                $line = '- [' . str_replace(array('[', ']'), '', wp_strip_all_tags($post->post_title)) . '](' . get_permalink($post) . ')';
+                $summary = $this->clean_line((string) $summary);
+                $line = '- [' . $title . '](' . $url . ')';
                 if ($summary !== '') {
                     $line .= ': ' . $summary;
                 }
@@ -178,50 +376,131 @@ class AISEO_Llms {
             }
         }
 
-        return implode("\n", $lines);
+        return rtrim(implode("\n", $lines)) . "\n";
     }
 
     /**
-     * Longer Markdown file with 120-word excerpts (AIOSEO llms-full.txt equivalent).
+     * Build the optional Machine-Readable References list for enabled endpoints.
      *
+     * @param array<string, string> $agent_settings Agent discovery settings.
+     * @return string[]
+     */
+    private function machine_readable_references(array $agent_settings) {
+        $refs = array();
+
+        if ($this->full_is_enabled()) {
+            $refs[] = '- [Full Site Excerpts](' . esc_url_raw(home_url('/llms-full.txt')) . '): Extended Markdown excerpts for public posts and pages';
+        }
+
+        if (isset($agent_settings['markdown_twins']) && $agent_settings['markdown_twins'] === '1') {
+            $refs[] = '- [Markdown Index](' . esc_url_raw(home_url('/index.md')) . '): Machine-readable Markdown representation of the homepage (append .md to any public post URL)';
+        }
+
+        if (
+            isset($agent_settings['mcp_server_card'])
+            && $agent_settings['mcp_server_card'] === '1'
+            && class_exists('AISEO_Agent_Discovery')
+            && AISEO_Agent_Discovery::active_mcp_endpoint($agent_settings) !== ''
+        ) {
+            $refs[] = '- [MCP Server Card](' . esc_url_raw(home_url('/.well-known/mcp/server-card.json')) . '): Model Context Protocol server discovery metadata';
+        }
+
+        $schema_on = !in_array(get_option('aiseo_enable_schema', '1'), array(false, 0, '0', ''), true);
+        $agg_on = !in_array(get_option('aiseo_enable_schema_aggregation', '0'), array(false, 0, '0', ''), true);
+        if ($schema_on && $agg_on) {
+            $refs[] = '- [Aggregated Schema JSON-LD](' . esc_url_raw(home_url('/aiseo-schema.json')) . '): Site-wide structured data graph';
+        }
+
+        return $refs;
+    }
+
+    /**
+     * Resolve the URL to link for a post (Markdown twin when enabled, else canonical permalink).
+     *
+     * @param WP_Post $post         Post object.
+     * @param bool    $use_md_links Whether Markdown twins are enabled.
      * @return string
      */
-    public function document_full() {
-        $lines = array($this->document(), '', '---', '', '# Full excerpts', '');
-        $objects = get_post_types(array('public' => true), 'objects');
-        $limit = $this->item_limit();
-        foreach ($this->included_post_types() as $post_type) {
-            if (!isset($objects[$post_type])) {
-                continue;
-            }
-            $posts = get_posts(array(
-                'post_type' => $post_type,
-                'post_status' => 'publish',
-                'posts_per_page' => $limit,
-                'orderby' => 'modified',
-                'order' => 'DESC',
-                'has_password' => false,
-            ));
-            $items = array();
-            foreach ($posts as $post) {
-                if ($this->is_noindex($post->ID)) {
-                    continue;
-                }
-                $excerpt = wp_trim_words(wp_strip_all_tags($post->post_content), 120, '');
-                $title = str_replace(array('[', ']'), '', wp_strip_all_tags($post->post_title));
-                $block = '### [' . $title . '](' . get_permalink($post) . ')';
-                if ($excerpt !== '') {
-                    $block .= "\n\n" . $excerpt;
-                }
-                $items[] = $block;
-            }
-            if ($items) {
-                $lines[] = '## ' . wp_strip_all_tags($objects[$post_type]->labels->name);
-                $lines[] = '';
-                $lines[] = implode("\n\n", $items);
-                $lines[] = '';
+    private function post_link_url(WP_Post $post, $use_md_links) {
+        if ($use_md_links && class_exists('AISEO_Agent_Discovery')) {
+            $md_url = AISEO_Agent_Discovery::markdown_url_for_post($post);
+            if ($md_url !== '') {
+                return $md_url;
             }
         }
-        return implode("\n", $lines);
+        return esc_url_raw((string) get_permalink($post));
+    }
+
+    /**
+     * Strip shortcodes/tags, decode HTML entities, and normalize whitespace/newlines.
+     *
+     * @param string $text Raw text.
+     * @return string
+     */
+    private function clean_line($text) {
+        $text = strip_shortcodes((string) $text);
+        $text = wp_strip_all_tags($text);
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = preg_replace('/[\r\n\t\s]+/u', ' ', $text);
+        return trim((string) $text);
+    }
+
+    /**
+     * Clean a post title for safe Markdown link syntax (no brackets or line breaks).
+     *
+     * @param string $title Raw post title.
+     * @return string
+     */
+    private function clean_title($title) {
+        $clean = $this->clean_line($title);
+        return trim(str_replace(array('[', ']'), '', $clean));
+    }
+
+    /**
+     * Trim a Markdown body to approximately $max_words without slicing code fences or tables.
+     *
+     * @param string $markdown  Clean Markdown content.
+     * @param int    $max_words Approximate maximum word count.
+     * @return string
+     */
+    private function trim_markdown_excerpt($markdown, $max_words = 120) {
+        $markdown = trim((string) $markdown);
+        if ($markdown === '') {
+            return '';
+        }
+
+        $blocks = preg_split("/\n{2,}/", $markdown);
+        if (!is_array($blocks)) {
+            return wp_trim_words($markdown, $max_words, '');
+        }
+
+        $kept = array();
+        $word_count = 0;
+
+        foreach ($blocks as $block) {
+            $block = trim($block);
+            if ($block === '') {
+                continue;
+            }
+            $is_structured = substr($block, 0, 3) === '```' || substr($block, 0, 1) === '|';
+            $words = preg_split('/\s+/u', $block, -1, PREG_SPLIT_NO_EMPTY);
+            $block_words = is_array($words) ? count($words) : 0;
+
+            if ($word_count + $block_words <= $max_words) {
+                $kept[] = $block;
+                $word_count += $block_words;
+                continue;
+            }
+
+            $remaining = $max_words - $word_count;
+            if (!$is_structured && $remaining >= 15) {
+                $kept[] = wp_trim_words($block, $remaining, '...');
+            } elseif (!$kept) {
+                $kept[] = $is_structured ? $block : wp_trim_words($block, $max_words, '...');
+            }
+            break;
+        }
+
+        return implode("\n\n", $kept);
     }
 }

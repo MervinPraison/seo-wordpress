@@ -143,16 +143,61 @@ class AISEO_Meta {
                 'type' => 'string',
                 'sanitize_callback' => array($this, 'sanitize_redirect_type_meta'),
             ),
+            '_aiseo_primary_category' => array(
+                'type' => 'integer',
+                'default' => 0,
+                'sanitize_callback' => 'absint',
+            ),
+            '_aiseo_seo_score' => array(
+                'type' => 'integer',
+                'sanitize_callback' => array($this, 'sanitize_score_meta'),
+            ),
+            '_aiseo_max_snippet' => array(
+                'type' => 'string',
+                'default' => '',
+                'sanitize_callback' => array($this, 'sanitize_max_number_meta'),
+            ),
+            '_aiseo_max_image_preview' => array(
+                'type' => 'string',
+                'default' => '',
+                'sanitize_callback' => array($this, 'sanitize_max_image_preview_meta'),
+            ),
+            '_aiseo_max_video_preview' => array(
+                'type' => 'string',
+                'default' => '',
+                'sanitize_callback' => array($this, 'sanitize_max_number_meta'),
+            ),
+            '_aiseo_faqs' => array(
+                'type' => 'array',
+                'default' => array(),
+                'show_in_rest' => array(
+                    'schema' => array(
+                        'type' => 'array',
+                        'items' => array(
+                            'type' => 'object',
+                            'properties' => array(
+                                'question' => array('type' => 'string'),
+                                'answer' => array('type' => 'string'),
+                            ),
+                        ),
+                    ),
+                ),
+                'sanitize_callback' => array($this, 'sanitize_faqs_meta'),
+            ),
         );
         foreach ($types as $type) {
             foreach ($fields as $key => $field) {
-                register_post_meta($type, $key, array(
-                    'show_in_rest' => true,
+                $args = array(
+                    'show_in_rest' => isset($field['show_in_rest']) ? $field['show_in_rest'] : true,
                     'single' => true,
                     'type' => $field['type'],
                     'auth_callback' => array($this, 'editor_meta_auth'),
                     'sanitize_callback' => $field['sanitize_callback'],
-                ));
+                );
+                if (array_key_exists('default', $field)) {
+                    $args['default'] = $field['default'];
+                }
+                register_post_meta($type, $key, $args);
             }
         }
     }
@@ -166,7 +211,7 @@ class AISEO_Meta {
     public function editor_meta_auth($allowed, $meta_key, $object_id) {
         unset($allowed);
         if (in_array($meta_key, array('_aiseo_redirect_to', '_aiseo_redirect_type'), true)) {
-            return current_user_can('aiseo_manage_redirects') && current_user_can('edit_post', $object_id);
+            return (current_user_can('aiseo_manage_redirects') || current_user_can('aiseo_manage_settings')) && current_user_can('edit_post', $object_id);
         }
         return current_user_can('edit_post', $object_id);
     }
@@ -207,6 +252,79 @@ class AISEO_Meta {
     public function sanitize_redirect_type_meta($value) {
         $value = sanitize_text_field((string) $value);
         return in_array($value, array('301', '302', '307', '308', '410'), true) ? $value : '';
+    }
+
+    /**
+     * Sanitize _aiseo_seo_score meta (0-100).
+     *
+     * @param mixed $value Raw score.
+     * @return int
+     */
+    public function sanitize_score_meta($value) {
+        return max(0, min(100, absint($value)));
+    }
+
+    /**
+     * Sanitize numeric robot preview limits (-1, 0, positive int, or empty string).
+     *
+     * @param mixed $value Raw value.
+     * @return string
+     */
+    public function sanitize_max_number_meta($value) {
+        $raw = trim((string) $value);
+        if ($raw === '' || !is_numeric($raw)) {
+            return '';
+        }
+        $int = intval($raw);
+        if ($int < -1) {
+            $int = -1;
+        }
+        return (string) $int;
+    }
+
+    /**
+     * Sanitize max-image-preview directive.
+     *
+     * @param mixed $value Raw value.
+     * @return string
+     */
+    public function sanitize_max_image_preview_meta($value) {
+        $val = sanitize_key((string) $value);
+        return in_array($val, array('none', 'standard', 'large'), true) ? $val : '';
+    }
+
+    /**
+     * Sanitize FAQ items array (also tolerates JSON string input).
+     *
+     * @param mixed $value Raw FAQ items.
+     * @return array
+     */
+    public function sanitize_faqs_meta($value) {
+        if (is_string($value)) {
+            $decoded = json_decode($value, true);
+            $value = is_array($decoded) ? $decoded : array();
+        }
+        if (!is_array($value)) {
+            return array();
+        }
+        $clean = array();
+        foreach ($value as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $question = isset($item['question']) ? sanitize_text_field((string) $item['question']) : '';
+            $answer = isset($item['answer']) ? sanitize_textarea_field((string) $item['answer']) : '';
+            if ($question !== '' && $answer !== '') {
+                $clean[] = array(
+                    'question' => $question,
+                    'answer' => $answer,
+                );
+            }
+            if (count($clean) >= 20) {
+                break;
+            }
+        }
+        return $clean;
     }
     
     /**
@@ -355,25 +473,34 @@ class AISEO_Meta {
     }
 
     /**
-     * Canonical for this view of a post. Later pages of a split post point at themselves.
-     * A saved canonical URL replaces that.
+     * Raw (un-HTML-escaped) canonical URL for a post, safe for HTTP headers and YAML frontmatter.
+     * Later pages of a split post point at themselves. A saved canonical URL replaces that.
      *
-     * @param WP_Post $post Post object.
+     * @param WP_Post|int $post Post object or ID.
      * @return string
      */
-    public static function canonical_url($post) {
+    public static function canonical_url_raw($post) {
+        if (is_numeric($post)) {
+            $post = get_post((int) $post);
+        }
         if (!$post instanceof WP_Post) {
             return '';
         }
         $custom = get_post_meta($post->ID, '_aiseo_canonical_url', true);
+        if (!is_string($custom) || $custom === '') {
+            $custom = get_post_meta($post->ID, '_aiseo_canonical', true);
+        }
         if (is_string($custom) && $custom !== '') {
-            return esc_url($custom);
+            return esc_url_raw($custom);
         }
         $page = (int) get_query_var('page');
         if ($page > 1 && is_singular()) {
             $permalink = get_permalink($post->ID);
+            if (!is_string($permalink) || $permalink === '') {
+                return '';
+            }
             if (get_option('permalink_structure') === '') {
-                return esc_url(add_query_arg('page', $page, $permalink));
+                return esc_url_raw(add_query_arg('page', $page, $permalink));
             }
             global $wp_rewrite;
             if ('page' === get_option('show_on_front') && (int) get_option('page_on_front') === (int) $post->ID) {
@@ -381,9 +508,22 @@ class AISEO_Meta {
             } else {
                 $suffix = (string) $page;
             }
-            return esc_url(trailingslashit($permalink) . user_trailingslashit($suffix, 'single_paged'));
+            return esc_url_raw(trailingslashit($permalink) . user_trailingslashit($suffix, 'single_paged'));
         }
-        return esc_url(get_permalink($post->ID));
+        $permalink = get_permalink($post->ID);
+        return is_string($permalink) ? esc_url_raw($permalink) : '';
+    }
+
+    /**
+     * Canonical for this view of a post. Later pages of a split post point at themselves.
+     * A saved canonical URL replaces that.
+     *
+     * @param WP_Post $post Post object.
+     * @return string
+     */
+    public static function canonical_url($post) {
+        $raw = self::canonical_url_raw($post);
+        return $raw !== '' ? esc_url($raw) : '';
     }
     
     /**
@@ -413,6 +553,18 @@ class AISEO_Meta {
         }
         if ($this->robot_meta_on($post->ID, '_aiseo_nosnippet')) {
             $robots['nosnippet'] = true;
+        }
+        $max_snippet = $this->sanitize_max_number_meta(get_post_meta($post->ID, '_aiseo_max_snippet', true));
+        if ($max_snippet !== '') {
+            $robots['max-snippet'] = $max_snippet;
+        }
+        $max_image_preview = $this->sanitize_max_image_preview_meta(get_post_meta($post->ID, '_aiseo_max_image_preview', true));
+        if ($max_image_preview !== '') {
+            $robots['max-image-preview'] = $max_image_preview;
+        }
+        $max_video_preview = $this->sanitize_max_number_meta(get_post_meta($post->ID, '_aiseo_max_video_preview', true));
+        if ($max_video_preview !== '') {
+            $robots['max-video-preview'] = $max_video_preview;
         }
         return $robots;
     }
@@ -674,6 +826,21 @@ class AISEO_Meta {
         
         if ($nosnippet) {
             $robots[] = 'nosnippet';
+        }
+
+        $max_snippet = $this->sanitize_max_number_meta(get_post_meta($post_id, '_aiseo_max_snippet', true));
+        if ($max_snippet !== '') {
+            $robots[] = 'max-snippet:' . $max_snippet;
+        }
+
+        $max_image_preview = $this->sanitize_max_image_preview_meta(get_post_meta($post_id, '_aiseo_max_image_preview', true));
+        if ($max_image_preview !== '') {
+            $robots[] = 'max-image-preview:' . $max_image_preview;
+        }
+
+        $max_video_preview = $this->sanitize_max_number_meta(get_post_meta($post_id, '_aiseo_max_video_preview', true));
+        if ($max_video_preview !== '') {
+            $robots[] = 'max-video-preview:' . $max_video_preview;
         }
         
         return implode(', ', $robots);

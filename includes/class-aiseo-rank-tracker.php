@@ -13,6 +13,60 @@ if (!defined('ABSPATH')) {
 }
 
 class AISEO_Rank_Tracker {
+
+    /**
+     * Per-request memoized table existence flag.
+     *
+     * @var bool|null
+     */
+    private $table_exists_cache = null;
+
+    /**
+     * Check whether the rank tracking table exists (memoized per request).
+     *
+     * @return bool
+     */
+    private function table_exists() {
+        if ($this->table_exists_cache !== null) {
+            return $this->table_exists_cache;
+        }
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'aiseo_rank_tracking';
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Memoized per request in $this->table_exists_cache.
+        $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table_name)));
+        $this->table_exists_cache = ($found === $table_name);
+        return $this->table_exists_cache;
+    }
+
+    /**
+     * Lazily create the rank tracking table on first write.
+     */
+    private function ensure_table() {
+        if ($this->table_exists()) {
+            return;
+        }
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'aiseo_rank_tracking';
+        $charset_collate = $wpdb->get_charset_collate();
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        $sql = "CREATE TABLE {$table_name} (
+            id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+            post_id BIGINT(20) UNSIGNED DEFAULT 0,
+            keyword VARCHAR(255) NOT NULL,
+            position INT(11) DEFAULT 0,
+            url VARCHAR(500) DEFAULT '',
+            date DATETIME NOT NULL,
+            location VARCHAR(50) DEFAULT 'US',
+            serp_features LONGTEXT,
+            PRIMARY KEY (id),
+            KEY post_id (post_id),
+            KEY keyword (keyword(191)),
+            KEY date (date)
+        ) {$charset_collate};";
+        dbDelta($sql);
+        $this->table_exists_cache = null;
+        $this->table_exists();
+    }
     
     /**
      * Track keyword rank
@@ -38,6 +92,8 @@ class AISEO_Rank_Tracker {
         if (is_wp_error($rank_data)) {
             return $rank_data;
         }
+
+        $this->ensure_table();
         
         // Insert tracking record
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, no WP equivalent
@@ -93,6 +149,10 @@ class AISEO_Rank_Tracker {
      * @return array Position history
      */
     public function get_position_history($keyword, $days = 30) {
+        if (!$this->table_exists()) {
+            return [];
+        }
+
         global $wpdb;
         
         $date_from = gmdate('Y-m-d', strtotime("-{$days} days"));
@@ -130,6 +190,10 @@ class AISEO_Rank_Tracker {
      * @return array List of keywords
      */
     public function get_ranking_keywords($post_id) {
+        if (!$this->table_exists()) {
+            return [];
+        }
+
         global $wpdb;
         
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table.
@@ -172,15 +236,18 @@ class AISEO_Rank_Tracker {
         }
         
         // Get our latest position
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table.
-        $our_position = $wpdb->get_var(
-            $wpdb->prepare(
-                "SELECT position FROM {$wpdb->prefix}aiseo_rank_tracking
-                 WHERE keyword = %s
-                 ORDER BY date DESC LIMIT 1",
-                $keyword
-            )
-        );
+        $our_position = null;
+        if ($this->table_exists()) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table.
+            $our_position = $wpdb->get_var(
+                $wpdb->prepare(
+                    "SELECT position FROM {$wpdb->prefix}aiseo_rank_tracking
+                     WHERE keyword = %s
+                     ORDER BY date DESC LIMIT 1",
+                    $keyword
+                )
+            );
+        }
         
         // Simulate competitor position check (in production, use real SERP API)
         $competitor_position = $this->check_competitor_position($keyword, $competitor_url);
@@ -232,6 +299,10 @@ class AISEO_Rank_Tracker {
      * @return array List of keywords
      */
     public function get_all_keywords($filters = []) {
+        if (!$this->table_exists()) {
+            return [];
+        }
+
         global $wpdb;
         
         $post_id_filter = !empty($filters['post_id']) ? absint($filters['post_id']) : 0;
@@ -335,6 +406,10 @@ class AISEO_Rank_Tracker {
         if (empty($keyword)) {
             return new WP_Error('invalid_keyword', 'Keyword is required');
         }
+
+        if (!$this->table_exists()) {
+            return false;
+        }
         
         $where = ['keyword' => $keyword];
         $where_format = ['%s'];
@@ -372,6 +447,10 @@ class AISEO_Rank_Tracker {
             'tracked_posts' => 0,
             'locations' => []
         ];
+
+        if (!$this->table_exists()) {
+            return $summary;
+        }
         
         // Total tracking records
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table summary.

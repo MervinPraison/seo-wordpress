@@ -15,6 +15,23 @@ if (!defined('ABSPATH')) {
 class AISEO_Backlink {
     
     /**
+     * Strictly validate an external HTTP/HTTPS URL to prevent SSRF.
+     *
+     * @param mixed $url URL to validate.
+     * @return bool
+     */
+    private function validate_external_url($url) {
+        if (!is_string($url) || $url === '') {
+            return false;
+        }
+        $scheme = strtolower((string) wp_parse_url($url, PHP_URL_SCHEME));
+        if (!in_array($scheme, array('http', 'https'), true)) {
+            return false;
+        }
+        return (bool) wp_http_validate_url($url);
+    }
+
+    /**
      * Add a backlink to track
      *
      * @param string $source_url Source URL (where the link is from)
@@ -24,12 +41,12 @@ class AISEO_Backlink {
      */
     public function add_backlink($source_url, $target_url, $options = []) {
         if (empty($source_url) || empty($target_url)) {
-            return new WP_Error('invalid_urls', 'Source and target URLs are required');
+            return new WP_Error('invalid_urls', __('Source and target URLs are required.', 'seo-wordpress'));
         }
         
-        // Validate URLs
-        if (!filter_var($source_url, FILTER_VALIDATE_URL) || !filter_var($target_url, FILTER_VALIDATE_URL)) {
-            return new WP_Error('invalid_url_format', 'Invalid URL format');
+        // Validate URLs (SSRF-safe http/https only)
+        if (!$this->validate_external_url($source_url) || !$this->validate_external_url($target_url)) {
+            return new WP_Error('invalid_url_format', __('Invalid or unsafe URL format.', 'seo-wordpress'));
         }
         
         $backlinks = get_option('aiseo_backlinks', []);
@@ -143,13 +160,19 @@ class AISEO_Backlink {
         }
         
         $backlink = $backlinks[$backlink_id];
+
+        if (!$this->validate_external_url($backlink['source_url']) || !$this->validate_external_url($backlink['target_url'])) {
+            return new WP_Error('invalid_url_format', __('Backlink URL is invalid or unsafe.', 'seo-wordpress'));
+        }
         
-        // Fetch source page
-        $response = wp_remote_get($backlink['source_url'], [
+        // Fetch source page safely (blocks private/loopback/metadata IPs)
+        $response = wp_safe_remote_get($backlink['source_url'], array(
             'timeout' => 15,
             'sslverify' => true,
-            'user-agent' => 'AISEO Backlink Checker/1.0'
-        ]);
+            'user-agent' => 'AISEO Backlink Checker/1.0',
+            'reject_unsafe_urls' => true,
+            'redirection' => 3,
+        ));
         
         if (is_wp_error($response)) {
             return new WP_Error('fetch_failed', 'Failed to fetch source page: ' . $response->get_error_message());
@@ -216,21 +239,17 @@ class AISEO_Backlink {
             \"risks\": [\"risk1\", \"risk2\"]
         }";
         
-        $response = $api->make_request([
-            'model' => get_option('aiseo_api_model', 'gpt-4o-mini'),
-            'messages' => [
-                ['role' => 'system', 'content' => 'You are an SEO backlink quality analysis expert.'],
-                ['role' => 'user', 'content' => $prompt]
-            ],
+        $response = $api->make_request($prompt, array(
             'temperature' => 0.5,
-            'max_tokens' => 800
-        ]);
+            'max_tokens' => 800,
+            'system_instruction' => 'You are an SEO backlink quality analysis expert.',
+        ));
         
         if (is_wp_error($response)) {
             return $response;
         }
         
-        $content = $response['choices'][0]['message']['content'] ?? '';
+        $content = is_string($response) ? $response : '';
         preg_match('/\{.*\}/s', $content, $matches);
         
         if (empty($matches[0])) {

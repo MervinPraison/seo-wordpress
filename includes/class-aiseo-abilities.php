@@ -95,6 +95,9 @@ class AISEO_Abilities {
                 'execute_callback' => array($this, 'get_site_seo'),
                 'permission_callback' => array($this, 'can_read'),
                 'readonly' => true,
+                'idempotent' => true,
+                'destructive' => false,
+                'openWorldHint' => false,
                 'input_schema' => array(
                     'type' => 'object',
                     'additionalProperties' => false,
@@ -111,6 +114,9 @@ class AISEO_Abilities {
                 'execute_callback' => array($this, 'get_post_seo'),
                 'permission_callback' => array($this, 'can_edit_given_post'),
                 'readonly' => true,
+                'idempotent' => true,
+                'destructive' => false,
+                'openWorldHint' => false,
                 'input_schema' => array(
                     'type' => 'object',
                     'properties' => array(
@@ -133,6 +139,9 @@ class AISEO_Abilities {
                 'execute_callback' => array($this, 'list_posts_seo'),
                 'permission_callback' => array($this, 'can_read'),
                 'readonly' => true,
+                'idempotent' => true,
+                'destructive' => false,
+                'openWorldHint' => false,
                 'input_schema' => array(
                     'type' => 'object',
                     'properties' => array(
@@ -175,6 +184,9 @@ class AISEO_Abilities {
                 'execute_callback' => array($this, 'update_post_seo'),
                 'permission_callback' => array($this, 'can_edit_given_post'),
                 'readonly' => false,
+                'idempotent' => true,
+                'destructive' => false,
+                'openWorldHint' => false,
                 'input_schema' => array(
                     'type' => 'object',
                     'properties' => array(
@@ -213,6 +225,9 @@ class AISEO_Abilities {
                 'execute_callback' => array($this, 'generate_post_seo'),
                 'permission_callback' => array($this, 'can_edit_given_post'),
                 'readonly' => false,
+                'idempotent' => false,
+                'destructive' => false,
+                'openWorldHint' => true,
                 'input_schema' => array(
                     'type' => 'object',
                     'properties' => array(
@@ -258,6 +273,9 @@ class AISEO_Abilities {
                 'execute_callback' => array($this, 'get_sitemap_resource'),
                 'permission_callback' => array($this, 'can_read'),
                 'readonly' => true,
+                'idempotent' => true,
+                'destructive' => false,
+                'openWorldHint' => false,
                 'mcp_type' => 'resource',
                 'uri' => home_url('/sitemap_index.xml'),
                 'output_schema' => array(
@@ -283,6 +301,9 @@ class AISEO_Abilities {
                 'execute_callback' => array($this, 'get_llms_resource'),
                 'permission_callback' => array($this, 'can_read'),
                 'readonly' => true,
+                'idempotent' => true,
+                'destructive' => false,
+                'openWorldHint' => false,
                 'mcp_type' => 'resource',
                 'uri' => home_url('/llms.txt'),
                 'output_schema' => array(
@@ -308,6 +329,9 @@ class AISEO_Abilities {
                 'execute_callback' => array($this, 'ping_indexnow'),
                 'permission_callback' => array($this, 'can_manage_settings'),
                 'readonly' => false,
+                'idempotent' => true,
+                'destructive' => false,
+                'openWorldHint' => true,
                 'input_schema' => array(
                     'type' => 'object',
                     'properties' => array(
@@ -345,9 +369,12 @@ class AISEO_Abilities {
      */
     private function register_one($name, $args) {
         $readonly = !empty($args['readonly']);
+        $idempotent = array_key_exists('idempotent', $args) ? (bool) $args['idempotent'] : $readonly;
+        $destructive = !empty($args['destructive']);
+        $open_world = !empty($args['openWorldHint']);
         $mcp_type = isset($args['mcp_type']) ? (string) $args['mcp_type'] : 'tool';
         $uri = isset($args['uri']) ? (string) $args['uri'] : '';
-        unset($args['readonly'], $args['mcp_type'], $args['uri']);
+        unset($args['readonly'], $args['idempotent'], $args['destructive'], $args['openWorldHint'], $args['mcp_type'], $args['uri']);
         if (!in_array($mcp_type, array('tool', 'resource', 'prompt'), true)) {
             $mcp_type = 'tool';
         }
@@ -361,8 +388,9 @@ class AISEO_Abilities {
             ),
             'annotations' => array(
                 'readonly' => $readonly,
-                'destructive' => false,
-                'idempotent' => $readonly,
+                'idempotent' => $idempotent,
+                'destructive' => $destructive,
+                'openWorldHint' => $open_world,
             ),
         );
         if ($uri !== '') {
@@ -438,6 +466,19 @@ class AISEO_Abilities {
                 'mcp_adapter' => $bool,
                 'mcp_endpoint' => $url,
                 'wp_ai_client' => $bool,
+                'agent_readiness' => array(
+                    'type' => 'object',
+                    'additionalProperties' => false,
+                    'properties' => array(
+                        'llms_txt' => $bool,
+                        'llms_full_txt' => $bool,
+                        'link_headers' => $bool,
+                        'markdown_twins' => $bool,
+                        'accept_markdown' => $bool,
+                        'mcp_server_card' => $bool,
+                        'content_signal' => $bool,
+                    ),
+                ),
             ),
         );
     }
@@ -491,6 +532,24 @@ class AISEO_Abilities {
             return !in_array(get_option($option, $default), array(false, 0, '0', ''), true);
         };
         $gsc_connected = class_exists('AISEO_Search_Console') && (new AISEO_Search_Console())->is_connected();
+        $llms_on = $feature_on('aiseo_enable_llms');
+        $llms_full_on = $llms_on && $feature_on('aiseo_enable_llms_full', '0');
+        $agent_defaults = array(
+            'link_headers' => '1',
+            'markdown_twins' => '0',
+            'accept_markdown' => '0',
+            'mcp_server_card' => '0',
+            'content_signal' => '0',
+        );
+        if (class_exists('AISEO_Agent_Discovery') && method_exists('AISEO_Agent_Discovery', 'get_settings')) {
+            $agent_settings = wp_parse_args(AISEO_Agent_Discovery::get_settings(), $agent_defaults);
+        } else {
+            $raw_agent = get_option('aiseo_agent_settings', array());
+            $agent_settings = wp_parse_args(is_array($raw_agent) ? $raw_agent : array(), $agent_defaults);
+        }
+        $agent_on = static function ($key) use ($agent_settings) {
+            return isset($agent_settings[$key]) && !in_array($agent_settings[$key], array(false, 0, '0', ''), true);
+        };
         return array(
             'site_url' => home_url('/'),
             'blog_public' => get_option('blog_public') !== '0',
@@ -499,9 +558,9 @@ class AISEO_Abilities {
             'schema_aggregation_url' => home_url('/aiseo-schema.json'),
             'sitemap' => $feature_on('aiseo_enable_sitemap'),
             'sitemap_url' => home_url('/sitemap_index.xml'),
-            'llms_txt' => $feature_on('aiseo_enable_llms'),
+            'llms_txt' => $llms_on,
             'llms_txt_url' => home_url('/llms.txt'),
-            'llms_full' => $feature_on('aiseo_enable_llms') && $feature_on('aiseo_enable_llms_full', '0'),
+            'llms_full' => $llms_full_on,
             'indexnow' => $feature_on('aiseo_enable_indexnow'),
             'social_tags' => $feature_on('aiseo_enable_social_tags'),
             'search_console_connected' => $gsc_connected,
@@ -509,6 +568,15 @@ class AISEO_Abilities {
             'mcp_adapter' => self::adapter_is_active(),
             'mcp_endpoint' => self::adapter_is_active() ? self::adapter_endpoint() : '',
             'wp_ai_client' => class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready(),
+            'agent_readiness' => array(
+                'llms_txt' => $llms_on,
+                'llms_full_txt' => $llms_full_on,
+                'link_headers' => $agent_on('link_headers'),
+                'markdown_twins' => $agent_on('markdown_twins'),
+                'accept_markdown' => $agent_on('accept_markdown'),
+                'mcp_server_card' => $agent_on('mcp_server_card'),
+                'content_signal' => $agent_on('content_signal'),
+            ),
         );
     }
 
@@ -634,7 +702,10 @@ class AISEO_Abilities {
         $title = get_post_meta($post_id, '_aiseo_meta_title', true);
         $description = get_post_meta($post_id, '_aiseo_meta_description', true);
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
-        $canonical = get_post_meta($post_id, '_aiseo_canonical', true);
+        $canonical = get_post_meta($post_id, '_aiseo_canonical_url', true);
+        if (!is_string($canonical) || $canonical === '') {
+            $canonical = get_post_meta($post_id, '_aiseo_canonical', true);
+        }
         $edit_url = get_edit_post_link($post_id, 'raw');
         $permalink = get_permalink($post_id);
         return array(

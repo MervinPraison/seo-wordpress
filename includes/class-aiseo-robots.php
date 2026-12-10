@@ -55,6 +55,7 @@ class AISEO_Robots {
         add_filter('wp_robots', array($this, 'filter_wp_robots'), 20);
         add_filter('robots_txt', array($this, 'block_ai_crawlers'), 15, 2);
         add_filter('robots_txt', array($this, 'woocommerce_paths'), 16, 2);
+        add_filter('robots_txt', array($this, 'append_content_signal'), 25, 2);
         add_filter('robots_txt', array($this, 'append_extra_rules'), 30, 2);
         add_action('template_redirect', array($this, 'redirect_attachment_page'), 1);
         add_action('pre_get_posts', array($this, 'exclude_noindex_from_feed'));
@@ -219,18 +220,11 @@ class AISEO_Robots {
     }
 
     /**
-     * Optionally refuse known AI training crawlers in robots.txt.
-     *
-     * @param string $output Existing robots.txt body.
-     * @param bool   $public Whether the site is public.
-     * @return string
-     */
-    /**
-     * Known AI training crawlers, matching Yoast-style bot lists.
+     * Legacy default training AI crawlers (used only before an admin explicitly saves the list).
      *
      * @return string[]
      */
-    public function get_known_ai_crawlers() {
+    private function get_legacy_ai_crawlers() {
         return array(
             'GPTBot',
             'ChatGPT-User',
@@ -251,20 +245,109 @@ class AISEO_Robots {
     }
 
     /**
-     * Agents selected in Settings. Empty means all known agents (legacy).
+     * Known AI crawlers with human-readable labels distinguishing Training vs Search/User bots.
+     *
+     * @return array<string, string>
+     */
+    public function get_known_ai_crawler_labels() {
+        return array(
+            // AI training crawlers
+            'GPTBot'                => __('GPTBot (OpenAI — Training)', 'seo-wordpress'),
+            'Google-Extended'       => __('Google-Extended (Google — Training)', 'seo-wordpress'),
+            'Google-CloudVertexBot' => __('Google-CloudVertexBot (Google Cloud — Training)', 'seo-wordpress'),
+            'ClaudeBot'             => __('ClaudeBot (Anthropic — Training)', 'seo-wordpress'),
+            'anthropic-ai'          => __('anthropic-ai (Anthropic — Training)', 'seo-wordpress'),
+            'CCBot'                 => __('CCBot (Common Crawl — Training)', 'seo-wordpress'),
+            'Bytespider'            => __('Bytespider (ByteDance — Training)', 'seo-wordpress'),
+            'Applebot-Extended'     => __('Applebot-Extended (Apple — Training)', 'seo-wordpress'),
+            'meta-externalagent'    => __('meta-externalagent (Meta — Training)', 'seo-wordpress'),
+            'FacebookBot'           => __('FacebookBot (Meta — Training)', 'seo-wordpress'),
+            'cohere-ai'             => __('cohere-ai (Cohere — Training)', 'seo-wordpress'),
+            'Diffbot'               => __('Diffbot (Diffbot — Training)', 'seo-wordpress'),
+            'Amazonbot'             => __('Amazonbot (Amazon — Training)', 'seo-wordpress'),
+            'AI2Bot'                => __('AI2Bot (AllenAI — Training)', 'seo-wordpress'),
+            // AI search & live user-fetch bots
+            'OAI-SearchBot'         => __('OAI-SearchBot (OpenAI — Search)', 'seo-wordpress'),
+            'ChatGPT-User'          => __('ChatGPT-User (OpenAI — User Fetch)', 'seo-wordpress'),
+            'Claude-SearchBot'      => __('Claude-SearchBot (Anthropic — Search)', 'seo-wordpress'),
+            'Claude-User'           => __('Claude-User (Anthropic — User Fetch)', 'seo-wordpress'),
+            'PerplexityBot'         => __('PerplexityBot (Perplexity — Search)', 'seo-wordpress'),
+            'Perplexity-User'       => __('Perplexity-User (Perplexity — User Fetch)', 'seo-wordpress'),
+            'DuckAssistBot'         => __('DuckAssistBot (DuckDuckGo — Search/Assist)', 'seo-wordpress'),
+            'Meta-ExternalFetcher'  => __('Meta-ExternalFetcher (Meta — User Fetch)', 'seo-wordpress'),
+            'MistralAI-User'        => __('MistralAI-User (Mistral — User Fetch)', 'seo-wordpress'),
+        );
+    }
+
+    /**
+     * Known AI crawlers grouped by Training vs Search/User category for Settings UI.
+     *
+     * @return array<string, array<string, string>>
+     */
+    public function get_known_ai_crawlers_by_category() {
+        $labels = $this->get_known_ai_crawler_labels();
+        $search_tokens = array(
+            'OAI-SearchBot',
+            'ChatGPT-User',
+            'Claude-SearchBot',
+            'Claude-User',
+            'PerplexityBot',
+            'Perplexity-User',
+            'DuckAssistBot',
+            'Meta-ExternalFetcher',
+            'MistralAI-User',
+        );
+        $grouped = array(
+            'training' => array(),
+            'search'   => array(),
+        );
+        foreach ($labels as $token => $label) {
+            if (in_array($token, $search_tokens, true)) {
+                $grouped['search'][$token] = $label;
+            } else {
+                $grouped['training'][$token] = $label;
+            }
+        }
+        return $grouped;
+    }
+
+    /**
+     * Known AI crawler user-agent tokens (Training + Search/User bots).
+     *
+     * @return string[]
+     */
+    public function get_known_ai_crawlers() {
+        return array_keys($this->get_known_ai_crawler_labels());
+    }
+
+    /**
+     * Agents selected in Settings.
+     * Honors an explicitly saved empty list (`aiseo_blocked_ai_agents_set === '1'`).
      *
      * @return string[]
      */
     public function get_blocked_ai_crawlers() {
         $known = $this->get_known_ai_crawlers();
-        $saved = get_option('aiseo_blocked_ai_agents', array());
+        $explicitly_set = get_option('aiseo_blocked_ai_agents_set', '') === '1';
+        $saved = get_option('aiseo_blocked_ai_agents', null);
+
+        if ($explicitly_set) {
+            if (!is_array($saved) || !$saved) {
+                return array();
+            }
+            return array_values(array_intersect($saved, $known));
+        }
+
         if (!is_array($saved) || !$saved) {
-            return $known;
+            return $this->get_legacy_ai_crawlers();
         }
         return array_values(array_intersect($saved, $known));
     }
 
     /**
+     * Persist selected AI crawler blocks, storing an explicit-set marker so unchecking all
+     * bots does not revert to the legacy default list.
+     *
      * @param string[] $agents Posted agent names.
      */
     public function save_blocked_ai_crawlers($agents) {
@@ -272,14 +355,21 @@ class AISEO_Robots {
             $agents = array();
         }
         $agents = array_values(array_intersect($agents, $this->get_known_ai_crawlers()));
-        if (!$agents) {
-            delete_option('aiseo_blocked_ai_agents');
-            return;
-        }
+        update_option('aiseo_blocked_ai_agents_set', '1');
         update_option('aiseo_blocked_ai_agents', $agents);
     }
 
+    /**
+     * Optionally refuse selected AI crawlers in robots.txt when the site is public.
+     *
+     * @param string $output Existing robots.txt body.
+     * @param bool   $public Whether the site is public.
+     * @return string
+     */
     public function block_ai_crawlers($output, $public) {
+        if (!$public) {
+            return $output;
+        }
         $settings = $this->get_settings();
         if (empty($settings['block_ai_crawlers'])) {
             return $output;
@@ -292,6 +382,42 @@ class AISEO_Robots {
         foreach ($agents as $agent) {
             $block .= 'User-agent: ' . $agent . "\nDisallow: /\n\n";
         }
+        return rtrim((string) $output) . "\n" . $block;
+    }
+
+    /**
+     * Append opt-in Content-Signal directive to robots.txt when the site is public.
+     *
+     * @param string $output Existing robots.txt body.
+     * @param bool   $public Whether the site is public.
+     * @return string
+     */
+    public function append_content_signal($output, $public) {
+        if (!$public || !class_exists('AISEO_Agent_Discovery')) {
+            return $output;
+        }
+        $settings = AISEO_Agent_Discovery::get_settings();
+        if (empty($settings['content_signal']) || $settings['content_signal'] !== '1') {
+            return $output;
+        }
+
+        $map = array(
+            'signal_search'   => 'search',
+            'signal_ai_input' => 'ai-input',
+            'signal_ai_train' => 'ai-train',
+        );
+        $signals = array();
+        foreach ($map as $option_key => $directive_key) {
+            $val = isset($settings[$option_key]) ? strtolower(trim((string) $settings[$option_key])) : '';
+            if ($val === 'yes' || $val === 'no') {
+                $signals[] = $directive_key . '=' . $val;
+            }
+        }
+        if (!$signals) {
+            return $output;
+        }
+
+        $block = "\n# Content Signals (Praison AI SEO)\nUser-agent: *\nContent-Signal: " . implode(', ', $signals) . "\n";
         return rtrim((string) $output) . "\n" . $block;
     }
 
@@ -375,7 +501,7 @@ class AISEO_Robots {
                 $kept[] = $line;
                 continue;
             }
-            if (!preg_match('/^(User-agent|Disallow|Allow|Crawl-delay|Sitemap|Host)\s*:/i', $line)) {
+            if (!preg_match('/^(User-agent|Disallow|Allow|Crawl-delay|Sitemap|Host|Content-Signal)\s*:/i', $line)) {
                 continue;
             }
             $kept[] = $line;

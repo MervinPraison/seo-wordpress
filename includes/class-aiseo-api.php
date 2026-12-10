@@ -21,21 +21,50 @@ class AISEO_API {
     const API_ENDPOINT = 'https://api.openai.com/v1/chat/completions';
     
     /**
-     * API key
+     * API key (resolved lazily)
+     *
+     * @var string|null
      */
-    private $api_key;
+    private $api_key = null;
     
     /**
-     * API model
+     * API model (resolved lazily)
+     *
+     * @var string|null
      */
-    private $model;
+    private $model = null;
     
     /**
      * Constructor
      */
     public function __construct() {
-        $this->api_key = AISEO_Helpers::get_api_key();
-        $this->model = get_option('aiseo_api_model', 'gpt-4o-mini');
+        $this->api_key = null;
+        $this->model = null;
+    }
+
+    /**
+     * Lazily resolve the saved OpenAI API key.
+     *
+     * @return string
+     */
+    private function resolve_api_key() {
+        if ($this->api_key === null) {
+            $this->api_key = (string) AISEO_Helpers::get_api_key();
+        }
+        return $this->api_key;
+    }
+
+    /**
+     * Lazily resolve the configured OpenAI model.
+     *
+     * @return string
+     */
+    private function resolve_model() {
+        if ($this->model === null) {
+            $model = get_option('aiseo_api_model', 'gpt-4o-mini');
+            $this->model = (is_string($model) && $model !== '') ? $model : 'gpt-4o-mini';
+        }
+        return $this->model;
     }
     
     /**
@@ -191,10 +220,8 @@ class AISEO_API {
      * @return string|WP_Error Alt text or error
      */
     public function generate_alt_text($image_context) {
-        $api_key = AISEO_Helpers::get_api_key();
-        
-        if (empty($api_key)) {
-            return new WP_Error('no_api_key', __('OpenAI API key not configured', 'seo-wordpress'));
+        if (!AISEO_Helpers::is_ai_ready()) {
+            return new WP_Error('no_api_key', __('No WordPress AI connector is configured, and no OpenAI API key is saved.', 'seo-wordpress'));
         }
         
         // Build context prompt
@@ -217,7 +244,7 @@ class AISEO_API {
         
         // Check if we have an image URL
         if (!empty($image_context['image_url'])) {
-            // Use Vision API (GPT-4 Vision)
+            // Use Vision API (WordPress 7.0 AI Client first, then OpenAI Vision)
             $response = $this->make_vision_request($image_context['image_url'], $prompt);
         } else {
             // Fallback to text-only if no image URL
@@ -250,7 +277,8 @@ class AISEO_API {
         }
 
         // Check API key
-        if (empty($this->api_key)) {
+        $api_key = $this->resolve_api_key();
+        if (empty($api_key)) {
             AISEO_Helpers::log('ERROR', 'api_request', 'API key not configured');
             return new WP_Error('no_api_key', __('No WordPress AI connector is configured, and no OpenAI API key is saved.', 'seo-wordpress'));
         }
@@ -271,16 +299,18 @@ class AISEO_API {
         $defaults = array(
             'max_tokens' => (int) get_option('aiseo_api_max_tokens', 1000),
             'temperature' => (float) get_option('aiseo_api_temperature', 0.7),
+            'system_instruction' => 'You are an SEO expert assistant. Provide concise, accurate, and helpful SEO content.',
         );
         
         $options = wp_parse_args($options, $defaults);
+        $model = $this->resolve_model();
         
         $body = array(
-            'model' => $this->model,
+            'model' => $model,
             'messages' => array(
                 array(
                     'role' => 'system',
-                    'content' => 'You are an SEO expert assistant. Provide concise, accurate, and helpful SEO content.',
+                    'content' => (string) $options['system_instruction'],
                 ),
                 array(
                     'role' => 'user',
@@ -293,7 +323,7 @@ class AISEO_API {
         
         $args = array(
             'headers' => array(
-                'Authorization' => 'Bearer ' . $this->api_key,
+                'Authorization' => 'Bearer ' . $api_key,
                 'Content-Type' => 'application/json',
             ),
             'body' => json_encode($body),
@@ -365,7 +395,7 @@ class AISEO_API {
         AISEO_Helpers::log('INFO', 'api_request', 'API request successful', array(
             'tokens_used' => $tokens_used,
             'duration_ms' => $duration,
-            'model' => $this->model,
+            'model' => $model,
         ));
         
         return $content;
@@ -380,10 +410,80 @@ class AISEO_API {
      * @return array|WP_Error Structured response or error
      */
     public function make_structured_request($prompt, $schema, $options = array()) {
+        // Prepare request defaults
+        $defaults = array(
+            'max_tokens' => (int) get_option('aiseo_api_max_tokens', 2000),
+            'temperature' => (float) get_option('aiseo_api_temperature', 0.7),
+            'max_retries' => 3,
+        );
+
+        $options = wp_parse_args($options, $defaults);
+        $max_retries = max(1, (int) $options['max_retries']);
+        $schema_name = (is_array($schema) && !empty($schema['name']) && is_string($schema['name'])) ? sanitize_key($schema['name']) : 'structured_response';
+        $schema_body = (is_array($schema) && isset($schema['schema']) && is_array($schema['schema'])) ? $schema['schema'] : (is_array($schema) ? $schema : array());
+        $required_fields = (isset($schema_body['required']) && is_array($schema_body['required'])) ? $schema_body['required'] : array();
+
+        // Try WordPress 7.0+ AI Client Connectors first
+        if (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) {
+            $core_fallback = false;
+            for ($retry = 0; $retry < $max_retries; $retry++) {
+                $structured_data = AISEO_WP_AI::generate_json(
+                    $prompt,
+                    $schema_body,
+                    array(
+                        'max_tokens' => $options['max_tokens'],
+                        'temperature' => $options['temperature'],
+                        'system_instruction' => 'You are an SEO expert assistant. Provide structured, accurate JSON content.',
+                    )
+                );
+
+                if (is_wp_error($structured_data)) {
+                    if ($structured_data->get_error_code() === 'aiseo_no_core_ai') {
+                        $core_fallback = true;
+                        break;
+                    }
+                    if ($retry < $max_retries - 1) {
+                        continue;
+                    }
+                    return $structured_data;
+                }
+
+                if (!is_array($structured_data)) {
+                    if ($retry < $max_retries - 1) {
+                        continue;
+                    }
+                    return new WP_Error('invalid_structure', __('API returned invalid structured data', 'seo-wordpress'));
+                }
+
+                $missing_field = null;
+                foreach ($required_fields as $field) {
+                    if (!isset($structured_data[$field]) || empty($structured_data[$field])) {
+                        $missing_field = $field;
+                        break;
+                    }
+                }
+
+                if ($missing_field !== null) {
+                    if ($retry < $max_retries - 1) {
+                        continue;
+                    }
+                    /* translators: %s: text. */
+                    return new WP_Error('missing_field', sprintf(__('Required field "%s" is missing', 'seo-wordpress'), $missing_field));
+                }
+
+                return $structured_data;
+            }
+
+            if (!$core_fallback) {
+                return new WP_Error('max_retries_exceeded', __('Failed to get valid structured response after maximum retries', 'seo-wordpress'));
+            }
+        }
+
         // Check API key
-        if (empty($this->api_key)) {
+        $api_key = $this->resolve_api_key();
+        if (empty($api_key)) {
             AISEO_Helpers::log('ERROR', 'api_request', 'API key not configured');
-            return new WP_Error('no_api_key', __('OpenAI API key not configured', 'seo-wordpress'));
+            return new WP_Error('no_api_key', __('No WordPress AI connector is configured, and no OpenAI API key is saved.', 'seo-wordpress'));
         }
         
         // Check rate limiting
@@ -397,21 +497,13 @@ class AISEO_API {
         if (is_wp_error($circuit_check)) {
             return $circuit_check;
         }
-        
-        // Prepare request
-        $defaults = array(
-            'max_tokens' => (int) get_option('aiseo_api_max_tokens', 2000),
-            'temperature' => (float) get_option('aiseo_api_temperature', 0.7),
-            'max_retries' => 3,
-        );
-        
-        $options = wp_parse_args($options, $defaults);
-        $max_retries = $options['max_retries'];
+
+        $model = $this->resolve_model();
         
         // Retry loop for structured output
         for ($retry = 0; $retry < $max_retries; $retry++) {
             $body = array(
-                'model' => $this->model,
+                'model' => $model,
                 'messages' => array(
                     array(
                         'role' => 'system',
@@ -427,16 +519,16 @@ class AISEO_API {
                 'response_format' => array(
                     'type' => 'json_schema',
                     'json_schema' => array(
-                        'name' => $schema['name'],
+                        'name' => $schema_name,
                         'strict' => true,
-                        'schema' => $schema['schema'],
+                        'schema' => $schema_body,
                     ),
                 ),
             );
             
             $args = array(
                 'headers' => array(
-                    'Authorization' => 'Bearer ' . $this->api_key,
+                    'Authorization' => 'Bearer ' . $api_key,
                     'Content-Type' => 'application/json',
                 ),
                 'body' => json_encode($body),
@@ -519,7 +611,6 @@ class AISEO_API {
             }
             
             // Validate required fields exist
-            $required_fields = isset($schema['schema']['required']) ? $schema['schema']['required'] : array();
             foreach ($required_fields as $field) {
                 if (!isset($structured_data[$field]) || empty($structured_data[$field])) {
                     if ($retry < $max_retries - 1) {
@@ -541,7 +632,7 @@ class AISEO_API {
             AISEO_Helpers::log('INFO', 'api_structured_request', 'Structured API request successful', array(
                 'tokens_used' => $tokens_used,
                 'duration_ms' => $duration,
-                'model' => $this->model,
+                'model' => $model,
                 'retries' => $retry,
             ));
             
@@ -739,20 +830,65 @@ class AISEO_API {
     }
     
     /**
-     * Make Vision API request to OpenAI
+     * Make Vision API request (WordPress 7.0+ AI Client first, then OpenAI Vision)
      *
      * @param string $image_url URL of the image to analyze
      * @param string $prompt Prompt text
      * @return string|WP_Error Response text or error
      */
     public function make_vision_request($image_url, $prompt) {
+        // Try WordPress 7.0+ AI Client Connectors first
+        if (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) {
+            $file_input = $image_url;
+            $file_options = array(
+                'max_tokens' => 100,
+                'temperature' => 0.6,
+            );
+
+            if ($this->is_local_image_url($image_url)) {
+                $local_file = $this->resolve_local_upload_image($image_url);
+                if (is_wp_error($local_file)) {
+                    return $local_file;
+                }
+                $file_input = $local_file['path'];
+                $file_options['mime_type'] = $local_file['mime'];
+            } else {
+                $scheme = strtolower((string) wp_parse_url($image_url, PHP_URL_SCHEME));
+                if (!wp_http_validate_url($image_url) || !in_array($scheme, array('http', 'https'), true)) {
+                    return new WP_Error('aiseo_invalid_image_path', __('Invalid image URL.', 'seo-wordpress'));
+                }
+            }
+
+            $vision_result = AISEO_WP_AI::generate_with_file($prompt, $file_input, $file_options);
+            if (!is_wp_error($vision_result)) {
+                return $vision_result;
+            }
+
+            if ($vision_result->get_error_code() === 'aiseo_wp_ai_no_vision') {
+                $fallback_prompt = (string) $prompt;
+                $url_path = (string) wp_parse_url($image_url, PHP_URL_PATH);
+                $basename = $url_path !== '' ? basename($url_path) : '';
+                if ($basename !== '' && strpos($fallback_prompt, $basename) === false) {
+                    $fallback_prompt .= "\nImage filename: " . sanitize_text_field($basename);
+                }
+                $text_result = AISEO_WP_AI::generate_text($fallback_prompt, array(
+                    'max_tokens' => 100,
+                    'temperature' => 0.6,
+                ));
+                if (!is_wp_error($text_result) || $text_result->get_error_code() !== 'aiseo_no_core_ai') {
+                    return $text_result;
+                }
+            }
+        }
+
         // Check API key
-        if (empty($this->api_key)) {
-            return new WP_Error('no_api_key', __('OpenAI API key not configured', 'seo-wordpress'));
+        $api_key = $this->resolve_api_key();
+        if (empty($api_key)) {
+            return new WP_Error('no_api_key', __('No WordPress AI connector is configured, and no OpenAI API key is saved.', 'seo-wordpress'));
         }
         
         // Use current model (gpt-4o-mini supports vision natively)
-        $vision_model = $this->model;
+        $vision_model = $this->resolve_model();
         
         // Check if URL is local/inaccessible and convert to base64
         $image_data = $this->prepare_image_for_vision($image_url);
@@ -784,7 +920,7 @@ class AISEO_API {
         
         $args = array(
             'headers' => array(
-                'Authorization' => 'Bearer ' . $this->api_key,
+                'Authorization' => 'Bearer ' . $api_key,
                 'Content-Type' => 'application/json',
             ),
             'body' => wp_json_encode($body),
@@ -835,6 +971,145 @@ class AISEO_API {
         
         return $content;
     }
+
+    /**
+     * Determine whether an image URL points to a local development host or this site's uploads directory.
+     *
+     * @param string $image_url Image URL.
+     * @return bool
+     */
+    private function is_local_image_url($image_url) {
+        if (!is_string($image_url) || $image_url === '') {
+            return false;
+        }
+        $parsed_url = wp_parse_url($image_url);
+        if (!is_array($parsed_url) || empty($parsed_url['host'])) {
+            return true;
+        }
+        $host = strtolower((string) $parsed_url['host']);
+        $local_domains = array('localhost', '127.0.0.1', '::1', '[::1]');
+        if (
+            in_array($host, $local_domains, true) ||
+            substr($host, -6) === '.local' ||
+            substr($host, -5) === '.test'
+        ) {
+            return true;
+        }
+        $upload_dir = wp_upload_dir();
+        $uploads_baseurl = isset($upload_dir['baseurl']) ? (string) $upload_dir['baseurl'] : '';
+        $uploads_host = $uploads_baseurl !== '' ? strtolower((string) wp_parse_url($uploads_baseurl, PHP_URL_HOST)) : '';
+        if ($uploads_host !== '' && $host === $uploads_host && strpos($image_url, trailingslashit($uploads_baseurl)) === 0) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Resolve and strictly validate a local WordPress upload image path.
+     *
+     * Prevents local file inclusion / path traversal outside wp_upload_dir()['basedir']
+     * and restricts files to an allowlist of image MIME types.
+     *
+     * @param string $image_url Image URL pointing inside uploads.
+     * @return array|WP_Error Associative array with 'path' and 'mime', or WP_Error.
+     */
+    private function resolve_local_upload_image($image_url) {
+        if (!is_string($image_url) || $image_url === '') {
+            return new WP_Error('aiseo_invalid_image_path', __('Invalid image URL.', 'seo-wordpress'));
+        }
+
+        $upload_dir = wp_upload_dir();
+        $base_url = isset($upload_dir['baseurl']) ? (string) $upload_dir['baseurl'] : '';
+        $base_dir = isset($upload_dir['basedir']) ? (string) $upload_dir['basedir'] : '';
+
+        if ($base_url === '' || $base_dir === '') {
+            return new WP_Error('aiseo_invalid_image_path', __('Upload directory is not available.', 'seo-wordpress'));
+        }
+
+        $base_url_prefix = trailingslashit($base_url);
+        if (strpos($image_url, $base_url_prefix) !== 0) {
+            AISEO_Helpers::log('WARNING', 'vision_api_request', 'Rejected image URL outside uploads base URL', array(
+                'image_url' => $image_url,
+            ));
+            return new WP_Error('aiseo_invalid_image_path', __('Image URL must reside within the WordPress uploads directory.', 'seo-wordpress'));
+        }
+
+        // Strip query string / fragment before resolving relative path.
+        $clean_url = $image_url;
+        $query_pos = strpos($clean_url, '?');
+        if ($query_pos !== false) {
+            $clean_url = substr($clean_url, 0, $query_pos);
+        }
+        $hash_pos = strpos($clean_url, '#');
+        if ($hash_pos !== false) {
+            $clean_url = substr($clean_url, 0, $hash_pos);
+        }
+
+        $relative_path = rawurldecode(substr($clean_url, strlen($base_url_prefix)));
+        if ($relative_path === '' || strpos($relative_path, "\0") !== false) {
+            return new WP_Error('aiseo_invalid_image_path', __('Invalid image path.', 'seo-wordpress'));
+        }
+
+        $file_path = trailingslashit($base_dir) . ltrim($relative_path, '/\\');
+        $real_base = realpath($base_dir);
+        $real_file = realpath($file_path);
+
+        if (
+            $real_base === false ||
+            $real_file === false ||
+            strpos($real_file, rtrim($real_base, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) !== 0 ||
+            !is_file($real_file)
+        ) {
+            AISEO_Helpers::log('WARNING', 'vision_api_request', 'Rejected out-of-bounds or missing local image path', array(
+                'image_url' => $image_url,
+            ));
+            return new WP_Error('aiseo_invalid_image_path', __('Image file not found or outside uploads directory.', 'seo-wordpress'));
+        }
+
+        $allowed_mimes = array(
+            'image/jpeg',
+            'image/png',
+            'image/gif',
+            'image/webp',
+        );
+
+        $filetype = wp_check_filetype_and_ext($real_file, basename($real_file));
+        $ext_mime = isset($filetype['type']) ? (string) $filetype['type'] : '';
+
+        $detected_mime = '';
+        if (function_exists('mime_content_type')) {
+            $detected = mime_content_type($real_file);
+            if (is_string($detected)) {
+                $detected_mime = $detected;
+            }
+        } elseif (class_exists('finfo')) {
+            $finfo = new finfo(FILEINFO_MIME_TYPE);
+            $detected = $finfo->file($real_file);
+            unset($finfo);
+            if (is_string($detected)) {
+                $detected_mime = $detected;
+            }
+        }
+
+        if (
+            !in_array($ext_mime, $allowed_mimes, true) ||
+            ($detected_mime !== '' && !in_array($detected_mime, $allowed_mimes, true))
+        ) {
+            AISEO_Helpers::log('WARNING', 'vision_api_request', 'Rejected non-image file for vision request', array(
+                'image_url' => $image_url,
+                'ext_mime' => $ext_mime,
+                'detected_mime' => $detected_mime,
+            ));
+            return new WP_Error('aiseo_invalid_image_path', __('Unsupported image file type.', 'seo-wordpress'));
+        }
+
+        $mime_type = $detected_mime !== '' ? $detected_mime : $ext_mime;
+
+        return array(
+            'path' => $real_file,
+            'mime' => $mime_type,
+        );
+    }
     
     /**
      * Prepare image for Vision API
@@ -844,47 +1119,28 @@ class AISEO_API {
      * @return string|WP_Error Image URL or base64 data URL, or error
      */
     private function prepare_image_for_vision($image_url) {
-        // Check if URL is local or inaccessible
-        $parsed_url = wp_parse_url($image_url);
-        $is_local = false;
-        
-        if (isset($parsed_url['host'])) {
-            $local_domains = array('localhost', '127.0.0.1', '::1');
-            $is_local = in_array($parsed_url['host'], $local_domains) || 
-                       strpos($parsed_url['host'], '.local') !== false ||
-                       strpos($parsed_url['host'], '.test') !== false ||
-                       strpos($parsed_url['host'], '.dev') !== false;
+        if (!is_string($image_url) || $image_url === '') {
+            return new WP_Error('aiseo_invalid_image_path', __('Invalid image URL.', 'seo-wordpress'));
         }
+
+        $is_local = $this->is_local_image_url($image_url);
         
-        // If it's a local URL, convert to base64
+        // If it's a local URL, strictly validate inside uploads and convert to base64
         if ($is_local) {
-            // Get the file path from the URL
-            $upload_dir = wp_upload_dir();
-            $base_url = $upload_dir['baseurl'];
-            
-            // Replace the base URL with the base path
-            $file_path = str_replace($base_url, $upload_dir['basedir'], $image_url);
-            
-            // Check if file exists
-            if (!file_exists($file_path)) {
-                AISEO_Helpers::log('ERROR', 'vision_api_request', 'Image file not found', array(
-                    'image_url' => $image_url,
-                    'file_path' => $file_path,
-                ));
-                return new WP_Error('file_not_found', __('Image file not found', 'seo-wordpress'));
+            $resolved = $this->resolve_local_upload_image($image_url);
+            if (is_wp_error($resolved)) {
+                return $resolved;
             }
-            
-            // Read file and encode to base64
-            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_get_contents -- Local media file for vision encoding.
-            $image_data = file_get_contents($file_path);
+
+            $real_file = $resolved['path'];
+            $mime_type = $resolved['mime'];
+
+            // Read validated local image file and encode to base64
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_get_contents -- Validated local upload image file for vision encoding.
+            $image_data = file_get_contents($real_file);
             if ($image_data === false) {
                 return new WP_Error('file_read_error', __('Failed to read image file', 'seo-wordpress'));
             }
-            
-            // Get mime type
-            $finfo = new finfo(FILEINFO_MIME_TYPE);
-            $mime_type = $finfo->file($file_path);
-            unset($finfo);
             
             // Create base64 data URL
             $base64 = base64_encode($image_data);
@@ -897,6 +1153,12 @@ class AISEO_API {
             ));
             
             return $data_url;
+        }
+
+        // For public URLs, ensure valid http/https URL
+        $scheme = strtolower((string) wp_parse_url($image_url, PHP_URL_SCHEME));
+        if (!wp_http_validate_url($image_url) || !in_array($scheme, array('http', 'https'), true)) {
+            return new WP_Error('aiseo_invalid_image_path', __('Invalid image URL.', 'seo-wordpress'));
         }
         
         // For public URLs, return as-is
@@ -1132,7 +1394,7 @@ class AISEO_API {
      * @return bool|WP_Error True if valid, error otherwise
      */
     public function check_api_key() {
-        if (empty($this->api_key)) {
+        if (empty($this->resolve_api_key())) {
             return new WP_Error('no_api_key', __('API key not configured', 'seo-wordpress'));
         }
         

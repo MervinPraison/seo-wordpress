@@ -10,23 +10,22 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-function aiseo_render_image_seo_page_view($images, $total_images) {
+function aiseo_render_image_seo_page_view($images, $total_images = 0) {
     $ui_mode = class_exists('AISEO_Admin') ? AISEO_Admin::get_ui_mode() : 'easy';
-    $ai_generated = get_transient('aiseo_image_seo_ai_count');
-    if ($ai_generated === false) {
-        global $wpdb;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in 5-minute transient below.
-        $ai_generated = (int) $wpdb->get_var(
-            $wpdb->prepare(
-                "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %s",
-                '_aiseo_ai_generated_alt',
-                '1'
-            )
-        );
-        set_transient('aiseo_image_seo_ai_count', $ai_generated, 5 * MINUTE_IN_SECONDS);
+    $image_seo = class_exists('AISEO_Image_SEO') ? new AISEO_Image_SEO() : null;
+    $stats = ($image_seo && method_exists($image_seo, 'get_image_stats')) ? $image_seo->get_image_stats() : null;
+
+    if (is_array($stats) && isset($stats['total_images'], $stats['missing_alt'], $stats['ai_generated'])) {
+        $total_images = (int) $stats['total_images'];
+        $missing_count = (int) $stats['missing_alt'];
+        $ai_generated = (int) $stats['ai_generated'];
+    } else {
+        $total_images = (int) $total_images;
+        $missing_count = is_array($images) ? count($images) : 0;
+        $ai_generated = (int) get_transient('aiseo_image_seo_ai_count');
     }
-    $missing_count = count($images);
-    $covered_count = max(0, (int) $total_images - $missing_count);
+
+    $covered_count = max(0, $total_images - $missing_count);
     $coverage_pct = $total_images > 0 ? (int) round(($covered_count / $total_images) * 100) : 100;
 ?>
 
@@ -60,15 +59,15 @@ function aiseo_render_image_seo_page_view($images, $total_images) {
         <div class="aiseo-kpi-grid aiseo-kpi-grid-3">
             <div class="aiseo-kpi-card">
                 <span class="aiseo-kpi-label"><?php esc_html_e('Total Images', 'seo-wordpress'); ?></span>
-                <strong class="aiseo-kpi-value"><?php echo esc_html(number_format_i18n($total_images)); ?></strong>
+                <strong class="aiseo-kpi-value aiseo-num"><?php echo esc_html(number_format_i18n($total_images)); ?></strong>
             </div>
             <div class="aiseo-kpi-card<?php echo $missing_count > 0 ? ' is-warn' : ' is-good'; ?>">
                 <span class="aiseo-kpi-label"><?php esc_html_e('Missing Alt Text', 'seo-wordpress'); ?></span>
-                <strong class="aiseo-kpi-value"><?php echo esc_html(number_format_i18n($missing_count)); ?></strong>
+                <strong class="aiseo-kpi-value aiseo-num" data-aiseo-missing-alt-count="<?php echo esc_attr((string) $missing_count); ?>"><?php echo esc_html(number_format_i18n($missing_count)); ?></strong>
             </div>
             <div class="aiseo-kpi-card is-good">
                 <span class="aiseo-kpi-label"><?php esc_html_e('AI Generated', 'seo-wordpress'); ?></span>
-                <strong class="aiseo-kpi-value"><?php echo esc_html(number_format_i18n((int) $ai_generated)); ?></strong>
+                <strong class="aiseo-kpi-value aiseo-num"><?php echo esc_html(number_format_i18n($ai_generated)); ?></strong>
             </div>
         </div>
 
@@ -100,12 +99,12 @@ function aiseo_render_image_seo_page_view($images, $total_images) {
                     <table class="wp-list-table widefat fixed striped">
                         <thead>
                             <tr>
-                                <th class="aiseo-col-check"><input type="checkbox" id="select-all-images" aria-label="<?php esc_attr_e('Select all images', 'seo-wordpress'); ?>"></th>
-                                <th class="aiseo-col-thumb"><?php esc_html_e('Image', 'seo-wordpress'); ?></th>
-                                <th><?php esc_html_e('Filename', 'seo-wordpress'); ?></th>
-                                <th><?php esc_html_e('Used In', 'seo-wordpress'); ?></th>
-                                <th class="aiseo-col-size"><?php esc_html_e('Size', 'seo-wordpress'); ?></th>
-                                <th class="aiseo-col-action"><?php esc_html_e('Actions', 'seo-wordpress'); ?></th>
+                                <th scope="col" class="aiseo-col-check"><input type="checkbox" id="select-all-images" aria-label="<?php esc_attr_e('Select all images', 'seo-wordpress'); ?>"></th>
+                                <th scope="col" class="aiseo-col-thumb"><?php esc_html_e('Image', 'seo-wordpress'); ?></th>
+                                <th scope="col"><?php esc_html_e('Filename', 'seo-wordpress'); ?></th>
+                                <th scope="col"><?php esc_html_e('Used In', 'seo-wordpress'); ?></th>
+                                <th scope="col" class="aiseo-col-size"><?php esc_html_e('Size', 'seo-wordpress'); ?></th>
+                                <th scope="col" class="aiseo-col-action"><?php esc_html_e('Actions', 'seo-wordpress'); ?></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -137,7 +136,7 @@ function aiseo_render_image_seo_page_view($images, $total_images) {
                                         <?php esc_html_e('Generate Alt Text', 'seo-wordpress'); ?>
                                     </button>
                                     <span class="spinner"></span>
-                                    <span class="alt-text-result"></span>
+                                    <span class="alt-text-result" aria-live="polite"></span>
                                 </td>
                             </tr>
                             <?php endforeach; ?>
@@ -149,13 +148,13 @@ function aiseo_render_image_seo_page_view($images, $total_images) {
         </div>
 
         <!-- Progress Bar -->
-        <div class="aiseo-card aiseo-progress" hidden>
+        <div class="aiseo-card aiseo-progress" aria-live="polite" hidden>
             <div class="aiseo-card-body">
                 <h3><?php esc_html_e('Generating Alt Text...', 'seo-wordpress'); ?></h3>
-                <div class="progress-bar">
-                    <div class="progress-fill" style="width:0%"></div>
+                <div class="progress-bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-fill"></div>
                 </div>
-                <p class="progress-text">
+                <p class="progress-text" aria-live="polite">
                     <span class="current">0</span> / <span class="total">0</span> <?php esc_html_e('completed', 'seo-wordpress'); ?>
                 </p>
                 <button type="button" class="button" id="cancel-bulk"><?php esc_html_e('Cancel', 'seo-wordpress'); ?></button>

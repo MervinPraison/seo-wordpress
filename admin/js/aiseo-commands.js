@@ -18,12 +18,30 @@
         return;
     }
 
+    function isSafeUrl(url) {
+        return typeof url === 'string' && /^(https?:\/\/|\/(?!\/))/i.test(url.trim());
+    }
+
+    function createIconElement(iconSlug) {
+        if (!iconSlug || !wp.element || typeof wp.element.createElement !== 'function') {
+            return undefined;
+        }
+        var clean = String(iconSlug).replace(/^dashicons-/, '').replace(/[^a-zA-Z0-9_-]/g, '');
+        if (!clean) {
+            return undefined;
+        }
+        return wp.element.createElement('span', {
+            className: 'dashicons dashicons-' + clean,
+            'aria-hidden': 'true'
+        });
+    }
+
     config.commands.forEach(function (item) {
-        if (!item || !item.name || !item.label || !item.url) {
+        if (!item || !item.name || !item.label || !item.url || !isSafeUrl(item.url)) {
             return;
         }
         try {
-            dispatch.registerCommand({
+            var commandConfig = {
                 name: item.name,
                 label: item.label,
                 searchLabel: item.searchLabel || item.label,
@@ -33,7 +51,12 @@
                     }
                     window.location.href = item.url;
                 }
-            });
+            };
+            var iconEl = createIconElement(item.icon || 'chart-line');
+            if (iconEl) {
+                commandConfig.icon = iconEl;
+            }
+            dispatch.registerCommand(commandConfig);
         } catch (err) {
             // Ignore duplicate registration across editor/admin transitions.
         }

@@ -155,6 +155,9 @@ class AISEO_Homepage_SEO {
      * @return string Modified title
      */
     public function filter_homepage_title($title) {
+        if (!is_front_page() && !is_home()) {
+            return $title;
+        }
         $settings = $this->get_settings();
         
         // Front page with latest posts
@@ -196,6 +199,9 @@ class AISEO_Homepage_SEO {
      * @return array Modified title parts
      */
     public function filter_title_parts($title_parts) {
+        if (!is_front_page() && !is_home()) {
+            return $title_parts;
+        }
         $settings = $this->get_settings();
         
         // Front page with latest posts

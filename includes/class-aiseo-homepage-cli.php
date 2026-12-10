@@ -245,10 +245,9 @@ class AISEO_Homepage_CLI_Command {
      * @when after_wp_load
      */
     public function generate($args, $assoc_args) {
-        // Check API key
-        $api_key = AISEO_Helpers::get_api_key();
-        if (empty($api_key)) {
-            WP_CLI::error('OpenAI API key not configured. Please set it in Settings → AISEO.');
+        // Check AI readiness (WordPress 7.0+ Connectors or OpenAI API key)
+        if (!AISEO_Helpers::is_ai_ready()) {
+            WP_CLI::error('No WordPress AI connector or OpenAI API key configured. Please configure one in Settings → Connectors or Settings → AISEO.');
         }
         
         $type = WP_CLI\Utils\get_flag_value($assoc_args, 'type', 'all');
@@ -265,18 +264,18 @@ class AISEO_Homepage_CLI_Command {
         if ($type === 'all' || $type === 'title') {
             WP_CLI::log('Generating homepage title...');
             $title_result = $api->generate_title("{$site_name} - {$site_description}", $site_name);
-            if (!is_wp_error($title_result) && !empty($title_result['title'])) {
-                $suggestions['home_title'] = $title_result['title'];
-                WP_CLI::log(WP_CLI::colorize("%GTitle:%n {$title_result['title']}"));
+            if (!is_wp_error($title_result) && is_string($title_result) && $title_result !== '') {
+                $suggestions['home_title'] = $title_result;
+                WP_CLI::log(WP_CLI::colorize("%GTitle:%n {$title_result}"));
             }
         }
         
         if ($type === 'all' || $type === 'description') {
             WP_CLI::log('Generating homepage description...');
-            $desc_result = $api->generate_description("{$site_name} - {$site_description}", $site_name);
-            if (!is_wp_error($desc_result) && !empty($desc_result['description'])) {
-                $suggestions['home_description'] = $desc_result['description'];
-                WP_CLI::log(WP_CLI::colorize("%GDescription:%n {$desc_result['description']}"));
+            $desc_result = $api->generate_meta_description("{$site_name} - {$site_description}", $site_name);
+            if (!is_wp_error($desc_result) && is_string($desc_result) && $desc_result !== '') {
+                $suggestions['home_description'] = $desc_result;
+                WP_CLI::log(WP_CLI::colorize("%GDescription:%n {$desc_result}"));
             }
         }
         

@@ -99,22 +99,18 @@ class AISEO_Breadcrumbs {
         if (!function_exists('register_block_type')) {
             return;
         }
-        register_block_type('aiseo/breadcrumbs', array(
-            'api_version' => 2,
-            'title' => __('AISEO Breadcrumbs', 'seo-wordpress'),
-            'description' => __('Breadcrumb trail for the current page.', 'seo-wordpress'),
-            'category' => 'widgets',
-            'icon' => 'arrow-right-alt',
-            'attributes' => array(
-                'separator' => array(
-                    'type' => 'string',
-                    'default' => '',
-                ),
-                'homeText' => array(
-                    'type' => 'string',
-                    'default' => '',
-                ),
-            ),
+        wp_register_script(
+            'aiseo-breadcrumbs-block',
+            AISEO_PLUGIN_URL . 'admin/js/aiseo-breadcrumbs-block.js',
+            array('wp-blocks', 'wp-element', 'wp-block-editor', 'wp-components', 'wp-server-side-render', 'wp-i18n'),
+            AISEO_VERSION,
+            true
+        );
+        if (function_exists('wp_set_script_translations')) {
+            wp_set_script_translations('aiseo-breadcrumbs-block', 'seo-wordpress');
+        }
+        register_block_type(AISEO_PLUGIN_DIR . 'blocks/breadcrumbs', array(
+            'editor_script' => 'aiseo-breadcrumbs-block',
             'render_callback' => array($this, 'render_block'),
         ));
     }
@@ -130,6 +126,9 @@ class AISEO_Breadcrumbs {
             AISEO_VERSION,
             true
         );
+        if (function_exists('wp_set_script_translations')) {
+            wp_set_script_translations('aiseo-breadcrumbs-block', 'seo-wordpress');
+        }
         wp_localize_script('aiseo-breadcrumbs-block', 'aiseoBreadcrumbsBlock', array(
             'i18n' => array(
                 'title' => __('AISEO Breadcrumbs', 'seo-wordpress'),

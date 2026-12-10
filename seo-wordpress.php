@@ -2,8 +2,8 @@
 /**
  * Plugin Name: Praison AI SEO
  * Plugin URI: https://seo.praison.ai
- * Description: AI-powered SEO optimization for WordPress. Automatically generate meta descriptions, titles, schema markup, and comprehensive SEO analysis using artificial intelligence.
- * Version: 5.0.14
+ * Description: All-in-one free AI SEO plugin: real-time 20-check analysis, XML sitemaps, schema, redirects, llms.txt, Markdown twins & WP 7.0 AI Connectors.
+ * Version: 5.1.0
  * Author: MervinPraison
  * Author URI: https://mer.vin
  * License: GPL-2.0-or-later
@@ -20,7 +20,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('AISEO_VERSION', '5.0.14');
+define('AISEO_VERSION', '5.1.0');
 
 // Register AJAX actions immediately, before init hooks. Guard so aiseo_init() does not construct AISEO_Admin twice.
 if (is_admin() && defined('DOING_AJAX') && DOING_AJAX) {
@@ -93,13 +93,36 @@ spl_autoload_register(function ($class) {
 
 /**
  * Plugin activation hook
+ *
+ * @param bool $network_wide Whether the plugin is being activated network-wide.
  */
-function aiseo_activate() {
+function aiseo_activate($network_wide = false) {
+    if ($network_wide && is_multisite()) {
+        $site_ids = get_sites(array(
+            'fields' => 'ids',
+            'number' => 0,
+        ));
+        foreach ($site_ids as $site_id) {
+            switch_to_blog((int) $site_id);
+            aiseo_activate_site();
+            restore_current_blog();
+        }
+        return;
+    }
+
+    aiseo_activate_site();
+}
+register_activation_hook(__FILE__, 'aiseo_activate');
+
+/**
+ * Run activation routines for the current site.
+ */
+function aiseo_activate_site() {
     // Load required classes
     require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-helpers.php';
     $aiseo_had_version = get_option('aiseo_version') !== false;
     
-    // Set default options
+    // Set default options (small autoloaded defaults to avoid per-request missing-option queries)
     $defaults = array(
         'aiseo_api_model' => 'gpt-4o-mini',
         'aiseo_api_timeout' => 45,
@@ -115,19 +138,54 @@ function aiseo_activate() {
         'aiseo_monthly_token_limit' => 0,
         'aiseo_version' => AISEO_VERSION,
         'aiseo_install_date' => current_time('mysql'),
+        'aiseo_enable_404_logging' => '1',
+        'aiseo_ga_enabled' => '0',
+        'aiseo_site_represents' => 'organization',
+        'aiseo_twitter_site' => '',
+        'aiseo_twitter_card_default' => '',
+        'aiseo_default_og_image' => '',
+        'aiseo_organization_details' => array(),
+        'aiseo_organization_sameas' => array(),
+        'aiseo_title_templates' => array(),
+        'aiseo_robots_settings' => array(),
+        'aiseo_breadcrumbs_settings' => array(),
+        'aiseo_enable_llms' => '1',
+        'aiseo_enable_llms_full' => '0',
+        'aiseo_enable_schema_aggregation' => '0',
+        'aiseo_agent_settings' => array(
+            'link_headers' => '1',
+            'markdown_twins' => '0',
+            'accept_markdown' => '0',
+            'mcp_server_card' => '0',
+            'mcp_endpoint_url' => '',
+            'content_signal' => '0',
+            'signal_search' => 'yes',
+            'signal_ai_input' => 'yes',
+            'signal_ai_train' => 'no',
+        ),
     );
     
     foreach ($defaults as $key => $value) {
         if (get_option($key) === false) {
-            add_option($key, $value);
+            add_option($key, $value, '', 'yes');
         }
     }
+
+    update_option('aiseo_version', AISEO_VERSION, true);
     
     // Generate encryption keys if not exists
     AISEO_Helpers::generate_encryption_keys();
     
     // Create custom tables
     aiseo_create_tables();
+
+    // Remove legacy orphaned crons and schedule active log cleanup cron.
+    wp_clear_scheduled_hook('aiseo_cache_warming');
+    wp_clear_scheduled_hook('aiseo_process_queue');
+    if (!wp_next_scheduled('aiseo_cleanup_logs')) {
+        wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', 'aiseo_cleanup_logs');
+    }
+    update_option('aiseo_cron_cleaned_v2', '1', true);
 
     $sitemap = new AISEO_Sitemap();
     $sitemap->add_rewrite_rules();
@@ -142,7 +200,6 @@ function aiseo_activate() {
         set_transient('aiseo_activation_redirect', 1, 60);
     }
 }
-register_activation_hook(__FILE__, 'aiseo_activate');
 
 /**
  * Plugin deactivation hook
@@ -152,6 +209,8 @@ function aiseo_deactivate() {
     wp_clear_scheduled_hook('aiseo_cache_warming');
     wp_clear_scheduled_hook('aiseo_process_queue');
     wp_clear_scheduled_hook('aiseo_cleanup_logs');
+    wp_clear_scheduled_hook('aiseo_gsc_refresh_cache');
+    wp_unschedule_hook('aiseo_indexnow_submit');
     
     // Flush rewrite rules
     flush_rewrite_rules();
@@ -166,106 +225,6 @@ function aiseo_create_tables() {
     $charset_collate = $wpdb->get_charset_collate();
     
     require_once(ABSPATH . 'wp-admin/includes/upgrade.php');
-    
-    // Logs table
-    $table_name = $wpdb->prefix . 'aiseo_logs';
-    $sql = "CREATE TABLE $table_name (
-        id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
-        timestamp DATETIME NOT NULL,
-        level VARCHAR(20) NOT NULL,
-        category VARCHAR(50) NOT NULL,
-        message TEXT NOT NULL,
-        context LONGTEXT,
-        user_id BIGINT(20) UNSIGNED,
-        post_id BIGINT(20) UNSIGNED,
-        trace_id VARCHAR(36),
-        PRIMARY KEY (id),
-        KEY timestamp (timestamp),
-        KEY level (level),
-        KEY category (category),
-        KEY user_id (user_id),
-        KEY trace_id (trace_id)
-    ) $charset_collate;";
-    dbDelta($sql);
-    
-    // Failed requests table
-    $table_name = $wpdb->prefix . 'aiseo_failed_requests';
-    $sql = "CREATE TABLE $table_name (
-        id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
-        timestamp DATETIME NOT NULL,
-        request_type VARCHAR(50) NOT NULL,
-        post_id BIGINT(20) UNSIGNED,
-        user_id BIGINT(20) UNSIGNED,
-        content LONGTEXT,
-        error_message TEXT,
-        error_code VARCHAR(20),
-        retry_count INT DEFAULT 0,
-        status VARCHAR(20) DEFAULT 'pending',
-        last_retry_at DATETIME,
-        PRIMARY KEY (id),
-        KEY timestamp (timestamp),
-        KEY status (status),
-        KEY post_id (post_id)
-    ) $charset_collate;";
-    dbDelta($sql);
-    
-    // Usage statistics table
-    $table_name = $wpdb->prefix . 'aiseo_usage_stats';
-    $sql = "CREATE TABLE $table_name (
-        id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
-        date DATE NOT NULL,
-        request_type VARCHAR(50) NOT NULL,
-        requests_count INT DEFAULT 0,
-        tokens_used INT DEFAULT 0,
-        avg_response_time INT,
-        success_count INT DEFAULT 0,
-        error_count INT DEFAULT 0,
-        cache_hits INT DEFAULT 0,
-        cache_misses INT DEFAULT 0,
-        PRIMARY KEY (id),
-        UNIQUE KEY date_type (date, request_type),
-        KEY date (date)
-    ) $charset_collate;";
-    dbDelta($sql);
-    
-    // Request queue table
-    $table_name = $wpdb->prefix . 'aiseo_request_queue';
-    $sql = "CREATE TABLE $table_name (
-        id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
-        created_at DATETIME NOT NULL,
-        scheduled_at DATETIME NOT NULL,
-        priority VARCHAR(20) DEFAULT 'normal',
-        request_type VARCHAR(50) NOT NULL,
-        post_id BIGINT(20) UNSIGNED,
-        user_id BIGINT(20) UNSIGNED,
-        request_data LONGTEXT,
-        status VARCHAR(20) DEFAULT 'queued',
-        processed_at DATETIME,
-        result LONGTEXT,
-        PRIMARY KEY (id),
-        KEY scheduled_at (scheduled_at),
-        KEY status (status),
-        KEY priority (priority)
-    ) $charset_collate;";
-    dbDelta($sql);
-    
-    // Rank tracking table
-    $table_name = $wpdb->prefix . 'aiseo_rank_tracking';
-    $sql = "CREATE TABLE $table_name (
-        id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
-        post_id BIGINT(20) UNSIGNED DEFAULT 0,
-        keyword VARCHAR(255) NOT NULL,
-        position INT NOT NULL,
-        url VARCHAR(500) NOT NULL,
-        date DATETIME NOT NULL,
-        location VARCHAR(100) DEFAULT 'US',
-        serp_features TEXT,
-        PRIMARY KEY (id),
-        KEY keyword_date (keyword(191), date),
-        KEY post_id (post_id),
-        KEY location (location)
-    ) $charset_collate;";
-    dbDelta($sql);
     
     // 404 errors log table
     $table_name = $wpdb->prefix . 'aiseo_404_log';
@@ -293,9 +252,19 @@ function aiseo_create_tables() {
         hits INT DEFAULT 0,
         created_at DATETIME NOT NULL,
         PRIMARY KEY (id),
-        KEY source_url (source_url(191))
+        KEY source_url (source_url(191)),
+        KEY is_regex_source (is_regex, source_url(191)),
+        KEY hits (hits)
     ) $charset_collate;";
     dbDelta($sql);
+
+    update_option('aiseo_db_version', '2', true);
+
+    if (get_option('aiseo_redirects_count') === false) {
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time table creation/upgrade count sync.
+        $redirect_count = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}aiseo_redirects");
+        add_option('aiseo_redirects_count', $redirect_count, '', 'yes');
+    }
 }
 
 /**

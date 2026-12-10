@@ -37,6 +37,7 @@ class AISEO_Core {
     private $title_templates;
     private $robots;
     private $llms;
+    private $agent_discovery;
     private $indexnow;
     private $html_sitemap;
     private $multilingual;
@@ -48,6 +49,7 @@ class AISEO_Core {
     private $abilities;
     private $wp_ai;
     private $blocks;
+    private $frontend_options_primed = false;
     
     /**
      * Constructor
@@ -70,12 +72,8 @@ class AISEO_Core {
      * Load required dependencies
      */
     private function load_dependencies() {
-        // Core components are autoloaded
-        // Initialize them here
-        $this->api = new AISEO_API();
-        $this->rest = new AISEO_REST();
+        // Core components are autoloaded; non-frontend components are instantiated lazily.
         $this->meta = new AISEO_Meta();
-        $this->analysis = new AISEO_Analysis();
         $this->social = new AISEO_Social();
         $this->sitemap = new AISEO_Sitemap();
         $this->schema = new AISEO_Schema();
@@ -123,6 +121,11 @@ class AISEO_Core {
         $this->llms = new AISEO_Llms();
         $this->llms->init();
 
+        if (class_exists('AISEO_Agent_Discovery')) {
+            $this->agent_discovery = new AISEO_Agent_Discovery();
+            $this->agent_discovery->init();
+        }
+
         $this->indexnow = new AISEO_IndexNow();
         $this->indexnow->init();
 
@@ -140,15 +143,6 @@ class AISEO_Core {
         $this->rss = new AISEO_RSS();
         $this->rss->init();
 
-        $this->search_console = new AISEO_Search_Console();
-        $this->search_console->init();
-
-        $this->roles = new AISEO_Roles();
-        $this->roles->init();
-
-        $this->setup = new AISEO_Setup();
-        $this->setup->init();
-
         $this->abilities = new AISEO_Abilities();
         $this->abilities->init();
 
@@ -158,8 +152,17 @@ class AISEO_Core {
         $this->blocks = new AISEO_Blocks();
         $this->blocks->init();
         
-        // Initialize metabox and image SEO (only in admin)
+        // Initialize admin-only components
         if (is_admin()) {
+            $this->search_console = new AISEO_Search_Console();
+            $this->search_console->init();
+
+            $this->roles = new AISEO_Roles();
+            $this->roles->init();
+
+            $this->setup = new AISEO_Setup();
+            $this->setup->init();
+
             $this->metabox = new AISEO_Metabox();
             $this->metabox->init();
 
@@ -168,24 +171,98 @@ class AISEO_Core {
             
             $this->image_seo = new AISEO_Image_SEO();
         }
-        
-        // Other components will be initialized as needed
     }
     
     /**
      * Register WordPress hooks
      */
     private function init_hooks() {
-        // Schedule cron jobs
-        add_action('init', array($this, 'schedule_cron_jobs'));
-        
-        // Add custom cron intervals
-        add_filter('cron_schedules', array($this, 'add_cron_intervals'));
-        
-        // Register REST API routes
-        add_action('rest_api_init', array($this->rest, 'register_routes'));
+        // Register REST API routes lazily on rest_api_init.
+        add_action('rest_api_init', array($this, 'register_rest_routes'));
+
+        // Always register score persistence hooks so Gutenberg REST saves update _aiseo_seo_score.
+        if (class_exists('AISEO_Analysis')) {
+            AISEO_Analysis::register_score_hooks();
+        }
+
+        // Active log cleanup cron handler.
+        add_action('aiseo_cleanup_logs', array($this, 'cleanup_old_logs'));
+
+        // Background Search Console cache refresh cron handler.
+        add_action('aiseo_gsc_refresh_cache', array($this, 'refresh_gsc_cache'));
+
+        // Invalidate cached orphan post detection on content mutations.
+        add_action('save_post', array($this, 'invalidate_orphan_cache'));
+        add_action('delete_post', array($this, 'invalidate_orphan_cache'));
+
+        // Invalidate cached llms.txt and schema aggregation documents on content/visibility mutations.
+        add_action('save_post', array($this, 'invalidate_discovery_caches'));
+        add_action('delete_post', array($this, 'invalidate_discovery_caches'));
+        add_action('update_option_blog_public', array($this, 'invalidate_discovery_caches_on_option'));
 
         add_action('admin_bar_menu', array($this, 'admin_bar_menu'), 95);
+    }
+
+    /**
+     * Lazily instantiate AISEO_REST and register routes.
+     */
+    public function register_rest_routes() {
+        if ($this->rest === null) {
+            $this->rest = new AISEO_REST();
+        }
+        $this->rest->register_routes();
+    }
+
+    /**
+     * Background WP-Cron handler for Search Console cache refresh.
+     */
+    public function refresh_gsc_cache() {
+        if (class_exists('AISEO_Search_Console')) {
+            $gsc = $this->search_console instanceof AISEO_Search_Console ? $this->search_console : new AISEO_Search_Console();
+            if ($gsc->is_connected()) {
+                $gsc->refresh();
+            }
+        }
+    }
+
+    /**
+     * Invalidate cached orphan detection results when posts change.
+     *
+     * @param int $post_id Post ID.
+     */
+    public function invalidate_orphan_cache($post_id = 0) {
+        if ($post_id && (wp_is_post_revision($post_id) || wp_is_post_autosave($post_id))) {
+            return;
+        }
+        delete_transient('aiseo_orphan_posts');
+    }
+
+    /**
+     * Invalidate cached llms.txt and schema aggregation documents when posts change.
+     *
+     * @param int $post_id Post ID.
+     */
+    public function invalidate_discovery_caches($post_id = 0) {
+        if ($post_id && (wp_is_post_revision($post_id) || wp_is_post_autosave($post_id))) {
+            return;
+        }
+        $this->clear_discovery_transients();
+    }
+
+    /**
+     * Invalidate cached llms.txt and schema aggregation documents when site visibility changes.
+     */
+    public function invalidate_discovery_caches_on_option() {
+        $this->clear_discovery_transients();
+    }
+
+    /**
+     * Delete cached discovery document transients.
+     */
+    private function clear_discovery_transients() {
+        delete_transient('aiseo_llms_doc');
+        delete_transient('aiseo_llms_full_doc');
+        delete_transient('aiseo_schema_aggregation_doc');
     }
 
     /**
@@ -242,7 +319,7 @@ class AISEO_Core {
                     'meta' => array('target' => '_blank', 'rel' => 'noopener noreferrer'),
                 ));
             }
-            if (class_exists('AISEO_Schema') && (new AISEO_Schema())->aggregation_is_enabled()) {
+            if ($this->schema instanceof AISEO_Schema && $this->schema->aggregation_is_enabled()) {
                 $wp_admin_bar->add_node(array(
                     'parent' => 'aiseo',
                     'id' => 'aiseo-schema-map',
@@ -277,57 +354,162 @@ class AISEO_Core {
             return;
         }
         
-        // Admin hooks will be added here
+        add_action('admin_init', array($this, 'maybe_upgrade_db_and_crons'));
     }
     
     /**
      * Define public-facing hooks
      */
     private function define_public_hooks() {
-        // Public hooks will be added here
+        if (is_admin()) {
+            return;
+        }
+
+        // Batch-prime front-end options in 1 combined query before template_redirect/wp_head.
+        add_action('wp', array($this, 'prime_frontend_options'), 1);
+        add_action('template_redirect', array($this, 'prime_frontend_options'), -1);
     }
-    
+
     /**
-     * Schedule cron jobs
+     * Prime front-end options in a single combined SQL query when supported (WP 6.4+).
      */
-    public function schedule_cron_jobs() {
-        // Cache warming - daily at 3 AM
-        if (!wp_next_scheduled('aiseo_cache_warming')) {
-            wp_schedule_event(strtotime('tomorrow 03:00:00'), 'daily', 'aiseo_cache_warming');
+    public function prime_frontend_options() {
+        if ($this->frontend_options_primed || is_admin() || !function_exists('wp_prime_option_caches')) {
+            return;
         }
-        
-        // Process request queue - every 5 minutes
-        if (!wp_next_scheduled('aiseo_process_queue')) {
-            wp_schedule_event(time(), 'aiseo_five_minutes', 'aiseo_process_queue');
-        }
-        
-        // Cleanup old logs - weekly
-        if (!wp_next_scheduled('aiseo_cleanup_logs')) {
-            wp_schedule_event(time(), 'weekly', 'aiseo_cleanup_logs');
-        }
+        $this->frontend_options_primed = true;
+        wp_prime_option_caches(array(
+            'aiseo_title_templates',
+            'aiseo_robots_settings',
+            'aiseo_breadcrumbs_settings',
+            'aiseo_site_represents',
+            'aiseo_schema_person_id',
+            'aiseo_organization_details',
+            'aiseo_organization_sameas',
+            'aiseo_twitter_site',
+            'aiseo_twitter_card_default',
+            'aiseo_default_og_image',
+            'aiseo_ga_enabled',
+            'aiseo_redirects_count',
+            'aiseo_enable_404_logging',
+            'aiseo_enable_schema',
+            'aiseo_enable_schema_aggregation',
+            'aiseo_enable_social_tags',
+            'aiseo_enable_sitemap',
+            'aiseo_enable_llms',
+            'aiseo_enable_llms_full',
+            'aiseo_agent_settings',
+            'site_logo',
+        ));
     }
-    
+
     /**
-     * Add custom cron intervals
-     *
-     * @param array $schedules Existing schedules
-     * @return array Modified schedules
+     * One-time upgrade pass on admin_init to update redirect indexes, migrate legacy options, and clean orphaned crons.
      */
-    public function add_cron_intervals($schedules) {
-        $schedules['aiseo_five_minutes'] = array(
-            'interval' => 300,
-            'display' => __('Every 5 Minutes', 'seo-wordpress'),
-        );
-        
-        return $schedules;
+    public function maybe_upgrade_db_and_crons() {
+        if (get_option('aiseo_db_version') !== '2' && function_exists('aiseo_create_tables')) {
+            aiseo_create_tables();
+        }
+        if (get_option('aiseo_cron_cleaned_v2') !== '1') {
+            wp_clear_scheduled_hook('aiseo_cache_warming');
+            wp_clear_scheduled_hook('aiseo_process_queue');
+            if (!wp_next_scheduled('aiseo_cleanup_logs')) {
+                wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', 'aiseo_cleanup_logs');
+            }
+            update_option('aiseo_cron_cleaned_v2', '1', true);
+        }
+        if (get_option('aiseo_options_migrated_v51') !== '1') {
+            $legacy_max_tokens = get_option('aiseo_max_tokens', false);
+            if ($legacy_max_tokens !== false) {
+                update_option('aiseo_api_max_tokens', max(100, min(4000, absint($legacy_max_tokens))), true);
+            }
+            $legacy_temperature = get_option('aiseo_temperature', false);
+            if ($legacy_temperature !== false) {
+                update_option('aiseo_api_temperature', (string) max(0.0, min(2.0, floatval($legacy_temperature))), true);
+            }
+            $legacy_rate_limit = get_option('aiseo_rate_limit', false);
+            if ($legacy_rate_limit !== false) {
+                update_option('aiseo_rate_limit_per_minute', max(1, min(60, absint($legacy_rate_limit))), true);
+            }
+            update_option('aiseo_options_migrated_v51', '1', true);
+        }
+        if (defined('AISEO_VERSION') && get_option('aiseo_version') !== AISEO_VERSION) {
+            update_option('aiseo_version', AISEO_VERSION, true);
+        }
+    }
+
+    /**
+     * Prune 404 logs (>30 days, capped at latest 5,000 rows) and legacy logs (>30 days).
+     */
+    public function cleanup_old_logs() {
+        global $wpdb;
+
+        $cutoff = gmdate('Y-m-d H:i:s', time() - (30 * DAY_IN_SECONDS));
+        $table_404 = $wpdb->prefix . 'aiseo_404_log';
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Scheduled log retention pruning.
+        $has_404_table = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table_404)));
+        if ($has_404_table === $table_404) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Scheduled log retention pruning.
+            $wpdb->query(
+                $wpdb->prepare(
+                    "DELETE FROM {$wpdb->prefix}aiseo_404_log WHERE timestamp < %s",
+                    $cutoff
+                )
+            );
+            // Cap table to latest 5,000 rows.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Scheduled log retention cap.
+            $threshold_id = $wpdb->get_var(
+                "SELECT id FROM {$wpdb->prefix}aiseo_404_log ORDER BY id DESC LIMIT 1 OFFSET 5000"
+            );
+            if ($threshold_id) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Scheduled log retention cap.
+                $wpdb->query(
+                    $wpdb->prepare(
+                        "DELETE FROM {$wpdb->prefix}aiseo_404_log WHERE id <= %d",
+                        absint($threshold_id)
+                    )
+                );
+            }
+            delete_transient('aiseo_redirect_stats');
+            delete_transient('aiseo_404_summary');
+        }
+
+        // Prune legacy wp_aiseo_logs table if it exists from an older install.
+        $table_logs = $wpdb->prefix . 'aiseo_logs';
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Scheduled legacy log pruning.
+        $has_logs_table = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table_logs)));
+        if ($has_logs_table === $table_logs) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Scheduled legacy log pruning.
+            $wpdb->query(
+                $wpdb->prepare(
+                    "DELETE FROM {$wpdb->prefix}aiseo_logs WHERE timestamp < %s",
+                    $cutoff
+                )
+            );
+        }
     }
     
     /**
-     * Get API instance
+     * Get API instance lazily.
      *
      * @return AISEO_API
      */
     public function get_api() {
+        if ($this->api === null) {
+            $this->api = new AISEO_API();
+        }
         return $this->api;
+    }
+
+    /**
+     * Get Analysis instance lazily.
+     *
+     * @return AISEO_Analysis
+     */
+    public function get_analysis() {
+        if ($this->analysis === null) {
+            $this->analysis = new AISEO_Analysis();
+        }
+        return $this->analysis;
     }
 }

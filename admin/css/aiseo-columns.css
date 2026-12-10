@@ -1,0 +1,106 @@
+/**
+ * AISEO Compact Posts List Table & Quick/Bulk Edit Styles
+ * Loaded exclusively on edit.php (~1 KB).
+ *
+ * @package AISEO
+ */
+.column-aiseo_score {
+    width: 118px;
+}
+
+.aiseo-col-details {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+
+.aiseo-col-score {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+
+.aiseo-col-score-good {
+    background: #edfaef;
+    color: #007017;
+    border: 1px solid #b8e3bf;
+}
+
+.aiseo-col-score-ok {
+    background: #fcf9e8;
+    color: #8a6100;
+    border: 1px solid #f0d68a;
+}
+
+.aiseo-col-score-poor {
+    background: #fcf0f1;
+    color: #b32d2e;
+    border: 1px solid #e6a8a9;
+}
+
+.aiseo-col-noindex {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #fcf0f1;
+    color: #b32d2e;
+    border: 1px solid #e6a8a9;
+}
+
+.aiseo-col-index {
+    color: #007017;
+    font-size: 12px;
+}
+
+.aiseo-col-cornerstone {
+    display: inline-flex;
+    align-items: center;
+    color: #2271b1;
+    font-size: 14px;
+    line-height: 1;
+}
+
+.aiseo-muted {
+    color: #646970;
+}
+
+/* Quick & Bulk Edit fields */
+.aiseo-quick-edit-fields .aiseo-qe-counter {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #646970;
+    font-variant-numeric: tabular-nums;
+}
+
+.aiseo-quick-edit-fields .aiseo-qe-counter.is-good {
+    color: #007017;
+}
+
+.aiseo-quick-edit-fields .aiseo-qe-counter.is-warn {
+    color: #996800;
+}
+
+.aiseo-quick-edit-fields .aiseo-qe-counter.is-poor {
+    color: #b32d2e;
+}
+
+.aiseo-quick-edit-fields textarea {
+    width: 100%;
+    min-height: 54px;
+}
+
+.aiseo-bulk-edit-fields select {
+    max-width: 180px;
+}

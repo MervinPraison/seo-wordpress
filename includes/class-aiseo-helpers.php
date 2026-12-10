@@ -311,46 +311,63 @@ class AISEO_Helpers {
     }
     
     /**
-     * Log message to database
+     * Log message to PHP error log when debugging is enabled.
      *
-     * @param string $level Log level (DEBUG, INFO, WARNING, ERROR, CRITICAL)
-     * @param string $category Category (api_request, cache, security, performance)
-     * @param string $message Log message
-     * @param array $context Additional context data
-     * @param int $user_id User ID
-     * @param int $post_id Post ID
+     * @param string   $level    Log level (DEBUG, INFO, WARNING, ERROR, CRITICAL).
+     * @param string   $category Category (api_request, cache, security, performance).
+     * @param string   $message  Log message.
+     * @param array    $context  Additional context data.
+     * @param int|null $user_id  User ID.
+     * @param int|null $post_id  Post ID.
      */
     public static function log($level, $category, $message, $context = array(), $user_id = null, $post_id = null) {
-        global $wpdb;
-        
+        $level = strtoupper((string) $level);
+        $is_aiseo_debug = defined('AISEO_DEBUG') && AISEO_DEBUG;
+        $is_wp_debug_log = defined('WP_DEBUG_LOG') && WP_DEBUG_LOG;
+
         // Check if debug mode is enabled for DEBUG level
-        if ($level === 'DEBUG' && !defined('AISEO_DEBUG')) {
+        if ($level === 'DEBUG' && !$is_aiseo_debug) {
             return;
         }
-        
-        $table_name = $wpdb->prefix . 'aiseo_logs';
-        
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Necessary for database optimization
-        $wpdb->insert(
-            $table_name,
-            array(
-                'timestamp' => current_time('mysql'),
-                'level' => $level,
-                'category' => $category,
-                'message' => $message,
-                'context' => json_encode($context),
-                'user_id' => $user_id ?: get_current_user_id(),
-                'post_id' => $post_id,
-                'trace_id' => self::generate_trace_id(),
-            ),
-            array('%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s')
-        );
-        
-        // Also log to error_log for critical errors
-        if (in_array($level, array('ERROR', 'CRITICAL'))) {
-        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Used for debugging, can be disabled in production
-            error_log(sprintf('[AISEO %s] %s: %s', $level, $category, $message));
+
+        if (!$is_wp_debug_log && !$is_aiseo_debug) {
+            return;
         }
+
+        if (!is_array($context)) {
+            $context = array();
+        }
+        if ($user_id !== null) {
+            $context['user_id'] = absint($user_id);
+        }
+        if ($post_id !== null) {
+            $context['post_id'] = absint($post_id);
+        }
+
+        $entry = sprintf('[AISEO %s] %s: %s', $level, (string) $category, (string) $message);
+        if (!empty($context)) {
+            $encoded = wp_json_encode($context);
+            if (is_string($encoded) && $encoded !== '') {
+                $entry .= ' ' . $encoded;
+            }
+        }
+
+        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Opt-in debug logging when WP_DEBUG_LOG or AISEO_DEBUG is enabled.
+        error_log($entry);
+    }
+
+    /**
+     * Escape a value for safe CSV export, neutralizing spreadsheet formula injection.
+     *
+     * @param mixed $value Raw cell value.
+     * @return string Quoted and escaped CSV cell.
+     */
+    public static function escape_csv_cell($value) {
+        $value = (string) $value;
+        if (preg_match('/^[\t\r ]*[=+\-@]/', $value)) {
+            $value = "'" . $value;
+        }
+        return '"' . str_replace('"', '""', $value) . '"';
     }
     
     /**
@@ -372,6 +389,15 @@ class AISEO_Helpers {
         );
     }
     
+    /**
+     * Check whether any AI backend is configured (WordPress 7.0+ Connectors or OpenAI API key).
+     *
+     * @return bool
+     */
+    public static function is_ai_ready() {
+        return (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) || !empty(self::get_api_key());
+    }
+
     /**
      * Get API key from options or environment
      *

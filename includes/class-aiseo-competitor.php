@@ -15,17 +15,37 @@ if (!defined('ABSPATH')) {
 class AISEO_Competitor {
     
     /**
+     * Strictly validate an external HTTP/HTTPS URL to prevent SSRF.
+     *
+     * @param mixed $url URL to validate.
+     * @return bool
+     */
+    private function validate_external_url($url) {
+        if (!is_string($url) || $url === '') {
+            return false;
+        }
+        $scheme = strtolower((string) wp_parse_url($url, PHP_URL_SCHEME));
+        if (!in_array($scheme, array('http', 'https'), true)) {
+            return false;
+        }
+        return (bool) wp_http_validate_url($url);
+    }
+
+    /**
      * Add a competitor
      *
      * @param string $url Competitor URL
      * @param string $name Competitor name
-     * @return int|WP_Error Competitor ID or error
+     * @return string|WP_Error Competitor ID or error
      */
     public function add_competitor($url, $name = '') {
-        // Validate URL
-        if (!filter_var($url, FILTER_VALIDATE_URL)) {
-            return new WP_Error('invalid_url', 'Invalid URL provided');
+        // Validate URL (SSRF-safe http/https only)
+        if (!$this->validate_external_url($url)) {
+            return new WP_Error('invalid_url', __('Invalid or unsafe URL provided.', 'seo-wordpress'));
         }
+
+        $url = esc_url_raw($url);
+        $name = sanitize_text_field((string) $name);
         
         // Parse URL to get domain
         $parsed = wp_parse_url($url);
@@ -128,11 +148,17 @@ class AISEO_Competitor {
             return new WP_Error('not_found', 'Competitor not found');
         }
         
-        // Fetch competitor page
-        $response = wp_remote_get($competitor['url'], [
+        if (!$this->validate_external_url($competitor['url'])) {
+            return new WP_Error('invalid_url', __('Competitor URL is invalid or unsafe.', 'seo-wordpress'));
+        }
+
+        // Fetch competitor page safely (blocks private/loopback/metadata IPs)
+        $response = wp_safe_remote_get($competitor['url'], array(
             'timeout' => 30,
-            'user-agent' => 'AISEO Competitor Analyzer/1.0'
-        ]);
+            'user-agent' => 'AISEO Competitor Analyzer/1.0',
+            'reject_unsafe_urls' => true,
+            'redirection' => 3,
+        ));
         
         if (is_wp_error($response)) {
             return $response;
@@ -191,10 +217,12 @@ class AISEO_Competitor {
             'schema_types' => []
         ];
         
-        // Use DOMDocument to parse HTML
+        // Use DOMDocument to parse HTML safely (disable network entity loading)
         libxml_use_internal_errors(true);
         $dom = new DOMDocument();
-        @$dom->loadHTML($html);
+        if (is_string($html) && trim($html) !== '') {
+            $dom->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        }
         libxml_clear_errors();
         
         // Title
@@ -309,6 +337,9 @@ class AISEO_Competitor {
         // Get own site data
         if ($post_id) {
             $own_data = $this->get_post_seo_data($post_id);
+            if (is_wp_error($own_data)) {
+                return $own_data;
+            }
         } else {
             $own_data = $this->get_homepage_seo_data();
         }
@@ -380,10 +411,14 @@ class AISEO_Competitor {
      * Get SEO data for a post
      *
      * @param int $post_id Post ID
-     * @return array SEO data
+     * @return array|WP_Error SEO data or error
      */
     private function get_post_seo_data($post_id) {
-        $post = get_post($post_id);
+        $post_id = absint($post_id);
+        $post = $post_id ? get_post($post_id) : null;
+        if (!$post instanceof WP_Post || !current_user_can('edit_post', $post_id)) {
+            return new WP_Error('post_not_found', __('Post not found or permission denied.', 'seo-wordpress'));
+        }
         
         return [
             'title' => get_post_meta($post_id, '_aiseo_meta_title', true) ?: $post->post_title,

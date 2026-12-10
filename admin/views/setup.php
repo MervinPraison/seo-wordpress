@@ -30,7 +30,10 @@ function aiseo_render_setup_view($step) {
     $site_name = get_bloginfo('name');
     $site_tagline = get_bloginfo('description');
     $org_name = !empty($details['name']) ? $details['name'] : $site_name;
+    $org_logo_id = isset($details['logo_id']) ? absint($details['logo_id']) : 0;
+    $org_logo_src = $org_logo_id ? wp_get_attachment_image_url($org_logo_id, 'medium') : '';
     $represents = get_option('aiseo_site_represents', 'organization');
+    $schema_person_id = absint(get_option('aiseo_schema_person_id', 0));
     $home = class_exists('AISEO_Homepage_SEO') ? (new AISEO_Homepage_SEO())->get_settings() : array();
     $home_title = isset($home['home_title']) ? (string) $home['home_title'] : '';
     $home_desc = isset($home['home_description']) ? (string) $home['home_description'] : '';
@@ -40,7 +43,15 @@ function aiseo_render_setup_view($step) {
     $site_is_public = (get_option('blog_public') !== '0');
     $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : false;
     $wp_connectors = class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready();
+    $connectors_url = (class_exists('AISEO_WP_AI') && method_exists('AISEO_WP_AI', 'connectors_url')) ? AISEO_WP_AI::connectors_url() : '';
     $detected_plugins = class_exists('AISEO_Setup') ? AISEO_Setup::detect_other_seo_plugins() : array();
+    $source_counts = array();
+    if ($step === 1 && class_exists('AISEO_Import_Export') && method_exists('AISEO_Import_Export', 'get_source_counts')) {
+        $fetched_counts = (new AISEO_Import_Export())->get_source_counts();
+        if (is_array($fetched_counts)) {
+            $source_counts = $fetched_counts;
+        }
+    }
     $progress_pct = (int) round(($step / count($steps)) * 100);
     $display_host = (string) wp_parse_url(home_url('/'), PHP_URL_HOST);
     ?>
@@ -65,7 +76,7 @@ function aiseo_render_setup_view($step) {
         </div>
 
         <div class="aiseo-setup-progress" role="progressbar" aria-valuenow="<?php echo esc_attr((string) $progress_pct); ?>" aria-valuemin="0" aria-valuemax="100">
-            <div class="aiseo-setup-progress-fill" style="width: <?php echo esc_attr((string) $progress_pct); ?>%;"></div>
+            <div class="aiseo-setup-progress-fill" style="--pct: <?php echo esc_attr((string) $progress_pct); ?>%;"></div>
         </div>
 
         <ol class="aiseo-setup-steps">
@@ -116,25 +127,49 @@ function aiseo_render_setup_view($step) {
                     </div>
 
                     <?php if (!empty($detected_plugins)) : ?>
-                        <?php
-                        $names = wp_list_pluck($detected_plugins, 'label');
-                        ?>
-                        <div class="aiseo-setup-migration">
+                        <div class="aiseo-setup-migration aiseo-setup-migration-list">
                             <div>
                                 <strong><?php esc_html_e('Existing SEO data detected', 'seo-wordpress'); ?></strong>
-                                <p>
-                                    <?php
-                                    echo esc_html(sprintf(
-                                        /* translators: %s: comma-separated plugin names */
-                                        __('We found saved SEO metadata from %s. You can import titles, descriptions, and keywords in one click.', 'seo-wordpress'),
-                                        implode(', ', $names)
-                                    ));
-                                    ?>
-                                </p>
+                                <p><?php esc_html_e('Migrate titles, descriptions, and focus keywords in one click without leaving setup.', 'seo-wordpress'); ?></p>
                             </div>
-                            <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations#aiseo-import-section')); ?>" class="button button-secondary">
-                                <?php esc_html_e('Import Data', 'seo-wordpress'); ?>
-                            </a>
+                            <ul class="aiseo-wizard-import-list">
+                                <?php foreach ($detected_plugins as $detected_plugin) : ?>
+                                    <?php
+                                    $plug_slug = isset($detected_plugin['slug']) ? (string) $detected_plugin['slug'] : '';
+                                    $plug_label = isset($detected_plugin['label']) ? (string) $detected_plugin['label'] : $plug_slug;
+                                    $plug_count = isset($detected_plugin['count'])
+                                        ? (int) $detected_plugin['count']
+                                        : (isset($source_counts[$plug_slug]) ? (int) $source_counts[$plug_slug] : 0);
+                                    ?>
+                                    <li class="aiseo-wizard-import-row">
+                                        <div>
+                                            <strong><?php echo esc_html($plug_label); ?></strong>
+                                            <?php if ($plug_count > 0) : ?>
+                                                <span class="aiseo-badge aiseo-badge-success">
+                                                    <?php
+                                                    echo esc_html(sprintf(
+                                                        /* translators: %s: formatted count of posts */
+                                                        _n('%s post found', '%s posts found', $plug_count, 'seo-wordpress'),
+                                                        number_format_i18n($plug_count)
+                                                    ));
+                                                    ?>
+                                                </span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <button type="button" class="button button-secondary aiseo-wizard-import-btn" data-source="<?php echo esc_attr($plug_slug); ?>">
+                                            <span class="dashicons dashicons-download" aria-hidden="true"></span>
+                                            <?php
+                                            echo esc_html(sprintf(
+                                                /* translators: %s: plugin name */
+                                                __('Import from %s', 'seo-wordpress'),
+                                                $plug_label
+                                            ));
+                                            ?>
+                                        </button>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                            <div id="aiseo-wizard-import-status" class="aiseo-wizard-import-status" aria-live="polite" hidden></div>
                         </div>
                     <?php endif; ?>
 
@@ -146,6 +181,13 @@ function aiseo_render_setup_view($step) {
                     </div>
 
                 <?php elseif ($step === 2) : ?>
+                    <?php
+                    $schema_people = get_users(array(
+                        'capability' => 'edit_posts',
+                        'orderby' => 'display_name',
+                        'number' => 100,
+                    ));
+                    ?>
                     <h2><?php esc_html_e('Who does this site represent?', 'seo-wordpress'); ?></h2>
                     <p class="aiseo-setup-lead"><?php esc_html_e('Helps search engines build accurate Knowledge Graph and Organization/Person schema markup.', 'seo-wordpress'); ?></p>
 
@@ -166,10 +208,43 @@ function aiseo_render_setup_view($step) {
                         </label>
                     </div>
 
-                    <div class="aiseo-form-group aiseo-mt-20">
-                        <label class="aiseo-form-label" for="aiseo_org_name"><?php esc_html_e('Organization or Person Name', 'seo-wordpress'); ?></label>
-                        <input type="text" class="large-text" id="aiseo_org_name" name="aiseo_org_name" value="<?php echo esc_attr(is_string($org_name) ? $org_name : ''); ?>" placeholder="<?php echo esc_attr($site_name); ?>" />
-                        <span class="aiseo-form-description"><?php esc_html_e('Shown in structured data and social metadata. You can add a logo and social links in Settings later.', 'seo-wordpress'); ?></span>
+                    <div id="aiseo-setup-org-row" class="aiseo-mt-20" data-depends-on="aiseo_site_represents" data-depends-value="organization"<?php echo $represents !== 'organization' ? ' hidden' : ''; ?>>
+                        <div class="aiseo-form-group">
+                            <label class="aiseo-form-label" for="aiseo_org_name"><?php esc_html_e('Organization or Brand Name', 'seo-wordpress'); ?></label>
+                            <input type="text" class="large-text" id="aiseo_org_name" name="aiseo_org_name" value="<?php echo esc_attr(is_string($org_name) ? $org_name : ''); ?>" placeholder="<?php echo esc_attr($site_name); ?>" />
+                            <span class="aiseo-form-description"><?php esc_html_e('Shown in Knowledge Graph structured data and social cards.', 'seo-wordpress'); ?></span>
+                        </div>
+
+                        <div class="aiseo-form-group">
+                            <label class="aiseo-form-label" for="aiseo-setup-logo-id"><?php esc_html_e('Organization Logo / Default Social Image', 'seo-wordpress'); ?></label>
+                            <input type="hidden" id="aiseo-setup-logo-id" name="aiseo_org_logo_id" value="<?php echo esc_attr((string) $org_logo_id); ?>" />
+                            <div class="aiseo-inline-actions">
+                                <button type="button" id="aiseo-setup-logo-btn" class="button button-secondary">
+                                    <span class="dashicons dashicons-format-image" aria-hidden="true"></span>
+                                    <?php esc_html_e('Choose Logo / Image', 'seo-wordpress'); ?>
+                                </button>
+                                <button type="button" id="aiseo-setup-logo-remove" class="button button-link-delete"<?php echo $org_logo_src ? '' : ' hidden'; ?>>
+                                    <?php esc_html_e('Remove', 'seo-wordpress'); ?>
+                                </button>
+                            </div>
+                            <span class="aiseo-form-description"><?php esc_html_e('Used for Organization schema and as the fallback Open Graph image when a post has no featured image.', 'seo-wordpress'); ?></span>
+                            <img id="aiseo-setup-logo-preview" class="aiseo-media-preview aiseo-mt-10" src="<?php echo esc_url($org_logo_src ? $org_logo_src : ''); ?>" alt=""<?php echo $org_logo_src ? '' : ' hidden'; ?> />
+                        </div>
+                    </div>
+
+                    <div id="aiseo-setup-person-row" class="aiseo-mt-20" data-depends-on="aiseo_site_represents" data-depends-value="person"<?php echo $represents !== 'person' ? ' hidden' : ''; ?>>
+                        <div class="aiseo-form-group">
+                            <label class="aiseo-form-label" for="aiseo_schema_person_id"><?php esc_html_e('Select WordPress User', 'seo-wordpress'); ?></label>
+                            <select id="aiseo_schema_person_id" name="aiseo_schema_person_id" class="regular-text">
+                                <option value="0"><?php esc_html_e('Select a user', 'seo-wordpress'); ?></option>
+                                <?php foreach ($schema_people as $schema_person) : ?>
+                                    <option value="<?php echo esc_attr((string) $schema_person->ID); ?>" <?php selected($schema_person_id, (int) $schema_person->ID); ?>>
+                                        <?php echo esc_html($schema_person->display_name); ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <span class="aiseo-form-description"><?php esc_html_e('Their profile name, bio, and avatar will power your site’s Person schema.', 'seo-wordpress'); ?></span>
+                        </div>
                     </div>
 
                     <div class="aiseo-setup-footer">
@@ -337,9 +412,33 @@ function aiseo_render_setup_view($step) {
                         </div>
                     </div>
 
+                    <?php if (!$ai_ready) : ?>
+                        <div class="aiseo-inline-callout aiseo-callout-info aiseo-mt-20">
+                            <div class="aiseo-callout-copy">
+                                <strong><?php esc_html_e('Optional: Connect an AI provider', 'seo-wordpress'); ?></strong>
+                                <p><?php esc_html_e('Enable AI title, meta description, outline, and image alt text generation with WordPress 7.0 Connectors or an OpenAI API key.', 'seo-wordpress'); ?></p>
+                            </div>
+                            <div class="aiseo-callout-actions aiseo-inline-actions">
+                                <?php if ($connectors_url !== '' && current_user_can('manage_options')) : ?>
+                                    <a href="<?php echo esc_url($connectors_url); ?>" class="button button-secondary">
+                                        <?php esc_html_e('Open Settings → Connectors', 'seo-wordpress'); ?>
+                                    </a>
+                                <?php endif; ?>
+                                <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-api')); ?>" class="button button-secondary">
+                                    <?php esc_html_e('AI Settings', 'seo-wordpress'); ?>
+                                </a>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
                     <div class="aiseo-setup-footer">
                         <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup&step=4')); ?>" class="button button-secondary">&larr; <?php esc_html_e('Back', 'seo-wordpress'); ?></a>
                         <div class="aiseo-inline-actions">
+                            <?php if ($connectors_url !== '' && current_user_can('manage_options') && $ai_ready) : ?>
+                                <a href="<?php echo esc_url($connectors_url); ?>" class="button button-secondary">
+                                    <?php esc_html_e('Open Settings → Connectors', 'seo-wordpress'); ?>
+                                </a>
+                            <?php endif; ?>
                             <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-gsc')); ?>" class="button button-secondary">
                                 <?php esc_html_e('Connect Search Console', 'seo-wordpress'); ?>
                             </a>

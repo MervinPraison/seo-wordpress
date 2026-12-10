@@ -48,18 +48,22 @@ class AISEO_IndexNow {
      * The key file IndexNow fetches to prove ownership.
      */
     public function maybe_serve_key() {
+        $requested = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
+        $path = untrailingslashit((string) wp_parse_url($requested, PHP_URL_PATH));
+        if (!preg_match('#^/[a-f0-9]{32}\.txt$#', $path)) {
+            return;
+        }
         if (!$this->is_enabled()) {
             return;
         }
-        $requested = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
-        $path = untrailingslashit((string) wp_parse_url($requested, PHP_URL_PATH));
-        if ($path !== '/' . $this->key() . '.txt') {
+        $key = get_option('aiseo_indexnow_key', '');
+        if (!is_string($key) || !preg_match('/^[a-f0-9]{32}$/', $key) || $path !== '/' . $key . '.txt') {
             return;
         }
         status_header(200);
         header('Content-Type: text/plain; charset=utf-8');
         header('X-Robots-Tag: noindex');
-        echo $this->key(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the key is hex.
+        echo $key; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the key is hex.
         exit;
     }
 

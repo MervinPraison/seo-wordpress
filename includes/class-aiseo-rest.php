@@ -1163,7 +1163,7 @@ class AISEO_REST {
         register_rest_route(self::NAMESPACE, '/backlink/add', array(
             'methods' => 'POST',
             'callback' => array($this, 'add_backlink'),
-            'permission_callback' => array($this, 'check_permission'),
+            'permission_callback' => array($this, 'check_admin_permission'),
             'args' => array(
                 'source_url' => array(
                     'required' => true,
@@ -1188,21 +1188,21 @@ class AISEO_REST {
         register_rest_route(self::NAMESPACE, '/backlink/remove/(?P<id>[a-zA-Z0-9_]+)', array(
             'methods' => 'DELETE',
             'callback' => array($this, 'remove_backlink'),
-            'permission_callback' => array($this, 'check_permission'),
+            'permission_callback' => array($this, 'check_admin_permission'),
         ));
         
         // Backlink Monitoring: Check backlink status
         register_rest_route(self::NAMESPACE, '/backlink/check/(?P<id>[a-zA-Z0-9_]+)', array(
             'methods' => 'POST',
             'callback' => array($this, 'check_backlink_status'),
-            'permission_callback' => array($this, 'check_permission'),
+            'permission_callback' => array($this, 'check_admin_permission'),
         ));
         
         // Backlink Monitoring: Analyze backlink quality
         register_rest_route(self::NAMESPACE, '/backlink/analyze/(?P<id>[a-zA-Z0-9_]+)', array(
             'methods' => 'POST',
             'callback' => array($this, 'analyze_backlink_quality'),
-            'permission_callback' => array($this, 'check_permission'),
+            'permission_callback' => array($this, 'check_admin_permission'),
         ));
         
         // Backlink Monitoring: Get new backlinks
@@ -1230,7 +1230,7 @@ class AISEO_REST {
         register_rest_route(self::NAMESPACE, '/backlink/disavow', array(
             'methods' => 'POST',
             'callback' => array($this, 'generate_disavow_file'),
-            'permission_callback' => array($this, 'check_permission'),
+            'permission_callback' => array($this, 'check_admin_permission'),
             'args' => array(
                 'backlink_ids' => array(
                     'required' => true,
@@ -1243,7 +1243,7 @@ class AISEO_REST {
         register_rest_route(self::NAMESPACE, '/backlink/bulk-check', array(
             'methods' => 'POST',
             'callback' => array($this, 'bulk_check_backlinks'),
-            'permission_callback' => array($this, 'check_permission'),
+            'permission_callback' => array($this, 'check_admin_permission'),
         ));
         
         // Backlink Monitoring: Get summary
@@ -1257,7 +1257,7 @@ class AISEO_REST {
         register_rest_route(self::NAMESPACE, '/rank/track', array(
             'methods' => 'POST',
             'callback' => array($this, 'track_keyword'),
-            'permission_callback' => array($this, 'check_permission'),
+            'permission_callback' => array($this, 'check_admin_permission'),
             'args' => array(
                 'keyword' => array(
                     'required' => true,
@@ -1317,7 +1317,7 @@ class AISEO_REST {
         register_rest_route(self::NAMESPACE, '/rank/serp-features', array(
             'methods' => 'POST',
             'callback' => array($this, 'detect_serp_features'),
-            'permission_callback' => array($this, 'check_permission'),
+            'permission_callback' => array($this, 'check_admin_permission'),
             'args' => array(
                 'keyword' => array(
                     'required' => true,
@@ -1347,7 +1347,7 @@ class AISEO_REST {
         register_rest_route(self::NAMESPACE, '/rank/delete', array(
             'methods' => 'DELETE',
             'callback' => array($this, 'delete_tracked_keyword'),
-            'permission_callback' => array($this, 'check_permission'),
+            'permission_callback' => array($this, 'check_admin_permission'),
             'args' => array(
                 'keyword' => array(
                     'required' => true,
@@ -1530,10 +1530,10 @@ class AISEO_REST {
             ),
         ));
         
-        // FAQ Generator: Get FAQs
+        // FAQ Generator: Get FAQs (read-only)
         register_rest_route(self::NAMESPACE, '/faq/get/(?P<post_id>\\d+)', array(
             'methods' => 'GET',
-            'callback' => array($this, 'generate_faqs'),
+            'callback' => array($this, 'get_saved_faqs'),
             'permission_callback' => array($this, 'check_edit_post_permission'),
         ));
         
@@ -1654,12 +1654,15 @@ class AISEO_REST {
      * @return WP_REST_Response
      */
     public function get_status($request) {
-        $api_key = AISEO_Helpers::get_api_key();
+        $ai_ready = AISEO_Helpers::is_ai_ready();
+        $wp_ai_ready = class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready();
         
         return new WP_REST_Response(array(
             'success' => true,
             'version' => AISEO_VERSION,
-            'api_key_configured' => !empty($api_key),
+            'api_key_configured' => $ai_ready,
+            'ai_ready' => $ai_ready,
+            'wp_ai_client' => $wp_ai_ready,
             'model' => get_option('aiseo_api_model', 'gpt-4o-mini'),
             'features' => array(
                 'sitemap' => get_option('aiseo_enable_sitemap', true),
@@ -1927,7 +1930,7 @@ class AISEO_REST {
             );
         }
 
-        if (!current_user_can('manage_options')) {
+        if (!current_user_can('aiseo_manage_settings') && !current_user_can('manage_options')) {
             return new WP_Error(
                 'rest_forbidden',
                 __('You do not have permission to access this endpoint.', 'seo-wordpress'),
@@ -2000,7 +2003,7 @@ class AISEO_REST {
     public function check_public_published_post($request) {
         $post_id = absint($request->get_param('id'));
         $post = $post_id ? get_post($post_id) : null;
-        if (!$post || $post->post_status !== 'publish' || post_password_required($post)) {
+        if (!$post || $post->post_status !== 'publish' || !is_post_type_viewable($post->post_type) || post_password_required($post)) {
             return new WP_Error(
                 'rest_forbidden',
                 __('This post is not publicly available.', 'seo-wordpress'),
@@ -2702,20 +2705,41 @@ class AISEO_REST {
      * Get posts for bulk editing
      */
     public function get_bulk_posts($request) {
+        $query_args = array();
         $post_type = $request->get_param('post_type');
         $limit = $request->get_param('limit');
+        $paged = $request->get_param('paged');
+        $search = $request->get_param('s');
+        $filter = $request->get_param('filter');
+
+        if (!empty($post_type)) {
+            $query_args['post_type'] = $post_type;
+        }
+        if (!empty($limit)) {
+            $query_args['per_page'] = absint($limit);
+        }
+        if (!empty($paged)) {
+            $query_args['paged'] = absint($paged);
+        }
+        if (!empty($search)) {
+            $query_args['s'] = sanitize_text_field((string) $search);
+        }
+        if (!empty($filter)) {
+            $query_args['filter'] = sanitize_key((string) $filter);
+        }
         
         $bulk_edit = new AISEO_Bulk_Edit();
-        $posts = $bulk_edit->get_posts_for_editing([
-            'post_type' => $post_type,
-            'posts_per_page' => $limit
-        ]);
+        $result = $bulk_edit->get_posts_for_editing($query_args);
         
-        return new WP_REST_Response([
+        return new WP_REST_Response(array(
             'success' => true,
-            'total' => count($posts),
-            'posts' => $posts
-        ], 200);
+            'total' => $result['total'],
+            'total_pages' => $result['total_pages'],
+            'paged' => $result['paged'],
+            'per_page' => $result['per_page'],
+            'post_types' => $result['post_types'],
+            'posts' => $result['items'],
+        ), 200);
     }
     
     /**
@@ -2723,6 +2747,14 @@ class AISEO_REST {
      */
     public function bulk_update_posts($request) {
         $updates = $request->get_param('updates');
+
+        if (is_array($updates) && count($updates) > 200) {
+            return new WP_Error(
+                'aiseo_batch_too_large',
+                __('Maximum 200 updates allowed per bulk-update request.', 'seo-wordpress'),
+                array('status' => 400)
+            );
+        }
         
         $bulk_edit = new AISEO_Bulk_Edit();
         $result = $bulk_edit->bulk_update($updates);
@@ -2747,6 +2779,14 @@ class AISEO_REST {
         $post_ids = $request->get_param('post_ids');
         $meta_types = $request->get_param('meta_types');
         $overwrite = $request->get_param('overwrite');
+
+        if (is_array($post_ids) && count($post_ids) > 20) {
+            return new WP_Error(
+                'aiseo_batch_too_large',
+                __('Maximum 20 posts allowed per bulk-generate request.', 'seo-wordpress'),
+                array('status' => 400)
+            );
+        }
         
         $bulk_edit = new AISEO_Bulk_Edit();
         $result = $bulk_edit->bulk_generate($post_ids, [
@@ -3911,7 +3951,7 @@ class AISEO_REST {
         $content_suggestions = new AISEO_Content_Suggestions();
         $result = $content_suggestions->get_topic_suggestions([
             'niche' => $niche,
-            'keywords' => is_array($keywords) ? $keywords : explode(',', $keywords),
+            'keywords' => is_array($keywords) ? $keywords : array_values(array_filter(array_map('trim', explode(',', (string) $keywords)))),
             'count' => absint($count)
         ]);
         
@@ -4051,7 +4091,7 @@ class AISEO_REST {
         
         $content_suggestions = new AISEO_Content_Suggestions();
         $result = $content_suggestions->analyze_content_gaps(
-            is_array($existing_topics) ? $existing_topics : explode(',', $existing_topics),
+            is_array($existing_topics) ? $existing_topics : array_values(array_filter(array_map('trim', explode(',', (string) $existing_topics)))),
             $niche
         );
         
@@ -4131,13 +4171,13 @@ class AISEO_REST {
     public function create_redirect($request) {
         $source = $request->get_param('source');
         $target = $request->get_param('target');
-        $type = $request->get_param('type') ?: '301';
+        $type = (string) ($request->get_param('type') ?: '301');
         $is_regex = $request->get_param('is_regex') ?: false;
         
-        if (empty($source) || empty($target)) {
+        if (empty($source) || ($type !== '410' && empty($target))) {
             return new WP_REST_Response([
                 'success' => false,
-                'error' => 'Source and target URLs are required'
+                'error' => __('Source and target URLs are required', 'seo-wordpress')
             ], 400);
         }
         
@@ -4305,6 +4345,38 @@ class AISEO_REST {
     }
     
     /**
+     * Get saved FAQs for a post (read-only; never invokes AI or mutates post meta).
+     *
+     * @param WP_REST_Request $request Request object.
+     * @return WP_REST_Response
+     */
+    public function get_saved_faqs($request) {
+        $post_id = absint($request->get_param('post_id'));
+        $post = get_post($post_id);
+        if (!$post) {
+            return new WP_REST_Response([
+                'success' => false,
+                'error' => __('Post not found', 'seo-wordpress'),
+            ], 404);
+        }
+
+        $faqs = get_post_meta($post_id, '_aiseo_faqs', true);
+        if (!is_array($faqs)) {
+            $faqs = [];
+        }
+        $schema = get_post_meta($post_id, '_aiseo_faq_schema', true);
+
+        return new WP_REST_Response([
+            'success' => true,
+            'data' => [
+                'post_id' => $post_id,
+                'faqs' => $faqs,
+                'schema' => is_array($schema) ? $schema : [],
+            ],
+        ], 200);
+    }
+
+    /**
      * Generate FAQs
      */
     public function generate_faqs($request) {
@@ -4342,7 +4414,18 @@ class AISEO_REST {
         $post_id = $request->get_param('post_id');
         
         if (empty($topic)) {
-            return new WP_REST_Response(['success' => false, 'error' => 'Topic is required'], 400);
+            return new WP_REST_Response(['success' => false, 'error' => __('Topic is required', 'seo-wordpress')], 400);
+        }
+
+        if ($save && $post_id) {
+            $post_id = absint($post_id);
+            if (!$post_id || !current_user_can('edit_post', $post_id)) {
+                return new WP_Error(
+                    'rest_forbidden',
+                    __('You do not have permission to edit this post.', 'seo-wordpress'),
+                    array('status' => 403)
+                );
+            }
         }
         
         $outline = new AISEO_Outline();
@@ -4352,8 +4435,8 @@ class AISEO_REST {
             return new WP_REST_Response(['success' => false, 'error' => $result->get_error_message()], 500);
         }
         
-        if ($save && $post_id) {
-            $outline->save_to_post($post_id, $result['outline']);
+        if ($save && $post_id && current_user_can('edit_post', absint($post_id))) {
+            $outline->save_to_post(absint($post_id), $result['outline']);
         }
         
         return new WP_REST_Response(['success' => true, 'data' => $result], 200);
@@ -4536,8 +4619,16 @@ class AISEO_REST {
         if (empty($posts_data) || !is_array($posts_data)) {
             return new WP_REST_Response([
                 'success' => false,
-                'message' => 'Posts data is required and must be an array'
+                'message' => __('Posts data is required and must be an array', 'seo-wordpress')
             ], 400);
+        }
+
+        if (count($posts_data) > 20) {
+            return new WP_Error(
+                'aiseo_batch_too_large',
+                __('Maximum 20 posts allowed per bulk-create request.', 'seo-wordpress'),
+                array('status' => 400)
+            );
         }
         
         $result = $creator->bulk_create_posts($posts_data);
@@ -4558,12 +4649,13 @@ class AISEO_REST {
         if (!class_exists('AISEO_Post_Creator')) {
             return new WP_REST_Response([
                 'success' => false,
-                'message' => 'Post Creator class not found'
+                'message' => __('Post Creator class not found', 'seo-wordpress')
             ], 500);
         }
         
         $creator = new AISEO_Post_Creator();
-        $stats = $creator->get_statistics();
+        $author_scope = current_user_can('edit_others_posts') ? 0 : get_current_user_id();
+        $stats = $creator->get_statistics($author_scope);
         
         return new WP_REST_Response([
             'success' => true,

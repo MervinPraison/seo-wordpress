@@ -61,21 +61,58 @@ class AISEO_Search_Console {
     }
 
     /**
-     * Totals from Google Search Analytics, or a WP_Error.
+     * Return cached Search Analytics summary without triggering remote HTTP calls.
      *
-     * @return array|WP_Error
+     * @return array|null
      */
-    public function summary() {
+    public function get_cached_summary() {
         $cached = get_transient(self::TRANSIENT);
         if (is_array($cached) && isset($cached['clicks'], $cached['impressions'], $cached['queries'], $cached['pages'])) {
             return $cached;
         }
+        return null;
+    }
+
+    /**
+     * Fetch fresh Search Analytics from Google and update the transient cache.
+     *
+     * @return array|WP_Error
+     */
+    public function refresh() {
+        delete_transient(self::TRANSIENT);
         $fetched = $this->fetch_summary();
         if (is_wp_error($fetched)) {
             return $fetched;
         }
         set_transient(self::TRANSIENT, $fetched, 6 * HOUR_IN_SECONDS);
         return $fetched;
+    }
+
+    /**
+     * Totals from Google Search Analytics, or a WP_Error.
+     *
+     * Defaults to returning cached transient data without blocking HTML renders
+     * on synchronous remote API calls. Pass $allow_remote = true (or call
+     * refresh()) for explicit refresh / AJAX / cron sync.
+     *
+     * @param bool $allow_remote Whether to make synchronous remote API calls on cache miss.
+     * @return array|WP_Error
+     */
+    public function summary($allow_remote = false) {
+        $cached = $this->get_cached_summary();
+        if ($cached !== null) {
+            return $cached;
+        }
+        if (!$allow_remote) {
+            if ($this->is_connected() && !wp_next_scheduled('aiseo_gsc_refresh_cache')) {
+                wp_schedule_single_event(time() + 5, 'aiseo_gsc_refresh_cache');
+            }
+            return new WP_Error(
+                'aiseo_gsc_not_cached',
+                __('Search Console metrics are syncing in the background. Click Refresh to fetch now.', 'seo-wordpress')
+            );
+        }
+        return $this->refresh();
     }
 
     /**
@@ -183,15 +220,19 @@ class AISEO_Search_Console {
     }
 
     /**
-     * Clear cached Search Analytics.
+     * Refresh cached Search Analytics and redirect back to the originating page.
      */
     public function handle_refresh() {
         if (!current_user_can('manage_options')) {
             wp_die(esc_html__('Permission denied.', 'seo-wordpress'));
         }
         check_admin_referer('aiseo_gsc_refresh');
-        delete_transient(self::TRANSIENT);
-        wp_safe_redirect(admin_url('admin.php?page=aiseo&aiseo_gsc=refreshed'));
+        $this->refresh();
+        $default_redirect = admin_url('admin.php?page=aiseo&tab=monitoring');
+        $referer = wp_get_referer();
+        $redirect = $referer ? wp_validate_redirect($referer, $default_redirect) : $default_redirect;
+        $redirect = add_query_arg('aiseo_gsc', 'refreshed', remove_query_arg('aiseo_gsc', $redirect));
+        wp_safe_redirect($redirect);
         exit;
     }
 

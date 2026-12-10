@@ -32,6 +32,9 @@ function aiseo_collect_dashboard_audit($post_types) {
         'no_found_rows' => true,
         'has_password' => false,
     ));
+    if (!empty($posts) && function_exists('_prime_post_caches')) {
+        _prime_post_caches($posts, false, true);
+    }
     $titles = array();
     $missing_description = array();
     $missing_keyword = array();
@@ -93,49 +96,53 @@ $recent_types = array_values($recent_types);
 
 $counts = get_transient('aiseo_dashboard_counts');
 if (!is_array($counts) || !isset($counts['total'], $counts['missing_title'])) {
-    $count_args = array(
-        'post_type' => $recent_types ? $recent_types : array('post'),
-        'post_status' => 'publish',
-        'posts_per_page' => 1,
-        'fields' => 'ids',
-        'no_found_rows' => false,
+    $target_types = $recent_types ? $recent_types : array('post');
+    $total = 0;
+    foreach ($target_types as $target_type) {
+        $type_counts = wp_count_posts($target_type);
+        if (is_object($type_counts) && isset($type_counts->publish)) {
+            $total += (int) $type_counts->publish;
+        }
+    }
+    global $wpdb;
+    $placeholders = implode(', ', array_fill(0, count($target_types), '%s'));
+    $query_params = array_merge(
+        array('_aiseo_meta_title', '_aiseo_focus_keyword'),
+        $target_types
     );
-    $total_query = new WP_Query($count_args);
-    $metadata_query = new WP_Query(array_merge($count_args, array(
-        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin dashboard count cached in 5-minute transient.
-        'meta_query' => array(
-            array(
-                'key' => '_aiseo_meta_title',
-                'compare' => 'EXISTS',
-            ),
-        ),
-    )));
-    $keyword_query = new WP_Query(array_merge($count_args, array(
-        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin dashboard count cached in 5-minute transient.
-        'meta_query' => array(
-            array(
-                'key' => '_aiseo_focus_keyword',
-                'compare' => 'EXISTS',
-            ),
-        ),
-    )));
-    $total = (int) $total_query->found_posts;
-    $with_title = (int) $metadata_query->found_posts;
+    // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Grouped KPI count cached in 5-minute transient below.
+    $meta_rows = $wpdb->get_results(
+        $wpdb->prepare(
+            "SELECT pm.meta_key, COUNT(DISTINCT pm.post_id) AS cnt
+            FROM {$wpdb->postmeta} pm
+            INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+            WHERE pm.meta_key IN (%s, %s)
+              AND pm.meta_value <> ''
+              AND p.post_status = 'publish'
+              AND p.post_type IN ({$placeholders})
+            GROUP BY pm.meta_key",
+            $query_params
+        )
+    );
+    // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+    $with_title = 0;
+    $with_keyword = 0;
+    if (is_array($meta_rows)) {
+        foreach ($meta_rows as $meta_row) {
+            if ($meta_row->meta_key === '_aiseo_meta_title') {
+                $with_title = (int) $meta_row->cnt;
+            } elseif ($meta_row->meta_key === '_aiseo_focus_keyword') {
+                $with_keyword = (int) $meta_row->cnt;
+            }
+        }
+    }
     $counts = array(
         'total' => $total,
         'metadata' => $with_title,
-        'analyzed' => (int) $keyword_query->found_posts,
+        'analyzed' => $with_keyword,
         'missing_title' => max(0, $total - $with_title),
     );
-    wp_reset_postdata();
     set_transient('aiseo_dashboard_counts', $counts, 5 * MINUTE_IN_SECONDS);
-}
-
-$ai_posts_created = 0;
-if (class_exists('AISEO_Post_Creator')) {
-    $creator = new AISEO_Post_Creator();
-    $stats = $creator->get_statistics();
-    $ai_posts_created = isset($stats['total_ai_posts']) ? (int) $stats['total_ai_posts'] : 0;
 }
 
 $recent_args = array(
@@ -168,50 +175,6 @@ $badge_for_status = static function ($status) {
 $feature_on = static function ($option) {
     return !in_array(get_option($option, '1'), array(false, 0, '0', ''), true);
 };
-$features = array(
-    array(
-        'label' => __('Schema markup', 'seo-wordpress'),
-        'on' => $feature_on('aiseo_enable_schema'),
-        'url' => '',
-    ),
-    array(
-        'label' => __('XML sitemap', 'seo-wordpress'),
-        'on' => $feature_on('aiseo_enable_sitemap'),
-        'url' => home_url('/sitemap_index.xml'),
-    ),
-    array(
-        'label' => __('llms.txt', 'seo-wordpress'),
-        'on' => $feature_on('aiseo_enable_llms'),
-        'url' => home_url('/llms.txt'),
-    ),
-    array(
-        'label' => __('IndexNow', 'seo-wordpress'),
-        'on' => $feature_on('aiseo_enable_indexnow'),
-        'url' => '',
-    ),
-    array(
-        'label' => __('Schema map', 'seo-wordpress'),
-        'on' => $feature_on('aiseo_enable_schema') && !in_array(get_option('aiseo_enable_schema_aggregation', '0'), array(false, 0, '0', ''), true),
-        'url' => home_url('/aiseo-schema.json'),
-    ),
-    array(
-        'label' => __('llms-full.txt', 'seo-wordpress'),
-        'on' => $feature_on('aiseo_enable_llms') && !in_array(get_option('aiseo_enable_llms_full', '0'), array(false, 0, '0', ''), true),
-        'url' => home_url('/llms-full.txt'),
-    ),
-    array(
-        'label' => __('MCP abilities', 'seo-wordpress'),
-        'on' => class_exists('AISEO_Abilities') && AISEO_Abilities::is_supported(),
-        'url' => (class_exists('AISEO_Abilities') && AISEO_Abilities::adapter_is_active()) ? AISEO_Abilities::adapter_endpoint() : admin_url('admin.php?page=aiseo&tab=settings'),
-    ),
-);
-if (class_exists('WooCommerce')) {
-    $features[] = array(
-        'label' => __('WooCommerce product schema', 'seo-wordpress'),
-        'on' => $feature_on('aiseo_enable_schema'),
-        'url' => '',
-    );
-}
 
 $site_is_public = (get_option('blog_public') !== '0');
 $setup_checks = array(
@@ -224,31 +187,31 @@ $setup_checks = array(
     array(
         'label' => __('Schema markup', 'seo-wordpress'),
         'pass' => $feature_on('aiseo_enable_schema'),
-        'href' => admin_url('admin.php?page=aiseo&tab=settings'),
+        'href' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-features'),
         'cta' => __('Turn on schema markup', 'seo-wordpress'),
     ),
     array(
         'label' => __('XML sitemap', 'seo-wordpress'),
         'pass' => $feature_on('aiseo_enable_sitemap'),
-        'href' => admin_url('admin.php?page=aiseo&tab=settings'),
+        'href' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-features'),
         'cta' => __('Turn on the XML sitemap', 'seo-wordpress'),
     ),
     array(
         'label' => __('llms.txt', 'seo-wordpress'),
         'pass' => $feature_on('aiseo_enable_llms'),
-        'href' => admin_url('admin.php?page=aiseo&tab=settings'),
+        'href' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-features'),
         'cta' => __('Turn on llms.txt', 'seo-wordpress'),
     ),
     array(
         'label' => __('IndexNow', 'seo-wordpress'),
         'pass' => $feature_on('aiseo_enable_indexnow'),
-        'href' => admin_url('admin.php?page=aiseo&tab=settings'),
+        'href' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-features'),
         'cta' => __('Turn on IndexNow', 'seo-wordpress'),
     ),
     array(
         'label' => __('Search Console', 'seo-wordpress'),
         'pass' => class_exists('AISEO_Search_Console') && (new AISEO_Search_Console())->is_connected(),
-        'href' => admin_url('admin.php?page=aiseo&tab=settings'),
+        'href' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-gsc'),
         'cta' => __('Connect Search Console', 'seo-wordpress'),
     ),
 );
@@ -270,7 +233,7 @@ $gsc = class_exists('AISEO_Search_Console') ? new AISEO_Search_Console() : null;
 $gsc_summary = null;
 $gsc_error = '';
 if ($gsc && $gsc->is_connected()) {
-    $gsc_result = $gsc->summary();
+    $gsc_result = $gsc->summary(false);
     if (is_wp_error($gsc_result)) {
         $gsc_error = $gsc_result->get_error_message();
     } else {
@@ -279,6 +242,7 @@ if ($gsc && $gsc->is_connected()) {
 }
 $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : !empty($api_key);
 $wp_connectors_ready = class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready();
+$connectors_url = (class_exists('AISEO_WP_AI') && method_exists('AISEO_WP_AI', 'connectors_url')) ? AISEO_WP_AI::connectors_url() : '';
 $can_manage = current_user_can('aiseo_manage_settings');
 $score_tone = $setup_score >= 80 ? 'good' : ($setup_score >= 50 ? 'warn' : 'poor');
 $stroke_dash = round(($setup_score / 100) * 213.6, 1);
@@ -319,7 +283,7 @@ $module_cards = array(
         'desc' => __('Pings search engines immediately when you publish or update.', 'seo-wordpress'),
         'icon' => 'dashicons-megaphone',
         'on' => $feature_on('aiseo_enable_indexnow'),
-        'link_url' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-appearance'),
+        'link_url' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-features'),
         'link_label' => __('Settings', 'seo-wordpress'),
     ),
     array(
@@ -445,11 +409,12 @@ $module_cards = array(
                         <span class="aiseo-module-icon" aria-hidden="true">
                             <span class="dashicons <?php echo esc_attr($mod['icon']); ?>"></span>
                         </span>
-                        <label class="aiseo-switch" aria-label="<?php echo esc_attr($mod['title']); ?>">
+                        <label class="aiseo-switch">
                             <input
                                 type="checkbox"
                                 class="aiseo-feature-toggle"
                                 data-option="<?php echo esc_attr($mod['option']); ?>"
+                                aria-label="<?php echo esc_attr($mod['title']); ?>"
                                 <?php checked($mod['on']); ?>
                                 <?php disabled(!$can_manage); ?>
                             />
@@ -503,9 +468,16 @@ $module_cards = array(
                         }
                         ?>
                     </span>
-                    <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-api')); ?>">
-                        <?php echo $ai_ready ? esc_html__('Manage AI', 'seo-wordpress') : esc_html__('Connect AI', 'seo-wordpress'); ?> &rarr;
-                    </a>
+                    <div class="aiseo-inline-actions">
+                        <?php if ($connectors_url !== '' && current_user_can('manage_options')) : ?>
+                            <a href="<?php echo esc_url($connectors_url); ?>" class="button button-small">
+                                <?php esc_html_e('Settings → Connectors', 'seo-wordpress'); ?>
+                            </a>
+                        <?php endif; ?>
+                        <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-api')); ?>">
+                            <?php echo $ai_ready ? esc_html__('Manage AI', 'seo-wordpress') : esc_html__('Connect AI', 'seo-wordpress'); ?> &rarr;
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
@@ -540,18 +512,35 @@ $module_cards = array(
     <div class="aiseo-dashboard-split">
         <!-- Site Audit & Orphans -->
         <?php
-        $orphan_report = array('orphans' => array(), 'checked' => 0);
-        if (class_exists('AISEO_Internal_Linking')) {
-            $linker = new AISEO_Internal_Linking();
-            $found = $linker->detect_orphans(array(
-                'limit' => 20,
-                'use_cache' => true,
-            ));
-            if (is_array($found)) {
-                $orphan_report = $found;
+        $orphan_transient = get_transient('aiseo_orphan_posts');
+        $orphan_report = null;
+        if (is_array($orphan_transient)) {
+            if (isset($orphan_transient['orphans']) && is_array($orphan_transient['orphans'])) {
+                $orphan_report = $orphan_transient;
+            } else {
+                $default_orphan_hash = md5(wp_json_encode(array(
+                    'post_type' => 'post',
+                    'limit' => 20,
+                    'offset' => 0,
+                )));
+                if (isset($orphan_transient[$default_orphan_hash]) && is_array($orphan_transient[$default_orphan_hash])) {
+                    $orphan_report = $orphan_transient[$default_orphan_hash];
+                } else {
+                    $first_orphan_entry = reset($orphan_transient);
+                    if (is_array($first_orphan_entry) && isset($first_orphan_entry['orphans']) && is_array($first_orphan_entry['orphans'])) {
+                        $orphan_report = $first_orphan_entry;
+                    }
+                }
             }
         }
-        $orphans = array_slice($orphan_report['orphans'], 0, 5);
+        $orphans_loaded = is_array($orphan_report);
+        $orphans = $orphans_loaded ? array_slice($orphan_report['orphans'], 0, 5) : array();
+        $orphan_total = $orphans_loaded
+            ? (isset($orphan_report['total']) ? (int) $orphan_report['total'] : count($orphan_report['orphans']))
+            : 0;
+        if (!empty($site_audit['missing_description']) && function_exists('_prime_post_caches')) {
+            _prime_post_caches(array_slice($site_audit['missing_description'], 0, 5), false, false);
+        }
         ?>
         <div class="aiseo-card">
             <div class="aiseo-card-header aiseo-card-header-flex">
@@ -584,11 +573,37 @@ $module_cards = array(
                         <strong class="aiseo-num"><?php echo esc_html((string) $missing_keyword_count); ?></strong>
                         <span><?php esc_html_e('Missing keywords', 'seo-wordpress'); ?></span>
                     </div>
-                    <div class="aiseo-audit-chip<?php echo count($orphans) ? ' is-alert' : ''; ?>">
-                        <strong class="aiseo-num"><?php echo esc_html((string) count($orphan_report['orphans'])); ?></strong>
+                    <div class="aiseo-audit-chip<?php echo $orphan_total ? ' is-alert' : ''; ?>"<?php echo !$orphans_loaded ? ' data-aiseo-orphan-chip="1"' : ''; ?>>
+                        <strong class="aiseo-num" data-aiseo-orphan-count="1"><?php echo $orphans_loaded ? esc_html((string) $orphan_total) : '&hellip;'; ?></strong>
                         <span><?php esc_html_e('Orphan pages', 'seo-wordpress'); ?></span>
                     </div>
                 </div>
+                <?php if (!$orphans_loaded) : ?>
+                    <div class="aiseo-async-orphans aiseo-mt-15" data-aiseo-async-orphans="1" aria-live="polite">
+                        <p class="aiseo-muted"><?php esc_html_e('Scanning for orphan pages in the background…', 'seo-wordpress'); ?></p>
+                    </div>
+                <?php elseif (!empty($orphans)) : ?>
+                    <h4 class="aiseo-subhead"><?php esc_html_e('Orphan pages — add internal links', 'seo-wordpress'); ?></h4>
+                    <ul class="aiseo-list-compact">
+                        <?php foreach ($orphans as $orphan_item) : ?>
+                            <?php
+                            $orphan_id = is_array($orphan_item) && isset($orphan_item['post_id']) ? absint($orphan_item['post_id']) : (is_array($orphan_item) && isset($orphan_item['ID']) ? absint($orphan_item['ID']) : 0);
+                            $orphan_title = is_array($orphan_item) && !empty($orphan_item['title']) ? (string) $orphan_item['title'] : ($orphan_id ? get_the_title($orphan_id) : '');
+                            if ($orphan_title === '') {
+                                continue;
+                            }
+                            $orphan_edit = ($orphan_id && current_user_can('edit_post', $orphan_id)) ? get_edit_post_link($orphan_id, 'raw') : '';
+                            ?>
+                            <li>
+                                <?php if ($orphan_edit) : ?>
+                                    <a href="<?php echo esc_url($orphan_edit); ?>"><?php echo esc_html($orphan_title); ?></a>
+                                <?php else : ?>
+                                    <?php echo esc_html($orphan_title); ?>
+                                <?php endif; ?>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
                 <?php if ($site_audit['missing_description']) : ?>
                     <h4 class="aiseo-subhead"><?php esc_html_e('Quick wins — add meta descriptions', 'seo-wordpress'); ?></h4>
                     <ul class="aiseo-list-compact">
@@ -648,8 +663,23 @@ $module_cards = array(
                             <span><?php esc_html_e('Avg. position', 'seo-wordpress'); ?></span>
                         </div>
                     </div>
+                    <p class="aiseo-mt-15">
+                        <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=monitoring')); ?>">
+                            <?php esc_html_e('View full Search Performance →', 'seo-wordpress'); ?>
+                        </a>
+                    </p>
                 <?php elseif ($gsc_error !== '') : ?>
                     <p class="aiseo-muted"><?php echo esc_html($gsc_error); ?></p>
+                    <p class="aiseo-inline-actions aiseo-mt-15">
+                        <?php if (current_user_can('manage_options')) : ?>
+                            <a class="button button-small" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=aiseo_gsc_refresh'), 'aiseo_gsc_refresh')); ?>">
+                                <?php esc_html_e('Refresh Now', 'seo-wordpress'); ?>
+                            </a>
+                        <?php endif; ?>
+                        <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=monitoring')); ?>">
+                            <?php esc_html_e('View full Search Performance →', 'seo-wordpress'); ?>
+                        </a>
+                    </p>
                 <?php else : ?>
                     <div class="aiseo-compact-cta aiseo-mb-15">
                         <div>

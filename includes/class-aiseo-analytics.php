@@ -127,12 +127,12 @@ class AISEO_Analytics {
      * @return bool
      */
     private function should_track() {
-        $settings = $this->get_settings();
-        
-        // Check if enabled
-        if (!$settings['enabled']) {
+        // Short-circuit before reading the remaining GA options.
+        if (get_option(self::OPTION_ENABLED, '0') !== '1') {
             return false;
         }
+
+        $settings = $this->get_settings();
         
         // Check if tracking ID is set
         if (empty($settings['tracking_id'])) {

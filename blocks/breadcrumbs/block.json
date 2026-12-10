@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "aiseo/breadcrumbs",
+  "version": "1.0.0",
+  "title": "AISEO Breadcrumbs",
+  "category": "widgets",
+  "icon": "arrow-right-alt",
+  "description": "Breadcrumb trail for the current page.",
+  "textdomain": "seo-wordpress",
+  "attributes": {
+    "separator": {
+      "type": "string",
+      "default": ""
+    },
+    "homeText": {
+      "type": "string",
+      "default": ""
+    }
+  },
+  "supports": {
+    "html": false
+  }
+}
