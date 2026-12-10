@@ -71,7 +71,7 @@ class AISEO_Advanced_Analysis {
         $analyses['title_tag_length'] = $this->check_title_tag_length($post_id);
         $analyses['meta_description_length'] = $this->check_meta_description_length($post_id);
         $analyses['url_length'] = $this->check_url_length($post_id);
-        $analyses['image_alt_text'] = $this->check_image_alt_text($content);
+        $analyses['image_alt_text'] = $this->check_image_alt_text($content, $post->ID);
         $analyses['internal_links'] = $this->check_internal_links($content);
         $analyses['external_links'] = $this->check_external_links($content);
         $analyses['nofollow_external'] = $this->check_nofollow_external($content);
@@ -711,17 +711,25 @@ class AISEO_Advanced_Analysis {
         return $this->analysis_result(3, 'poor', $message);
     }
 
-    private function check_image_alt_text($content) {
+    private function check_image_alt_text($content, $post_id = 0) {
         preg_match_all('/<img\b[^>]*>/i', (string) $content, $images);
         $total = isset($images[0]) ? count($images[0]) : 0;
-        if ($total === 0) {
-            return $this->analysis_result(6, 'ok', __('No images in the content', 'seo-wordpress'));
-        }
         $missing = 0;
         foreach ($images[0] as $tag) {
             if (!preg_match('/\balt\s*=\s*(["\'])(.*?)\1/i', $tag, $alt) || trim($alt[2]) === '') {
                 $missing++;
             }
+        }
+        if ($post_id && class_exists('AISEO_Helpers')) {
+            foreach (AISEO_Helpers::builder_image_alts($post_id) as $builder_alt) {
+                $total++;
+                if (!is_string($builder_alt) || trim($builder_alt) === '') {
+                    $missing++;
+                }
+            }
+        }
+        if ($total === 0) {
+            return $this->analysis_result(6, 'ok', __('No images in the content', 'seo-wordpress'));
         }
         if ($missing === 0) {
             return $this->analysis_result(10, 'good', __('Every image has alt text', 'seo-wordpress'));
