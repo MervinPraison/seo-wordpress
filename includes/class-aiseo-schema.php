@@ -774,7 +774,7 @@ class AISEO_Schema {
     }
 
     /**
-     * Visible questions from an Elementor accordion or Divi toggles.
+     * Visible questions from an Elementor accordion, a Bricks accordion, or Divi toggles.
      * A single toggle, a menu, or an image is not an FAQ.
      *
      * @param WP_Post $post Post.
@@ -792,6 +792,7 @@ class AISEO_Schema {
         }
         $content = is_string($post->post_content) ? $post->post_content : '';
         $items = array_merge($items, $this->divi_toggle_faqs($content));
+        $items = array_merge($items, $this->bricks_accordion_faqs(get_post_meta($post->ID, '_bricks_page_content_2', true)));
         if (count($items) < 2) {
             return array();
         }
@@ -919,6 +920,274 @@ class AISEO_Schema {
             );
         }
         return $items;
+    }
+
+    /**
+     * Visible Bricks accordion pairs. A single item is left out.
+     *
+     * @param mixed $raw Bricks page content.
+     * @return array<int,array{question:string,answer:string}>
+     */
+    private function bricks_accordion_faqs($raw) {
+        $decoded = is_array($raw) ? $raw : (is_string($raw) ? json_decode($raw, true) : null);
+        if (! is_array($decoded) && is_string($raw)) {
+            $decoded = json_decode(str_replace('\\/', '/', $raw), true);
+        }
+        if (! is_array($decoded)) {
+            return array();
+        }
+        $by_id = array();
+        $this->index_bricks_elements($decoded, $by_id);
+        $items = array();
+        $this->walk_bricks_accordions($decoded, $by_id, $items, $this->bricks_children_are_ids($decoded));
+        return $items;
+    }
+
+    /**
+     * @param mixed $nodes  Bricks elements.
+     * @param array $by_id  Elements keyed by id.
+     */
+    private function index_bricks_elements($nodes, &$by_id) {
+        if (! is_array($nodes)) {
+            return;
+        }
+        if (isset($nodes['id']) && is_string($nodes['id'])) {
+            $by_id[$nodes['id']] = $nodes;
+        }
+        foreach ($nodes as $node) {
+            if (is_array($node)) {
+                $this->index_bricks_elements($node, $by_id);
+            }
+        }
+    }
+
+    /**
+     * @param mixed $nodes Bricks elements.
+     * @return bool
+     */
+    private function bricks_children_are_ids($nodes) {
+        if (! is_array($nodes)) {
+            return false;
+        }
+        $list = (isset($nodes['name']) || isset($nodes['id'])) ? array($nodes) : $nodes;
+        foreach ($list as $node) {
+            if (! is_array($node)) {
+                continue;
+            }
+            $children = isset($node['children']) && is_array($node['children']) ? $node['children'] : array();
+            foreach ($children as $child) {
+                if (is_string($child)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @param mixed $nodes Bricks elements.
+     * @param array $by_id Elements keyed by id.
+     * @param array $items Collected questions.
+     * @param bool  $flat  Children are ids in one list.
+     */
+    private function walk_bricks_accordions($nodes, $by_id, &$items, $flat) {
+        if (! is_array($nodes)) {
+            return;
+        }
+        $list = (isset($nodes['name']) || isset($nodes['id'])) ? array($nodes) : $nodes;
+        foreach ($list as $element) {
+            if (! is_array($element)) {
+                continue;
+            }
+            $name = (isset($element['name']) && is_string($element['name'])) ? $element['name'] : '';
+            if ($name === 'accordion') {
+                $this->append_bricks_accordion($element, $by_id, $items);
+            }
+            if (! $flat) {
+                $this->walk_bricks_accordions($this->bricks_children($element, $by_id), $by_id, $items, false);
+            }
+        }
+    }
+
+    /**
+     * @param array $element Accordion element.
+     * @param array $by_id   Elements keyed by id.
+     * @param array $items   Collected questions.
+     */
+    private function append_bricks_accordion($element, $by_id, &$items) {
+        $settings = (isset($element['settings']) && is_array($element['settings'])) ? $element['settings'] : array();
+        $pairs = array();
+        foreach (array('accordions', 'items') as $key) {
+            if (! isset($settings[$key]) || ! is_array($settings[$key]) || $settings[$key] === array()) {
+                continue;
+            }
+            foreach ($settings[$key] as $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+                $question = $this->bricks_row_text($row, array('title', 'heading', 'question'));
+                $answer = $this->bricks_row_text($row, array('content', 'text', 'answer', 'description'));
+                if ($question === '' || $answer === '') {
+                    continue;
+                }
+                $pairs[] = array(
+                    'question' => $question,
+                    'answer' => $answer,
+                );
+            }
+            break;
+        }
+        if ($pairs === array()) {
+            $children = $this->bricks_children($element, $by_id);
+            $uses_classes = false;
+            foreach ($children as $child) {
+                $classes = $this->bricks_classes($child);
+                if (strpos($classes, 'accordion-title') !== false || strpos($classes, 'accordion-content') !== false) {
+                    $uses_classes = true;
+                    break;
+                }
+            }
+            if ($uses_classes) {
+                $question = '';
+                foreach ($children as $child) {
+                    $classes = $this->bricks_classes($child);
+                    if (strpos($classes, 'accordion-title') !== false) {
+                        $question = $this->bricks_visible_text($child, $by_id);
+                        continue;
+                    }
+                    if (strpos($classes, 'accordion-content') === false || $question === '') {
+                        continue;
+                    }
+                    $answer = $this->bricks_visible_text($child, $by_id);
+                    if ($answer !== '') {
+                        $pairs[] = array(
+                            'question' => $question,
+                            'answer' => $answer,
+                        );
+                    }
+                    $question = '';
+                }
+            } else {
+                $count = count($children);
+                for ($index = 0; $index + 1 < $count; $index += 2) {
+                    $question = $this->bricks_visible_text($children[$index], $by_id);
+                    $answer = $this->bricks_visible_text($children[$index + 1], $by_id);
+                    if ($question === '' || $answer === '') {
+                        continue;
+                    }
+                    $pairs[] = array(
+                        'question' => $question,
+                        'answer' => $answer,
+                    );
+                }
+            }
+        }
+        if (count($pairs) < 2) {
+            return;
+        }
+        foreach ($pairs as $pair) {
+            $items[] = $pair;
+        }
+    }
+
+    /**
+     * @param array $element Bricks element.
+     * @param array $by_id   Elements keyed by id.
+     * @return array<int,array>
+     */
+    private function bricks_children($element, $by_id) {
+        $children = array();
+        if (isset($element['children']) && is_array($element['children'])) {
+            $children = $element['children'];
+        } elseif (isset($element['elements']) && is_array($element['elements'])) {
+            $children = $element['elements'];
+        }
+        $resolved = array();
+        foreach ($children as $child) {
+            if (is_array($child)) {
+                $resolved[] = $child;
+            } elseif (is_string($child) && isset($by_id[$child]) && is_array($by_id[$child])) {
+                $resolved[] = $by_id[$child];
+            }
+        }
+        return $resolved;
+    }
+
+    /**
+     * @param array $element Bricks element.
+     * @return string
+     */
+    private function bricks_classes($element) {
+        $settings = (isset($element['settings']) && is_array($element['settings'])) ? $element['settings'] : array();
+        $classes = '';
+        foreach (array('_cssClasses', '_cssClass') as $key) {
+            if (isset($settings[$key]) && is_string($settings[$key])) {
+                $classes .= ' ' . $settings[$key];
+            }
+        }
+        $hidden = (isset($settings['_hidden']) && is_array($settings['_hidden'])) ? $settings['_hidden'] : array();
+        foreach (array('_cssClasses', '_cssClass') as $key) {
+            if (isset($hidden[$key]) && is_string($hidden[$key])) {
+                $classes .= ' ' . $hidden[$key];
+            }
+        }
+        return $classes;
+    }
+
+    /**
+     * @param array $row    Repeater row.
+     * @param array $fields Field names, first match wins.
+     * @return string
+     */
+    private function bricks_row_text($row, $fields) {
+        foreach ($fields as $field) {
+            if (! isset($row[$field]) || ! is_string($row[$field])) {
+                continue;
+            }
+            $text = trim(wp_strip_all_tags($row[$field]));
+            if ($text !== '') {
+                return $text;
+            }
+        }
+        return '';
+    }
+
+    /**
+     * Visible text in a Bricks element. Images and menus are skipped.
+     *
+     * @param array $element Bricks element.
+     * @param array $by_id   Elements keyed by id.
+     * @return string
+     */
+    private function bricks_visible_text($element, $by_id) {
+        if (! is_array($element)) {
+            return '';
+        }
+        $name = (isset($element['name']) && is_string($element['name'])) ? $element['name'] : '';
+        if ($name === 'accordion' || in_array($name, array('image', 'svg', 'icon', 'video', 'nav-menu', 'nav-nested', 'dropdown', 'logo'), true)) {
+            return '';
+        }
+        $parts = array();
+        $settings = (isset($element['settings']) && is_array($element['settings'])) ? $element['settings'] : array();
+        if (in_array($name, array('heading', 'text', 'text-basic', 'text-link', 'rich-text'), true)) {
+            foreach (array('text', 'content', 'title') as $key) {
+                if (! isset($settings[$key]) || ! is_string($settings[$key])) {
+                    continue;
+                }
+                $text = trim(wp_strip_all_tags($settings[$key]));
+                if ($text !== '') {
+                    $parts[] = $text;
+                    break;
+                }
+            }
+        }
+        foreach ($this->bricks_children($element, $by_id) as $child) {
+            $text = $this->bricks_visible_text($child, $by_id);
+            if ($text !== '') {
+                $parts[] = $text;
+            }
+        }
+        return trim(implode(' ', $parts));
     }
 
     /**
