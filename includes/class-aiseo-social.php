@@ -344,7 +344,7 @@ class AISEO_Social {
                 echo '<meta property="og:image:height" content="' . esc_attr($og_image['height']) . '">' . "\n";
             }
             
-            if (isset($og_image['alt'])) {
+            if (isset($og_image['alt']) && trim((string) $og_image['alt']) !== '') {
                 echo '<meta property="og:image:alt" content="' . esc_attr($og_image['alt']) . '">' . "\n";
             }
         }
@@ -458,7 +458,7 @@ class AISEO_Social {
         if ($twitter_image) {
             echo '<meta name="twitter:image" content="' . esc_url($twitter_image['url']) . '">' . "\n";
             
-            if (isset($twitter_image['alt'])) {
+            if (isset($twitter_image['alt']) && trim((string) $twitter_image['alt']) !== '') {
                 echo '<meta name="twitter:image:alt" content="' . esc_attr($twitter_image['alt']) . '">' . "\n";
             }
         }
