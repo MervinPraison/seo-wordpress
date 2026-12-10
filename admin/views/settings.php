@@ -816,7 +816,7 @@ $analytics_settings = $analytics->get_settings();
             
             <h3 class="aiseo-easy-hide"><?php esc_html_e('Homepage Settings', 'seo-wordpress'); ?></h3>
             
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group<?php echo ($show_on_front === 'page') ? ' aiseo-easy-hide' : ''; ?>">
                 <label class="aiseo-form-label" for="aiseo_home_title"><?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? esc_html__('Title', 'seo-wordpress') : esc_html__('Homepage Title', 'seo-wordpress'); ?></label>
                 <input type="text" 
                        name="aiseo_home_title" 
@@ -827,7 +827,7 @@ $analytics_settings = $analytics->get_settings();
                 <span class="aiseo-form-description aiseo-easy-hide"><?php esc_html_e('Custom title for your homepage. Leave empty to use default.', 'seo-wordpress'); ?></span>
             </div>
             
-            <div class="aiseo-form-group">
+            <div class="aiseo-form-group<?php echo ($show_on_front === 'page') ? ' aiseo-easy-hide' : ''; ?>">
                 <label class="aiseo-form-label" for="aiseo_home_description"><?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? esc_html__('Description', 'seo-wordpress') : esc_html__('Homepage Meta Description', 'seo-wordpress'); ?></label>
                 <textarea name="aiseo_home_description" 
                           id="aiseo_home_description" 
