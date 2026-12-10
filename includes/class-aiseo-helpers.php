@@ -181,23 +181,50 @@ class AISEO_Helpers {
      */
     public static function strip_shortcodes_and_tags($content) {
         $content = (string) $content;
-        $labels = array();
-        if (preg_match_all('/\b(?:title|alt|button_text)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $content, $matches, PREG_SET_ORDER)) {
+        $alts = array();
+        if (preg_match_all('/<img\b[^>]*\balt\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $content, $matches, PREG_SET_ORDER)) {
             foreach ($matches as $match) {
-                $value = trim(html_entity_decode(isset($match[1]) && $match[1] !== '' ? $match[1] : (isset($match[2]) ? $match[2] : '')));
-                if ($value === '' || preg_match('#^(https?:)?//|^\#|^[0-9]+$#', $value)) {
-                    continue;
+                $value = self::visible_attribute_text(isset($match[1]) && $match[1] !== '' ? $match[1] : (isset($match[2]) ? $match[2] : ''));
+                if ($value !== '') {
+                    $alts[] = $value;
                 }
-                $labels[] = $value;
             }
         }
-        $content = preg_replace('/\[\/?[^\]]*\]/', ' ', $content);
+        $content = preg_replace_callback('/\[\/?[^\]]*\]/', function ($match) {
+            $label = self::visible_attribute_text_from_tag($match[0]);
+            return $label === '' ? ' ' : ' ' . $label . ' ';
+        }, $content);
         $content = wp_strip_all_tags(is_string($content) ? $content : '');
-        if ($labels) {
-            $content .= ' ' . implode(' ', $labels);
+        if ($alts) {
+            $content .= ' ' . implode(' ', $alts);
         }
         $content = preg_replace('/\s+/', ' ', (string) $content);
         return trim(is_string($content) ? $content : '');
+    }
+
+    /**
+     * Title, alt, or button text stored on a shortcode.
+     *
+     * @param string $tag Shortcode tag.
+     * @return string
+     */
+    private static function visible_attribute_text_from_tag($tag) {
+        if (!preg_match('/\b(?:title|alt|button_text)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', (string) $tag, $match)) {
+            return '';
+        }
+        return self::visible_attribute_text(isset($match[1]) && $match[1] !== '' ? $match[1] : (isset($match[2]) ? $match[2] : ''));
+    }
+
+    /**
+     * @param string $value Attribute value.
+     * @return string
+     */
+    private static function visible_attribute_text($value) {
+        $value = trim(html_entity_decode((string) $value));
+        if ($value === '' || preg_match('#^(https?:)?//|^\#|^[0-9]+$#', $value)) {
+            return '';
+        }
+        return $value;
     }
 
     /**
