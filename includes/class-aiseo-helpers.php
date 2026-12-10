@@ -157,19 +157,21 @@ class AISEO_Helpers {
      */
     public static function truncate_text($text, $length = 160, $suffix = '...') {
         $text = wp_strip_all_tags($text);
-        
-        if (strlen($text) <= $length) {
+        $multibyte = function_exists('mb_strlen') && function_exists('mb_substr');
+        $text_length = $multibyte ? mb_strlen($text) : strlen($text);
+
+        if ($text_length <= $length) {
             return $text;
         }
-        
-        $truncated = substr($text, 0, $length);
-        
+
+        $truncated = $multibyte ? mb_substr($text, 0, $length) : substr($text, 0, $length);
+
         // Try to break at word boundary
         $last_space = strrpos($truncated, ' ');
         if ($last_space !== false) {
             $truncated = substr($truncated, 0, $last_space);
         }
-        
+
         return $truncated . $suffix;
     }
     
