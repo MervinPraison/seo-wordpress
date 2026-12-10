@@ -166,6 +166,32 @@ class AISEO_Title_Templates {
     }
 
     /**
+     * Title format for a category, tag or custom taxonomy archive.
+     *
+     * @param WP_Term $term Term.
+     * @return string
+     */
+    public function format_term_title($term) {
+        if (!$term instanceof WP_Term) {
+            return '';
+        }
+        $templates = $this->get_templates();
+        if ($term->taxonomy === 'category') {
+            $key = 'category_title';
+        } elseif ($term->taxonomy === 'post_tag') {
+            $key = 'tag_title';
+        } else {
+            $key = 'taxonomy_title';
+        }
+        return $this->parse_template(
+            $templates[$key],
+            array('title' => $term->name),
+            $templates,
+            array('%term%' => $term->name)
+        );
+    }
+
+    /**
      * Description format for a category, tag or custom taxonomy archive.
      *
      * @param WP_Term $term Term.

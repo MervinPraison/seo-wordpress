@@ -150,6 +150,13 @@ class AISEO_Taxonomy_SEO {
         $title_ready = is_string($meta['title']) && trim($meta['title']) !== '';
         $description_ready = is_string($meta['description']) && trim($meta['description']) !== '';
         $term_text = trim(wp_strip_all_tags((string) $term->description));
+        $default_title = '';
+        $default_description = '';
+        if (class_exists('AISEO_Title_Templates')) {
+            $term_templates = new AISEO_Title_Templates();
+            $default_title = $term_templates->format_term_title($term);
+            $default_description = $term_templates->format_term_description($term);
+        }
         
         wp_nonce_field('aiseo_taxonomy_meta', 'aiseo_taxonomy_meta_nonce');
         ?>
@@ -181,7 +188,17 @@ class AISEO_Taxonomy_SEO {
                 <?php endif; ?>
                 <?php if (!$term_easy) : ?>
                 <p class="description">
-                    <?php esc_html_e('Custom SEO title for this term archive page. Leave empty to use default.', 'seo-wordpress'); ?>
+                    <?php
+                    if (!$title_ready && $default_title !== '') {
+                        echo esc_html(sprintf(
+                            /* translators: %s: title search will use. */
+                            __('Leave empty to use “%s”.', 'seo-wordpress'),
+                            $default_title
+                        ));
+                    } else {
+                        esc_html_e('Custom SEO title for this term archive page. Leave empty to use the title format.', 'seo-wordpress');
+                    }
+                    ?>
                 </p>
                 <?php endif; ?>
             </td>
@@ -207,7 +224,17 @@ class AISEO_Taxonomy_SEO {
                 <?php endif; ?>
                 <?php if (!$term_easy) : ?>
                 <p class="description">
-                    <?php esc_html_e('Leave empty to use the category or tag description format in Settings. Recommended: 155–160 characters.', 'seo-wordpress'); ?>
+                    <?php
+                    if (!$description_ready && $default_description !== '') {
+                        echo esc_html(sprintf(
+                            /* translators: %s: description search will use. */
+                            __('Leave empty to use “%s”.', 'seo-wordpress'),
+                            $default_description
+                        ));
+                    } else {
+                        esc_html_e('Leave empty to use the category or tag description format in Settings. Recommended: 155–160 characters.', 'seo-wordpress');
+                    }
+                    ?>
                 </p>
                 <?php endif; ?>
             </td>
@@ -227,7 +254,7 @@ class AISEO_Taxonomy_SEO {
                 <?php elseif ($term_text !== '') : ?>
                     <p><?php esc_html_e('Search uses the name and description.', 'seo-wordpress'); ?></p>
                 <?php else : ?>
-                    <p><?php esc_html_e('Search uses the name.', 'seo-wordpress'); ?></p>
+                    <p><?php echo esc_html($default_description !== '' ? __('Search uses the name and a short description.', 'seo-wordpress') : __('Search uses the name.', 'seo-wordpress')); ?></p>
                 <?php endif; ?>
                 <?php if ($title_ready) : ?>
                     <input type="hidden" name="aiseo_title" id="aiseo_title" value="<?php echo esc_attr($meta['title']); ?>" />
