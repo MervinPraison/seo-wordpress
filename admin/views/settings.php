@@ -845,13 +845,7 @@ $analytics_settings = $analytics->get_settings();
             
             <div class="aiseo-form-group aiseo-easy-hide">
                 <label class="aiseo-form-label" for="aiseo_home_title"><?php esc_html_e('Homepage Title', 'seo-wordpress'); ?></label>
-                <input type="text" 
-                       name="aiseo_home_title" 
-                       id="aiseo_home_title" 
-                       value="<?php echo esc_attr($homepage_settings['home_title']); ?>" 
-                       class="large-text"
-                       placeholder="<?php echo esc_attr(get_bloginfo('name') . ' | ' . get_bloginfo('description')); ?>" />
-                <span class="aiseo-form-description aiseo-easy-hide"><?php
+                <?php
                 $home_title_preview = '';
                 if (trim((string) $homepage_settings['home_title']) === '') {
                     if (get_option('show_on_front') === 'page') {
@@ -869,6 +863,14 @@ $analytics_settings = $analytics->get_settings();
                         $home_title_preview = trim(wp_strip_all_tags((string) get_bloginfo('name')));
                     }
                 }
+                ?>
+                <input type="text" 
+                       name="aiseo_home_title" 
+                       id="aiseo_home_title" 
+                       value="<?php echo esc_attr($homepage_settings['home_title']); ?>" 
+                       class="large-text"
+                       placeholder="<?php echo esc_attr($home_title_preview !== '' ? $home_title_preview : get_bloginfo('name')); ?>" />
+                <span class="aiseo-form-description aiseo-easy-hide"><?php
                 if ($home_title_preview !== '') {
                     echo esc_html(sprintf(
                         /* translators: %s: title search will use. */
@@ -883,22 +885,25 @@ $analytics_settings = $analytics->get_settings();
             
             <div class="aiseo-form-group<?php echo ($show_on_front === 'page') ? ' aiseo-easy-hide' : ''; ?>">
                 <label class="aiseo-form-label" for="aiseo_home_description"><?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? esc_html__('Description', 'seo-wordpress') : esc_html__('Homepage Meta Description', 'seo-wordpress'); ?></label>
+                <?php
+                $home_preview = '';
+                if (trim((string) $homepage_settings['home_description']) === '') {
+                    $home_tagline = trim(wp_strip_all_tags((string) get_bloginfo('description')));
+                    if ($home_tagline !== '') {
+                        $home_preview = $home_tagline;
+                    } elseif (get_option('show_on_front') !== 'page' && class_exists('AISEO_Homepage_SEO')) {
+                        $home_preview = AISEO_Homepage_SEO::latest_posts_description();
+                    }
+                }
+                $home_placeholder = $home_preview !== '' ? $home_preview : __('What this site is about', 'seo-wordpress');
+                ?>
                 <textarea name="aiseo_home_description" 
                           id="aiseo_home_description" 
                           class="large-text" 
                           rows="3"
-                          placeholder="<?php echo (class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy') ? esc_attr__('What this site is about', 'seo-wordpress') : esc_attr__('Enter a compelling description for your homepage (155-160 characters recommended)', 'seo-wordpress'); ?>"><?php echo esc_textarea($homepage_settings['home_description']); ?></textarea>
+                          placeholder="<?php echo esc_attr($home_placeholder); ?>"><?php echo esc_textarea($homepage_settings['home_description']); ?></textarea>
                 <span class="aiseo-form-description aiseo-easy-hide">
                     <?php
-                    $home_preview = '';
-                    if (trim((string) $homepage_settings['home_description']) === '') {
-                        $home_tagline = trim(wp_strip_all_tags((string) get_bloginfo('description')));
-                        if ($home_tagline !== '') {
-                            $home_preview = $home_tagline;
-                        } elseif (get_option('show_on_front') !== 'page' && class_exists('AISEO_Homepage_SEO')) {
-                            $home_preview = AISEO_Homepage_SEO::latest_posts_description();
-                        }
-                    }
                     if ($home_preview !== '') {
                         echo esc_html(sprintf(
                             /* translators: %s: description search will use. */
@@ -930,13 +935,7 @@ $analytics_settings = $analytics->get_settings();
             
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo_blog_title"><?php esc_html_e('Blog Page Title', 'seo-wordpress'); ?></label>
-                <input type="text" 
-                       name="aiseo_blog_title" 
-                       id="aiseo_blog_title" 
-                       value="<?php echo esc_attr($homepage_settings['blog_title']); ?>" 
-                       class="large-text"
-                       placeholder="<?php esc_attr_e('Blog | Your Site Name', 'seo-wordpress'); ?>" />
-                <span class="aiseo-form-description"><?php
+                <?php
                 $blog_title_preview = '';
                 if (trim((string) $homepage_settings['blog_title']) === '') {
                     $blog_page_id = (int) get_option('page_for_posts');
@@ -950,6 +949,14 @@ $analytics_settings = $analytics->get_settings();
                         }
                     }
                 }
+                ?>
+                <input type="text" 
+                       name="aiseo_blog_title" 
+                       id="aiseo_blog_title" 
+                       value="<?php echo esc_attr($homepage_settings['blog_title']); ?>" 
+                       class="large-text"
+                       placeholder="<?php echo esc_attr($blog_title_preview); ?>" />
+                <span class="aiseo-form-description"><?php
                 if ($blog_title_preview !== '') {
                     echo esc_html(sprintf(
                         /* translators: %s: title search will use. */
@@ -964,12 +971,7 @@ $analytics_settings = $analytics->get_settings();
             
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo_blog_description"><?php esc_html_e('Blog Page Meta Description', 'seo-wordpress'); ?></label>
-                <textarea name="aiseo_blog_description" 
-                          id="aiseo_blog_description" 
-                          class="large-text" 
-                          rows="3"
-                          placeholder="<?php esc_attr_e('Enter a description for your blog page', 'seo-wordpress'); ?>"><?php echo esc_textarea($homepage_settings['blog_description']); ?></textarea>
-                <span class="aiseo-form-description"><?php
+                <?php
                 $blog_description_preview = '';
                 if (trim((string) $homepage_settings['blog_description']) === '' && class_exists('AISEO_Homepage_SEO')) {
                     $blog_desc_id = (int) get_option('page_for_posts');
@@ -978,6 +980,13 @@ $analytics_settings = $analytics->get_settings();
                         $blog_description_preview = AISEO_Homepage_SEO::posts_page_description($blog_desc_id);
                     }
                 }
+                ?>
+                <textarea name="aiseo_blog_description" 
+                          id="aiseo_blog_description" 
+                          class="large-text" 
+                          rows="3"
+                          placeholder="<?php echo esc_attr($blog_description_preview); ?>"><?php echo esc_textarea($homepage_settings['blog_description']); ?></textarea>
+                <span class="aiseo-form-description"><?php
                 if ($blog_description_preview !== '') {
                     echo esc_html(sprintf(
                         /* translators: %s: description search will use. */
