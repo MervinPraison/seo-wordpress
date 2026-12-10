@@ -851,7 +851,34 @@ $analytics_settings = $analytics->get_settings();
                        value="<?php echo esc_attr($homepage_settings['home_title']); ?>" 
                        class="large-text"
                        placeholder="<?php echo esc_attr(get_bloginfo('name') . ' | ' . get_bloginfo('description')); ?>" />
-                <span class="aiseo-form-description aiseo-easy-hide"><?php esc_html_e('Custom title for your homepage. Leave empty to use default.', 'seo-wordpress'); ?></span>
+                <span class="aiseo-form-description aiseo-easy-hide"><?php
+                $home_title_preview = '';
+                if (trim((string) $homepage_settings['home_title']) === '') {
+                    if (get_option('show_on_front') === 'page') {
+                        $home_front_id = (int) get_option('page_on_front');
+                        $home_front_title = $home_front_id ? get_post_meta($home_front_id, '_aiseo_meta_title', true) : '';
+                        if (is_string($home_front_title) && trim($home_front_title) !== '') {
+                            $home_title_preview = trim($home_front_title);
+                        } else {
+                            $home_front_post = $home_front_id ? get_post($home_front_id) : null;
+                            if ($home_front_post instanceof WP_Post && class_exists('AISEO_Title_Templates')) {
+                                $home_title_preview = (new AISEO_Title_Templates())->format_post_title($home_front_post);
+                            }
+                        }
+                    } else {
+                        $home_title_preview = trim(wp_strip_all_tags((string) get_bloginfo('name')));
+                    }
+                }
+                if ($home_title_preview !== '') {
+                    echo esc_html(sprintf(
+                        /* translators: %s: title search will use. */
+                        __('Leave empty to use “%s”.', 'seo-wordpress'),
+                        $home_title_preview
+                    ));
+                } else {
+                    esc_html_e('Custom title for your homepage. Leave empty to use the site name.', 'seo-wordpress');
+                }
+                ?></span>
             </div>
             
             <div class="aiseo-form-group<?php echo ($show_on_front === 'page') ? ' aiseo-easy-hide' : ''; ?>">
@@ -909,7 +936,30 @@ $analytics_settings = $analytics->get_settings();
                        value="<?php echo esc_attr($homepage_settings['blog_title']); ?>" 
                        class="large-text"
                        placeholder="<?php esc_attr_e('Blog | Your Site Name', 'seo-wordpress'); ?>" />
-                <span class="aiseo-form-description"><?php esc_html_e('Custom title for your blog page.', 'seo-wordpress'); ?></span>
+                <span class="aiseo-form-description"><?php
+                $blog_title_preview = '';
+                if (trim((string) $homepage_settings['blog_title']) === '') {
+                    $blog_page_id = (int) get_option('page_for_posts');
+                    $blog_page_title = $blog_page_id ? get_post_meta($blog_page_id, '_aiseo_meta_title', true) : '';
+                    if (is_string($blog_page_title) && trim($blog_page_title) !== '') {
+                        $blog_title_preview = trim($blog_page_title);
+                    } else {
+                        $blog_page = $blog_page_id ? get_post($blog_page_id) : null;
+                        if ($blog_page instanceof WP_Post && class_exists('AISEO_Title_Templates')) {
+                            $blog_title_preview = (new AISEO_Title_Templates())->format_post_title($blog_page);
+                        }
+                    }
+                }
+                if ($blog_title_preview !== '') {
+                    echo esc_html(sprintf(
+                        /* translators: %s: title search will use. */
+                        __('Leave empty to use “%s”.', 'seo-wordpress'),
+                        $blog_title_preview
+                    ));
+                } else {
+                    esc_html_e('Custom title for your blog page.', 'seo-wordpress');
+                }
+                ?></span>
             </div>
             
             <div class="aiseo-form-group">
@@ -919,7 +969,25 @@ $analytics_settings = $analytics->get_settings();
                           class="large-text" 
                           rows="3"
                           placeholder="<?php esc_attr_e('Enter a description for your blog page', 'seo-wordpress'); ?>"><?php echo esc_textarea($homepage_settings['blog_description']); ?></textarea>
-                <span class="aiseo-form-description"><?php esc_html_e('Meta description for your blog page.', 'seo-wordpress'); ?></span>
+                <span class="aiseo-form-description"><?php
+                $blog_description_preview = '';
+                if (trim((string) $homepage_settings['blog_description']) === '' && class_exists('AISEO_Homepage_SEO')) {
+                    $blog_desc_id = (int) get_option('page_for_posts');
+                    $blog_page_description = $blog_desc_id ? get_post_meta($blog_desc_id, '_aiseo_meta_description', true) : '';
+                    if (!is_string($blog_page_description) || trim($blog_page_description) === '') {
+                        $blog_description_preview = AISEO_Homepage_SEO::posts_page_description($blog_desc_id);
+                    }
+                }
+                if ($blog_description_preview !== '') {
+                    echo esc_html(sprintf(
+                        /* translators: %s: description search will use. */
+                        __('Leave empty to use “%s”.', 'seo-wordpress'),
+                        $blog_description_preview
+                    ));
+                } else {
+                    esc_html_e('Meta description for your blog page.', 'seo-wordpress');
+                }
+                ?></span>
             </div>
             
             <div class="aiseo-form-group">
