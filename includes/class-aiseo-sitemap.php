@@ -1087,6 +1087,13 @@ class AISEO_Sitemap {
             }
         }
 
+        if (count($images) < 5 && class_exists('AISEO_Helpers')) {
+            $builder_image = AISEO_Helpers::builder_image_url($post->ID);
+            if ($builder_image !== '') {
+                $add($builder_image, '', '');
+            }
+        }
+
         return $images;
     }
 

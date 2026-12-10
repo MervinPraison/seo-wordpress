@@ -1809,10 +1809,18 @@ class AISEO_Schema {
         }
 
         $post = get_post($post_id);
-        if (!$post || !preg_match('/<img\b[^>]*\bsrc=["\']([^"\']+)["\']/i', $post->post_content, $matches)) {
+        $content = $post ? (string) $post->post_content : '';
+        $url = '';
+        if ($content !== '' && preg_match('/<img\b[^>]*\bsrc=["\']([^"\']+)["\']/i', $content, $matches)) {
+            $url = $matches[1];
+        } elseif ($content !== '' && preg_match('/\bsrc=["\'](https?:\/\/[^"\']+\.(?:jpe?g|png|gif|webp)(?:\?[^"\']*)?)["\']/i', $content, $matches)) {
+            $url = $matches[1];
+        } elseif (class_exists('AISEO_Helpers')) {
+            $url = AISEO_Helpers::builder_image_url($post_id);
+        }
+        if ($url === '') {
             return false;
         }
-        $url = $matches[1];
         if (stripos($url, 'data:') === 0 || stripos($url, 'javascript:') === 0) {
             return false;
         }
