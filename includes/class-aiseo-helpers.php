@@ -304,7 +304,7 @@ class AISEO_Helpers {
     }
 
     /**
-     * Alt text for each Divi image module that is not already an img tag.
+     * Alt text for each Divi image or gallery attachment that is not already listed.
      * An empty string means that image has no alt.
      *
      * @param string $content Post content.
@@ -313,21 +313,43 @@ class AISEO_Helpers {
     public static function divi_image_alts($content) {
         $content = (string) $content;
         $alts = array();
-        if (!preg_match_all('/\[et_pb_(?:fullwidth_)?image\b([^\]]*)\]/i', $content, $matches)) {
-            return $alts;
+        $seen = array();
+        if (preg_match_all('/\[et_pb_(?:fullwidth_)?image\b([^\]]*)\]/i', $content, $matches)) {
+            foreach ($matches[1] as $attrs) {
+                if (!preg_match('/\bsrc=["\']([^"\']+)["\']/i', $attrs, $src) || $src[1] === '') {
+                    continue;
+                }
+                if (isset($seen[$src[1]]) || preg_match('/<img\b[^>]*\bsrc=["\']' . preg_quote($src[1], '/') . '["\']/i', $content)) {
+                    continue;
+                }
+                $seen[$src[1]] = true;
+                $alt = '';
+                if (preg_match('/\balt=["\']([^"\']*)["\']/i', $attrs, $alt_match)) {
+                    $alt = trim(html_entity_decode($alt_match[1]));
+                }
+                $alts[] = $alt;
+            }
         }
-        foreach ($matches[1] as $attrs) {
-            if (!preg_match('/\bsrc=["\']([^"\']+)["\']/i', $attrs, $src) || $src[1] === '') {
-                continue;
+        if (preg_match_all('/\[et_pb_gallery\b([^\]]*)\]/i', $content, $galleries)) {
+            foreach ($galleries[1] as $attrs) {
+                if (!preg_match('/\bgallery_ids=["\']([0-9,\s]+)["\']/i', $attrs, $ids)) {
+                    continue;
+                }
+                foreach (preg_split('/\s*,\s*/', $ids[1]) as $raw_id) {
+                    $id = (int) $raw_id;
+                    if ($id < 1 || isset($seen['id:' . $id])) {
+                        continue;
+                    }
+                    $url = wp_get_attachment_url($id);
+                    if (!is_string($url) || $url === '' || isset($seen[$url]) || preg_match('/<img\b[^>]*\bsrc=["\']' . preg_quote($url, '/') . '["\']/i', $content)) {
+                        continue;
+                    }
+                    $seen['id:' . $id] = true;
+                    $seen[$url] = true;
+                    $stored = get_post_meta($id, '_wp_attachment_image_alt', true);
+                    $alts[] = is_string($stored) ? trim(wp_strip_all_tags($stored)) : '';
+                }
             }
-            if (preg_match('/<img\b[^>]*\bsrc=["\']' . preg_quote($src[1], '/') . '["\']/i', $content)) {
-                continue;
-            }
-            $alt = '';
-            if (preg_match('/\balt=["\']([^"\']*)["\']/i', $attrs, $alt_match)) {
-                $alt = trim(html_entity_decode($alt_match[1]));
-            }
-            $alts[] = $alt;
         }
         return $alts;
     }
