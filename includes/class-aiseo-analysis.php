@@ -440,7 +440,7 @@ class AISEO_Analysis {
      *
      * @param string $content Post content.
      * @param string $keyword Focus keyword.
-     * @param int    $post_id Post ID, used when the HTML has no headings.
+     * @param int    $post_id Post ID, used for Elementor, Bricks, and Divi headings.
      * @return array Analysis result
      */
     public function check_keyword_in_headings($content, $keyword, $post_id = 0) {
@@ -453,11 +453,23 @@ class AISEO_Analysis {
             );
         }
         
-        // Extract headings (H2, H3)
+        // Extract headings (H2, H3) from the HTML and from the builder. The same text counts once.
         preg_match_all('/<h[23][^>]*>(.*?)<\/h[23]>/i', $content, $matches);
         $headings = $matches[1];
-        if (empty($headings)) {
-            $headings = $this->builder_heading_texts($content, $post_id);
+        $seen = array();
+        foreach ($headings as $heading) {
+            $key = $this->heading_text_key($heading);
+            if ($key !== '') {
+                $seen[$key] = true;
+            }
+        }
+        foreach ($this->builder_heading_texts($content, $post_id) as $text) {
+            $key = $this->heading_text_key($text);
+            if ($key === '' || isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $headings[] = $text;
         }
         
         if (empty($headings)) {
@@ -501,7 +513,7 @@ class AISEO_Analysis {
     }
 
     /**
-     * H2 and H3 text from Elementor, Bricks, or Divi when the HTML has none.
+     * H2 and H3 text from Elementor, Bricks, or Divi.
      *
      * @param string $content Post content.
      * @param int    $post_id Post ID.
@@ -534,6 +546,15 @@ class AISEO_Analysis {
             }
         }
         return $texts;
+    }
+
+    /**
+     * @param string $text Heading text.
+     * @return string
+     */
+    private function heading_text_key($text) {
+        $plain = preg_replace('/\s+/', ' ', wp_strip_all_tags((string) $text));
+        return strtolower(trim(is_string($plain) ? $plain : ''));
     }
 
     /**
