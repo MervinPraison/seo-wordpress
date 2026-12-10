@@ -103,8 +103,17 @@ class AISEO_Shop_SEO {
         $page_description = trim($this->shop_page_meta('_aiseo_meta_description'));
         $shop_post = $shop_id ? get_post($shop_id) : null;
         $derived_title = ($shop_post instanceof WP_Post) ? trim($shop_post->post_title) : '';
-        $title_ready = $page_title !== '' || trim($settings['shop_title']) !== '' || $derived_title !== '';
-        $description_ready = $page_description !== '' || trim($settings['shop_description']) !== '' || $this->fallback_description() !== '';
+        $stored_title = $page_title !== '' || trim($settings['shop_title']) !== '';
+        $stored_description = $page_description !== '' || trim($settings['shop_description']) !== '';
+        $title_ready = $stored_title || $derived_title !== '';
+        $description_ready = $stored_description || $this->fallback_description() !== '';
+        $shop_page_text = '';
+        if ($shop_post instanceof WP_Post && class_exists('AISEO_Helpers')) {
+            $shop_plain = AISEO_Helpers::post_plain_text($shop_post);
+            $shop_excerpt = (is_string($shop_post->post_excerpt) && trim($shop_post->post_excerpt) !== '') ? $shop_post->post_excerpt : $shop_plain;
+            $shop_page_text = AISEO_Helpers::truncate_text(wp_strip_all_tags($shop_excerpt), 160);
+        }
+        $shop_uses_tagline = !$stored_description && $shop_page_text === '' && trim(wp_strip_all_tags((string) get_bloginfo('description'))) !== '';
         $edit_link = $shop_id ? get_edit_post_link($shop_id) : '';
         ?>
         <div class="wrap aiseo-admin-wrap aiseo-mode-<?php echo esc_attr(class_exists('AISEO_Admin') ? AISEO_Admin::get_ui_mode() : 'easy'); ?>">
@@ -121,8 +130,12 @@ class AISEO_Shop_SEO {
                     <?php wp_nonce_field('aiseo_shop_seo', 'aiseo_shop_seo_nonce'); ?>
                     <div class="aiseo-form-section">
                         <h2 class="aiseo-section-title"><?php
-                            if ($shop_easy && $title_ready && $description_ready) {
+                            if ($shop_easy && $title_ready && $description_ready && $stored_title && $stored_description) {
                                 esc_html_e('The shop title and description are filled in', 'seo-wordpress');
+                            } elseif ($shop_easy && $title_ready && $description_ready && $shop_uses_tagline) {
+                                esc_html_e('Search uses the shop page and the site tagline.', 'seo-wordpress');
+                            } elseif ($shop_easy && $title_ready && $description_ready) {
+                                esc_html_e('Search uses the shop page.', 'seo-wordpress');
                             } elseif ($shop_easy && !$title_ready && !$description_ready) {
                                 esc_html_e('Add a shop title and description', 'seo-wordpress');
                             } elseif ($shop_easy && !$description_ready) {
@@ -134,7 +147,9 @@ class AISEO_Shop_SEO {
                             }
                         ?></h2>
                         <?php if ($shop_easy && $title_ready && $description_ready) : ?>
+                            <?php if ($stored_title && $stored_description) : ?>
                             <p><?php esc_html_e('The shop archive uses the title and description already saved.', 'seo-wordpress'); ?></p>
+                            <?php endif; ?>
                         <?php else : ?>
                         <p class="description aiseo-easy-hide">
                             <?php esc_html_e('These fields are used on the WooCommerce shop archive. A title or description saved on the shop page itself is used first.', 'seo-wordpress'); ?>
