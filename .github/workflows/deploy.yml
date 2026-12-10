@@ -27,7 +27,7 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
       main_file: ${{ steps.meta.outputs.main_file }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -97,27 +97,55 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Check SVN credentials presence
+      - name: Check SVN credentials & assets guard
         id: svn_check
         env:
           SVN_USER: ${{ secrets.SVN_USERNAME }}
           SVN_PASS: ${{ secrets.SVN_PASSWORD }}
         run: |
+          set -euo pipefail
+          IS_DRY_RUN="false"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && "${{ inputs.dry_run }}" == "true" ]]; then
+            IS_DRY_RUN="true"
+          fi
           if [[ -n "$SVN_USER" && -n "$SVN_PASS" ]]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::SVN_USERNAME/SVN_PASSWORD not configured in wporg-production environment — skipping WordPress.org SVN push."
+            if [[ "$IS_DRY_RUN" != "true" ]]; then
+              echo "::error::SVN_USERNAME and SVN_PASSWORD must be configured in the wporg-production environment for live WordPress.org deploys."
+              exit 1
+            fi
+            echo "::warning::SVN_USERNAME/SVN_PASSWORD not configured in wporg-production — continuing dry-run ZIP build only."
+          fi
+          if [[ -d ".wordpress-org" ]]; then
+            IMG_COUNT="$(find .wordpress-org -maxdepth 1 -type f \( -name '*.png' -o -name '*.jpg' -o -name '*.svg' \) | wc -l | tr -d ' ')"
+            if [[ "$IMG_COUNT" -eq 0 ]]; then
+              echo "::error::.wordpress-org/ exists with 0 image files — aborting to prevent wiping live SVN assets."
+              exit 1
+            fi
+            echo "assets_dir=.wordpress-org" >> "$GITHUB_OUTPUT"
+          else
+            echo "assets_dir=__no_assets_dir__" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Dry-run staged package preview
+      - name: Dry-run staged ZIP package
+        id: dry_run_zip
         if: github.event_name == 'workflow_dispatch' && inputs.dry_run
         run: |
-          mkdir -p /tmp/dry-run-stage
-          rsync -rc --exclude-from=.distignore ./ /tmp/dry-run-stage/
-          find /tmp/dry-run-stage -type f | sort
+          set -euo pipefail
+          SLUG="seo-wordpress"
+          VER="${{ needs.preflight.outputs.version }}"
+          STAGE_ROOT="/tmp/dry-run-stage"
+          rm -rf "$STAGE_ROOT"
+          mkdir -p "$STAGE_ROOT/$SLUG"
+          rsync -rc --exclude-from=.distignore ./ "$STAGE_ROOT/$SLUG/"
+          find "$STAGE_ROOT/$SLUG" -type f | sort
+          ZIP_PATH="$STAGE_ROOT/${SLUG}-${VER}.zip"
+          (cd "$STAGE_ROOT" && zip -rq "$ZIP_PATH" "$SLUG")
+          echo "zip-path=$ZIP_PATH" >> "$GITHUB_OUTPUT"
 
       - name: Deploy to WordPress.org SVN
         id: wporg
@@ -130,14 +158,14 @@ jobs:
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
           SLUG: seo-wordpress
           VERSION: ${{ needs.preflight.outputs.version }}
-          ASSETS_DIR: .wordpress-org
+          ASSETS_DIR: ${{ steps.svn_check.outputs.assets_dir }}
 
       - name: Upload ZIP artifact
-        if: steps.wporg.outputs.zip-path != ''
-        uses: actions/upload-artifact@v4
+        if: steps.wporg.outputs.zip-path != '' || steps.dry_run_zip.outputs.zip-path != ''
+        uses: actions/upload-artifact@v7
         with:
           name: seo-wordpress-${{ needs.preflight.outputs.version }}
-          path: ${{ steps.wporg.outputs.zip-path }}
+          path: ${{ steps.wporg.outputs.zip-path || steps.dry_run_zip.outputs.zip-path }}
 
       - name: Publish GitHub Release with byte-identical ZIP
         if: github.event_name == 'push' && steps.wporg.outputs.zip-path != ''

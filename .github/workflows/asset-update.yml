@@ -22,13 +22,21 @@ jobs:
     runs-on: ubuntu-latest
     environment: wporg-production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Verify Stable tag already exists as Git tag
+      - name: Verify Stable tag, SVN credentials & assets guard
+        id: guard
+        env:
+          SVN_USER: ${{ secrets.SVN_USERNAME }}
+          SVN_PASS: ${{ secrets.SVN_PASSWORD }}
         run: |
           set -euo pipefail
+          if [[ -z "$SVN_USER" || -z "$SVN_PASS" ]]; then
+            echo "::error::SVN_USERNAME and SVN_PASSWORD must be configured in the wporg-production environment."
+            exit 1
+          fi
           STABLE="$(grep -m1 -E '^Stable tag:' readme.txt | sed -E 's/^Stable tag:[[:space:]]*//' | tr -d '\r')"
           if [[ "$STABLE" == "trunk" || -z "$STABLE" ]]; then
             echo "::error::Invalid Stable tag '$STABLE'."
@@ -44,6 +52,9 @@ jobs:
               echo "::error::.wordpress-org/ exists with 0 images — refusing to run rsync --delete."
               exit 1
             fi
+            echo "assets_dir=.wordpress-org" >> "$GITHUB_OUTPUT"
+          else
+            echo "assets_dir=__no_assets_dir__" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Update WordPress.org readme & assets
@@ -52,6 +63,6 @@ jobs:
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
           SLUG: seo-wordpress
-          ASSETS_DIR: .wordpress-org
+          ASSETS_DIR: ${{ steps.guard.outputs.assets_dir }}
           IGNORE_OTHER_FILES: true
           SKIP_ASSETS: ${{ inputs.skip_assets }}
