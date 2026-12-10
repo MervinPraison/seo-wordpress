@@ -297,6 +297,8 @@
             return 'is-warn';
         }
 
+        var easyMode = !!(window.aiseoSidebar && aiseoSidebar.easyMode);
+
         function renderMeter(len, min, max, hard) {
             var pct = Math.min(100, Math.round((len / hard) * 100));
             var tone = meterTone(len, min, max, hard);
@@ -344,14 +346,14 @@
                     onClick: suggestSeoFields
                 }, suggestState.busy ? __('Suggesting…', 'seo-wordpress') : __('Suggest title and description', 'seo-wordpress')),
                 suggestState.message ? el('p', { className: 'description' }, suggestState.message) : null,
-                el(TextControl, {
+                easyMode ? null : el(TextControl, {
                     label: __('Focus keyword', 'seo-wordpress'),
                     value: keyword,
                     onChange: function (value) {
                         updateMeta('_aiseo_focus_keyword', value);
                     }
                 }),
-                el(TextareaControl, {
+                easyMode ? null : el(TextareaControl, {
                     label: __('Secondary keywords', 'seo-wordpress'),
                     value: extra,
                     onChange: function (value) {
@@ -359,15 +361,15 @@
                     },
                     help: __('Up to four more phrases, separated by commas.', 'seo-wordpress')
                 }),
-                el('ul', { className: 'aiseo-gutenberg-checks' }, checks.map(checkItem)),
-                el(CheckboxControl, {
+                easyMode ? null : el('ul', { className: 'aiseo-gutenberg-checks' }, checks.map(checkItem)),
+                easyMode ? null : el(CheckboxControl, {
                     label: __('Noindex this post', 'seo-wordpress'),
                     checked: noindex,
                     onChange: function (checked) {
                         updateMeta('_aiseo_noindex', checked ? '1' : '0');
                     }
                 }),
-                el(CheckboxControl, {
+                easyMode ? null : el(CheckboxControl, {
                     label: __('Exclude from the XML sitemap', 'seo-wordpress'),
                     checked: excludeSitemap,
                     onChange: function (checked) {
@@ -391,7 +393,7 @@
                     )),
                     syncState.message ? el('p', { className: 'aiseo-muted' }, syncState.message) : null
                 ) : null,
-                relatedList.length ? el('div', { className: 'aiseo-related-links' },
+                !easyMode && relatedList.length ? el('div', { className: 'aiseo-related-links' },
                     el('p', { className: 'aiseo-muted' }, __('Related posts to link', 'seo-wordpress')),
                     relatedList.map(function (item) {
                         return el('p', { key: String(item.post_id) },
@@ -400,7 +402,7 @@
                     })
                 ) : null
             ),
-            el(
+            easyMode ? null : el(
                 PluginDocumentSettingPanel,
                 {
                     name: 'aiseo-social',
@@ -454,7 +456,7 @@
                     }
                 }, __('Remove image', 'seo-wordpress')) : null
             ),
-            el(
+            easyMode ? null : el(
                 PluginDocumentSettingPanel,
                 {
                     name: 'aiseo-schema',
@@ -529,7 +531,7 @@
                     }
                 })
             ),
-            el(
+            easyMode ? null : el(
                 PluginDocumentSettingPanel,
                 {
                     name: 'aiseo-advanced',

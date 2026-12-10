@@ -694,6 +694,7 @@ class AISEO_Admin {
         );
         wp_localize_script('aiseo-gutenberg-sidebar', 'aiseoSidebar', array(
             'canRedirect' => current_user_can('aiseo_manage_redirects'),
+            'easyMode' => self::get_ui_mode() === 'easy',
         ));
     }
     
