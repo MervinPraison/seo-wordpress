@@ -149,6 +149,7 @@ class AISEO_Taxonomy_SEO {
         $term_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
         $title_ready = is_string($meta['title']) && trim($meta['title']) !== '';
         $description_ready = is_string($meta['description']) && trim($meta['description']) !== '';
+        $term_format = $term_easy && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready();
         
         wp_nonce_field('aiseo_taxonomy_meta', 'aiseo_taxonomy_meta_nonce');
         ?>
@@ -160,7 +161,7 @@ class AISEO_Taxonomy_SEO {
             </th>
         </tr>
         
-        <?php if (!($term_easy && $title_ready)) : ?>
+        <?php if (!($term_easy && ($title_ready || $term_format))) : ?>
         <tr class="form-field">
             <th scope="row">
                 <label for="aiseo_title"><?php echo $term_easy ? esc_html__('Title', 'seo-wordpress') : esc_html__('SEO Title', 'seo-wordpress'); ?></label>
@@ -187,7 +188,7 @@ class AISEO_Taxonomy_SEO {
         </tr>
         <?php endif; ?>
         
-        <?php if (!($term_easy && $description_ready)) : ?>
+        <?php if (!($term_easy && ($description_ready || $term_format))) : ?>
         <tr class="form-field">
             <th scope="row">
                 <label for="aiseo_description"><?php echo $term_easy ? esc_html__('Description', 'seo-wordpress') : esc_html__('SEO Description', 'seo-wordpress'); ?></label>
@@ -219,8 +220,8 @@ class AISEO_Taxonomy_SEO {
             <td>
                 <?php if ($title_ready && $description_ready) : ?>
                     <p><?php esc_html_e('The title and description are filled in.', 'seo-wordpress'); ?></p>
-                <?php elseif (class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
-                    <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
+                <?php elseif ($term_format) : ?>
+                    <p><?php esc_html_e('This archive uses the name and description.', 'seo-wordpress'); ?></p>
                 <?php else : ?>
                     <button type="button" class="button button-primary" id="aiseo-suggest-term" data-term-id="<?php echo esc_attr((string) $term->term_id); ?>" data-need-title="<?php echo $title_ready ? '0' : '1'; ?>" data-need-description="<?php echo $description_ready ? '0' : '1'; ?>" data-done="<?php esc_attr_e('The title and description are filled in.', 'seo-wordpress'); ?>">
                         <?php

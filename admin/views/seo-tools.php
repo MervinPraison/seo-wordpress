@@ -65,6 +65,8 @@ if (!$tools_selected && $recent_posts) {
         <h2 class="aiseo-section-title"><?php
             if ($tools_easy && !$tools_need_title && !$tools_need_description) {
                 esc_html_e('Titles and descriptions', 'seo-wordpress');
+            } elseif ($tools_easy && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) {
+                esc_html_e('Fill the title and description', 'seo-wordpress');
             } elseif ($tools_easy) {
                 esc_html_e('Suggest a title and description', 'seo-wordpress');
             } else {
@@ -107,7 +109,17 @@ if (!$tools_selected && $recent_posts) {
                 
                 <div class="aiseo-button-group">
                     <?php if ($tools_easy && ($tools_need_title || $tools_need_description) && class_exists('AISEO_Admin') && !AISEO_Admin::ai_is_ready()) : ?>
-                        <a class="button button-primary" href="<?php echo esc_url(AISEO_Admin::connect_ai_url()); ?>"><?php echo esc_html(AISEO_Admin::connect_ai_label()); ?></a>
+                        <button type="button" class="button button-primary" id="aiseo-fill-tools-format" data-post-id="<?php echo esc_attr((string) $tools_selected); ?>">
+                            <?php
+                            if ($tools_need_title && $tools_need_description) {
+                                esc_html_e('Fill the title and description', 'seo-wordpress');
+                            } elseif ($tools_need_title) {
+                                esc_html_e('Fill the title', 'seo-wordpress');
+                            } else {
+                                esc_html_e('Fill the description', 'seo-wordpress');
+                            }
+                            ?>
+                        </button>
                     <?php else : ?>
                     <?php if (!$tools_easy || $tools_need_title || $tools_need_description) : ?>
                     <button type="button" class="button button-primary aiseo-easy-only" id="aiseo-suggest-meta" data-need-title="<?php echo $tools_need_title ? '1' : '0'; ?>" data-need-description="<?php echo $tools_need_description ? '1' : '0'; ?>">

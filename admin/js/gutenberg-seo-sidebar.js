@@ -312,8 +312,6 @@
 
         var easyMode = !!(window.aiseoSidebar && aiseoSidebar.easyMode);
         var aiReady = !window.aiseoSidebar || aiseoSidebar.aiReady !== false;
-        var connectUrl = (window.aiseoSidebar && aiseoSidebar.connectUrl) || '';
-        var connectLabel = (window.aiseoSidebar && aiseoSidebar.connectLabel) || __('Open Connectors', 'seo-wordpress');
 
         function renderMeter(len, min, max, hard) {
             var pct = Math.min(100, Math.round((len / hard) * 100));
@@ -338,7 +336,7 @@
                     el('div', { className: 'aiseo-snippet-title' }, snippetTitle || __('Untitled', 'seo-wordpress')),
                     el('div', { className: 'aiseo-snippet-description' }, description || __('Add a meta description to preview your search snippet.', 'seo-wordpress'))
                 ),
-                (easyMode && title.trim() !== '') ? null : el(TextControl, {
+                (easyMode && (title.trim() !== '' || !aiReady)) ? null : el(TextControl, {
                     id: 'aiseo_meta_title',
                     label: easyMode ? __('Title', 'seo-wordpress') : __('SEO title', 'seo-wordpress'),
                     value: title,
@@ -348,7 +346,7 @@
                     help: easyMode ? '' : title.length + ' / 60 ' + __('(recommended 50–60)', 'seo-wordpress')
                 }),
                 easyMode ? null : renderMeter(title.length, 50, 60, 65),
-                (easyMode && description.trim() !== '') ? null : el(TextareaControl, {
+                (easyMode && (description.trim() !== '' || !aiReady)) ? null : el(TextareaControl, {
                     label: easyMode ? __('Description', 'seo-wordpress') : __('Meta description', 'seo-wordpress'),
                     value: description,
                     onChange: function (value) {
@@ -357,10 +355,7 @@
                     help: easyMode ? '' : description.length + ' / 160 ' + __('(recommended 120–160)', 'seo-wordpress')
                 }),
                 easyMode ? null : renderMeter(description.length, 120, 160, 170),
-                (easyMode && title.trim() !== '' && description.trim() !== '') ? el('p', { className: 'description' }, __('The title and description are filled in.', 'seo-wordpress')) : ((easyMode && !aiReady && connectUrl) ? el(Button, {
-                    variant: 'primary',
-                    href: connectUrl
-                }, connectLabel) : el(Button, {
+                (easyMode && title.trim() !== '' && description.trim() !== '') ? el('p', { className: 'description' }, __('The title and description are filled in.', 'seo-wordpress')) : ((easyMode && !aiReady) ? el('p', { className: 'description' }, (title.trim() === '' && description.trim() === '' ? __('The title and description are written when you update.', 'seo-wordpress') : (title.trim() === '' ? __('The title is written when you update.', 'seo-wordpress') : __('The description is written when you update.', 'seo-wordpress')))) : el(Button, {
                     variant: easyMode ? 'primary' : 'secondary',
                     disabled: suggestState.busy || !editorState.postId,
                     onClick: suggestSeoFields

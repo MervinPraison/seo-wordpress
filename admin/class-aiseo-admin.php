@@ -2336,6 +2336,19 @@ class AISEO_Admin {
         if (!current_user_can('edit_posts') || self::get_ui_mode() !== 'easy' || !class_exists('AISEO_Metabox')) {
             wp_send_json_error(__('Permission denied', 'seo-wordpress'));
         }
+        $only_id = isset($_POST['post_id']) ? absint(wp_unslash($_POST['post_id'])) : 0;
+        if ($only_id) {
+            $only_post = get_post($only_id);
+            if (!$only_post instanceof WP_Post || !current_user_can('edit_post', $only_id)) {
+                wp_send_json_error(__('Permission denied', 'seo-wordpress'));
+            }
+            $metabox = new AISEO_Metabox();
+            $metabox->fill_empty_seo_fields($only_id, $only_post);
+            wp_send_json_success(array(
+                'filled' => 1,
+                'batch' => 1,
+            ));
+        }
         $types = get_post_types(array('public' => true), 'names');
         unset($types['attachment']);
         $args = array(

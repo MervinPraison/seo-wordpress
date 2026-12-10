@@ -29,6 +29,30 @@
     $(function () {
         sessionStorage.removeItem('aiseo_nonce_refresh_attempted');
 
+        $('#aiseo-fill-tools-format').on('click', function () {
+            var btn = $(this);
+            var postId = btn.attr('data-post-id');
+            var label = btn.text();
+            btn.prop('disabled', true).text(text('saving', 'Saving...'));
+            $.ajax({
+                url: aiseoAdmin.ajaxUrl,
+                type: 'POST',
+                data: {
+                    action: 'aiseo_fill_missing_format',
+                    post_id: postId,
+                    nonce: aiseoAdmin.nonce
+                }
+            }).done(function (response) {
+                if (response && response.success) {
+                    window.location.reload();
+                    return;
+                }
+                btn.prop('disabled', false).text(label);
+            }).fail(function () {
+                btn.prop('disabled', false).text(label);
+            });
+        });
+
         $('#aiseo-suggest-meta').on('click', function () {
             var btn = $(this);
             var postId = $('#aiseo-meta-post-select').val();
