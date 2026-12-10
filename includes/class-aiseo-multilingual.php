@@ -475,6 +475,28 @@ class AISEO_Multilingual {
     }
     
     /**
+     * The same archive page in another language.
+     *
+     * @param string $url   First page of that language.
+     * @param int    $paged Page number.
+     * @return string
+     */
+    private function later_archive_page_url($url, $paged) {
+        $paged = (int) $paged;
+        if ($paged < 2 || !is_string($url) || $url === '') {
+            return is_string($url) ? $url : '';
+        }
+        if (get_option('permalink_structure') === '') {
+            return add_query_arg('paged', $paged, $url);
+        }
+        global $wp_rewrite;
+        $base = ($wp_rewrite instanceof WP_Rewrite && is_string($wp_rewrite->pagination_base) && $wp_rewrite->pagination_base !== '')
+            ? $wp_rewrite->pagination_base
+            : 'page';
+        return user_trailingslashit(trailingslashit($url) . $base . '/' . $paged);
+    }
+
+    /**
      * Hreflang for archives and terms (WPML current-URL map, Polylang term/home).
      */
     private function inject_archive_hreflang_tags() {
@@ -506,6 +528,7 @@ class AISEO_Multilingual {
             $object = get_queried_object();
             $languages = pll_languages_list();
             if (is_array($languages)) {
+                $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
                 foreach ($languages as $slug) {
                     $url = '';
                     if ($object instanceof WP_Term && function_exists('pll_get_term')) {
@@ -529,7 +552,7 @@ class AISEO_Multilingual {
                     if (is_string($url) && $url !== '') {
                         $tags[] = array(
                             'hreflang' => $slug,
-                            'href' => $url,
+                            'href' => $paged > 1 ? $this->later_archive_page_url($url, $paged) : $url,
                         );
                     }
                 }
