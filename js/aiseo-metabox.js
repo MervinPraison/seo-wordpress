@@ -388,6 +388,21 @@
             return $('#content').val() || '';
         }
 
+        function mergePlainText(plain, builder) {
+            plain = String(plain || '').replace(/\s+/g, ' ').trim();
+            builder = String(builder || '').replace(/\s+/g, ' ').trim();
+            if (!builder) {
+                return plain;
+            }
+            if (!plain || builder.indexOf(plain) !== -1) {
+                return builder;
+            }
+            if (plain.indexOf(builder) !== -1) {
+                return plain;
+            }
+            return (plain + ' ' + builder).trim();
+        }
+
         function fleschEase(text) {
             if (!text) {
                 return null;
@@ -426,9 +441,7 @@
             }).filter(Boolean).slice(0, 4);
             var content = editorPlainText();
             var builderText = (window.aiseoMetabox && typeof aiseoMetabox.builderText === 'string') ? aiseoMetabox.builderText : '';
-            var readable = [content, builderText].filter(function (part) {
-                return part && String(part).trim() !== '';
-            }).join(' ');
+            var readable = mergePlainText(content, builderText);
             var postTitle = $('input[name="post_title"]').val() || '';
             var haystack = ((String(title).trim() ? title : postTitle) + ' ' + readable).toLowerCase();
             var items = [];

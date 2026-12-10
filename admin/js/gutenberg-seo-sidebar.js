@@ -63,6 +63,21 @@
         return String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     }
 
+    function mergePlainText(plain, builder) {
+        plain = String(plain || '').replace(/\s+/g, ' ').trim();
+        builder = String(builder || '').replace(/\s+/g, ' ').trim();
+        if (!builder) {
+            return plain;
+        }
+        if (!plain || builder.indexOf(plain) !== -1) {
+            return builder;
+        }
+        if (plain.indexOf(builder) !== -1) {
+            return plain;
+        }
+        return (plain + ' ' + builder).trim();
+    }
+
     function fleschEase(html) {
         var text = htmlToPlainText(html);
         if (!text) {
@@ -108,7 +123,6 @@
             };
         }, []);
         var meta = editorState.meta;
-        var flesch = fleschEase(editorState.content);
         var editPost = useDispatch('core/editor').editPost;
         var related = useState([]);
         var relatedList = related[0];
@@ -268,9 +282,8 @@
         snippetUrl = String(snippetUrl).replace(/^https?:\/\//, '').split('?')[0];
         var plain = htmlToPlainText(editorState.content);
         var builderText = (window.aiseoSidebar && typeof aiseoSidebar.builderText === 'string') ? aiseoSidebar.builderText : '';
-        var readable = [plain, builderText].filter(function (part) {
-            return part && String(part).trim() !== '';
-        }).join(' ');
+        var readable = mergePlainText(plain, builderText);
+        var flesch = fleschEase(readable);
         var excerptText = htmlToPlainText(editorState.excerpt || '');
         var previewDescription = String(description || '').replace(/\s+/g, ' ').trim();
         if (!previewDescription) {
