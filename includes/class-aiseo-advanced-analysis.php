@@ -776,13 +776,12 @@ class AISEO_Advanced_Analysis {
     }
 
     private function check_nofollow_external($content) {
-        $site = get_site_url();
         preg_match_all('/<a\b[^>]*href=(["\'])([^"\']+)\1[^>]*>/i', (string) $content, $matches, PREG_SET_ORDER);
         $external = 0;
         $followed = 0;
         foreach ($matches as $match) {
-            $href = $match[2];
-            if (strpos($href, 'http') !== 0 || strpos($href, $site) !== false) {
+            $href = html_entity_decode((string) $match[2]);
+            if (strpos($href, 'http') !== 0 || (new AISEO_Analysis())->link_is_internal($href)) {
                 continue;
             }
             $external++;

@@ -598,7 +598,7 @@ class AISEO_Analysis {
      * @param string $link Link address.
      * @return bool
      */
-    private function link_is_internal($link) {
+    public function link_is_internal($link) {
         $link = trim(html_entity_decode((string) $link));
         if ($link === '') {
             return false;
