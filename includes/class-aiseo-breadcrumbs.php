@@ -332,7 +332,7 @@ class AISEO_Breadcrumbs {
             $blog_page_id = get_option('page_for_posts');
             if ($blog_page_id) {
                 $breadcrumbs[] = array(
-                    'title' => get_the_title($blog_page_id),
+                    'title' => self::post_title($blog_page_id),
                     'url' => get_permalink($blog_page_id),
                     'current' => true,
                 );
