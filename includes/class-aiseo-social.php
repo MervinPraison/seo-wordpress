@@ -431,6 +431,16 @@ class AISEO_Social {
         if ($first_image) {
             return $first_image;
         }
+
+        if (class_exists('AISEO_Helpers')) {
+            $builder_image = AISEO_Helpers::builder_image_url($post->ID);
+            if ($builder_image !== '') {
+                return array(
+                    'url' => $builder_image,
+                    'alt' => '',
+                );
+            }
+        }
         
         // Fallback to default site image
         $default_image_id = get_option('aiseo_default_og_image');
@@ -572,6 +582,9 @@ class AISEO_Social {
         // Match first img tag
         preg_match('/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', $content, $matches);
         
+        if (empty($matches[1])) {
+            preg_match('/\bsrc=["\'](https?:\/\/[^"\']+\.(?:jpe?g|png|gif|webp)(?:\?[^"\']*)?)["\']/i', $content, $matches);
+        }
         if (empty($matches[1])) {
             return false;
         }

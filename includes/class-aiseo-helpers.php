@@ -28,6 +28,13 @@ class AISEO_Helpers {
      * @var array<int, string>
      */
     private static $builder_text_cache = array();
+
+    /**
+     * First builder image already found during this request.
+     *
+     * @var array<int, string>
+     */
+    private static $builder_image_cache = array();
     
     /**
      * Generate encryption keys in options. Never write wp-config.php.
@@ -240,6 +247,61 @@ class AISEO_Helpers {
         }
         self::$builder_text_cache[$post_id] = $text;
         return $text;
+    }
+
+    /**
+     * First content image stored in Elementor or Bricks data.
+     *
+     * @param int $post_id Post ID.
+     * @return string Image URL, or empty.
+     */
+    public static function builder_image_url($post_id) {
+        $post_id = (int) $post_id;
+        if (isset(self::$builder_image_cache[$post_id])) {
+            return self::$builder_image_cache[$post_id];
+        }
+        $url = '';
+        $sources = array(
+            get_post_meta($post_id, '_elementor_data', true),
+            get_post_meta($post_id, '_bricks_page_content_2', true),
+        );
+        foreach ($sources as $raw) {
+            $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+            if (!is_array($decoded)) {
+                continue;
+            }
+            $found = self::find_builder_image($decoded);
+            if ($found !== '') {
+                $url = $found;
+                break;
+            }
+        }
+        self::$builder_image_cache[$post_id] = $url;
+        return $url;
+    }
+
+    /**
+     * @param mixed $value Builder JSON.
+     * @return string
+     */
+    private static function find_builder_image($value) {
+        if (is_string($value)) {
+            $value = trim($value);
+            if (preg_match('#^https?://#i', $value) && preg_match('#\.(jpe?g|png|gif|webp)(\?|$)#i', $value)) {
+                return $value;
+            }
+            return '';
+        }
+        if (!is_array($value)) {
+            return '';
+        }
+        foreach ($value as $child) {
+            $found = self::find_builder_image($child);
+            if ($found !== '') {
+                return $found;
+            }
+        }
+        return '';
     }
 
     /**
