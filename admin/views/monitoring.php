@@ -26,6 +26,7 @@ if (class_exists('AISEO_Redirects')) {
     $monitoring['top_404s'] = is_array($live['top_404s']) ? $live['top_404s'] : array();
 }
 $can_monitor = current_user_can('aiseo_manage_settings');
+$monitor_easy = class_exists('AISEO_Admin') && AISEO_Admin::get_ui_mode() === 'easy';
 $notify_email = sanitize_email((string) get_option('aiseo_404_notify_email', ''));
 $saved_backlinks = class_exists('AISEO_Backlink') ? (new AISEO_Backlink())->get_backlinks() : array();
 $saved_competitors = class_exists('AISEO_Competitor') ? (new AISEO_Competitor())->get_competitors() : array();
@@ -51,16 +52,26 @@ $monitor_messages = array(
     
     <!-- 404 Monitor -->
     <div class="aiseo-form-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('404 Error Monitor', 'seo-wordpress'); ?></h2>
+        <h2 class="aiseo-section-title"><?php
+            if ($monitor_easy && empty($monitoring['top_404s'])) {
+                esc_html_e('No missing addresses yet', 'seo-wordpress');
+            } elseif ($monitor_easy) {
+                esc_html_e('Send each missing address somewhere', 'seo-wordpress');
+            } else {
+                esc_html_e('404 Error Monitor', 'seo-wordpress');
+            }
+        ?></h2>
         
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('404 Error Log', 'seo-wordpress'); ?></h3>
+                <h3 class="aiseo-card-title aiseo-easy-hide"><?php esc_html_e('404 Error Log', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p><?php esc_html_e('When a missing address is listed, type where it should go and choose Add 301.', 'seo-wordpress'); ?></p>
+                <?php if (!$monitor_easy || !empty($monitoring['top_404s'])) : ?>
+                <p><?php echo $monitor_easy ? esc_html__('Type where each missing address should go, then choose Add 301.', 'seo-wordpress') : esc_html__('When a missing address is listed, type where it should go and choose Add 301.', 'seo-wordpress'); ?></p>
+                <?php endif; ?>
                 <?php if ($can_monitor) : ?>
-                    <details class="aiseo-cli-hint">
+                    <details class="aiseo-cli-hint aiseo-easy-hide">
                         <summary><?php esc_html_e('Email me when a new 404 appears', 'seo-wordpress'); ?></summary>
                         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="aiseo-mt-20">
                             <?php wp_nonce_field('aiseo_404_notify'); ?>
@@ -73,7 +84,7 @@ $monitor_messages = array(
                         </form>
                     </details>
                 <?php endif; ?>
-                <details class="aiseo-cli-hint">
+                <details class="aiseo-cli-hint aiseo-easy-hide">
                     <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
                     <code>wp aiseo 404 list</code><br>
                     <code>wp aiseo 404 suggest-redirects</code>
@@ -111,14 +122,14 @@ $monitor_messages = array(
                         </tbody>
                     </table>
                 <?php else : ?>
-                    <p><?php esc_html_e('No 404s have been recorded yet.', 'seo-wordpress'); ?></p>
+                    <p class="aiseo-easy-hide"><?php esc_html_e('No 404s have been recorded yet.', 'seo-wordpress'); ?></p>
                 <?php endif; ?>
             </div>
         </div>
     </div>
     
     <!-- Backlink Monitor -->
-    <div class="aiseo-form-section">
+    <div class="aiseo-form-section aiseo-easy-hide">
         <h2 class="aiseo-section-title"><?php esc_html_e('Backlink Monitoring', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
@@ -188,7 +199,7 @@ $monitor_messages = array(
     </div>
     
     <!-- Competitor Analysis -->
-    <div class="aiseo-form-section">
+    <div class="aiseo-form-section aiseo-easy-hide">
         <h2 class="aiseo-section-title"><?php esc_html_e('Competitor Analysis', 'seo-wordpress'); ?></h2>
         
         <div class="aiseo-card">
