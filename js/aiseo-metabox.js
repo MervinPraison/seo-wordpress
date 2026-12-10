@@ -388,7 +388,7 @@
             return $('#content').val() || '';
         }
 
-        function firstParagraphText(html, builder) {
+        function firstParagraphText(html, builderIntro) {
             var source = String(html || '');
             var pattern = /<p\b[^>]*>([\s\S]*?)<\/p>/gi;
             var found = pattern.exec(source);
@@ -405,13 +405,13 @@
             if (!intro) {
                 intro = htmlToPlainText(source);
             }
-            if (!intro) {
-                intro = String(builder || '').replace(/\s+/g, ' ').trim();
+            if (intro) {
+                if (!usedParagraph) {
+                    intro = intro.split(/\s+/).slice(0, 150).join(' ');
+                }
+                return intro;
             }
-            if (!usedParagraph && intro) {
-                intro = intro.split(/\s+/).slice(0, 150).join(' ');
-            }
-            return intro;
+            return String(builderIntro || '').replace(/\s+/g, ' ').trim();
         }
 
         function editorPlainText() {
@@ -502,7 +502,8 @@
                         ? 'The focus keyword appears in the title or content.'
                         : 'The focus keyword does not appear in the title or content.'
                 ));
-                var intro = firstParagraphText(editorHtml(), builderText).toLowerCase();
+                var builderIntro = (window.aiseoMetabox && typeof aiseoMetabox.builderIntro === 'string') ? aiseoMetabox.builderIntro : '';
+                var intro = firstParagraphText(editorHtml(), builderIntro).toLowerCase();
                 var inIntro = intro.indexOf(keyword.toLowerCase()) !== -1;
                 items.push(liveCheckItem(
                     inIntro ? 'good' : 'warning',

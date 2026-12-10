@@ -950,6 +950,7 @@ class AISEO_Metabox {
         }
         wp_localize_script('aiseo-metabox', 'aiseoMetabox', array(
             'builderText' => $builder_text,
+            'builderIntro' => ($edited instanceof WP_Post && class_exists('AISEO_Helpers')) ? AISEO_Helpers::builder_first_paragraph($edited->ID) : '',
         ));
     }
     

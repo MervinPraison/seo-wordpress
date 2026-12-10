@@ -309,6 +309,52 @@ class AISEO_Helpers {
     }
 
     /**
+     * The first paragraph stored in Elementor or Bricks.
+     *
+     * @param int $post_id Post ID.
+     * @return string
+     */
+    public static function builder_first_paragraph($post_id) {
+        $post_id = (int) $post_id;
+        foreach (array('_elementor_data', '_bricks_page_content_2') as $key) {
+            $raw = get_post_meta($post_id, $key, true);
+            $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+            if (!is_array($decoded)) {
+                continue;
+            }
+            $text = self::first_html_paragraph($decoded);
+            if ($text !== '') {
+                return $text;
+            }
+        }
+        return '';
+    }
+
+    /**
+     * @param mixed $value HTML or builder JSON.
+     * @return string
+     */
+    private static function first_html_paragraph($value) {
+        if (is_string($value)) {
+            if (stripos($value, '<p') === false || !preg_match('/<p\b[^>]*>(.*?)<\/p>/is', $value, $match)) {
+                return '';
+            }
+            $text = trim((string) preg_replace('/\s+/', ' ', wp_strip_all_tags($match[1])));
+            return trim(str_replace("\xc2\xa0", ' ', $text));
+        }
+        if (!is_array($value)) {
+            return '';
+        }
+        foreach ($value as $child) {
+            $text = self::first_html_paragraph($child);
+            if ($text !== '') {
+                return $text;
+            }
+        }
+        return '';
+    }
+
+    /**
      * First content image stored in Elementor or Bricks data.
      *
      * @param int $post_id Post ID.

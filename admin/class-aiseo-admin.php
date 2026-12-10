@@ -778,6 +778,7 @@ class AISEO_Admin {
             'siteName' => get_bloginfo('name'),
             'separator' => $sidebar_separator,
             'builderText' => $builder_text,
+            'builderIntro' => ($edited instanceof WP_Post && class_exists('AISEO_Helpers')) ? AISEO_Helpers::builder_first_paragraph($edited->ID) : '',
         ));
     }
     
