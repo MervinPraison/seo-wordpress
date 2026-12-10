@@ -42,7 +42,7 @@ class AISEO_Metabox {
     /**
      * Add metabox to post editor
      */
-    public function add_metabox() {
+    public function add_metabox($post_type = '', $post = null) {
         $post_types = get_post_types(array('public' => true), 'names');
         unset($post_types['attachment']);
         $enabled = get_option('aiseo_sitemap_post_types', null);
@@ -50,16 +50,33 @@ class AISEO_Metabox {
             $post_types = array_intersect($post_types, $enabled);
         }
         
-        foreach ($post_types as $post_type) {
+        foreach ($post_types as $type) {
+            if ($this->block_editor_replaces_metabox($type, $post)) {
+                continue;
+            }
             add_meta_box(
                 'aiseo_metabox',
                 __('AISEO - AI SEO Optimization', 'seo-wordpress'),
                 array($this, 'render_metabox'),
-                $post_type,
+                $type,
                 'normal',
                 'high'
             );
         }
+    }
+
+    /**
+     * The block editor sidebar already edits these fields.
+     *
+     * @param string       $type Post type being registered.
+     * @param WP_Post|null $post Current post, when the editor provides one.
+     * @return bool
+     */
+    private function block_editor_replaces_metabox($type, $post) {
+        if ($post instanceof WP_Post && $post->post_type === $type && function_exists('use_block_editor_for_post')) {
+            return (bool) use_block_editor_for_post($post);
+        }
+        return function_exists('use_block_editor_for_post_type') && (bool) use_block_editor_for_post_type($type);
     }
     
     /**
