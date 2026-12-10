@@ -523,7 +523,7 @@ class AISEO_Metabox {
         }
         if (isset($_POST['aiseo_additional_keywords'])) {
             $extra = AISEO_Helpers::parse_additional_keywords(
-                wp_unslash($_POST['aiseo_additional_keywords']),
+                sanitize_text_field(wp_unslash($_POST['aiseo_additional_keywords'])),
                 isset($_POST['aiseo_focus_keyword']) ? sanitize_text_field(wp_unslash($_POST['aiseo_focus_keyword'])) : ''
             );
             if ($extra) {
@@ -674,7 +674,7 @@ class AISEO_Metabox {
 
         if (current_user_can('aiseo_manage_redirects') && isset($_POST['aiseo_redirect_type'])) {
             $redirect_type = sanitize_key(wp_unslash($_POST['aiseo_redirect_type']));
-            $redirect_to = isset($_POST['aiseo_redirect_to']) ? wp_unslash($_POST['aiseo_redirect_to']) : '';
+            $redirect_to = isset($_POST['aiseo_redirect_to']) ? sanitize_text_field(wp_unslash($_POST['aiseo_redirect_to'])) : '';
             $redirect_to = class_exists('AISEO_Redirects') ? AISEO_Redirects::sanitize_target($redirect_to) : '';
             if (!in_array($redirect_type, array('301', '302', '307', '308', '410'), true) || ($redirect_type !== '410' && $redirect_to === '')) {
                 delete_post_meta($post_id, '_aiseo_redirect_to');

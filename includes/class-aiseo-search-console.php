@@ -116,6 +116,7 @@ class AISEO_Search_Console {
         if (!current_user_can('manage_options')) {
             wp_die(esc_html__('Permission denied.', 'seo-wordpress'));
         }
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- OAuth2 callback verified via per-user cryptographic state transient below.
         $state = isset($_GET['state']) ? sanitize_text_field(wp_unslash($_GET['state'])) : '';
         $expected = get_transient('aiseo_gsc_oauth_state_' . get_current_user_id());
         delete_transient('aiseo_gsc_oauth_state_' . get_current_user_id());
@@ -123,10 +124,12 @@ class AISEO_Search_Console {
             wp_safe_redirect(admin_url('admin.php?page=aiseo&tab=settings&aiseo_gsc=bad_state'));
             exit;
         }
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- OAuth2 state verified above.
         if (!empty($_GET['error'])) {
             wp_safe_redirect(admin_url('admin.php?page=aiseo&tab=settings&aiseo_gsc=denied'));
             exit;
         }
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- OAuth2 state verified above.
         $code = isset($_GET['code']) ? sanitize_text_field(wp_unslash($_GET['code'])) : '';
         if ($code === '') {
             wp_safe_redirect(admin_url('admin.php?page=aiseo&tab=settings&aiseo_gsc=missing_code'));

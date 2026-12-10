@@ -51,7 +51,7 @@ class AISEO_IndexNow {
         if (!$this->is_enabled()) {
             return;
         }
-        $requested = isset($_SERVER['REQUEST_URI']) ? wp_unslash($_SERVER['REQUEST_URI']) : '';
+        $requested = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
         $path = untrailingslashit((string) wp_parse_url($requested, PHP_URL_PATH));
         if ($path !== '/' . $this->key() . '.txt') {
             return;

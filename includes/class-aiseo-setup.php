@@ -54,6 +54,7 @@ class AISEO_Setup {
         if (!current_user_can('aiseo_manage_settings')) {
             return;
         }
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- WordPress core bulk-activation flag, read-only check.
         if (isset($_GET['activate-multi'])) {
             return;
         }
@@ -140,6 +141,7 @@ class AISEO_Setup {
         if (!current_user_can('aiseo_manage_settings')) {
             wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'seo-wordpress'));
         }
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only wizard step navigation parameter.
         $step = isset($_GET['step']) ? absint($_GET['step']) : 1;
         if ($step < 1 || $step > 5) {
             $step = 1;

@@ -72,7 +72,7 @@ class AISEO_Llms {
      * @return bool
      */
     private function is_request($path) {
-        $requested = isset($_SERVER['REQUEST_URI']) ? wp_unslash($_SERVER['REQUEST_URI']) : '';
+        $requested = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
         $current = wp_parse_url($requested, PHP_URL_PATH);
         return untrailingslashit((string) $current) === untrailingslashit($path);
     }

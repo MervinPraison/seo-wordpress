@@ -388,7 +388,9 @@ class AISEO_Post_Creator_CLI {
             'post_type' => $post_type,
             'post_status' => $post_status,
             'posts_per_page' => $limit,
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- WP-CLI only listing of AI-generated posts.
             'meta_key' => '_aiseo_ai_generated_post',
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- WP-CLI only listing of AI-generated posts.
             'meta_value' => '1',
             'orderby' => 'date',
             'order' => 'DESC',

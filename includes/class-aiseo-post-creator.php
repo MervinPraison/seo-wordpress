@@ -153,6 +153,7 @@ class AISEO_Post_Creator {
         // Mark as AI-generated
         update_post_meta($post_id, '_aiseo_ai_generated_post', true);
         update_post_meta($post_id, '_aiseo_generation_timestamp', current_time('mysql'));
+        wp_cache_delete('aiseo_post_creator_stats', 'aiseo');
         
         AISEO_Helpers::log('INFO', 'post_creator', 'Post created successfully', array(
             'post_id' => $post_id,
@@ -530,6 +531,11 @@ class AISEO_Post_Creator {
      */
     public function get_statistics() {
         global $wpdb;
+
+        $cached = wp_cache_get('aiseo_post_creator_stats', 'aiseo');
+        if (is_array($cached)) {
+            return $cached;
+        }
         
         $stats = array(
             'total_ai_posts' => 0,
@@ -539,17 +545,27 @@ class AISEO_Post_Creator {
         );
         
         // Get total AI-generated posts
-        $stats['total_ai_posts'] = $wpdb->get_var(
-            "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = '_aiseo_ai_generated_post' AND meta_value = '1'"
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached below via wp_cache_set(); aggregate count on postmeta.
+        $stats['total_ai_posts'] = (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %s",
+                '_aiseo_ai_generated_post',
+                '1'
+            )
         );
         
         // Get posts by status
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached below via wp_cache_set(); aggregate GROUP BY on postmeta.
         $status_query = $wpdb->get_results(
-            "SELECT p.post_status, COUNT(*) as count 
-             FROM {$wpdb->posts} p
-             INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-             WHERE pm.meta_key = '_aiseo_ai_generated_post' AND pm.meta_value = '1'
-             GROUP BY p.post_status"
+            $wpdb->prepare(
+                "SELECT p.post_status, COUNT(*) as count
+                 FROM {$wpdb->posts} p
+                 INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
+                 WHERE pm.meta_key = %s AND pm.meta_value = %s
+                 GROUP BY p.post_status",
+                '_aiseo_ai_generated_post',
+                '1'
+            )
         );
         
         foreach ($status_query as $row) {
@@ -557,12 +573,17 @@ class AISEO_Post_Creator {
         }
         
         // Get posts by type
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached below via wp_cache_set(); aggregate GROUP BY on postmeta.
         $type_query = $wpdb->get_results(
-            "SELECT p.post_type, COUNT(*) as count 
-             FROM {$wpdb->posts} p
-             INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-             WHERE pm.meta_key = '_aiseo_ai_generated_post' AND pm.meta_value = '1'
-             GROUP BY p.post_type"
+            $wpdb->prepare(
+                "SELECT p.post_type, COUNT(*) as count
+                 FROM {$wpdb->posts} p
+                 INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
+                 WHERE pm.meta_key = %s AND pm.meta_value = %s
+                 GROUP BY p.post_type",
+                '_aiseo_ai_generated_post',
+                '1'
+            )
         );
         
         foreach ($type_query as $row) {
@@ -570,13 +591,18 @@ class AISEO_Post_Creator {
         }
         
         // Get recent posts
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached below via wp_cache_set(); ordered join on postmeta.
         $recent_posts = $wpdb->get_results(
-            "SELECT p.ID, p.post_title, p.post_status, p.post_type, pm.meta_value as created_at
-             FROM {$wpdb->posts} p
-             INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-             WHERE pm.meta_key = '_aiseo_generation_timestamp'
-             ORDER BY pm.meta_value DESC
-             LIMIT 10"
+            $wpdb->prepare(
+                "SELECT p.ID, p.post_title, p.post_status, p.post_type, pm.meta_value as created_at
+                 FROM {$wpdb->posts} p
+                 INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
+                 WHERE pm.meta_key = %s
+                 ORDER BY pm.meta_value DESC
+                 LIMIT %d",
+                '_aiseo_generation_timestamp',
+                10
+            )
         );
         
         foreach ($recent_posts as $post) {
@@ -589,6 +615,8 @@ class AISEO_Post_Creator {
                 'url' => get_permalink($post->ID),
             );
         }
+
+        wp_cache_set('aiseo_post_creator_stats', $stats, 'aiseo', 5 * MINUTE_IN_SECONDS);
         
         return $stats;
     }

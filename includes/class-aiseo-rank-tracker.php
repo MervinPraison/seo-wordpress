@@ -94,20 +94,22 @@ class AISEO_Rank_Tracker {
      */
     public function get_position_history($keyword, $days = 30) {
         global $wpdb;
-        $table_name = $wpdb->prefix . 'aiseo_rank_tracking';
         
         $date_from = gmdate('Y-m-d', strtotime("-{$days} days"));
         
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, no WP equivalent
-        $results = $wpdb->get_results($wpdb->prepare(
-            "SELECT position, url, date, location, serp_features 
-             FROM {$table_name} 
-             WHERE keyword = %s 
-             AND DATE(date) >= %s 
-             ORDER BY date ASC",
-            $keyword,
-            $date_from
-        ), ARRAY_A);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table.
+        $results = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT position, url, date, location, serp_features
+                 FROM {$wpdb->prefix}aiseo_rank_tracking
+                 WHERE keyword = %s
+                 AND DATE(date) >= %s
+                 ORDER BY date ASC",
+                $keyword,
+                $date_from
+            ),
+            ARRAY_A
+        );
         
         if (empty($results)) {
             return [];
@@ -129,26 +131,28 @@ class AISEO_Rank_Tracker {
      */
     public function get_ranking_keywords($post_id) {
         global $wpdb;
-        $table_name = $wpdb->prefix . 'aiseo_rank_tracking';
         
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, no WP equivalent
-        $results = $wpdb->get_results($wpdb->prepare(
-            "SELECT DISTINCT keyword, 
-                    (SELECT position FROM {$table_name} rt2 
-                     WHERE rt2.keyword = rt1.keyword 
-                     AND rt2.post_id = %d 
-                     ORDER BY date DESC LIMIT 1) as current_position,
-                    (SELECT date FROM {$table_name} rt3 
-                     WHERE rt3.keyword = rt1.keyword 
-                     AND rt3.post_id = %d 
-                     ORDER BY date DESC LIMIT 1) as last_checked
-             FROM {$table_name} rt1 
-             WHERE post_id = %d 
-             GROUP BY keyword",
-            $post_id,
-            $post_id,
-            $post_id
-        ), ARRAY_A);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table.
+        $results = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT DISTINCT keyword,
+                        (SELECT position FROM {$wpdb->prefix}aiseo_rank_tracking rt2
+                         WHERE rt2.keyword = rt1.keyword
+                         AND rt2.post_id = %d
+                         ORDER BY date DESC LIMIT 1) as current_position,
+                        (SELECT date FROM {$wpdb->prefix}aiseo_rank_tracking rt3
+                         WHERE rt3.keyword = rt1.keyword
+                         AND rt3.post_id = %d
+                         ORDER BY date DESC LIMIT 1) as last_checked
+                 FROM {$wpdb->prefix}aiseo_rank_tracking rt1
+                 WHERE post_id = %d
+                 GROUP BY keyword",
+                $post_id,
+                $post_id,
+                $post_id
+            ),
+            ARRAY_A
+        );
         
         return $results ?: [];
     }
@@ -162,20 +166,21 @@ class AISEO_Rank_Tracker {
      */
     public function compare_with_competitor($keyword, $competitor_url) {
         global $wpdb;
-        $table_name = $wpdb->prefix . 'aiseo_rank_tracking';
         
         if (empty($keyword) || empty($competitor_url)) {
             return new WP_Error('invalid_params', 'Keyword and competitor URL are required');
         }
         
         // Get our latest position
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is prefixed, query uses $wpdb->prepare()
-        $our_position = $wpdb->get_var($wpdb->prepare(
-            "SELECT position FROM {$table_name} 
-             WHERE keyword = %s 
-             ORDER BY date DESC LIMIT 1",
-            $keyword
-        ));
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table.
+        $our_position = $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT position FROM {$wpdb->prefix}aiseo_rank_tracking
+                 WHERE keyword = %s
+                 ORDER BY date DESC LIMIT 1",
+                $keyword
+            )
+        );
         
         // Simulate competitor position check (in production, use real SERP API)
         $competitor_position = $this->check_competitor_position($keyword, $competitor_url);
@@ -228,45 +233,90 @@ class AISEO_Rank_Tracker {
      */
     public function get_all_keywords($filters = []) {
         global $wpdb;
-        $table_name = $wpdb->prefix . 'aiseo_rank_tracking';
         
-        $where = [];
-        $params = [];
-        
-        if (!empty($filters['post_id'])) {
-            $where[] = 'post_id = %d';
-            $params[] = absint($filters['post_id']);
-        }
-        
-        if (!empty($filters['location'])) {
-            $where[] = 'location = %s';
-            $params[] = sanitize_text_field($filters['location']);
-        }
-        
-        $where_clause = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';
-        
-        $query = "SELECT DISTINCT keyword, 
-                  (SELECT position FROM {$table_name} rt2 
-                   WHERE rt2.keyword = rt1.keyword " . 
-                   (!empty($filters['post_id']) ? "AND rt2.post_id = " . absint($filters['post_id']) : "") .
-                   " ORDER BY date DESC LIMIT 1) as current_position,
-                  (SELECT date FROM {$table_name} rt3 
-                   WHERE rt3.keyword = rt1.keyword " .
-                   (!empty($filters['post_id']) ? "AND rt3.post_id = " . absint($filters['post_id']) : "") .
-                   " ORDER BY date DESC LIMIT 1) as last_checked,
-                  COUNT(*) as tracking_count
-                  FROM {$table_name} rt1 
-                  {$where_clause}
-                  GROUP BY keyword
-                  ORDER BY last_checked DESC";
-        
-        if (!empty($params)) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Query is prepared with $wpdb->prepare() and params
-            $results = $wpdb->get_results($wpdb->prepare($query, ...$params), ARRAY_A);
+        $post_id_filter = !empty($filters['post_id']) ? absint($filters['post_id']) : 0;
+        $location_filter = !empty($filters['location']) ? sanitize_text_field($filters['location']) : '';
+
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table queries using $wpdb->prepare().
+        if ($post_id_filter > 0 && $location_filter !== '') {
+            $results = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT DISTINCT keyword,
+                            (SELECT position FROM {$wpdb->prefix}aiseo_rank_tracking rt2
+                             WHERE rt2.keyword = rt1.keyword AND rt2.post_id = %d
+                             ORDER BY date DESC LIMIT 1) as current_position,
+                            (SELECT date FROM {$wpdb->prefix}aiseo_rank_tracking rt3
+                             WHERE rt3.keyword = rt1.keyword AND rt3.post_id = %d
+                             ORDER BY date DESC LIMIT 1) as last_checked,
+                            COUNT(*) as tracking_count
+                     FROM {$wpdb->prefix}aiseo_rank_tracking rt1
+                     WHERE post_id = %d AND location = %s
+                     GROUP BY keyword
+                     ORDER BY last_checked DESC",
+                    $post_id_filter,
+                    $post_id_filter,
+                    $post_id_filter,
+                    $location_filter
+                ),
+                ARRAY_A
+            );
+        } elseif ($post_id_filter > 0) {
+            $results = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT DISTINCT keyword,
+                            (SELECT position FROM {$wpdb->prefix}aiseo_rank_tracking rt2
+                             WHERE rt2.keyword = rt1.keyword AND rt2.post_id = %d
+                             ORDER BY date DESC LIMIT 1) as current_position,
+                            (SELECT date FROM {$wpdb->prefix}aiseo_rank_tracking rt3
+                             WHERE rt3.keyword = rt1.keyword AND rt3.post_id = %d
+                             ORDER BY date DESC LIMIT 1) as last_checked,
+                            COUNT(*) as tracking_count
+                     FROM {$wpdb->prefix}aiseo_rank_tracking rt1
+                     WHERE post_id = %d
+                     GROUP BY keyword
+                     ORDER BY last_checked DESC",
+                    $post_id_filter,
+                    $post_id_filter,
+                    $post_id_filter
+                ),
+                ARRAY_A
+            );
+        } elseif ($location_filter !== '') {
+            $results = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT DISTINCT keyword,
+                            (SELECT position FROM {$wpdb->prefix}aiseo_rank_tracking rt2
+                             WHERE rt2.keyword = rt1.keyword
+                             ORDER BY date DESC LIMIT 1) as current_position,
+                            (SELECT date FROM {$wpdb->prefix}aiseo_rank_tracking rt3
+                             WHERE rt3.keyword = rt1.keyword
+                             ORDER BY date DESC LIMIT 1) as last_checked,
+                            COUNT(*) as tracking_count
+                     FROM {$wpdb->prefix}aiseo_rank_tracking rt1
+                     WHERE location = %s
+                     GROUP BY keyword
+                     ORDER BY last_checked DESC",
+                    $location_filter
+                ),
+                ARRAY_A
+            );
         } else {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Query has no user input, table name is prefixed
-            $results = $wpdb->get_results($query, ARRAY_A);
+            $results = $wpdb->get_results(
+                "SELECT DISTINCT keyword,
+                        (SELECT position FROM {$wpdb->prefix}aiseo_rank_tracking rt2
+                         WHERE rt2.keyword = rt1.keyword
+                         ORDER BY date DESC LIMIT 1) as current_position,
+                        (SELECT date FROM {$wpdb->prefix}aiseo_rank_tracking rt3
+                         WHERE rt3.keyword = rt1.keyword
+                         ORDER BY date DESC LIMIT 1) as last_checked,
+                        COUNT(*) as tracking_count
+                 FROM {$wpdb->prefix}aiseo_rank_tracking rt1
+                 GROUP BY keyword
+                 ORDER BY last_checked DESC",
+                ARRAY_A
+            );
         }
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         
         return $results ?: [];
     }
@@ -311,10 +361,8 @@ class AISEO_Rank_Tracker {
      */
     public function get_summary() {
         global $wpdb;
-        $table_name = $wpdb->prefix . 'aiseo_rank_tracking';
         
         $summary = [
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table statistics
             'total_keywords' => 0,
             'total_tracking_records' => 0,
             'average_position' => 0,
@@ -326,25 +374,25 @@ class AISEO_Rank_Tracker {
         ];
         
         // Total tracking records
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, no WP equivalent
-        $summary['total_tracking_records'] = $wpdb->get_var("SELECT COUNT(*) FROM {$table_name}");
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table summary.
+        $summary['total_tracking_records'] = $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}aiseo_rank_tracking");
         
         // Total unique keywords
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, no WP equivalent
-        $summary['total_keywords'] = $wpdb->get_var("SELECT COUNT(DISTINCT keyword) FROM {$table_name}");
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table summary.
+        $summary['total_keywords'] = $wpdb->get_var("SELECT COUNT(DISTINCT keyword) FROM {$wpdb->prefix}aiseo_rank_tracking");
         
         // Tracked posts
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, no WP equivalent
-        $summary['tracked_posts'] = $wpdb->get_var("SELECT COUNT(DISTINCT post_id) FROM {$table_name} WHERE post_id > 0");
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table summary.
+        $summary['tracked_posts'] = $wpdb->get_var("SELECT COUNT(DISTINCT post_id) FROM {$wpdb->prefix}aiseo_rank_tracking WHERE post_id > 0");
         
         // Get latest positions for all keywords
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, complex subquery
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table summary.
         $latest_positions = $wpdb->get_results(
-            "SELECT DISTINCT keyword, 
-             (SELECT position FROM {$table_name} rt2 
-              WHERE rt2.keyword = rt1.keyword 
+            "SELECT DISTINCT keyword,
+             (SELECT position FROM {$wpdb->prefix}aiseo_rank_tracking rt2
+              WHERE rt2.keyword = rt1.keyword
               ORDER BY date DESC LIMIT 1) as position
-             FROM {$table_name} rt1",
+             FROM {$wpdb->prefix}aiseo_rank_tracking rt1",
             ARRAY_A
         );
         
@@ -369,8 +417,8 @@ class AISEO_Rank_Tracker {
         }
         
         // Get locations
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, no WP equivalent
-        $locations = $wpdb->get_col("SELECT DISTINCT location FROM {$table_name}");
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table summary.
+        $locations = $wpdb->get_col("SELECT DISTINCT location FROM {$wpdb->prefix}aiseo_rank_tracking");
         $summary['locations'] = $locations ?: [];
         
         return $summary;

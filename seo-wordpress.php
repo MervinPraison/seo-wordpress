@@ -61,8 +61,13 @@ function aiseo_load_env_file() {
         if ($aiseo_env_key === '') {
             continue;
         }
-        if (!defined($aiseo_env_key)) {
-            define($aiseo_env_key, $aiseo_env_value);
+        if ($aiseo_env_key === 'AISEO_ENCRYPTION_KEY' && !defined('AISEO_ENCRYPTION_KEY')) {
+            define('AISEO_ENCRYPTION_KEY', $aiseo_env_value);
+        } elseif ($aiseo_env_key === 'AISEO_DEBUG' && !defined('AISEO_DEBUG')) {
+            define('AISEO_DEBUG', $aiseo_env_value);
+        } elseif ($aiseo_env_key === 'OPENAI_API_KEY' && !defined('OPENAI_API_KEY')) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Optional local .env key, never shipped on WordPress.org.
+            define('OPENAI_API_KEY', $aiseo_env_value);
         }
     }
 }

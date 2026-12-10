@@ -197,6 +197,7 @@ class AISEO_Analytics {
      */
     private function enqueue_ga4_code($tracking_id, $settings) {
         $src = 'https://www.googletagmanager.com/gtag/js?id=' . rawurlencode($tracking_id);
+        // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- External Google Tag Manager script; version managed by Google.
         wp_enqueue_script('aiseo-gtag', $src, array(), null, false);
         $config = array();
         if (!empty($settings['anonymize_ip'])) {
@@ -217,6 +218,7 @@ class AISEO_Analytics {
      * @param array  $settings    Settings.
      */
     private function enqueue_universal_code($tracking_id, $settings) {
+        // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- External Google Analytics script; version managed by Google.
         wp_enqueue_script('aiseo-ga-ua', 'https://www.google-analytics.com/analytics.js', array(), null, false);
         $inline = "window.ga=window.ga||function(){(ga.q=ga.q||[]).push(arguments)};ga.l=+new Date();ga('create', " . wp_json_encode($tracking_id) . ", 'auto');";
         if (!empty($settings['anonymize_ip'])) {

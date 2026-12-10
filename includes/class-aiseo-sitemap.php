@@ -166,7 +166,7 @@ class AISEO_Sitemap {
      * @return string Sitemap query value, or an empty string.
      */
     private function sitemap_var_from_request() {
-        $requested = isset($_SERVER['REQUEST_URI']) ? wp_unslash($_SERVER['REQUEST_URI']) : '';
+        $requested = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
         $path = wp_parse_url($requested, PHP_URL_PATH);
         $path = trim((string) $path, '/');
 
@@ -546,6 +546,7 @@ class AISEO_Sitemap {
             'posts_per_page' => 1,
             'orderby' => 'modified',
             'order' => 'DESC',
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Cached sitemap lastmod lookup for a single taxonomy term.
             'tax_query' => array(
                 array(
                     'taxonomy' => $taxonomy,
@@ -619,6 +620,7 @@ class AISEO_Sitemap {
                         continue;
                     }
                     $lastmod = $this->latest_modified_gmt(array(
+                        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Cached taxonomy sitemap generation.
                         'tax_query' => array(
                             array(
                                 'taxonomy' => $term->taxonomy,
@@ -896,19 +898,17 @@ class AISEO_Sitemap {
             ),
         );
 
+        $exclude = array();
         if ($post_type === 'page' && function_exists('wc_get_page_id')) {
-            $exclude = array();
             foreach (array('cart', 'checkout', 'myaccount') as $wc_page) {
                 $page_id = wc_get_page_id($wc_page);
                 if ($page_id > 0) {
-                    $exclude[] = $page_id;
+                    $exclude[(int) $page_id] = true;
                 }
-            }
-            if ($exclude) {
-                $args['post__not_in'] = $exclude;
             }
         }
         if ($post_type === 'product' && taxonomy_exists('product_visibility')) {
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Cached WooCommerce product sitemap visibility filter.
             $args['tax_query'] = array(
                 array(
                     'taxonomy' => 'product_visibility',
@@ -920,6 +920,12 @@ class AISEO_Sitemap {
         }
         
         $query = new WP_Query($args);
+        if (!empty($exclude) && !empty($query->posts)) {
+            return array_values(array_filter($query->posts, function ($item) use ($exclude) {
+                $item_id = is_object($item) ? (int) $item->ID : (int) $item;
+                return !isset($exclude[$item_id]);
+            }));
+        }
         
         return $query->posts;
     }

@@ -65,7 +65,7 @@ class AISEO_Schema {
         if (!$this->aggregation_is_enabled() || get_option('blog_public') === '0') {
             return;
         }
-        $requested = isset($_SERVER['REQUEST_URI']) ? wp_unslash($_SERVER['REQUEST_URI']) : '';
+        $requested = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
         $current = wp_parse_url($requested, PHP_URL_PATH);
         if (untrailingslashit((string) $current) !== untrailingslashit(wp_parse_url($this->aggregation_url(), PHP_URL_PATH))) {
             return;

@@ -29,8 +29,6 @@ class AISEO_API {
      * API model
      */
     private $model;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table for API tracking
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table for API usage tracking
     
     /**
      * Constructor
@@ -789,13 +787,13 @@ class AISEO_API {
                 'Authorization' => 'Bearer ' . $this->api_key,
                 'Content-Type' => 'application/json',
             ),
-            'body' => json_encode($body),
+            'body' => wp_json_encode($body),
             'timeout' => 60, // Vision API may take longer
             'sslverify' => true,
         );
         
         $start_time = microtime(true);
-        $response = wp_remote_post('https://api.openai.com/v1/chat/completions', $args);
+        $response = wp_remote_post(self::API_ENDPOINT, $args);
         $duration = (microtime(true) - $start_time) * 1000;
         
         if (is_wp_error($response)) {
@@ -1077,12 +1075,14 @@ class AISEO_API {
         $request_type = 'generate_content';
         
         // Check if record exists for today
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table query
-        $existing = $wpdb->get_row($wpdb->prepare(
-            "SELECT * FROM $table_name WHERE date = %s AND request_type = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-            $date,
-            $request_type
-        ));
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom usage stats table using trusted $wpdb->prefix.
+        $existing = $wpdb->get_row(
+            $wpdb->prepare(
+                "SELECT * FROM {$wpdb->prefix}aiseo_usage_stats WHERE date = %s AND request_type = %s",
+                $date,
+                $request_type
+            )
+        );
         
         if ($existing) {
             // Update existing record

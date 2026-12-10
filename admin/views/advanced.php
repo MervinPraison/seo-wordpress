@@ -14,13 +14,12 @@ if (isset($_POST['aiseo_cpt_form']) && current_user_can('aiseo_manage_settings')
     $allowed = get_post_types(array('public' => true), 'names');
     unset($allowed['attachment']);
     $saved_types = array();
-    $posted_types = isset($_POST['aiseo_cpt']) ? wp_unslash($_POST['aiseo_cpt']) : array();
-    if (is_array($posted_types)) {
-        foreach ($posted_types as $posted_type) {
-            $posted_type = sanitize_key($posted_type);
-            if (isset($allowed[$posted_type])) {
-                $saved_types[] = $posted_type;
-            }
+    $posted_types = isset($_POST['aiseo_cpt']) && is_array($_POST['aiseo_cpt'])
+        ? array_map('sanitize_key', wp_unslash($_POST['aiseo_cpt']))
+        : array();
+    foreach ($posted_types as $posted_type) {
+        if (isset($allowed[$posted_type])) {
+            $saved_types[] = $posted_type;
         }
     }
     update_option('aiseo_sitemap_post_types', $saved_types);
@@ -29,13 +28,12 @@ if (isset($_POST['aiseo_cpt_form']) && current_user_can('aiseo_manage_settings')
     $allowed_taxes = get_taxonomies(array('public' => true, 'publicly_queryable' => true), 'names');
     unset($allowed_taxes['post_format']);
     $saved_taxes = array();
-    $posted_taxes = isset($_POST['aiseo_sitemap_taxonomies']) ? wp_unslash($_POST['aiseo_sitemap_taxonomies']) : array();
-    if (is_array($posted_taxes)) {
-        foreach ($posted_taxes as $posted_tax) {
-            $posted_tax = sanitize_key($posted_tax);
-            if (isset($allowed_taxes[$posted_tax])) {
-                $saved_taxes[] = $posted_tax;
-            }
+    $posted_taxes = isset($_POST['aiseo_sitemap_taxonomies']) && is_array($_POST['aiseo_sitemap_taxonomies'])
+        ? array_map('sanitize_key', wp_unslash($_POST['aiseo_sitemap_taxonomies']))
+        : array();
+    foreach ($posted_taxes as $posted_tax) {
+        if (isset($allowed_taxes[$posted_tax])) {
+            $saved_taxes[] = $posted_tax;
         }
     }
     update_option('aiseo_sitemap_taxonomies', $saved_taxes);

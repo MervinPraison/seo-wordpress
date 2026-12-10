@@ -63,6 +63,7 @@ class AISEO_Importer {
         
         // Check for old plugin post meta
         global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time legacy _praison_seo_* migration detection query.
         $count = $wpdb->get_var(
             $wpdb->prepare(
                 "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
@@ -99,8 +100,12 @@ class AISEO_Importer {
         
         // Count post meta
         global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time legacy _praison_seo_* migration preview query.
         $preview['post_meta_count'] = (int) $wpdb->get_var(
-            "SELECT COUNT(DISTINCT post_id) FROM {$wpdb->postmeta} WHERE meta_key LIKE '_praison_seo_%'"
+            $wpdb->prepare(
+                "SELECT COUNT(DISTINCT post_id) FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
+                $wpdb->esc_like('_praison_seo_') . '%'
+            )
         );
         
         // Count taxonomy meta (if stored in options)
@@ -263,8 +268,12 @@ class AISEO_Importer {
         );
         
         // Get all posts with old meta
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time legacy _praison_seo_* postmeta migration query.
         $post_ids = $wpdb->get_col(
-            "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key LIKE '_praison_seo_%'"
+            $wpdb->prepare(
+                "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
+                $wpdb->esc_like('_praison_seo_') . '%'
+            )
         );
         
         foreach ($post_ids as $post_id) {
@@ -381,6 +390,7 @@ class AISEO_Importer {
         }
         
         // Delete old post meta
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time legacy _praison_seo_* cleanup after migration.
         $deleted = $wpdb->query(
             $wpdb->prepare(
                 "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",

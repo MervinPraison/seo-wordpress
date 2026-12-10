@@ -84,6 +84,7 @@ class AISEO_WP_AI {
         }
         $plugins['aiseo'] = array(
             'file' => self::plugin_file(),
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Plugin registration config key for the WordPress AI plugin, not a WP_Query.
             'meta_key' => '_aiseo_meta_description',
         );
         return $plugins;

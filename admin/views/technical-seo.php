@@ -59,9 +59,12 @@ function aiseo_render_technical_seo_view() {
         </div>
 
         <?php
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only redirect notice displayed after nonce-verified import.
         if (isset($_GET['aiseo_redirects'])) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only redirect notice parameter.
             $redirect_notice = sanitize_key(wp_unslash($_GET['aiseo_redirects']));
             if ($redirect_notice === 'imported') {
+                // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only imported row count for status notice.
                 $imported_count = isset($_GET['aiseo_imported']) ? absint($_GET['aiseo_imported']) : 0;
                 echo '<div class="notice notice-success is-dismissible"><p>' . esc_html(sprintf(
                     /* translators: %d: number of redirects imported */

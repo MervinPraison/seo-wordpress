@@ -176,11 +176,12 @@ class AISEO_Internal_Linking {
         ];
         
         $posts = get_posts($args);
-        $cornerstones = get_posts(array(
+        $exclude_lookup = array_flip(array_map('intval', array_merge(array($post_id), $options['exclude_ids'])));
+        $cornerstones_raw = get_posts(array(
             'post_type' => $post_types,
             'post_status' => 'publish',
-            'posts_per_page' => 10,
-            'post__not_in' => array_merge(array($post_id), $options['exclude_ids']),
+            'posts_per_page' => 10 + count($exclude_lookup),
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Small bounded cornerstone lookup with no_found_rows.
             'meta_query' => array(
                 array(
                     'key' => '_aiseo_cornerstone',
@@ -189,6 +190,15 @@ class AISEO_Internal_Linking {
             ),
             'no_found_rows' => true,
         ));
+        $cornerstones = array();
+        foreach ($cornerstones_raw as $candidate) {
+            if (!isset($exclude_lookup[(int) $candidate->ID])) {
+                $cornerstones[] = $candidate;
+                if (count($cornerstones) >= 10) {
+                    break;
+                }
+            }
+        }
         $by_id = array();
         foreach (array_merge($cornerstones, $posts) as $candidate) {
             $by_id[$candidate->ID] = $candidate;
@@ -224,7 +234,7 @@ class AISEO_Internal_Linking {
         $prompt .= "Title: {$title}\n";
         $prompt .= "Content: {$current_summary}\n\n";
         $prompt .= "Available Posts:\n";
-        $prompt .= json_encode($posts_data, JSON_PRETTY_PRINT) . "\n\n";
+        $prompt .= wp_json_encode($posts_data, JSON_PRETTY_PRINT) . "\n\n";
         $prompt .= "Return a JSON array of the top {$options['limit']} most related posts with relevance scores (0-1) and reasons.\n";
         $prompt .= "Format: [{\"id\": 123, \"relevance_score\": 0.9, \"reason\": \"Both discuss SEO optimization\"}]\n";
         $prompt .= "Only return the JSON array, no other text.";

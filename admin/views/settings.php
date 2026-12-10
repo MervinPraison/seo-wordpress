@@ -58,8 +58,8 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
     $allowed_llms_types = get_post_types(array('public' => true), 'names');
     unset($allowed_llms_types['attachment']);
     if (isset($_POST['aiseo_llms_types']) && is_array($_POST['aiseo_llms_types'])) {
-        foreach ($_POST['aiseo_llms_types'] as $llms_type) {
-            $llms_type = sanitize_key($llms_type);
+        $posted_llms_types = array_map('sanitize_key', wp_unslash($_POST['aiseo_llms_types']));
+        foreach ($posted_llms_types as $llms_type) {
             if (isset($allowed_llms_types[$llms_type])) {
                 $llms_types[] = $llms_type;
             }
@@ -284,9 +284,11 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
             $robots_update[$robots_key] = isset($_POST['aiseo_robots_' . $robots_key]);
         }
         $robots_settings->update_settings($robots_update);
-        $posted_agents = isset($_POST['aiseo_robots_ai_agents']) ? wp_unslash($_POST['aiseo_robots_ai_agents']) : array();
-        $robots_settings->save_blocked_ai_crawlers(is_array($posted_agents) ? $posted_agents : array());
-        $extra_robots = isset($_POST['aiseo_robots_extra']) ? wp_unslash($_POST['aiseo_robots_extra']) : '';
+        $posted_agents = isset($_POST['aiseo_robots_ai_agents']) && is_array($_POST['aiseo_robots_ai_agents'])
+            ? array_map('sanitize_text_field', wp_unslash($_POST['aiseo_robots_ai_agents']))
+            : array();
+        $robots_settings->save_blocked_ai_crawlers($posted_agents);
+        $extra_robots = isset($_POST['aiseo_robots_extra']) ? sanitize_textarea_field(wp_unslash($_POST['aiseo_robots_extra'])) : '';
         $extra_robots = is_string($extra_robots) ? $robots_settings->sanitize_extra_rules($extra_robots) : '';
         if ($extra_robots === '') {
             delete_option('aiseo_robots_extra');

@@ -160,6 +160,7 @@ class AISEO_Admin {
      * Get active tab from URL
      */
     private function get_active_tab() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin tab navigation.
         $requested = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : '';
 
         if ($requested && isset($this->tabs[$requested]) && current_user_can($this->tabs[$requested]['capability'])) {
@@ -233,6 +234,7 @@ class AISEO_Admin {
             ),
         ));
 
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin tab selection for conditional asset enqueue.
         $tab = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : 'dashboard';
         if ($tab === 'bulk-operations') {
             wp_enqueue_script(
@@ -689,21 +691,28 @@ class AISEO_Admin {
             wp_send_json_error(array('message' => __('Insufficient permissions', 'seo-wordpress')));
         }
         
-        $action = isset($_POST['action_type']) ? sanitize_key($_POST['action_type']) : '';
+        $action = isset($_POST['action_type']) ? sanitize_key(wp_unslash($_POST['action_type'])) : '';
         
-        // Route to appropriate handler
+        // Route to appropriate handler with sanitized inputs
         switch ($action) {
             case 'generate_post':
-                $this->ajax_generate_post();
+                $topic = isset($_POST['topic']) ? sanitize_textarea_field(wp_unslash($_POST['topic'])) : '';
+                $keyword = isset($_POST['keyword']) ? sanitize_text_field(wp_unslash($_POST['keyword'])) : '';
+                $length = isset($_POST['length']) ? sanitize_key(wp_unslash($_POST['length'])) : 'medium';
+                $this->ajax_generate_post($topic, $keyword, $length);
                 break;
             case 'generate_meta':
-                $this->ajax_generate_meta();
+                $post_id = isset($_POST['post_id']) ? absint($_POST['post_id']) : 0;
+                $meta_type = isset($_POST['meta_type']) ? sanitize_key(wp_unslash($_POST['meta_type'])) : 'title';
+                $this->ajax_generate_meta($post_id, $meta_type);
                 break;
             case 'analyze_content':
-                $this->ajax_analyze_content();
+                $post_id = isset($_POST['post_id']) ? absint($_POST['post_id']) : 0;
+                $this->ajax_analyze_content($post_id);
                 break;
             case 'get_stats':
-                $this->ajax_get_stats();
+                $stat_type = isset($_POST['stat_type']) ? sanitize_key(wp_unslash($_POST['stat_type'])) : 'overview';
+                $this->ajax_get_stats($stat_type);
                 break;
             default:
                 wp_send_json_error(array('message' => __('Invalid action', 'seo-wordpress')));
@@ -712,12 +721,12 @@ class AISEO_Admin {
     
     /**
      * AJAX: Generate post
+     *
+     * @param string $topic   Post topic.
+     * @param string $keyword Focus keyword.
+     * @param string $length  Target content length.
      */
-    private function ajax_generate_post() {
-        $topic = isset($_POST['topic']) ? sanitize_textarea_field($_POST['topic']) : '';
-        $keyword = isset($_POST['keyword']) ? sanitize_text_field($_POST['keyword']) : '';
-        $length = isset($_POST['length']) ? sanitize_key($_POST['length']) : 'medium';
-        
+    private function ajax_generate_post($topic = '', $keyword = '', $length = 'medium') {
         if (empty($topic)) {
             wp_send_json_error(array('message' => __('Topic is required', 'seo-wordpress')));
         }
@@ -739,13 +748,17 @@ class AISEO_Admin {
     
     /**
      * AJAX: Generate meta
+     *
+     * @param int    $post_id   Post ID.
+     * @param string $meta_type Meta type (title|description).
      */
-    private function ajax_generate_meta() {
-        $post_id = isset($_POST['post_id']) ? absint($_POST['post_id']) : 0;
-        $meta_type = isset($_POST['meta_type']) ? sanitize_key($_POST['meta_type']) : 'title';
-        
+    private function ajax_generate_meta($post_id = 0, $meta_type = 'title') {
         if (!$post_id) {
             wp_send_json_error(array('message' => __('Post ID is required', 'seo-wordpress')));
+        }
+
+        if (!current_user_can('edit_post', $post_id)) {
+            wp_send_json_error(array('message' => __('Insufficient permissions', 'seo-wordpress')));
         }
         
         $post = get_post($post_id);
@@ -771,12 +784,16 @@ class AISEO_Admin {
     
     /**
      * AJAX: Analyze content
+     *
+     * @param int $post_id Post ID.
      */
-    private function ajax_analyze_content() {
-        $post_id = isset($_POST['post_id']) ? absint($_POST['post_id']) : 0;
-        
+    private function ajax_analyze_content($post_id = 0) {
         if (!$post_id) {
             wp_send_json_error(array('message' => __('Post ID is required', 'seo-wordpress')));
+        }
+
+        if (!current_user_can('edit_post', $post_id)) {
+            wp_send_json_error(array('message' => __('Insufficient permissions', 'seo-wordpress')));
         }
         
         if (!class_exists('AISEO_Analysis')) {
@@ -785,6 +802,9 @@ class AISEO_Admin {
         
         $analysis = new AISEO_Analysis();
         $post = get_post($post_id);
+        if (!$post) {
+            wp_send_json_error(array('message' => __('Post not found', 'seo-wordpress')));
+        }
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
         
         $results = array(
@@ -801,9 +821,10 @@ class AISEO_Admin {
     
     /**
      * AJAX: Get statistics
+     *
+     * @param string $stat_type Statistics category.
      */
-    private function ajax_get_stats() {
-        $stat_type = isset($_POST['stat_type']) ? sanitize_key($_POST['stat_type']) : 'overview';
+    private function ajax_get_stats($stat_type = 'overview') {
         
         $stats = array();
         
@@ -843,9 +864,9 @@ class AISEO_Admin {
             return;
         }
         
-        $topic = isset($_POST['topic']) ? sanitize_textarea_field($_POST['topic']) : '';
-        $content = isset($_POST['content']) ? wp_kses_post($_POST['content']) : '';
-        $post_type = isset($_POST['post_type']) ? sanitize_key($_POST['post_type']) : 'post';
+        $topic = isset($_POST['topic']) ? sanitize_textarea_field(wp_unslash($_POST['topic'])) : '';
+        $content = isset($_POST['content']) ? wp_kses_post(wp_unslash($_POST['content'])) : '';
+        $post_type = isset($_POST['post_type']) ? sanitize_key(wp_unslash($_POST['post_type'])) : 'post';
         
         if (empty($topic)) {
             wp_send_json_error('Topic is required');
@@ -889,8 +910,8 @@ class AISEO_Admin {
         }
         
         // Fallback: Generate new content using AI (original behavior)
-        $keyword = isset($_POST['keyword']) ? sanitize_text_field($_POST['keyword']) : '';
-        $length = isset($_POST['length']) ? sanitize_key($_POST['length']) : 'medium';
+        $keyword = isset($_POST['keyword']) ? sanitize_text_field(wp_unslash($_POST['keyword'])) : '';
+        $length = isset($_POST['length']) ? sanitize_key(wp_unslash($_POST['length'])) : 'medium';
         
         $creator = new AISEO_Post_Creator();
         $result = $creator->create_post(array(
@@ -1098,9 +1119,9 @@ class AISEO_Admin {
         }
         
         $is_regex = !empty($_POST['is_regex']);
-        $from_url = isset($_POST['from_url']) ? wp_unslash($_POST['from_url']) : '';
-        $from_url = $is_regex ? sanitize_text_field($from_url) : AISEO_Redirects::normalize_path($from_url);
-        $to_url = isset($_POST['to_url']) ? AISEO_Redirects::sanitize_target(wp_unslash($_POST['to_url'])) : '';
+        $from_url = isset($_POST['from_url']) ? sanitize_text_field(wp_unslash($_POST['from_url'])) : '';
+        $from_url = $is_regex ? $from_url : AISEO_Redirects::normalize_path($from_url);
+        $to_url = isset($_POST['to_url']) ? AISEO_Redirects::sanitize_target(sanitize_text_field(wp_unslash($_POST['to_url']))) : '';
         $type = isset($_POST['redirect_type']) ? sanitize_text_field(wp_unslash($_POST['redirect_type'])) : '301';
         
         if ($from_url === '' || ($type !== '410' && $to_url === '')) {
@@ -1193,7 +1214,8 @@ class AISEO_Admin {
             wp_die(esc_html__('Permission denied', 'seo-wordpress'), '', array('response' => 403));
         }
         $redirect = admin_url('admin.php?page=aiseo&tab=technical-seo');
-        if (empty($_FILES['aiseo_redirects_csv']['tmp_name']) || !is_uploaded_file($_FILES['aiseo_redirects_csv']['tmp_name'])) {
+        $tmp_name = isset($_FILES['aiseo_redirects_csv']['tmp_name']) ? sanitize_text_field($_FILES['aiseo_redirects_csv']['tmp_name']) : '';
+        if ($tmp_name === '' || !is_uploaded_file($tmp_name)) {
             wp_safe_redirect(add_query_arg('aiseo_redirects', 'missing', $redirect));
             exit;
         }
@@ -1202,8 +1224,8 @@ class AISEO_Admin {
             wp_safe_redirect(add_query_arg('aiseo_redirects', 'too_large', $redirect));
             exit;
         }
-        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_get_contents -- Uploaded tmp file, not a plugin path.
-        $raw = file_get_contents($_FILES['aiseo_redirects_csv']['tmp_name']);
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_get_contents -- Uploaded tmp file verified with is_uploaded_file().
+        $raw = file_get_contents($tmp_name);
         if (!is_string($raw) || $raw === '') {
             wp_safe_redirect(add_query_arg('aiseo_redirects', 'missing', $redirect));
             exit;
@@ -1399,6 +1421,7 @@ class AISEO_Admin {
         $posts_with_meta_title = get_posts(array(
             'post_type' => 'any',
             'posts_per_page' => -1,
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin-only SEO coverage report.
             'meta_query' => array(
                 array(
                     'key' => '_aiseo_meta_title',
@@ -1411,6 +1434,7 @@ class AISEO_Admin {
         $posts_with_meta_desc = get_posts(array(
             'post_type' => 'any',
             'posts_per_page' => -1,
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin-only SEO coverage report.
             'meta_query' => array(
                 array(
                     'key' => '_aiseo_meta_description',
@@ -1423,6 +1447,7 @@ class AISEO_Admin {
         $posts_with_keyword = get_posts(array(
             'post_type' => 'any',
             'posts_per_page' => -1,
+            // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin-only SEO coverage report.
             'meta_query' => array(
                 array(
                     'key' => '_aiseo_focus_keyword',
@@ -1483,7 +1508,7 @@ class AISEO_Admin {
             wp_send_json_error('Permission denied');
         }
         
-        $keyword = isset($_POST['keyword']) ? sanitize_text_field($_POST['keyword']) : '';
+        $keyword = isset($_POST['keyword']) ? sanitize_text_field(wp_unslash($_POST['keyword'])) : '';
         
         if (empty($keyword)) {
             wp_send_json_error('Keyword is required');
@@ -1520,8 +1545,8 @@ class AISEO_Admin {
             return;
         }
         
-        $topic = isset($_POST['topic']) ? sanitize_text_field($_POST['topic']) : '';
-        $keyword = isset($_POST['keyword']) ? sanitize_text_field($_POST['keyword']) : '';
+        $topic = isset($_POST['topic']) ? sanitize_text_field(wp_unslash($_POST['topic'])) : '';
+        $keyword = isset($_POST['keyword']) ? sanitize_text_field(wp_unslash($_POST['keyword'])) : '';
         
         if (empty($topic)) {
             wp_send_json_error('Topic is required');
@@ -1550,8 +1575,8 @@ class AISEO_Admin {
             wp_send_json_error('Permission denied');
         }
         
-        $content = isset($_POST['content']) ? wp_kses_post($_POST['content']) : '';
-        $mode = isset($_POST['mode']) ? sanitize_key($_POST['mode']) : 'improve';
+        $content = isset($_POST['content']) ? wp_kses_post(wp_unslash($_POST['content'])) : '';
+        $mode = isset($_POST['mode']) ? sanitize_key(wp_unslash($_POST['mode'])) : 'improve';
         
         if (empty($content)) {
             wp_send_json_error('Content is required');
@@ -1581,7 +1606,7 @@ class AISEO_Admin {
             wp_send_json_error('Permission denied');
         }
         
-        $topic = isset($_POST['topic']) ? sanitize_text_field($_POST['topic']) : '';
+        $topic = isset($_POST['topic']) ? sanitize_text_field(wp_unslash($_POST['topic'])) : '';
         
         if (empty($topic)) {
             wp_send_json_error('Topic is required');
@@ -1612,8 +1637,8 @@ class AISEO_Admin {
             return;
         }
         
-        $topic = isset($_POST['topic']) ? sanitize_text_field($_POST['topic']) : '';
-        $keyword = isset($_POST['keyword']) ? sanitize_text_field($_POST['keyword']) : '';
+        $topic = isset($_POST['topic']) ? sanitize_text_field(wp_unslash($_POST['topic'])) : '';
+        $keyword = isset($_POST['keyword']) ? sanitize_text_field(wp_unslash($_POST['keyword'])) : '';
         
         if (empty($topic)) {
             wp_send_json_error('Topic is required');
@@ -1643,7 +1668,7 @@ class AISEO_Admin {
             wp_send_json_error('Permission denied');
         }
         
-        $content = isset($_POST['content']) ? wp_kses_post($_POST['content']) : '';
+        $content = isset($_POST['content']) ? wp_kses_post(wp_unslash($_POST['content'])) : '';
         $count = isset($_POST['count']) ? absint($_POST['count']) : 5;
         
         if (empty($content)) {
@@ -1846,11 +1871,11 @@ class AISEO_Admin {
                 wp_send_json_success($export_data);
                 return;
             } catch (Exception $e) {
-                error_log('AISEO Export Error: ' . $e->getMessage());
+                AISEO_Helpers::log('ERROR', 'export', 'AISEO Export Error: ' . $e->getMessage());
                 wp_send_json_error('Export failed: ' . $e->getMessage());
                 return;
             } catch (Error $e) {
-                error_log('AISEO Export Fatal Error: ' . $e->getMessage());
+                AISEO_Helpers::log('ERROR', 'export', 'AISEO Export Fatal Error: ' . $e->getMessage());
                 wp_send_json_error('Export failed: Fatal error occurred');
                 return;
             }
@@ -1981,7 +2006,7 @@ class AISEO_Admin {
         }
         
         $post_id = isset($_POST['post_id']) ? absint($_POST['post_id']) : 0;
-        $image_url = isset($_POST['image_url']) ? esc_url_raw($_POST['image_url']) : '';
+        $image_url = isset($_POST['image_url']) ? esc_url_raw(wp_unslash($_POST['image_url'])) : '';
         
         if (!$post_id || !$image_url) {
             wp_send_json_error('Invalid data');
@@ -2278,8 +2303,12 @@ class AISEO_Admin {
         }
         
         $post_id = isset($_POST['post_id']) ? absint($_POST['post_id']) : 0;
-        $current_title = isset($_POST['current_title']) ? sanitize_text_field($_POST['current_title']) : '';
-        $analysis = isset($_POST['analysis']) ? json_decode(stripslashes($_POST['analysis']), true) : array();
+        $current_title = isset($_POST['current_title']) ? sanitize_text_field(wp_unslash($_POST['current_title'])) : '';
+        $analysis_raw = isset($_POST['analysis']) ? sanitize_text_field(wp_unslash($_POST['analysis'])) : '';
+        $analysis = $analysis_raw !== '' ? json_decode($analysis_raw, true) : array();
+        if (!is_array($analysis)) {
+            $analysis = array();
+        }
         
         if (!$post_id || !$current_title) {
             wp_send_json_error('Missing required data');
@@ -2346,9 +2375,13 @@ class AISEO_Admin {
             return;
         }
         
-        $content = isset($_POST['content']) ? sanitize_textarea_field($_POST['content']) : '';
-        $block_type = isset($_POST['block_type']) ? sanitize_text_field($_POST['block_type']) : '';
-        $analysis = isset($_POST['analysis']) ? json_decode(stripslashes($_POST['analysis']), true) : array();
+        $content = isset($_POST['content']) ? sanitize_textarea_field(wp_unslash($_POST['content'])) : '';
+        $block_type = isset($_POST['block_type']) ? sanitize_text_field(wp_unslash($_POST['block_type'])) : '';
+        $analysis_raw = isset($_POST['analysis']) ? sanitize_text_field(wp_unslash($_POST['analysis'])) : '';
+        $analysis = $analysis_raw !== '' ? json_decode($analysis_raw, true) : array();
+        if (!is_array($analysis)) {
+            $analysis = array();
+        }
         
         if (!$content) {
             wp_send_json_error('No content provided');
@@ -2367,7 +2400,7 @@ class AISEO_Admin {
         }
         
         if (isset($analysis['keyword_density']) && $analysis['keyword_density'] < 30) {
-            $focus_keyword = isset($analysis['focus_keyword']) ? $analysis['focus_keyword'] : '';
+            $focus_keyword = isset($analysis['focus_keyword']) ? sanitize_text_field($analysis['focus_keyword']) : '';
             if ($focus_keyword) {
                 $instructions[] = "Naturally include the keyword '{$focus_keyword}' if relevant";
             }

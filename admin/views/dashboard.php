@@ -102,6 +102,7 @@ if (!is_array($counts) || !isset($counts['total'], $counts['missing_title'])) {
     );
     $total_query = new WP_Query($count_args);
     $metadata_query = new WP_Query(array_merge($count_args, array(
+        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin dashboard count cached in 5-minute transient.
         'meta_query' => array(
             array(
                 'key' => '_aiseo_meta_title',
@@ -110,6 +111,7 @@ if (!is_array($counts) || !isset($counts['total'], $counts['missing_title'])) {
         ),
     )));
     $keyword_query = new WP_Query(array_merge($count_args, array(
+        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Admin dashboard count cached in 5-minute transient.
         'meta_query' => array(
             array(
                 'key' => '_aiseo_focus_keyword',

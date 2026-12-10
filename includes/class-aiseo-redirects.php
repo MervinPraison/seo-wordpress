@@ -29,12 +29,17 @@ class AISEO_Redirects {
      * Create the redirect tables when an older install does not have them.
      */
     public function ensure_tables() {
+        if (wp_cache_get('aiseo_redirect_tables_ready', 'aiseo') === '1') {
+            return;
+        }
         global $wpdb;
         $table = $wpdb->prefix . 'aiseo_redirects';
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in object cache below; checks custom redirect table existence.
         $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
         if ($found !== $table && function_exists('aiseo_create_tables')) {
             aiseo_create_tables();
         }
+        wp_cache_set('aiseo_redirect_tables_ready', '1', 'aiseo', HOUR_IN_SECONDS);
     }
 
     /**
@@ -105,7 +110,7 @@ class AISEO_Redirects {
         if (is_singular()) {
             $this->maybe_redirect_singular();
         }
-        $requested = isset($_SERVER['REQUEST_URI']) ? wp_unslash($_SERVER['REQUEST_URI']) : '/';
+        $requested = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '/';
         $path = self::normalize_path($requested);
         if ($path === '') {
             return;
@@ -157,7 +162,7 @@ class AISEO_Redirects {
         if (is_admin() || !is_404()) {
             return;
         }
-        $requested = isset($_SERVER['REQUEST_URI']) ? wp_unslash($_SERVER['REQUEST_URI']) : '';
+        $requested = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
         $path = self::normalize_path($requested);
         if ($path !== '') {
             $this->log_404_error($path);
@@ -230,38 +235,78 @@ class AISEO_Redirects {
         ];
         
         $args = wp_parse_args($args, $defaults);
-        $table_name = $wpdb->prefix . 'aiseo_404_log';
         
         // Whitelist allowed orderby columns and order direction
-        $allowed_orderby = array( 'timestamp', 'url', 'hits', 'referrer' );
-        $orderby = in_array( $args['orderby'], $allowed_orderby, true ) ? $args['orderby'] : 'timestamp';
-        $order = strtoupper( (string) $args['order'] ) === 'ASC' ? 'ASC' : 'DESC';
+        $allowed_orderby = array('timestamp', 'url', 'hits', 'referrer');
+        $orderby = in_array($args['orderby'], $allowed_orderby, true) ? $args['orderby'] : 'timestamp';
+        $order = strtoupper((string) $args['order']) === 'ASC' ? 'ASC' : 'DESC';
+        $date_from = !empty($args['date_from']) ? sanitize_text_field($args['date_from']) : '';
+        $date_to = !empty($args['date_to']) ? sanitize_text_field($args['date_to']) : '';
+        $limit = absint($args['limit']);
+        $offset = absint($args['offset']);
         
-        // Build query
-        $where = '1=1';
-        
-        if (!empty($args['date_from'])) {
-            $where .= $wpdb->prepare(' AND timestamp >= %s', $args['date_from']);
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom 404 table; $orderby/$order are strictly whitelisted above.
+        if ($date_from !== '' && $date_to !== '') {
+            $results = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT url, COUNT(*) as hits, MAX(timestamp) as last_hit, referrer
+                     FROM {$wpdb->prefix}aiseo_404_log
+                     WHERE timestamp >= %s AND timestamp <= %s
+                     GROUP BY url
+                     ORDER BY {$orderby} {$order}
+                     LIMIT %d OFFSET %d",
+                    $date_from,
+                    $date_to,
+                    $limit,
+                    $offset
+                ),
+                ARRAY_A
+            );
+        } elseif ($date_from !== '') {
+            $results = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT url, COUNT(*) as hits, MAX(timestamp) as last_hit, referrer
+                     FROM {$wpdb->prefix}aiseo_404_log
+                     WHERE timestamp >= %s
+                     GROUP BY url
+                     ORDER BY {$orderby} {$order}
+                     LIMIT %d OFFSET %d",
+                    $date_from,
+                    $limit,
+                    $offset
+                ),
+                ARRAY_A
+            );
+        } elseif ($date_to !== '') {
+            $results = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT url, COUNT(*) as hits, MAX(timestamp) as last_hit, referrer
+                     FROM {$wpdb->prefix}aiseo_404_log
+                     WHERE timestamp <= %s
+                     GROUP BY url
+                     ORDER BY {$orderby} {$order}
+                     LIMIT %d OFFSET %d",
+                    $date_to,
+                    $limit,
+                    $offset
+                ),
+                ARRAY_A
+            );
+        } else {
+            $results = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT url, COUNT(*) as hits, MAX(timestamp) as last_hit, referrer
+                     FROM {$wpdb->prefix}aiseo_404_log
+                     GROUP BY url
+                     ORDER BY {$orderby} {$order}
+                     LIMIT %d OFFSET %d",
+                    $limit,
+                    $offset
+                ),
+                ARRAY_A
+            );
         }
-        
-        if (!empty($args['date_to'])) {
-            $where .= $wpdb->prepare(' AND timestamp <= %s', $args['date_to']);
-        }
-        
-        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is safe, $where is prepared, $orderby/$order are whitelisted
-        $query = $wpdb->prepare(
-            "SELECT url, COUNT(*) as hits, MAX(timestamp) as last_hit, referrer
-             FROM {$table_name}
-             WHERE {$where}
-             GROUP BY url
-             ORDER BY {$orderby} {$order}
-             LIMIT %d OFFSET %d",
-            absint( $args['limit'] ),
-            absint( $args['offset'] )
-        );
-        
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared , WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query is prepared above with $wpdb->prepare()
-        $results = $wpdb->get_results($query, ARRAY_A);
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
         
         return [
             'errors' => $results,
@@ -383,7 +428,16 @@ class AISEO_Redirects {
             return;
         }
         if (preg_match('#^https?://#i', $target)) {
-            wp_redirect(esc_url_raw($target), $status);
+            $target_host = wp_parse_url($target, PHP_URL_HOST);
+            if (is_string($target_host) && $target_host !== '') {
+                $allow_host = static function ($hosts) use ($target_host) {
+                    $hosts[] = $target_host;
+                    return $hosts;
+                };
+                add_filter('allowed_redirect_hosts', $allow_host);
+                wp_safe_redirect(esc_url_raw($target), $status);
+                remove_filter('allowed_redirect_hosts', $allow_host);
+            }
         }
     }
 
@@ -452,11 +506,13 @@ class AISEO_Redirects {
         $table_name = $wpdb->prefix . 'aiseo_redirects';
         
         // Check if redirect already exists
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table query
-        $existing = $wpdb->get_var($wpdb->prepare(
-            "SELECT id FROM {$table_name} WHERE source_url = %s",
-            $source
-        ));
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom redirects table lookup.
+        $existing = $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT id FROM {$wpdb->prefix}aiseo_redirects WHERE source_url = %s",
+                $source
+            )
+        );
         
         if ($existing) {
             return new WP_Error('redirect_exists', 'Redirect already exists for this URL');
@@ -501,24 +557,24 @@ class AISEO_Redirects {
         ];
         
         $args = wp_parse_args($args, $defaults);
-        $table_name = $wpdb->prefix . 'aiseo_redirects';
         
         // Whitelist allowed orderby columns and order direction
         $allowed_orderby = array( 'created_at', 'source_url', 'target_url', 'hits', 'redirect_type' );
         $orderby = in_array( $args['orderby'], $allowed_orderby, true ) ? $args['orderby'] : 'created_at';
         $order = strtoupper( (string) $args['order'] ) === 'ASC' ? 'ASC' : 'DESC';
         
-        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name is safe, $orderby/$order are whitelisted
-        $query = $wpdb->prepare(
-            "SELECT * FROM {$table_name}
-             ORDER BY {$orderby} {$order}
-             LIMIT %d OFFSET %d",
-            absint( $args['limit'] ),
-            absint( $args['offset'] )
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom redirects table; $orderby/$order are strictly whitelisted above.
+        $results = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT * FROM {$wpdb->prefix}aiseo_redirects
+                 ORDER BY {$orderby} {$order}
+                 LIMIT %d OFFSET %d",
+                absint($args['limit']),
+                absint($args['offset'])
+            ),
+            ARRAY_A
         );
-        
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared , WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Query is prepared above with $wpdb->prepare()
-        $results = $wpdb->get_results($query, ARRAY_A);
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
         
         return [
             'redirects' => $results,
@@ -624,17 +680,20 @@ class AISEO_Redirects {
         $table_name = $wpdb->prefix . 'aiseo_redirects';
         
         // Check for exact match
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table query
-        $redirect = $wpdb->get_row($wpdb->prepare(
-            "SELECT * FROM {$table_name} WHERE source_url = %s AND is_regex = 0",
-            $requested_url
-        ), ARRAY_A);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom redirects table runtime lookup.
+        $redirect = $wpdb->get_row(
+            $wpdb->prepare(
+                "SELECT * FROM {$wpdb->prefix}aiseo_redirects WHERE source_url = %s AND is_regex = 0",
+                $requested_url
+            ),
+            ARRAY_A
+        );
         
         // Check for regex match if no exact match
         if (!$redirect) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table query
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom redirects table regex lookup.
             $regex_redirects = $wpdb->get_results(
-                "SELECT * FROM {$table_name} WHERE is_regex = 1",
+                "SELECT * FROM {$wpdb->prefix}aiseo_redirects WHERE is_regex = 1",
                 ARRAY_A
             );
             
@@ -673,30 +732,27 @@ class AISEO_Redirects {
     public function get_statistics() {
         global $wpdb;
         
-        $redirects_table = $wpdb->prefix . 'aiseo_redirects';
-        $errors_table = $wpdb->prefix . 'aiseo_404_log';
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom redirects table statistics.
+        $total_redirects = $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}aiseo_redirects");
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom 404 table statistics.
+        $total_404s = $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}aiseo_404_log");
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom redirects table statistics.
+        $total_hits = $wpdb->get_var("SELECT SUM(hits) FROM {$wpdb->prefix}aiseo_redirects");
         
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared , WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, no WP equivalent
-        $total_redirects = $wpdb->get_var("SELECT COUNT(*) FROM {$redirects_table}");
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared , WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, no WP equivalent
-        $total_404s = $wpdb->get_var("SELECT COUNT(*) FROM {$errors_table}");
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table statistics
-        $total_hits = $wpdb->get_var("SELECT SUM(hits) FROM {$redirects_table}");
-        
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table statistics
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom 404 table statistics.
         $top_404s = $wpdb->get_results(
             "SELECT url, COUNT(*) as hits, MAX(timestamp) as last_hit
-             FROM {$errors_table} 
-             GROUP BY url 
-             ORDER BY hits DESC 
+             FROM {$wpdb->prefix}aiseo_404_log
+             GROUP BY url
+             ORDER BY hits DESC
              LIMIT 10",
             ARRAY_A
         );
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table statistics
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom redirects table statistics.
         $top_redirects = $wpdb->get_results(
-            "SELECT source_url, target_url, hits 
-             FROM {$redirects_table} 
-             ORDER BY hits DESC 
+            "SELECT source_url, target_url, hits
+             FROM {$wpdb->prefix}aiseo_redirects
+             ORDER BY hits DESC
              LIMIT 10",
             ARRAY_A
         );
