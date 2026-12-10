@@ -2421,12 +2421,27 @@ class AISEO_Schema {
         $post = get_post($post_id);
         $content = $post ? (string) $post->post_content : '';
         $url = '';
-        if ($content !== '' && preg_match('/<img\b[^>]*\bsrc=["\']([^"\']+)["\']/i', $content, $matches)) {
+        $alt = '';
+        if ($content !== '' && preg_match('/<img\b[^>]*>/i', $content, $tag)) {
+            if (preg_match('/\bsrc=["\']([^"\']+)["\']/i', $tag[0], $matches)) {
+                $url = $matches[1];
+            }
+            if (preg_match('/\balt=["\']([^"\']*)["\']/i', $tag[0], $alt_match)) {
+                $alt = trim($alt_match[1]);
+            }
+        }
+        if ($url === '') {
+            $alt = '';
+        }
+        if ($url === '' && $content !== '' && preg_match('/\bsrc=["\'](https?:\/\/[^"\']+\.(?:jpe?g|png|gif|webp)(?:\?[^"\']*)?)["\']/i', $content, $matches)) {
             $url = $matches[1];
-        } elseif ($content !== '' && preg_match('/\bsrc=["\'](https?:\/\/[^"\']+\.(?:jpe?g|png|gif|webp)(?:\?[^"\']*)?)["\']/i', $content, $matches)) {
-            $url = $matches[1];
-        } elseif (class_exists('AISEO_Helpers')) {
+        }
+        if ($url === '' && class_exists('AISEO_Helpers')) {
             $url = AISEO_Helpers::builder_image_url($post_id);
+            $builder_alts = AISEO_Helpers::builder_image_alts($post_id);
+            if ($alt === '' && is_array($builder_alts) && isset($builder_alts[0]) && is_string($builder_alts[0])) {
+                $alt = trim($builder_alts[0]);
+            }
         }
         if ($url === '') {
             return false;
@@ -2450,10 +2465,14 @@ class AISEO_Schema {
                 return $image;
             }
         }
-        return array(
+        $object = array(
             '@type' => 'ImageObject',
             'url' => $url,
         );
+        if ($alt !== '') {
+            $object['caption'] = $alt;
+        }
+        return $object;
     }
 
     /**
