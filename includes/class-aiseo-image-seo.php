@@ -167,9 +167,21 @@ class AISEO_Image_SEO {
             'parent_content' => $context['surrounding_text']
         ];
         
-        // Call OpenAI API
-        $api = new AISEO_API();
-        $response = $api->generate_alt_text($image_context);
+        $response = null;
+        if (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) {
+            $response = AISEO_WP_AI::generate_text($this->build_alt_text_prompt(array(
+                'post_title' => $image_context['parent_title'],
+                'focus_keyword' => isset($context['focus_keyword']) ? $context['focus_keyword'] : '',
+                'surrounding_text' => trim($image_context['title'] . ' ' . $image_context['caption'] . ' ' . $image_context['filename'] . ' ' . $image_context['parent_content']),
+            )), array(
+                'max_tokens' => 60,
+                'temperature' => 0.4,
+            ));
+        }
+        if ($response === null || is_wp_error($response)) {
+            $api = new AISEO_API();
+            $response = $api->generate_alt_text($image_context);
+        }
         
         if (is_wp_error($response)) {
             return $response;
