@@ -121,6 +121,11 @@ class AISEO_Social {
                     $description = $page_description;
                 } elseif (is_string($shop_description) && trim(wp_strip_all_tags($shop_description)) !== '') {
                     $description = $shop_description;
+                } elseif (trim(wp_strip_all_tags((string) $description)) === '' && class_exists('AISEO_Shop_SEO')) {
+                    $shop_fallback = (new AISEO_Shop_SEO())->fallback_description();
+                    if ($shop_fallback !== '') {
+                        $description = $shop_fallback;
+                    }
                 }
                 $custom = $shop_id ? get_post_meta($shop_id, '_aiseo_canonical_url', true) : '';
                 if (is_string($custom) && trim($custom) !== '') {

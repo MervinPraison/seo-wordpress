@@ -174,7 +174,18 @@ class AISEO_Shop_SEO {
                         <div class="aiseo-form-group">
                             <label class="aiseo-form-label" for="aiseo_shop_description"><?php esc_html_e('Shop meta description', 'seo-wordpress'); ?></label>
                             <textarea class="large-text" rows="3" id="aiseo_shop_description" name="aiseo_shop_description"><?php echo esc_textarea($settings['shop_description']); ?></textarea>
-                            <span class="aiseo-form-description aiseo-easy-hide"><?php esc_html_e('Recommended: 155–160 characters.', 'seo-wordpress'); ?></span>
+                            <span class="aiseo-form-description aiseo-easy-hide"><?php
+                            $shop_preview = $this->fallback_description();
+                            if (trim($settings['shop_description']) === '' && $page_description === '' && $shop_preview !== '') {
+                                echo esc_html(sprintf(
+                                    /* translators: %s: description search will use. */
+                                    __('Leave empty to use “%s”.', 'seo-wordpress'),
+                                    $shop_preview
+                                ));
+                            } else {
+                                esc_html_e('Recommended: 155–160 characters.', 'seo-wordpress');
+                            }
+                            ?></span>
                         </div>
                         <?php endif; ?>
                         <?php if ($shop_easy) : ?>
@@ -284,7 +295,7 @@ class AISEO_Shop_SEO {
      *
      * @return string
      */
-    private function fallback_description() {
+    public function fallback_description() {
         $shop_id = $this->shop_page_id();
         $post = $shop_id ? get_post($shop_id) : null;
         $text = '';
@@ -296,6 +307,16 @@ class AISEO_Shop_SEO {
         if ($text === '') {
             $tagline = wp_strip_all_tags((string) get_bloginfo('description'));
             $text = class_exists('AISEO_Helpers') ? AISEO_Helpers::truncate_text($tagline, 160) : trim($tagline);
+        }
+        if ($text === '') {
+            $name = trim(wp_strip_all_tags((string) get_bloginfo('name')));
+            if ($name !== '') {
+                $text = sprintf(
+                    /* translators: %s: site name. */
+                    __('Products from %s.', 'seo-wordpress'),
+                    $name
+                );
+            }
         }
         return $text;
     }

@@ -735,6 +735,11 @@ class AISEO_Schema {
                         $description = $page_description;
                     } elseif (is_string($shop_description) && trim($shop_description) !== '') {
                         $description = $shop_description;
+                    } elseif (trim(wp_strip_all_tags((string) $description)) === '' && class_exists('AISEO_Shop_SEO')) {
+                        $shop_fallback = (new AISEO_Shop_SEO())->fallback_description();
+                        if ($shop_fallback !== '') {
+                            $description = $shop_fallback;
+                        }
                     }
                     $custom = get_post_meta($shop_id, '_aiseo_canonical_url', true);
                     $shop_link = get_permalink($shop_id);
