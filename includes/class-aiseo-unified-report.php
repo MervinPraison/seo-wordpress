@@ -182,22 +182,12 @@ class AISEO_Unified_Report {
         
         // 4. Internal Linking Analysis
         if (class_exists('AISEO_Internal_Linking')) {
-            // Count internal and external links in content
-            $internal_links = preg_match_all('/<a[^>]+href=["\'](' . preg_quote(home_url(), '/') . '[^"\']*)["\']/i', $post->post_content, $internal_matches);
+            // Count internal links the same way as the content analysis, and keep the outbound count.
             $external_links = preg_match_all('/<a[^>]+href=["\']https?:\/\/(?!' . preg_quote(wp_parse_url(home_url(), PHP_URL_HOST), '/') . ')[^"\']*/i', $post->post_content, $external_matches);
-            
-            $internal_count = $internal_links ? count($internal_matches[0]) : 0;
             $external_count = $external_links ? count($external_matches[0]) : 0;
-            
-            // Calculate score based on link counts
-            $link_score = 0;
-            if ($internal_count >= 2 && $internal_count <= 5) {
-                $link_score = 100;
-            } elseif ($internal_count > 0) {
-                $link_score = 70;
-            } else {
-                $link_score = 30;
-            }
+            $link_check = (new AISEO_Analysis())->check_internal_links($post->post_content, $post_id);
+            $internal_count = isset($link_check['count']) ? (int) $link_check['count'] : 0;
+            $link_score = isset($link_check['score']) ? (int) $link_check['score'] : 0;
             
             $report['sections']['internal_linking'] = [
                 'name' => 'Internal Linking',
