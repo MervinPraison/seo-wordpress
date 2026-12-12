@@ -141,10 +141,7 @@ class AISEO_Admin {
      * @return bool
      */
     public static function ai_is_ready() {
-        if (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) {
-            return true;
-        }
-        return class_exists('AISEO_Helpers') && !empty(AISEO_Helpers::get_api_key());
+        return AISEO_Helpers::is_ai_ready();
     }
 
     /**
@@ -1463,7 +1460,7 @@ class AISEO_Admin {
                 $stats = array(
                     'total_requests' => get_option('aiseo_total_api_requests', 0),
                     'tokens_used' => get_option('aiseo_token_usage_total', 0),
-                    'monthly_tokens' => get_option('aiseo_token_usage_month', 0),
+                    'monthly_tokens' => get_option('aiseo_tokens_' . current_time('Y_m'), 0),
                 );
                 break;
             default:

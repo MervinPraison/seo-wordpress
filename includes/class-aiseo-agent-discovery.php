@@ -947,7 +947,7 @@ class AISEO_Agent_Discovery {
         if ($clean === '' || stripos($clean, 'https://') !== 0) {
             return '';
         }
-        if (function_exists('wp_http_validate_url') && wp_http_validate_url($clean) === false) {
+        if (!AISEO_Helpers::is_public_http_url($clean)) {
             return '';
         }
         return $clean;

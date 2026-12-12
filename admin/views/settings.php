@@ -222,6 +222,20 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
     $analytics_data['track_logged_in'] = isset($_POST['aiseo_ga_track_logged_in']);
     $analytics->update_settings($analytics_data);
 
+    if (isset($_POST['aiseo_product_condition']) && function_exists('wc_get_product')) {
+        update_option('aiseo_return_days', isset($_POST['aiseo_return_days']) ? absint($_POST['aiseo_return_days']) : 0);
+        $return_fees = isset($_POST['aiseo_return_fees']) ? sanitize_key(wp_unslash($_POST['aiseo_return_fees'])) : 'free';
+        update_option('aiseo_return_fees', $return_fees === 'customer' ? 'customer' : 'free');
+        $shipping_rate = isset($_POST['aiseo_shipping_rate']) && is_string($_POST['aiseo_shipping_rate']) ? str_replace(',', '.', sanitize_text_field(wp_unslash($_POST['aiseo_shipping_rate']))) : '';
+        update_option('aiseo_shipping_rate', is_numeric($shipping_rate) && (float) $shipping_rate >= 0 ? $shipping_rate : '');
+        update_option('aiseo_shipping_handling_days', isset($_POST['aiseo_shipping_handling_days']) ? absint($_POST['aiseo_shipping_handling_days']) : 1);
+        update_option('aiseo_shipping_transit_days', isset($_POST['aiseo_shipping_transit_days']) ? absint($_POST['aiseo_shipping_transit_days']) : 5);
+        $product_condition = isset($_POST['aiseo_product_condition']) ? sanitize_key(wp_unslash($_POST['aiseo_product_condition'])) : 'omit';
+        if (!in_array($product_condition, array('new', 'used', 'refurbished', 'omit'), true)) {
+            $product_condition = 'omit';
+        }
+        update_option('aiseo_product_condition', $product_condition);
+    }
     if (isset($_POST['aiseo_organization_profiles'])) {
         $profiles = array();
         foreach (array('facebook', 'instagram', 'linkedin', 'youtube', 'wikipedia') as $profile_key) {
@@ -244,6 +258,10 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
             'locality' => isset($_POST['aiseo_org_locality']) ? sanitize_text_field(wp_unslash($_POST['aiseo_org_locality'])) : '',
             'region' => isset($_POST['aiseo_org_region']) ? sanitize_text_field(wp_unslash($_POST['aiseo_org_region'])) : '',
             'postal' => isset($_POST['aiseo_org_postal']) ? sanitize_text_field(wp_unslash($_POST['aiseo_org_postal'])) : '',
+            'opening_hours' => isset($_POST['aiseo_org_opening_hours']) && is_string($_POST['aiseo_org_opening_hours']) ? sanitize_textarea_field(wp_unslash($_POST['aiseo_org_opening_hours'])) : '',
+            'price_range' => isset($_POST['aiseo_org_price_range']) && is_string($_POST['aiseo_org_price_range']) ? sanitize_text_field(wp_unslash($_POST['aiseo_org_price_range'])) : '',
+            'longitude' => isset($_POST['aiseo_org_longitude']) && is_string($_POST['aiseo_org_longitude']) ? sanitize_text_field(wp_unslash($_POST['aiseo_org_longitude'])) : '',
+            'latitude' => isset($_POST['aiseo_org_latitude']) && is_string($_POST['aiseo_org_latitude']) ? sanitize_text_field(wp_unslash($_POST['aiseo_org_latitude'])) : '',
             'country' => isset($_POST['aiseo_org_country']) ? sanitize_text_field(wp_unslash($_POST['aiseo_org_country'])) : '',
         );
         update_option('aiseo_organization_details', $org_details);
@@ -320,9 +338,22 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         $rss = new AISEO_RSS();
         $rss->update_settings(array(
             'enabled' => isset($_POST['aiseo_rss_enabled']),
+            'featured_image' => isset($_POST['aiseo_rss_featured_image']),
             'before_content' => isset($_POST['aiseo_rss_before']) ? wp_kses_post(wp_unslash($_POST['aiseo_rss_before'])) : '',
             'after_content' => isset($_POST['aiseo_rss_after']) ? wp_kses_post(wp_unslash($_POST['aiseo_rss_after'])) : '',
         ));
+    }
+
+    if (isset($_POST['aiseo_crawl_form'])) {
+        $crawl = new AISEO_Crawl();
+        $values = array();
+        foreach (array_keys($crawl->get_settings()) as $key) {
+            $values[$key] = isset($_POST['aiseo_crawl_' . $key]);
+        }
+        update_option(AISEO_Crawl::OPTION_KEY, $values);
+        $selected = isset($_POST['aiseo_short_taxonomies']) && is_array($_POST['aiseo_short_taxonomies'])
+            ? map_deep(wp_unslash($_POST['aiseo_short_taxonomies']), 'sanitize_key') : array();
+        update_option(AISEO_Taxonomy_Base::OPTION_KEY, array_values(array_intersect(array_keys(AISEO_Taxonomy_Base::supported()), array_filter($selected, 'is_string'))));
     }
 
     if (isset($_POST['aiseo_robots_form']) || isset($_POST['aiseo_robots_block_ai_crawlers'])) {
@@ -338,11 +369,16 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
             'noindex_empty_taxonomies',
             'noindex_paginated',
             'nofollow_external_links',
+            'external_links_sponsored',
+            'external_links_new_tab',
+            'external_links_ugc',
             'block_ai_crawlers',
             'noindex_out_of_stock',
         ) as $robots_key) {
             $robots_update[$robots_key] = isset($_POST['aiseo_robots_' . $robots_key]);
         }
+        $robots_update['external_link_exceptions'] = isset($_POST['aiseo_external_link_exceptions']) && is_string($_POST['aiseo_external_link_exceptions'])
+            ? sanitize_textarea_field(wp_unslash($_POST['aiseo_external_link_exceptions'])) : '';
         $robots_settings->update_settings($robots_update);
         $posted_agents = isset($_POST['aiseo_robots_ai_agents']) && is_array($_POST['aiseo_robots_ai_agents'])
             ? array_map('sanitize_text_field', wp_unslash($_POST['aiseo_robots_ai_agents']))
@@ -853,12 +889,40 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
             </details>
         </div>
 
+        <div class="aiseo-form-section" data-section-group="appearance" role="tabpanel" aria-labelledby="aiseo-settings-tab-appearance">
+            <h2 class="aiseo-section-title"><?php esc_html_e('Crawl cleanup', 'seo-wordpress'); ?></h2>
+            <input type="hidden" name="aiseo_crawl_form" value="1" />
+            <?php
+            $crawl_settings = (new AISEO_Crawl())->get_settings();
+            $crawl_labels = array(
+                'remove_shortlink' => __('Remove shortlink tags and headers', 'seo-wordpress'),
+                'remove_rsd' => __('Remove Really Simple Discovery links', 'seo-wordpress'),
+                'remove_wlw' => __('Remove Windows Live Writer links', 'seo-wordpress'),
+                'remove_generator' => __('Remove generator tags', 'seo-wordpress'),
+                'remove_emoji' => __('Remove emoji scripts and styles', 'seo-wordpress'),
+                'remove_oembed' => __('Remove oEmbed discovery links and host script', 'seo-wordpress'),
+                'remove_rest_link' => __('Remove REST API discovery links', 'seo-wordpress'),
+                'remove_replytocom' => __('Redirect comment reply parameters when threaded comments are off', 'seo-wordpress'),
+            );
+            foreach ($crawl_labels as $key => $label) {
+                $render_switch('aiseo_crawl_' . $key, $label, !empty($crawl_settings[$key]));
+            }
+            ?>
+            <fieldset><legend><?php esc_html_e('Remove the URL base for these taxonomies', 'seo-wordpress'); ?></legend>
+            <?php $short_taxonomies = AISEO_Taxonomy_Base::selected(); ?>
+            <?php foreach (AISEO_Taxonomy_Base::supported() as $name => $type) : ?>
+                <label><input type="checkbox" name="aiseo_short_taxonomies[]" value="<?php echo esc_attr($name); ?>" <?php checked(in_array($name, $short_taxonomies, true)); ?> /> <?php echo esc_html($type->labels->name); ?></label>
+            <?php endforeach; ?>
+            </fieldset>
+        </div>
+
         <!-- RSS -->
         <?php $rss_settings = (new AISEO_RSS())->get_settings(); ?>
         <div class="aiseo-form-section aiseo-advanced-only" id="aiseo-settings-rss" data-section-group="appearance" role="tabpanel" aria-labelledby="aiseo-settings-tab-appearance">
             <h2 class="aiseo-section-title"><?php esc_html_e('RSS feed', 'seo-wordpress'); ?></h2>
             <input type="hidden" name="aiseo_rss_form" value="1" />
             <?php
+            $render_switch('aiseo_rss_featured_image', __('Include featured images in RSS items and Media RSS', 'seo-wordpress'), !empty($rss_settings['featured_image']));
             $render_switch(
                 'aiseo_rss_enabled',
                 __('Add text before or after each post in the RSS feed', 'seo-wordpress'),
@@ -898,6 +962,9 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 'noindex_empty_taxonomies' => __('Noindex empty categories and tags', 'seo-wordpress'),
                 'noindex_paginated' => __('Noindex paginated archives', 'seo-wordpress'),
                 'nofollow_external_links' => __('Add nofollow to external links in content', 'seo-wordpress'),
+                'external_links_sponsored' => __('Mark external links as sponsored', 'seo-wordpress'),
+                'external_links_new_tab' => __('Open external links in a new tab', 'seo-wordpress'),
+                'external_links_ugc' => __('Mark external comment links as user-generated', 'seo-wordpress'),
                 'block_ai_crawlers' => __('Block known AI training crawlers in robots.txt', 'seo-wordpress'),
                 'noindex_out_of_stock' => __('Noindex out-of-stock WooCommerce products (also omits them from the XML sitemap)', 'seo-wordpress'),
             );
@@ -909,6 +976,8 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 );
             }
             ?>
+            <label for="aiseo_external_link_exceptions"><?php esc_html_e('Domains excluded from external link settings (one per line)', 'seo-wordpress'); ?></label>
+            <textarea class="large-text" id="aiseo_external_link_exceptions" name="aiseo_external_link_exceptions" rows="2"><?php echo esc_textarea($robots_settings['external_link_exceptions']); ?></textarea>
             <div class="aiseo-conditional-group" data-depends-on="aiseo_robots_block_ai_crawlers"<?php echo empty($robots_settings['block_ai_crawlers']) ? ' hidden' : ''; ?>>
                 <div class="aiseo-form-group aiseo-ai-crawler-list">
                     <p class="aiseo-form-label"><?php esc_html_e('AI crawlers to block', 'seo-wordpress'); ?></p>
@@ -1318,6 +1387,56 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
         );
         $twitter_site = get_option('aiseo_twitter_site', '');
         ?>
+        <?php if (function_exists('wc_get_product')) :
+$return_days = absint(get_option('aiseo_return_days', 0));
+$return_fees = get_option('aiseo_return_fees', 'free') === 'customer' ? 'customer' : 'free';
+$shipping_rate = get_option('aiseo_shipping_rate', '');
+$shipping_handling = absint(get_option('aiseo_shipping_handling_days', 1));
+$shipping_transit = absint(get_option('aiseo_shipping_transit_days', 5));
+$product_condition = get_option('aiseo_product_condition', 'omit');
+if (!in_array($product_condition, array('new', 'used', 'refurbished', 'omit'), true)) {
+    $product_condition = 'omit';
+}
+        ?>
+        <div class="aiseo-form-section" data-section-group="social">
+            <h2 class="aiseo-section-title"><?php esc_html_e('Product offers', 'seo-wordpress'); ?></h2>
+            <p class="description"><?php esc_html_e('Added to WooCommerce product offers. Leave the return window or the shipping price empty to omit that part. The country is the two-letter code in Local business, or the WooCommerce shop country. A sale end date on the product is used as the price expiry.', 'seo-wordpress'); ?></p>
+            <div class="aiseo-form-group">
+                <label class="aiseo-form-label" for="aiseo_product_condition"><?php esc_html_e('Item condition', 'seo-wordpress'); ?></label>
+                <select id="aiseo_product_condition" name="aiseo_product_condition">
+                    <option value="new" <?php selected($product_condition, 'new'); ?>><?php esc_html_e('New', 'seo-wordpress'); ?></option>
+                    <option value="used" <?php selected($product_condition, 'used'); ?>><?php esc_html_e('Used', 'seo-wordpress'); ?></option>
+                    <option value="refurbished" <?php selected($product_condition, 'refurbished'); ?>><?php esc_html_e('Refurbished', 'seo-wordpress'); ?></option>
+                    <option value="omit" <?php selected($product_condition, 'omit'); ?>><?php esc_html_e('Do not state a condition', 'seo-wordpress'); ?></option>
+                </select>
+            </div>
+            <div class="aiseo-form-group">
+                <label class="aiseo-form-label" for="aiseo_return_days"><?php esc_html_e('Return window (days)', 'seo-wordpress'); ?></label>
+                <input type="number" min="0" class="small-text" id="aiseo_return_days" name="aiseo_return_days" value="<?php echo esc_attr($return_days); ?>" />
+            </div>
+            <div class="aiseo-form-group">
+                <label class="aiseo-form-label" for="aiseo_return_fees"><?php esc_html_e('Return fees', 'seo-wordpress'); ?></label>
+                <select id="aiseo_return_fees" name="aiseo_return_fees">
+                    <option value="free" <?php selected($return_fees, 'free'); ?>><?php esc_html_e('Free returns', 'seo-wordpress'); ?></option>
+                    <option value="customer" <?php selected($return_fees, 'customer'); ?>><?php esc_html_e('Customer pays return postage', 'seo-wordpress'); ?></option>
+                </select>
+            </div>
+            <div class="aiseo-form-group">
+                <label class="aiseo-form-label" for="aiseo_shipping_rate"><?php esc_html_e('Flat shipping price', 'seo-wordpress'); ?></label>
+                <input type="text" class="small-text" id="aiseo_shipping_rate" name="aiseo_shipping_rate" value="<?php echo esc_attr($shipping_rate); ?>" placeholder="0" />
+                <span class="aiseo-form-description"><?php esc_html_e('Use 0 for free shipping. The currency is the WooCommerce currency.', 'seo-wordpress'); ?></span>
+            </div>
+            <div class="aiseo-form-group">
+                <label class="aiseo-form-label" for="aiseo_shipping_handling_days"><?php esc_html_e('Handling time, up to (days)', 'seo-wordpress'); ?></label>
+                <input type="number" min="0" class="small-text" id="aiseo_shipping_handling_days" name="aiseo_shipping_handling_days" value="<?php echo esc_attr($shipping_handling); ?>" />
+            </div>
+            <div class="aiseo-form-group">
+                <label class="aiseo-form-label" for="aiseo_shipping_transit_days"><?php esc_html_e('Transit time, up to (days)', 'seo-wordpress'); ?></label>
+                <input type="number" min="1" class="small-text" id="aiseo_shipping_transit_days" name="aiseo_shipping_transit_days" value="<?php echo esc_attr($shipping_transit); ?>" />
+            </div>
+        </div>
+
+        <?php endif; ?>
         <div class="aiseo-form-section" id="aiseo-settings-organisation" data-section-group="social" role="tabpanel" aria-labelledby="aiseo-settings-tab-social">
             <h2 class="aiseo-section-title"><?php esc_html_e('Organisation profiles', 'seo-wordpress'); ?></h2>
             <input type="hidden" name="aiseo_organization_profiles" value="1" />
@@ -1327,7 +1446,7 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
             $schema_people = get_users(array(
                 'capability' => 'edit_posts',
                 'orderby' => 'display_name',
-                'number' => 100,
+                'fields' => array('ID', 'display_name'),
             ));
             $org_details = get_option('aiseo_organization_details', array());
             if (!is_array($org_details)) {
@@ -1342,6 +1461,9 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 'locality' => array('aiseo_org_locality', __('City', 'seo-wordpress')),
                 'region' => array('aiseo_org_region', __('Region', 'seo-wordpress')),
                 'postal' => array('aiseo_org_postal', __('Postcode', 'seo-wordpress')),
+                'latitude' => array('aiseo_org_latitude', __('Latitude', 'seo-wordpress')),
+                'longitude' => array('aiseo_org_longitude', __('Longitude', 'seo-wordpress')),
+                'price_range' => array('aiseo_org_price_range', __('Price range', 'seo-wordpress')),
                 'country' => array('aiseo_org_country', __('Country', 'seo-wordpress')),
             );
             $org_logo_id = isset($org_details['logo_id']) ? absint($org_details['logo_id']) : 0;
@@ -1397,6 +1519,12 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                     </p>
                     <img id="aiseo_org_logo_preview" class="aiseo-media-preview" src="<?php echo esc_url($org_logo_src ? $org_logo_src : ''); ?>" alt=""<?php echo $org_logo_src ? '' : ' hidden'; ?> />
                 </div>
+                <div class="aiseo-form-group">
+                    <label class="aiseo-form-label" for="aiseo_org_opening_hours"><?php esc_html_e('Opening hours', 'seo-wordpress'); ?></label>
+                    <textarea id="aiseo_org_opening_hours" name="aiseo_org_opening_hours" class="large-text" rows="3" placeholder="Mo-Fr 09:00-17:30"><?php echo esc_textarea($org_details['opening_hours'] ?? ''); ?></textarea>
+                    <p class="description"><?php esc_html_e('Enter one day or day range per line, followed by opening and closing times.', 'seo-wordpress'); ?></p>
+                </div>
+
             </div>
 
             <div class="aiseo-form-group">

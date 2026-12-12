@@ -254,46 +254,36 @@ class AISEO_CPT {
             'posts' => []
         ];
         
+        if (!$posts) {
+            return $results;
+        }
+        $generated = (new AISEO_Bulk_Edit())->bulk_generate(wp_list_pluck($posts, 'ID'), $options);
+        if (is_wp_error($generated)) {
+            $results['success'] = false;
+            $results['failed'] = count($posts);
+            $results['message'] = $generated->get_error_message();
+            return $results;
+        }
+        $failed = array_flip($generated['failed_posts']);
+        $written = array_column($generated['generated'], 'fields', 'post_id');
         foreach ($posts as $post) {
             if (!current_user_can('edit_post', $post->ID)) {
                 $results['failed']++;
                 continue;
             }
-
-            $post_result = [
-                'post_id' => $post->ID,
-                'title' => $post->post_title,
-                'status' => 'skipped',
-                'message' => ''
-            ];
-            
-            // Check if already has metadata
-            $has_title = get_post_meta($post->ID, '_aiseo_meta_title', true);
-            $has_description = get_post_meta($post->ID, '_aiseo_meta_description', true);
-            
-            if (($has_title && $has_description) && !$options['overwrite']) {
-                $post_result['message'] = 'Already has metadata';
-                $results['skipped']++;
-            } else {
-                // Generate metadata (simplified - in real implementation would use AI)
-                if (in_array('title', $options['meta_types'])) {
-                    $meta_title = $post->post_title . ' | SEO Optimized';
-                    update_post_meta($post->ID, '_aiseo_meta_title', $meta_title);
-                }
-                
-                if (in_array('description', $options['meta_types'])) {
-                    $meta_description = wp_trim_words($post->post_content, 20, '...');
-                    update_post_meta($post->ID, '_aiseo_meta_description', $meta_description);
-                }
-                
-                $post_result['status'] = 'generated';
-                $post_result['message'] = 'Metadata generated successfully';
-                $results['generated']++;
+            $status = 'skipped';
+            $message = __('Already has metadata', 'seo-wordpress');
+            if (isset($failed[$post->ID])) {
+                $status = 'failed';
+                $message = __('Metadata generation failed.', 'seo-wordpress');
+            } elseif (isset($written[$post->ID])) {
+                $status = 'generated';
+                $message = implode(', ', $written[$post->ID]);
             }
-            
-            $results['posts'][] = $post_result;
+            $results[$status]++;
+            $results['posts'][] = array('post_id' => $post->ID, 'title' => $post->post_title, 'status' => $status, 'message' => $message);
         }
-        
+        $results['success'] = $results['failed'] === 0;
         return $results;
     }
     

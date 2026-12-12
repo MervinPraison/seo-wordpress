@@ -81,6 +81,7 @@ class AISEO_Core {
         // Initialize meta tags handler
         $this->meta->init();
         
+        $this->social->init_embeds();
         if (!in_array(get_option('aiseo_enable_social_tags', '1'), array(false, 0, '0', ''), true)) {
             $this->social->init();
         }
@@ -101,6 +102,8 @@ class AISEO_Core {
         // Initialize taxonomy SEO
         $this->taxonomy_seo = new AISEO_Taxonomy_SEO();
         $this->taxonomy_seo->init();
+        (new AISEO_Taxonomy_Base())->init();
+        (new AISEO_Crawl())->init();
         
         // Initialize webmaster verification
         $this->webmaster = new AISEO_Webmaster();
@@ -198,6 +201,12 @@ class AISEO_Core {
         // Invalidate cached llms.txt and schema aggregation documents on content/visibility mutations.
         add_action('save_post', array($this, 'invalidate_discovery_caches'));
         add_action('delete_post', array($this, 'invalidate_discovery_caches'));
+        foreach (array('added', 'updated', 'deleted') as $event) {
+            add_action($event . '_post_meta', array($this, 'invalidate_discovery_meta'), 10, 3);
+        }
+        add_action('update_option_aiseo_organization_details', array($this, 'invalidate_discovery_caches_on_option'));
+        add_action('update_option_aiseo_robots_settings', array($this, 'invalidate_discovery_caches_on_option'));
+        add_action('set_object_terms', array($this, 'invalidate_discovery_caches'));
         add_action('update_option_blog_public', array($this, 'invalidate_discovery_caches_on_option'));
 
         add_action('admin_bar_menu', array($this, 'admin_bar_menu'), 95);
@@ -254,6 +263,12 @@ class AISEO_Core {
      */
     public function invalidate_discovery_caches_on_option() {
         $this->clear_discovery_transients();
+    }
+
+    public function invalidate_discovery_meta($meta_id, $post_id, $key) {
+        if (strpos($key, '_aiseo_') === 0 || in_array($key, array('_thumbnail_id', '_stock_status', '_wp_attachment_image_alt'), true)) {
+            $this->invalidate_discovery_caches($post_id);
+        }
     }
 
     /**
@@ -330,11 +345,20 @@ class AISEO_Core {
             }
         }
 
-        if (!is_admin() && is_singular()) {
-            $post_id = get_queried_object_id();
+        if (!is_admin() && (is_singular() || (function_exists('is_shop') && is_shop()))) {
+            $post_id = is_singular() ? get_queried_object_id() : (int) wc_get_page_id('shop');
             if ($post_id && current_user_can('edit_post', $post_id)) {
                 $edit_link = get_edit_post_link($post_id, 'raw');
                 if ($edit_link) {
+                    $score = get_post_meta($post_id, '_aiseo_seo_score', true);
+                    if (is_numeric($score)) {
+                        $wp_admin_bar->add_node(array(
+                            'parent' => 'aiseo', 'id' => 'aiseo-score',
+                            /* translators: %d: SEO score from 0 to 100. */
+                            'title' => sprintf(__('SEO score: %d', 'seo-wordpress'), (int) $score),
+                            'href' => $edit_link,
+                        ));
+                    }
                     $wp_admin_bar->add_node(array(
                         'parent' => 'aiseo',
                         'id' => 'aiseo-edit',
@@ -407,7 +431,7 @@ class AISEO_Core {
      * One-time upgrade pass on admin_init to update redirect indexes, migrate legacy options, and clean orphaned crons.
      */
     public function maybe_upgrade_db_and_crons() {
-        if (get_option('aiseo_db_version') !== '2' && function_exists('aiseo_create_tables')) {
+        if (get_option('aiseo_db_version') !== '3' && function_exists('aiseo_create_tables')) {
             aiseo_create_tables();
         }
         if (get_option('aiseo_cron_cleaned_v2') !== '1') {

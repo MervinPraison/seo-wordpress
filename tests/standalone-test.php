@@ -441,6 +441,8 @@ foreach ($cli_files as $file => $class_name) {
     }
 }
 
+require __DIR__ . '/standalone-ai-routing.php';
+
 echo "\n=== Test Summary ===\n";
 echo "Passed: $tests_passed\n";
 echo "Failed: $tests_failed\n";

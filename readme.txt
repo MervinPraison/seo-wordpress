@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.1.0
+Stable tag: 5.2.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -162,6 +162,15 @@ Yes! Praison AI SEO includes **70+ WP-CLI commands**, **60+ REST API endpoints**
 
 == Changelog ==
 
+= 5.2.0 =
+* Added optional crawl cleanup, shorter taxonomy archive URLs with collision checks, and controls for external link attributes.
+* Expanded paginated XML and HTML sitemaps with canonical URLs, image galleries, and translated post and term links. Visibility controls apply to protected content and WooCommerce products.
+* Added automatic redirect and Gone rules for changed or removed post and term URLs. Existing manually configured redirects take precedence.
+* Extended WooCommerce structured data for product variants, prices, identifiers, and shipping. Improved breadcrumbs, social previews, and archive metadata.
+* Added Media Library alt-text editing, bulk description filling, and optional inclusive-language suggestions.
+* Fixed WordPress AI connector detection for text, structured output, and image descriptions. Saved-key requests respect site AI restrictions.
+
+
 = 5.1.0 =
 * **UI/UX Overhaul (WordPress 7.x Native):** Added Easy & Advanced modes, unified topbar + 5-item primary navigation, 60-second Setup Wizard with inline 1-click SEO import, logo/person picker & live SERP preview, WordPress 7.x Command Palette (`Cmd/Ctrl + K`), WP Admin sidebar shortcuts, and WCAG 2.1 AA keyboard/label accessibility across all screens (0px overflow down to 390px mobile).
 * **Unified Gutenberg `PluginSidebar` & 20-Check Live Analyzer:** Consolidated 5 separate inspector panels into 1 top-toolbar `PluginSidebar` with live color-coded score pill, 5 tabs (General, Readability, Social, Schema, Advanced), shared 20-check client/server analyzer (pixel-width SERP meters, site-wide duplicate focus keyword check, passive voice, transition words), 1-click AI generation, non-destructive Gutenberg block rewrite preview, FAQ & Breadcrumbs Block API v3 (`block.json`), and fixed Gutenberg Sidebar ↔ Metabox save desync & FAQ/primary-category overwrites.
@@ -270,6 +279,9 @@ Yes! Praison AI SEO includes **70+ WP-CLI commands**, **60+ REST API endpoints**
 * Performance optimizations
 
 == Upgrade Notice ==
+
+= 5.2.0 =
+Adds sitemap, redirect, product schema, and AI improvements. Existing redirect rules are upgraded automatically. Short taxonomy URLs and crawl cleanup are optional.
 
 = 5.1.0 =
 Major feature, performance, and security release: unified WordPress 7.x UI & Gutenberg PluginSidebar, 20-check real-time analyzer, Dual-Surface AI Agent Readiness (Markdown twins, Link headers, Content-Signal), inline Bulk SEO Spreadsheet, 4-tab Monitoring Workbench, <= 1 front-end SQL query, and full security hardening. Seamless upgrade from 5.0.x with automatic settings migration.

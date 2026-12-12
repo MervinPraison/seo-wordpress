@@ -144,12 +144,15 @@ class AISEO_Title_Templates {
      * @return string
      */
     public function format_post_description($post) {
-        if (!$post instanceof WP_Post) {
+        if (!$post instanceof WP_Post || $post->post_password !== '') {
             return '';
         }
         $templates = $this->get_templates();
         $key = ($post->post_type === 'page') ? 'page_description' : 'post_description';
         $excerpt = (is_string($post->post_excerpt) && $post->post_excerpt !== '') ? $post->post_excerpt : wp_strip_all_tags((string) $post->post_content);
+        if (trim($excerpt) === '' && strpos($templates[$key], '%excerpt%') !== false) {
+            $excerpt = $this->bricks_text($post->ID);
+        }
         $parsed = $this->parse_template(
             $templates[$key],
             array('title' => $post->post_title),
@@ -160,6 +163,34 @@ class AISEO_Title_Templates {
             )
         );
         return AISEO_Helpers::truncate_text($parsed, 160);
+    }
+
+    /** Read saved text elements without rendering a builder or executing dynamic tags. */
+    private function bricks_text($post_id) {
+        $elements = get_post_meta($post_id, '_bricks_page_content_2', true);
+        if (is_string($elements)) {
+            $decoded = json_decode($elements, true);
+            $elements = is_array($decoded) ? $decoded : array();
+        }
+        if (!is_array($elements)) {
+            return '';
+        }
+        $parts = array();
+        foreach ($elements as $element) {
+            if (!is_array($element)) {
+                continue;
+            }
+            $name = isset($element['name']) ? (string) $element['name'] : '';
+            if (!in_array($name, array('text', 'text-basic', 'section'), true)) {
+                continue;
+            }
+            $text = isset($element['settings']['text']) && is_string($element['settings']['text']) ? $element['settings']['text'] : '';
+            $text = trim(wp_strip_all_tags((string) preg_replace('/\{[^{}]+\}/', ' ', $text)));
+            if ($text !== '') {
+                $parts[] = $text;
+            }
+        }
+        return implode(' ', $parts);
     }
 
     /**

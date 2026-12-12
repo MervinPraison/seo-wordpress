@@ -35,13 +35,19 @@ class AISEO_Taxonomy_SEO {
         'og_image',
         'noindex',
         'nofollow',
+        'noarchive',
+        'nosnippet',
+        'noimageindex',
     );
 
     /**
      * Initialize taxonomy SEO.
      */
     public function init() {
-        $this->register_taxonomy_fields();
+        add_action('wp_ajax_aiseo_generate_term_seo', array($this, 'ajax_generate_term_seo'));
+        if (is_admin()) {
+            add_action('wp_loaded', array($this, 'register_taxonomy_fields'));
+        }
 
         // Hook into wp_head for taxonomy meta tags.
         add_action('wp_head', array($this, 'output_taxonomy_meta'), 1);
@@ -55,7 +61,7 @@ class AISEO_Taxonomy_SEO {
     /**
      * Register taxonomy fields, list columns, and save hooks for all public taxonomies.
      */
-    private function register_taxonomy_fields() {
+    public function register_taxonomy_fields() {
         $taxonomies = get_taxonomies(array('public' => true), 'names');
 
         foreach ($taxonomies as $taxonomy) {
@@ -75,7 +81,6 @@ class AISEO_Taxonomy_SEO {
         }
 
         add_action('admin_enqueue_scripts', array($this, 'enqueue_term_assets'));
-        add_action('wp_ajax_aiseo_generate_term_seo', array($this, 'ajax_generate_term_seo'));
     }
 
     /**
@@ -324,6 +329,13 @@ class AISEO_Taxonomy_SEO {
                         <p class="description"><?php esc_html_e('Custom canonical URL. Leave empty to use default term archive URL.', 'seo-wordpress'); ?></p>
                     </div>
 
+                    <fieldset class="aiseo-metabox-field">
+                        <legend><?php esc_html_e('Archive crawl directives', 'seo-wordpress'); ?></legend>
+                        <?php foreach (array('noarchive' => __('No archive', 'seo-wordpress'), 'nosnippet' => __('No snippet', 'seo-wordpress'), 'noimageindex' => __('Do not index images', 'seo-wordpress')) as $flag => $label) : ?>
+                            <label><input type="checkbox" name="aiseo_term_directives[]" value="<?php echo esc_attr($flag); ?>" <?php checked(!empty($meta[$flag])); ?> /> <?php echo esc_html($label); ?></label>
+                        <?php endforeach; ?>
+                    </fieldset>
+
                     <fieldset class="aiseo-metabox-field aiseo-term-social-fieldset">
                         <legend><?php esc_html_e('Social (Open Graph)', 'seo-wordpress'); ?></legend>
                         <div class="aiseo-metabox-field">
@@ -421,6 +433,11 @@ class AISEO_Taxonomy_SEO {
             $meta['og_image'] = ($og_img && wp_attachment_is_image($og_img)) ? $og_img : 0;
         }
 
+        $directives = isset($_POST['aiseo_term_directives']) && is_array($_POST['aiseo_term_directives'])
+            ? array_map('sanitize_key', wp_unslash($_POST['aiseo_term_directives'])) : array();
+        foreach (array('noarchive', 'nosnippet', 'noimageindex') as $flag) {
+            $meta[$flag] = in_array($flag, $directives, true);
+        }
         $meta['noindex'] = isset($_POST['aiseo_noindex']);
         $meta['nofollow'] = isset($_POST['aiseo_nofollow']);
 
@@ -448,6 +465,9 @@ class AISEO_Taxonomy_SEO {
             'og_image' => 0,
             'noindex' => false,
             'nofollow' => false,
+            'noarchive' => false,
+            'nosnippet' => false,
+            'noimageindex' => false,
         );
 
         if (is_array($all_meta) && isset($all_meta[$taxonomy][$term_id]) && is_array($all_meta[$taxonomy][$term_id])) {
@@ -501,11 +521,10 @@ class AISEO_Taxonomy_SEO {
         if (isset($updated['og_image'])) {
             $updated['og_image'] = absint($updated['og_image']);
         }
-        if (isset($updated['noindex'])) {
-            $updated['noindex'] = (bool) $updated['noindex'];
-        }
-        if (isset($updated['nofollow'])) {
-            $updated['nofollow'] = (bool) $updated['nofollow'];
+        foreach (array('noindex', 'nofollow', 'noarchive', 'nosnippet', 'noimageindex') as $flag) {
+            if (isset($updated[$flag])) {
+                $updated[$flag] = rest_sanitize_boolean($updated[$flag]);
+            }
         }
 
         $all_meta[$taxonomy][$term_id] = $updated;
@@ -595,6 +614,11 @@ class AISEO_Taxonomy_SEO {
         if (!empty($meta['nofollow'])) {
             $robots['nofollow'] = true;
             unset($robots['follow']);
+        }
+        foreach (array('noarchive', 'nosnippet', 'noimageindex') as $flag) {
+            if (!empty($meta[$flag])) {
+                $robots[$flag] = true;
+            }
         }
         return $robots;
     }

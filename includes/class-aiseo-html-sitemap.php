@@ -25,61 +25,94 @@ class AISEO_Html_Sitemap {
      * @return string
      */
     public function shortcode($atts) {
-        $atts = shortcode_atts(
-            array(
-                'limit' => 100,
-            ),
-            $atts,
-            'aiseo_html_sitemap'
-        );
-        $limit = absint($atts['limit']);
-        if ($limit < 1) {
-            $limit = 100;
-        }
-        if ($limit > 200) {
-            $limit = 200;
-        }
-
+        $atts = shortcode_atts(array(
+            'limit' => 100, 'post_types' => '', 'taxonomies' => '', 'authors' => '0',
+        ), $atts, 'aiseo_html_sitemap');
+        $limit = min(1000, absint($atts['limit']) ?: 100);
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only public pagination.
+        $page = isset($_GET['aiseo_map_page']) && is_string($_GET['aiseo_map_page'])
+            ? max(1, min(999999, absint(wp_unslash($_GET['aiseo_map_page'])))) : 1;
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
         $types = get_post_types(array('public' => true), 'objects');
         unset($types['attachment']);
-        if (!$types) {
-            return '';
+        if ($atts['post_types'] !== '') {
+            $types = array_intersect_key($types, array_flip(wp_parse_slug_list($atts['post_types'])));
         }
 
+        $map = new AISEO_Sitemap();
         $html = '<nav class="aiseo-html-sitemap" aria-label="' . esc_attr__('HTML sitemap', 'seo-wordpress') . '">';
+        $more = false;
         foreach ($types as $name => $object) {
-            $posts = get_posts(array(
-                'post_type' => $name,
-                'post_status' => 'publish',
-                'posts_per_page' => $limit,
-                'orderby' => 'title',
-                'order' => 'ASC',
-                'has_password' => false,
-                'no_found_rows' => true,
-            ));
-            $items = '';
-            foreach ($posts as $post) {
-                $exclude = get_post_meta($post->ID, '_aiseo_exclude_sitemap', true);
-                if ((class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post->ID)) || in_array($exclude, array(true, 1, '1'), true)) {
-                    continue;
-                }
-                $url = get_permalink($post);
-                if (!is_string($url) || $url === '') {
-                    continue;
-                }
-                $items .= '<li><a href="' . esc_url($url) . '">' . esc_html(get_the_title($post)) . '</a></li>';
-            }
-            if ($items === '') {
+            if (!is_post_type_viewable($object)) {
                 continue;
             }
-            $label = isset($object->labels->name) ? $object->labels->name : $name;
-            $html .= '<section class="aiseo-html-sitemap-group">';
-            $html .= '<h2>' . esc_html($label) . '</h2>';
-            $html .= '<ul>' . $items . '</ul>';
-            $html .= '</section>';
+            $query = new WP_Query(array_merge($map->post_args($name), array(
+                'posts_per_page' => $limit, 'paged' => $page, 'orderby' => array('title' => 'ASC', 'ID' => 'ASC'),
+                'no_found_rows' => false,
+            )));
+            $more = $more || $query->max_num_pages > $page;
+            $items = '';
+            if ($page === 1 && $object->has_archive) {
+                $seo = (new AISEO_CPT())->get_archive_seo($name);
+                if (!empty($seo['show_in_sitemap']) && $seo['robots_index'] !== 'noindex') {
+                    $items .= $this->item(get_post_type_archive_link($name), $object->labels->archives);
+                }
+            }
+            foreach ($query->posts as $post) {
+                if (!AISEO_Meta::post_is_noindex($post->ID)) {
+                    $items .= $this->item(AISEO_Meta::local_canonical_url($post), get_the_title($post));
+                }
+            }
+            $html .= $this->section($object->labels->name, $items);
         }
-        $html .= '</nav>';
+        $offset = ($page - 1) * $limit;
+        foreach (array_intersect(wp_parse_slug_list($atts['taxonomies']), $map->get_enabled_taxonomies()) as $taxonomy) {
+            $terms = get_terms(array(
+                'taxonomy' => $taxonomy, 'hide_empty' => true, 'orderby' => 'term_id',
+                'number' => $limit + 1, 'offset' => $offset,
+            ));
+            if (is_wp_error($terms)) {
+                continue;
+            }
+            $more = $more || count($terms) > $limit;
+            $items = '';
+            foreach (array_slice($terms, 0, $limit) as $term) {
+                $entry = $map->term_entry($term);
+                if ($entry) {
+                    $items .= $this->item($entry['url'], $term->name);
+                }
+            }
+            $html .= $this->section(get_taxonomy($taxonomy)->labels->name, $items);
+        }
+        if ((string) $atts['authors'] === '1') {
+            $users = get_users(array_merge($map->author_args(), array(
+                'number' => $limit + 1, 'offset' => $offset, 'fields' => array('ID', 'display_name'),
+            )));
+            $more = $more || count($users) > $limit;
+            $items = '';
+            foreach (array_slice($users, 0, $limit) as $user) {
+                $entry = $map->author_entry($user->ID);
+                if ($entry) {
+                    $items .= $this->item($entry['url'], $user->display_name);
+                }
+            }
+            $html .= $this->section(__('Authors', 'seo-wordpress'), $items);
+        }
+        if ($page > 1) {
+            $html .= '<a rel="prev" href="' . esc_url(add_query_arg('aiseo_map_page', $page - 1)) . '">' . esc_html__('Previous page', 'seo-wordpress') . '</a> ';
+        }
+        if ($more) {
+            $html .= '<a rel="next" href="' . esc_url(add_query_arg('aiseo_map_page', $page + 1)) . '">' . esc_html__('Next page', 'seo-wordpress') . '</a>';
+        }
+        return $html . '</nav>';
+    }
 
-        return $html;
+    private function item($url, $label) {
+        return $url ? '<li><a href="' . esc_url($url) . '">' . esc_html($label) . '</a></li>' : '';
+    }
+
+    private function section($label, $items) {
+        return $items === '' ? '' : '<section class="aiseo-html-sitemap-group"><h2>' . esc_html($label)
+            . '</h2><ul>' . $items . '</ul></section>';
     }
 }

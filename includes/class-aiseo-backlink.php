@@ -15,23 +15,6 @@ if (!defined('ABSPATH')) {
 class AISEO_Backlink {
     
     /**
-     * Strictly validate an external HTTP/HTTPS URL to prevent SSRF.
-     *
-     * @param mixed $url URL to validate.
-     * @return bool
-     */
-    private function validate_external_url($url) {
-        if (!is_string($url) || $url === '') {
-            return false;
-        }
-        $scheme = strtolower((string) wp_parse_url($url, PHP_URL_SCHEME));
-        if (!in_array($scheme, array('http', 'https'), true)) {
-            return false;
-        }
-        return (bool) wp_http_validate_url($url);
-    }
-
-    /**
      * Add a backlink to track
      *
      * @param string $source_url Source URL (where the link is from)
@@ -45,7 +28,7 @@ class AISEO_Backlink {
         }
         
         // Validate URLs (SSRF-safe http/https only)
-        if (!$this->validate_external_url($source_url) || !$this->validate_external_url($target_url)) {
+        if (!AISEO_Helpers::is_public_http_url($source_url) || !AISEO_Helpers::is_public_http_url($target_url)) {
             return new WP_Error('invalid_url_format', __('Invalid or unsafe URL format.', 'seo-wordpress'));
         }
         
@@ -161,7 +144,7 @@ class AISEO_Backlink {
         
         $backlink = $backlinks[$backlink_id];
 
-        if (!$this->validate_external_url($backlink['source_url']) || !$this->validate_external_url($backlink['target_url'])) {
+        if (!AISEO_Helpers::is_public_http_url($backlink['source_url']) || !AISEO_Helpers::is_public_http_url($backlink['target_url'])) {
             return new WP_Error('invalid_url_format', __('Backlink URL is invalid or unsafe.', 'seo-wordpress'));
         }
         

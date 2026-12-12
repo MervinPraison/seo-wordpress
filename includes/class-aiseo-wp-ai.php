@@ -58,12 +58,10 @@ class AISEO_WP_AI {
             return false;
         }
         $builder = wp_ai_client_prompt('Praison AI SEO');
-        if (!is_object($builder) || !method_exists($builder, 'is_supported_for_text_generation')) {
-            self::$ready_cache = true;
-            return true;
-        }
-        $supported = $builder->is_supported_for_text_generation();
-        self::$ready_cache = ($supported === true);
+        // Core exposes prompt methods through __call().
+        self::$ready_cache = is_object($builder) && is_callable(array($builder, 'generate_text'))
+            && is_callable(array($builder, 'is_supported_for_text_generation'))
+            && $builder->is_supported_for_text_generation() === true;
         return self::$ready_cache;
     }
 
@@ -79,22 +77,22 @@ class AISEO_WP_AI {
             return new WP_Error('aiseo_no_core_ai', __('WordPress AI Client is not available.', 'seo-wordpress'));
         }
         $builder = wp_ai_client_prompt((string) $prompt);
-        if (!is_object($builder) || !method_exists($builder, 'generate_text')) {
+        if (!is_object($builder) || !is_callable(array($builder, 'generate_text'))) {
             return new WP_Error('aiseo_no_core_ai', __('WordPress AI Client is not available.', 'seo-wordpress'));
         }
         $system_instruction = !empty($options['system_instruction'])
             ? (string) $options['system_instruction']
             : 'You are an SEO expert assistant. Provide concise, accurate, and helpful SEO content.';
-        if (method_exists($builder, 'using_system_instruction')) {
+        if (is_callable(array($builder, 'using_system_instruction'))) {
             $builder = $builder->using_system_instruction($system_instruction);
         }
-        if (isset($options['temperature']) && method_exists($builder, 'using_temperature')) {
+        if (isset($options['temperature']) && is_callable(array($builder, 'using_temperature'))) {
             $builder = $builder->using_temperature((float) $options['temperature']);
         }
-        if (isset($options['max_tokens']) && method_exists($builder, 'using_max_tokens')) {
+        if (isset($options['max_tokens']) && is_callable(array($builder, 'using_max_tokens'))) {
             $builder = $builder->using_max_tokens((int) $options['max_tokens']);
         }
-        if (method_exists($builder, 'is_supported_for_text_generation') && $builder->is_supported_for_text_generation() !== true) {
+        if (is_callable(array($builder, 'is_supported_for_text_generation')) && $builder->is_supported_for_text_generation() !== true) {
             return new WP_Error('aiseo_no_core_ai', __('No WordPress AI connector is configured for text generation.', 'seo-wordpress'));
         }
         $result = $builder->generate_text();
@@ -124,7 +122,7 @@ class AISEO_WP_AI {
         }
 
         $builder = wp_ai_client_prompt((string) $prompt);
-        if (!is_object($builder) || !method_exists($builder, 'generate_text')) {
+        if (!is_object($builder) || !is_callable(array($builder, 'generate_text'))) {
             return new WP_Error('aiseo_no_core_ai', __('WordPress AI Client is not available.', 'seo-wordpress'));
         }
 
@@ -132,15 +130,15 @@ class AISEO_WP_AI {
             ? (string) $options['system_instruction']
             : 'You are an SEO expert assistant. Return valid JSON matching the requested schema only, without markdown fences or commentary.';
 
-        $raw = null;
-        if (method_exists($builder, 'as_json_response')) {
-            if (method_exists($builder, 'using_system_instruction')) {
+        $use_json_mode = false;
+        if (is_callable(array($builder, 'as_json_response'))) {
+            if (is_callable(array($builder, 'using_system_instruction'))) {
                 $builder = $builder->using_system_instruction($system_instruction);
             }
-            if (isset($options['temperature']) && method_exists($builder, 'using_temperature')) {
+            if (isset($options['temperature']) && is_callable(array($builder, 'using_temperature'))) {
                 $builder = $builder->using_temperature((float) $options['temperature']);
             }
-            if (isset($options['max_tokens']) && method_exists($builder, 'using_max_tokens')) {
+            if (isset($options['max_tokens']) && is_callable(array($builder, 'using_max_tokens'))) {
                 $builder = $builder->using_max_tokens((int) $options['max_tokens']);
             }
             if (is_array($schema) && !empty($schema)) {
@@ -148,9 +146,9 @@ class AISEO_WP_AI {
             } else {
                 $builder = $builder->as_json_response();
             }
-            if (method_exists($builder, 'is_supported_for_text_generation') && $builder->is_supported_for_text_generation() !== true) {
-                return new WP_Error('aiseo_no_core_ai', __('No WordPress AI connector is configured for text generation.', 'seo-wordpress'));
-            }
+            $use_json_mode = !is_callable(array($builder, 'is_supported_for_text_generation')) || $builder->is_supported_for_text_generation() === true;
+        }
+        if ($use_json_mode) {
             $raw = $builder->generate_text();
         } else {
             $json_prompt = (string) $prompt . "\n\nRespond ONLY with valid JSON (no markdown code fences or extra prose).";
@@ -209,7 +207,7 @@ class AISEO_WP_AI {
         }
 
         $builder = wp_ai_client_prompt((string) $prompt);
-        if (!is_object($builder) || !method_exists($builder, 'with_file') || !method_exists($builder, 'generate_text')) {
+        if (!is_object($builder) || !is_callable(array($builder, 'with_file')) || !is_callable(array($builder, 'generate_text'))) {
             return new WP_Error('aiseo_wp_ai_no_vision', __('WordPress AI Client does not support file or vision input.', 'seo-wordpress'));
         }
 
@@ -222,31 +220,31 @@ class AISEO_WP_AI {
             if (!is_object($builder)) {
                 return new WP_Error('aiseo_wp_ai_no_vision', __('WordPress AI Client could not attach the file.', 'seo-wordpress'));
             }
-            if (method_exists($builder, 'using_system_instruction')) {
+            if (is_callable(array($builder, 'using_system_instruction'))) {
                 $system_instruction = !empty($options['system_instruction'])
                     ? (string) $options['system_instruction']
                     : 'You are an SEO expert assistant. Provide concise, accurate, and accessible image alt text.';
                 $builder = $builder->using_system_instruction($system_instruction);
             }
-            if (isset($options['temperature']) && method_exists($builder, 'using_temperature')) {
+            if (isset($options['temperature']) && is_callable(array($builder, 'using_temperature'))) {
                 $builder = $builder->using_temperature((float) $options['temperature']);
             }
-            if (isset($options['max_tokens']) && method_exists($builder, 'using_max_tokens')) {
+            if (isset($options['max_tokens']) && is_callable(array($builder, 'using_max_tokens'))) {
                 $builder = $builder->using_max_tokens((int) $options['max_tokens']);
             }
-            if (method_exists($builder, 'is_supported_for_text_generation') && $builder->is_supported_for_text_generation() !== true) {
+            if (is_callable(array($builder, 'is_supported_for_text_generation')) && $builder->is_supported_for_text_generation() !== true) {
                 return new WP_Error('aiseo_wp_ai_no_vision', __('No WordPress AI connector supports vision input.', 'seo-wordpress'));
             }
             $result = $builder->generate_text();
         } catch (Throwable $e) {
-            return new WP_Error('aiseo_wp_ai_no_vision', $e->getMessage());
+            return new WP_Error('aiseo_core_ai_vision_error', $e->getMessage());
         }
 
         if (is_wp_error($result)) {
-            return new WP_Error('aiseo_wp_ai_no_vision', $result->get_error_message());
+            return $result;
         }
         if (!is_string($result) || trim($result) === '') {
-            return new WP_Error('aiseo_wp_ai_no_vision', __('The WordPress AI Client returned an empty vision response.', 'seo-wordpress'));
+            return new WP_Error('aiseo_core_ai_empty', __('The WordPress AI Client returned an empty vision response.', 'seo-wordpress'));
         }
 
         return $result;

@@ -313,11 +313,17 @@ class AISEO_Bulk_Edit {
         
         $options = wp_parse_args($options, $defaults);
         
+        $options['meta_types'] = array_intersect((array) $options['meta_types'], array('title', 'description'));
+        if (!$options['meta_types']) {
+            return new WP_Error('invalid_meta_types', __('Select a title or description to generate.', 'seo-wordpress'));
+        }
+
         $results = [
             'success' => 0,
             'failed' => 0,
             'skipped' => 0,
             'errors' => [],
+            'failed_posts' => [],
             'generated' => []
         ];
         
@@ -328,7 +334,7 @@ class AISEO_Bulk_Edit {
         foreach ($post_ids as $post_id) {
             $index++;
             $post_id = absint($post_id);
-            $post = get_post($post_id);
+            $post = $post_id ? get_post($post_id) : null;
             
             if (!$post) {
                 $results['failed']++;
@@ -350,61 +356,57 @@ class AISEO_Bulk_Edit {
                 continue;
             }
             
+            if ($post->post_password !== '') {
+                $results['failed_posts'][] = $post_id;
+                $results['failed']++;
+                $results['errors'][] = __('Protected content is excluded from bulk generation.', 'seo-wordpress');
+                continue;
+            }
             $generated_fields = [];
             $had_error = false;
             
-            // Generate meta title
-            if (in_array('title', $options['meta_types'], true)) {
-                $existing_title = get_post_meta($post_id, '_aiseo_meta_title', true);
-                
-                if (empty($existing_title) || $options['overwrite']) {
-                    $focus_keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
-                    $title = $api->generate_title($post->post_content, $focus_keyword);
-                    
-                    if (!is_wp_error($title)) {
-                        update_post_meta($post_id, '_aiseo_meta_title', sanitize_text_field($title));
-                        $generated_fields[] = 'title';
-                    } else {
-                        $had_error = true;
-                        $results['errors'][] = $title->get_error_message();
-                    }
-                } else {
+            $requested = false;
+            $focus_keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
+            foreach (array_unique($options['meta_types']) as $field) {
+                $key = '_aiseo_meta_' . $field;
+                $existing = get_post_meta($post_id, $key, true);
+                if ($existing !== '' && !$options['overwrite']) {
                     $results['skipped']++;
+                    continue;
+                }
+                $requested = true;
+                $value = $field === 'title'
+                    ? $api->generate_title($post->post_content, $focus_keyword)
+                    : $api->generate_meta_description($post->post_content, $focus_keyword);
+                if (!is_wp_error($value)) {
+                    $value = $field === 'title' ? sanitize_text_field($value) : sanitize_textarea_field($value);
+                    if ($value === '') {
+                        $value = new WP_Error('empty_metadata', __('Generated metadata was empty.', 'seo-wordpress'));
+                    } elseif (get_post_meta($post_id, $key, true) !== $existing) {
+                        $value = new WP_Error('metadata_changed', __('Metadata changed during generation.', 'seo-wordpress'));
+                    } elseif (!update_post_meta($post_id, $key, wp_slash($value), $existing) && get_post_meta($post_id, $key, true) !== $value) {
+                        $value = new WP_Error('save_metadata', __('Could not save the generated metadata.', 'seo-wordpress'));
+                    }
+                }
+                if (is_wp_error($value)) {
+                    $had_error = true;
+                    $results['errors'][] = $value->get_error_message();
+                } else {
+                    $generated_fields[] = $field;
                 }
             }
-            
-            // Generate meta description
-            if (in_array('description', $options['meta_types'], true)) {
-                $existing_desc = get_post_meta($post_id, '_aiseo_meta_description', true);
-                
-                if (empty($existing_desc) || $options['overwrite']) {
-                    $focus_keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
-                    $description = $api->generate_meta_description($post->post_content, $focus_keyword);
-                    
-                    if (!is_wp_error($description)) {
-                        update_post_meta($post_id, '_aiseo_meta_description', sanitize_textarea_field($description));
-                        $generated_fields[] = 'description';
-                    } else {
-                        $had_error = true;
-                        $results['errors'][] = $description->get_error_message();
-                    }
-                } else {
-                    $results['skipped']++;
-                }
+            if ($generated_fields) {
+                $results['generated'][] = array('post_id' => $post_id, 'fields' => $generated_fields);
             }
-            
-            if (!empty($generated_fields)) {
-                $results['success']++;
-                $results['generated'][] = [
-                    'post_id' => $post_id,
-                    'fields' => $generated_fields
-                ];
-            } elseif ($had_error) {
+            if ($had_error) {
+                $results['failed_posts'][] = $post_id;
                 $results['failed']++;
+            } elseif ($generated_fields) {
+                $results['success']++;
             }
-            
+
             // Rate limiting between posts
-            if ($index < $total_posts) {
+            if ($requested && $index < $total_posts) {
                 sleep(2);
             }
         }

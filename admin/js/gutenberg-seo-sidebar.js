@@ -266,6 +266,7 @@
         var nofollow = flagOn(meta._aiseo_nofollow);
         var noarchive = flagOn(meta._aiseo_noarchive);
         var nosnippet = flagOn(meta._aiseo_nosnippet);
+        var noimageindex = flagOn(meta._aiseo_noimageindex);
         var maxSnippet = typeof meta._aiseo_max_snippet === 'string' ? meta._aiseo_max_snippet : '';
         var maxImagePreview = typeof meta._aiseo_max_image_preview === 'string' ? meta._aiseo_max_image_preview : '';
         var maxVideoPreview = typeof meta._aiseo_max_video_preview === 'string' ? meta._aiseo_max_video_preview : '';
@@ -975,6 +976,11 @@
                     label: __('No snippet', 'seo-wordpress'),
                     checked: nosnippet,
                     onChange: function (checked) { updateMeta('_aiseo_nosnippet', checked ? '1' : '0'); }
+                }),
+                el(CheckboxControl, {
+                    label: __('Do not index images', 'seo-wordpress'),
+                    checked: noimageindex,
+                    onChange: function (checked) { updateMeta('_aiseo_noimageindex', checked ? '1' : '0'); }
                 }),
                 el(TextControl, {
                     label: __('Max snippet (chars)', 'seo-wordpress'),

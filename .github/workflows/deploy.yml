@@ -41,6 +41,9 @@ jobs:
             php -l "$f" >/dev/null
           done < <(find . -name '*.php' -not -path './.git/*' -not -path './vendor/*' -not -path './node_modules/*' -print0)
 
+      - name: Run standalone regression suite
+        run: php tests/standalone-test.php
+
       - name: Fail-fast version, tag & readme parity check (no mutation)
         id: meta
         run: |

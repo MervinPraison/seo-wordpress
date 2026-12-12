@@ -19,10 +19,6 @@ class AISEO_Admin_Columns {
     private function get_enabled_post_types() {
         $types = get_post_types(array('public' => true), 'names');
         unset($types['attachment']);
-        $enabled = get_option('aiseo_sitemap_post_types', null);
-        if (is_array($enabled) && !empty($enabled)) {
-            $types = array_intersect($types, $enabled);
-        }
         return array_values($types);
     }
 
@@ -30,6 +26,20 @@ class AISEO_Admin_Columns {
      * Register list-table columns, filters, sorting, Quick Edit, and Bulk Edit.
      */
     public function init() {
+        add_action('wp_loaded', array($this, 'register_type_columns'));
+        add_filter('default_hidden_columns', array($this, 'default_hidden_columns'), 10, 2);
+        add_action('admin_enqueue_scripts', array($this, 'enqueue'));
+        add_action('admin_notices', array($this, 'description_notice'));
+        add_action('restrict_manage_posts', array($this, 'render_seo_filter_dropdown'));
+        add_action('pre_get_posts', array($this, 'apply_seo_query_filters'));
+        add_action('quick_edit_custom_box', array($this, 'quick_edit_box'), 10, 2);
+        add_action('bulk_edit_custom_box', array($this, 'bulk_edit_box'), 10, 2);
+        add_action('save_post', array($this, 'save_quick_edit'), 10, 2);
+        add_action('save_post', array($this, 'save_bulk_edit'), 10, 2);
+    }
+
+    /** Register after plugins have declared their custom post types on init. */
+    public function register_type_columns() {
         foreach ($this->get_enabled_post_types() as $type) {
             add_filter('manage_' . $type . '_posts_columns', array($this, 'columns'));
             add_action('manage_' . $type . '_posts_custom_column', array($this, 'column_content'), 10, 2);
@@ -37,15 +47,6 @@ class AISEO_Admin_Columns {
             add_filter('bulk_actions-edit-' . $type, array($this, 'bulk_actions'));
             add_filter('handle_bulk_actions-edit-' . $type, array($this, 'handle_bulk_actions'), 10, 3);
         }
-
-        add_filter('default_hidden_columns', array($this, 'default_hidden_columns'), 10, 2);
-        add_action('admin_enqueue_scripts', array($this, 'enqueue'));
-        add_action('restrict_manage_posts', array($this, 'render_seo_filter_dropdown'));
-        add_action('pre_get_posts', array($this, 'apply_seo_query_filters'));
-        add_action('quick_edit_custom_box', array($this, 'quick_edit_box'), 10, 2);
-        add_action('bulk_edit_custom_box', array($this, 'bulk_edit_box'), 10, 2);
-        add_action('save_post', array($this, 'save_quick_edit'), 10, 2);
-        add_action('save_post', array($this, 'save_bulk_edit'), 10, 2);
     }
 
     /**
@@ -575,6 +576,7 @@ class AISEO_Admin_Columns {
      * @return array
      */
     public function bulk_actions($actions) {
+        $actions['aiseo_fill_descriptions'] = __('Fill empty SEO descriptions from page text', 'seo-wordpress');
         $actions['aiseo_exclude_sitemap'] = __('Exclude from XML sitemap', 'seo-wordpress');
         $actions['aiseo_include_sitemap'] = __('Include in XML sitemap', 'seo-wordpress');
         return $actions;
@@ -589,17 +591,40 @@ class AISEO_Admin_Columns {
      * @return string
      */
     public function handle_bulk_actions($redirect, $action, $ids) {
-        if (!in_array($action, array('aiseo_exclude_sitemap', 'aiseo_include_sitemap'), true)) {
+        if (!in_array($action, array('aiseo_exclude_sitemap', 'aiseo_include_sitemap', 'aiseo_fill_descriptions'), true)) {
             return $redirect;
         }
+        check_admin_referer('bulk-posts');
+        $filled = 0;
         $exclude = ($action === 'aiseo_exclude_sitemap') ? '1' : '0';
         foreach ((array) $ids as $post_id) {
             $post_id = absint($post_id);
             if ($post_id && current_user_can('edit_post', $post_id)) {
-                update_post_meta($post_id, '_aiseo_exclude_sitemap', $exclude);
+                if ($action === 'aiseo_fill_descriptions') {
+                    $post = get_post($post_id);
+                    if (!$post || $post->post_password !== '' || get_post_meta($post_id, '_aiseo_meta_description', true) !== '') {
+                        continue;
+                    }
+                    $description = AISEO_Helpers::truncate_text(wp_strip_all_tags(strip_shortcodes($post->post_excerpt !== '' ? $post->post_excerpt : $post->post_content)), 160);
+                    if ($description !== '' && update_post_meta($post_id, '_aiseo_meta_description', wp_slash($description), '')) {
+                        $filled++;
+                    }
+                } else {
+                    update_post_meta($post_id, '_aiseo_exclude_sitemap', $exclude);
+                }
             }
         }
-        return $redirect;
+        return $action === 'aiseo_fill_descriptions' ? add_query_arg('aiseo_filled', $filled, $redirect) : $redirect;
+    }
+
+    public function description_notice() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only notice after the nonce-checked bulk action.
+        if (get_current_screen()->base === 'edit' && isset($_GET['aiseo_filled']) && is_scalar($_GET['aiseo_filled'])) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display count only.
+            $filled = absint(wp_unslash($_GET['aiseo_filled']));
+            /* translators: %d: number of posts updated. */
+            echo '<div class="notice notice-success is-dismissible"><p>' . esc_html(sprintf(_n('%d SEO description filled.', '%d SEO descriptions filled.', $filled, 'seo-wordpress'), $filled)) . '</p></div>';
+        }
     }
 
     /**

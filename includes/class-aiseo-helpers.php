@@ -15,6 +15,21 @@ if (!defined('ABSPATH')) {
 
 class AISEO_Helpers {
     
+    /** Validate public HTTP URLs, including on development sites hosted on a private address. */
+    public static function is_public_http_url($url) {
+        if (!is_string($url) || !in_array(strtolower((string) wp_parse_url($url, PHP_URL_SCHEME)), array('http', 'https'), true)
+            || !wp_http_validate_url($url)) {
+            return false;
+        }
+        $host = strtolower((string) wp_parse_url($url, PHP_URL_HOST));
+        // Core allows the site's own host without checking its IP.
+        if ($host === strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST))) {
+            $ip = gethostbyname($host);
+            return (bool) filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+        }
+        return true;
+    }
+
     /**
      * Generate encryption keys in options. Never write wp-config.php.
      */
@@ -137,12 +152,16 @@ class AISEO_Helpers {
     public static function truncate_text($text, $length = 160, $suffix = '...') {
         $text = wp_strip_all_tags($text);
         
-        if (strlen($text) <= $length) {
+        $length = max(0, (int) $length);
+        if (mb_strlen($text, 'UTF-8') <= $length) {
             return $text;
         }
-        
-        $truncated = substr($text, 0, $length);
-        
+        $budget = $length - mb_strlen($suffix, 'UTF-8');
+        if ($budget < 1) {
+            return mb_substr($text, 0, $length, 'UTF-8');
+        }
+        $truncated = mb_substr($text, 0, $budget, 'UTF-8');
+
         // Try to break at word boundary
         $last_space = strrpos($truncated, ' ');
         if ($last_space !== false) {
@@ -395,6 +414,9 @@ class AISEO_Helpers {
      * @return bool
      */
     public static function is_ai_ready() {
+        if (function_exists('wp_supports_ai') && !wp_supports_ai()) {
+            return false;
+        }
         return (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) || !empty(self::get_api_key());
     }
 
@@ -451,5 +473,30 @@ class AISEO_Helpers {
     public static function get_content_hash($content, $keyword = '') {
         $content = substr($content, 0, 1000); // First 1000 chars
         return md5($content . $keyword . get_option('aiseo_version'));
+    }
+    /** Format the price using the store's tax display settings. */
+    public static function displayed_price($product, $price = null) {
+        if (!is_object($product) || !method_exists($product, 'get_price')) {
+            return '';
+        }
+        if ($price === null) {
+            $price = $product->get_price();
+        }
+        if ($price === '' || $price === null) {
+            return '';
+        }
+        if (function_exists('wc_get_price_to_display')) {
+            $price = wc_get_price_to_display($product, array(
+                'qty' => 1,
+                'price' => $price,
+            ));
+        }
+        if ($price === '' || $price === null) {
+            return '';
+        }
+        if (function_exists('wc_format_decimal') && function_exists('wc_get_price_decimals')) {
+            return wc_format_decimal($price, wc_get_price_decimals());
+        }
+        return (string) $price;
     }
 }

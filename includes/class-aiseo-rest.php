@@ -1693,7 +1693,7 @@ class AISEO_REST {
         return new WP_REST_Response(array(
             'success' => true,
             'valid' => true,
-            'message' => 'API key is valid',
+            'message' => __('AI connection verified.', 'seo-wordpress'),
         ), 200);
     }
     

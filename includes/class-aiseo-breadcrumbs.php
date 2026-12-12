@@ -55,15 +55,7 @@ class AISEO_Breadcrumbs {
         if (empty($categories) || is_wp_error($categories)) {
             return null;
         }
-        $primary_id = (int) get_post_meta($post_id, '_aiseo_primary_category', true);
-        if ($primary_id) {
-            foreach ($categories as $category) {
-                if ((int) $category->term_id === $primary_id) {
-                    return $category;
-                }
-            }
-        }
-        return $categories[0];
+        return (new self())->prefer_primary_category($categories[0], $categories, get_post($post_id));
     }
 
     /**
@@ -85,11 +77,31 @@ class AISEO_Breadcrumbs {
     }
 
     public function init() {
+        add_filter('post_link_category', array($this, 'prefer_primary_category'), 10, 3);
         add_shortcode('aiseo_breadcrumbs', array($this, 'shortcode'));
         add_action('aiseo_breadcrumbs', array($this, 'display'));
         add_filter('the_content', array($this, 'prepend_to_content'), 12);
         add_action('init', array($this, 'register_block'));
         add_action('enqueue_block_editor_assets', array($this, 'enqueue_block_editor'));
+    }
+
+    public function prefer_primary_category($category, $categories, $post) {
+        if (!($post instanceof WP_Post)) {
+            return $category;
+        }
+
+        $primary_id = (int) get_post_meta($post->ID, '_aiseo_primary_category', true);
+        if ($primary_id < 1) {
+            return $category;
+        }
+
+        foreach ((array) $categories as $candidate) {
+            if ($candidate instanceof WP_Term && (int) $candidate->term_id === $primary_id) {
+                return $candidate;
+            }
+        }
+
+        return $category;
     }
 
     /**
@@ -280,6 +292,21 @@ class AISEO_Breadcrumbs {
      * @return array Breadcrumbs
      */
     private function build_breadcrumbs($home_text) {
+        $items = $this->base_breadcrumbs($home_text);
+        $page = max((int) get_query_var('paged'), (int) get_query_var('page'));
+        if ($items && $page > 1) {
+            $items[count($items) - 1]['current'] = false;
+            $items[] = array(
+                /* translators: %d: current archive or post page number. */
+                'title' => sprintf(__('Page %d', 'seo-wordpress'), $page),
+                'url' => '',
+                'current' => true,
+            );
+        }
+        return $items;
+    }
+
+    private function base_breadcrumbs($home_text) {
         $settings = $this->get_settings();
         $breadcrumbs = array();
         

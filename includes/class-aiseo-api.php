@@ -18,6 +18,7 @@ class AISEO_API {
     /**
      * OpenAI API endpoint
      */
+    // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- Saved-key fallback for installations without a usable WordPress AI connector.
     const API_ENDPOINT = 'https://api.openai.com/v1/chat/completions';
     
     /**
@@ -52,6 +53,25 @@ class AISEO_API {
             $this->api_key = (string) AISEO_Helpers::get_api_key();
         }
         return $this->api_key;
+    }
+
+    /**
+     * Respect site prompt restrictions before using the saved-key transport.
+     * The optional image is already validated by prepare_image_for_vision().
+     */
+    private function legacy_prompt_is_prevented($prompt, $image = null, $schema = null) {
+        if (!function_exists('wp_ai_client_prompt') || !has_filter('wp_ai_client_prevent_prompt')) {
+            return false;
+        }
+        $builder = wp_ai_client_prompt($prompt);
+        if ($image !== null) {
+            $builder = $builder->with_file($image);
+        }
+        if ($schema !== null) {
+            $builder = $builder->as_json_response($schema);
+        }
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- This is the existing WordPress core prompt veto, shared with the compatibility transport.
+        return (bool) apply_filters('wp_ai_client_prevent_prompt', false, $builder);
     }
 
     /**
@@ -269,11 +289,12 @@ class AISEO_API {
      * @return string|WP_Error Response text or error
      */
     public function make_request($prompt, $options = array()) {
+        if (function_exists('wp_supports_ai') && !wp_supports_ai()) {
+            return new WP_Error('aiseo_ai_disabled', __('AI is disabled for this site.', 'seo-wordpress'));
+        }
+
         if (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) {
-            $core = AISEO_WP_AI::generate_text($prompt, $options);
-            if (!is_wp_error($core) || $core->get_error_code() !== 'aiseo_no_core_ai') {
-                return $core;
-            }
+            return AISEO_WP_AI::generate_text($prompt, $options);
         }
 
         // Check API key
@@ -283,6 +304,10 @@ class AISEO_API {
             return new WP_Error('no_api_key', __('No WordPress AI connector is configured, and no OpenAI API key is saved.', 'seo-wordpress'));
         }
         
+        if ($this->legacy_prompt_is_prevented($prompt)) {
+            return new WP_Error('prompt_prevented', __('The site blocked this AI request.', 'seo-wordpress'));
+        }
+
         // Check rate limiting
         $rate_limit_check = $this->check_rate_limit();
         if (is_wp_error($rate_limit_check)) {
@@ -342,7 +367,6 @@ class AISEO_API {
         
         if (is_wp_error($response)) {
             $this->record_failure();
-            $this->log_usage(false, 0, $duration);
             
             AISEO_Helpers::log('ERROR', 'api_request', $response->get_error_message(), array(
                 'duration_ms' => $duration,
@@ -359,7 +383,6 @@ class AISEO_API {
             $error_message = $this->parse_error_response($response_body, $response_code);
             
             $this->record_failure();
-            $this->log_usage(false, 0, $duration);
             
             AISEO_Helpers::log('ERROR', 'api_request', $error_message, array(
                 'status_code' => $response_code,
@@ -390,7 +413,7 @@ class AISEO_API {
         delete_transient('aiseo_api_failures');
         
         // Log usage
-        $this->log_usage(true, $tokens_used, $duration);
+        $this->record_token_usage($tokens_used);
         
         AISEO_Helpers::log('INFO', 'api_request', 'API request successful', array(
             'tokens_used' => $tokens_used,
@@ -410,6 +433,10 @@ class AISEO_API {
      * @return array|WP_Error Structured response or error
      */
     public function make_structured_request($prompt, $schema, $options = array()) {
+        if (function_exists('wp_supports_ai') && !wp_supports_ai()) {
+            return new WP_Error('aiseo_ai_disabled', __('AI is disabled for this site.', 'seo-wordpress'));
+        }
+
         // Prepare request defaults
         $defaults = array(
             'max_tokens' => (int) get_option('aiseo_api_max_tokens', 2000),
@@ -425,7 +452,6 @@ class AISEO_API {
 
         // Try WordPress 7.0+ AI Client Connectors first
         if (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) {
-            $core_fallback = false;
             for ($retry = 0; $retry < $max_retries; $retry++) {
                 $structured_data = AISEO_WP_AI::generate_json(
                     $prompt,
@@ -439,8 +465,7 @@ class AISEO_API {
 
                 if (is_wp_error($structured_data)) {
                     if ($structured_data->get_error_code() === 'aiseo_no_core_ai') {
-                        $core_fallback = true;
-                        break;
+                        return $structured_data;
                     }
                     if ($retry < $max_retries - 1) {
                         continue;
@@ -474,9 +499,7 @@ class AISEO_API {
                 return $structured_data;
             }
 
-            if (!$core_fallback) {
-                return new WP_Error('max_retries_exceeded', __('Failed to get valid structured response after maximum retries', 'seo-wordpress'));
-            }
+            return new WP_Error('max_retries_exceeded', __('Failed to get valid structured response after maximum retries', 'seo-wordpress'));
         }
 
         // Check API key
@@ -486,6 +509,10 @@ class AISEO_API {
             return new WP_Error('no_api_key', __('No WordPress AI connector is configured, and no OpenAI API key is saved.', 'seo-wordpress'));
         }
         
+        if ($this->legacy_prompt_is_prevented($prompt, null, $schema_body)) {
+            return new WP_Error('prompt_prevented', __('The site blocked this AI request.', 'seo-wordpress'));
+        }
+
         // Check rate limiting
         $rate_limit_check = $this->check_rate_limit();
         if (is_wp_error($rate_limit_check)) {
@@ -553,7 +580,6 @@ class AISEO_API {
                 }
                 
                 $this->record_failure();
-                $this->log_usage(false, 0, $duration);
                 return $response;
             }
             
@@ -570,7 +596,6 @@ class AISEO_API {
                 
                 $error_message = $this->parse_error_response($response_body, $response_code);
                 $this->record_failure();
-                $this->log_usage(false, 0, $duration);
                 return new WP_Error('api_error', $error_message);
             }
             
@@ -627,7 +652,7 @@ class AISEO_API {
             // Success! Track token usage
             $tokens_used = isset($data['usage']['total_tokens']) ? $data['usage']['total_tokens'] : 0;
             delete_transient('aiseo_api_failures');
-            $this->log_usage(true, $tokens_used, $duration);
+            $this->record_token_usage($tokens_used);
             
             AISEO_Helpers::log('INFO', 'api_structured_request', 'Structured API request successful', array(
                 'tokens_used' => $tokens_used,
@@ -837,6 +862,10 @@ class AISEO_API {
      * @return string|WP_Error Response text or error
      */
     public function make_vision_request($image_url, $prompt) {
+        if (function_exists('wp_supports_ai') && !wp_supports_ai()) {
+            return new WP_Error('aiseo_ai_disabled', __('AI is disabled for this site.', 'seo-wordpress'));
+        }
+
         // Try WordPress 7.0+ AI Client Connectors first
         if (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) {
             $file_input = $image_url;
@@ -860,25 +889,20 @@ class AISEO_API {
             }
 
             $vision_result = AISEO_WP_AI::generate_with_file($prompt, $file_input, $file_options);
-            if (!is_wp_error($vision_result)) {
+            if (!is_wp_error($vision_result) || $vision_result->get_error_code() !== 'aiseo_wp_ai_no_vision') {
                 return $vision_result;
             }
 
-            if ($vision_result->get_error_code() === 'aiseo_wp_ai_no_vision') {
-                $fallback_prompt = (string) $prompt;
-                $url_path = (string) wp_parse_url($image_url, PHP_URL_PATH);
-                $basename = $url_path !== '' ? basename($url_path) : '';
-                if ($basename !== '' && strpos($fallback_prompt, $basename) === false) {
-                    $fallback_prompt .= "\nImage filename: " . sanitize_text_field($basename);
-                }
-                $text_result = AISEO_WP_AI::generate_text($fallback_prompt, array(
-                    'max_tokens' => 100,
-                    'temperature' => 0.6,
-                ));
-                if (!is_wp_error($text_result) || $text_result->get_error_code() !== 'aiseo_no_core_ai') {
-                    return $text_result;
-                }
+            $fallback_prompt = (string) $prompt;
+            $url_path = (string) wp_parse_url($image_url, PHP_URL_PATH);
+            $basename = $url_path !== '' ? basename($url_path) : '';
+            if ($basename !== '' && strpos($fallback_prompt, $basename) === false) {
+                $fallback_prompt .= "\nImage filename: " . sanitize_text_field($basename);
             }
+            return AISEO_WP_AI::generate_text($fallback_prompt, array(
+                'max_tokens' => 100,
+                'temperature' => 0.6,
+            ));
         }
 
         // Check API key
@@ -896,6 +920,10 @@ class AISEO_API {
             return $image_data;
         }
         
+        if ($this->legacy_prompt_is_prevented($prompt, $image_data)) {
+            return new WP_Error('prompt_prevented', __('The site blocked this AI request.', 'seo-wordpress'));
+        }
+
         $body = array(
             'model' => $vision_model,
             'messages' => array(
@@ -962,7 +990,7 @@ class AISEO_API {
         $content = $data['choices'][0]['message']['content'];
         $tokens_used = isset($data['usage']['total_tokens']) ? $data['usage']['total_tokens'] : 0;
         
-        $this->log_usage(true, $tokens_used, $duration);
+        $this->record_token_usage($tokens_used);
         
         AISEO_Helpers::log('INFO', 'vision_api_request', 'Vision API request successful', array(
             'tokens_used' => $tokens_used,
@@ -1322,83 +1350,34 @@ class AISEO_API {
         }
     }
     
-    /**
-     * Log API usage statistics
-     *
-     * @param bool $success Success status
-     * @param int $tokens_used Tokens used
-     * @param float $duration Duration in milliseconds
-     */
-    private function log_usage($success, $tokens_used, $duration) {
+    /** Record reported tokens without depending on the retired daily usage table. */
+    private function record_token_usage($tokens) {
         global $wpdb;
-        
-        $table_name = $wpdb->prefix . 'aiseo_usage_stats';
-        $date = current_time('Y-m-d');
-        $request_type = 'generate_content';
-        
-        // Check if record exists for today
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom usage stats table using trusted $wpdb->prefix.
-        $existing = $wpdb->get_row(
-            $wpdb->prepare(
-                "SELECT * FROM {$wpdb->prefix}aiseo_usage_stats WHERE date = %s AND request_type = %s",
-                $date,
-                $request_type
-            )
-        );
-        
-        if ($existing) {
-            // Update existing record
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table, no WP equivalent
-            $wpdb->update(
-                $table_name,
-                array(
-                    'requests_count' => $existing->requests_count + 1,
-                    'tokens_used' => $existing->tokens_used + $tokens_used,
-                    'avg_response_time' => (($existing->avg_response_time * $existing->requests_count) + $duration) / ($existing->requests_count + 1),
-                    'success_count' => $success ? $existing->success_count + 1 : $existing->success_count,
-                    'error_count' => $success ? $existing->error_count : $existing->error_count + 1,
-                ),
-                array('id' => $existing->id),
-                array('%d', '%d', '%d', '%d', '%d'),
-                array('%d')
-            );
-        } else {
-            // Insert new record
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table, no WP equivalent
-            $wpdb->insert(
-                $table_name,
-                array(
-                    'date' => $date,
-                    'request_type' => $request_type,
-                    'requests_count' => 1,
-                    'tokens_used' => $tokens_used,
-                    'avg_response_time' => $duration,
-                    'success_count' => $success ? 1 : 0,
-                    'error_count' => $success ? 0 : 1,
-                ),
-                array('%s', '%s', '%d', '%d', '%d', '%d', '%d')
-            );
+        $tokens = max(0, (int) $tokens);
+        if (!$tokens) {
+            return;
         }
-        
-        // Update monthly token usage
-        $current_month_tokens = get_option('aiseo_token_usage_month', 0);
-        update_option('aiseo_token_usage_month', $current_month_tokens + $tokens_used);
-        
-        $total_tokens = get_option('aiseo_token_usage_total', 0);
-        update_option('aiseo_token_usage_total', $total_tokens + $tokens_used);
+        $month_key = 'aiseo_tokens_' . current_time('Y_m');
+        // One atomic write keeps concurrent generations from losing increments.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- WordPress has no atomic option increment. Invalidate option caches after writing.
+        $wpdb->query($wpdb->prepare(
+            "INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %d, 'no'), (%s, %d, 'no')
+             ON DUPLICATE KEY UPDATE option_value = CAST(option_value AS UNSIGNED) + %d, autoload = 'no'",
+            'aiseo_token_usage_total', $tokens, $month_key, $tokens, $tokens
+        ));
+        wp_cache_delete('aiseo_token_usage_total', 'options');
+        wp_cache_delete($month_key, 'options');
+        wp_cache_delete('notoptions', 'options');
+        wp_cache_delete('alloptions', 'options');
     }
-    
+
     /**
      * Validate API key
      *
      * @return bool|WP_Error True if valid, error otherwise
      */
     public function check_api_key() {
-        if (empty($this->resolve_api_key())) {
-            return new WP_Error('no_api_key', __('API key not configured', 'seo-wordpress'));
-        }
-        
-        // Make a minimal request to test the key
+        // Test the same backend that will handle generation.
         $response = $this->make_request('Test', array('max_tokens' => 5));
         
         if (is_wp_error($response)) {

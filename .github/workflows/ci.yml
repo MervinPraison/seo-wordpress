@@ -75,6 +75,8 @@ jobs:
             php tests/run-tests.php
           elif [[ -f "tests/test-php.php" ]]; then
             php tests/test-php.php
+          elif [[ -f "tests/standalone-test.php" ]]; then
+            php tests/standalone-test.php
           fi
 
       - name: Stage clean .distignore build for Plugin Check

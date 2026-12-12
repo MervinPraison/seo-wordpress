@@ -79,6 +79,10 @@ class AISEO_Meta {
                 'type' => 'string',
                 'sanitize_callback' => 'sanitize_text_field',
             ),
+            '_aiseo_noimageindex' => array(
+                'type' => 'string',
+                'sanitize_callback' => 'sanitize_text_field',
+            ),
             '_aiseo_exclude_sitemap' => array(
                 'type' => 'string',
                 'sanitize_callback' => 'sanitize_text_field',
@@ -375,11 +379,17 @@ class AISEO_Meta {
     private function output_meta_description($post) {
         $description = $this->get_meta_description($post);
         
-        if (empty($description)) {
+        if ($description === '') {
             return;
         }
         
         echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+    }
+
+    /** The preferred archive address, shared by metadata and discovery listings. */
+    public static function author_url($id) {
+        $url = get_user_meta($id, 'aiseo_author_canonical', true);
+        return is_string($url) && $url !== '' ? $url : get_author_posts_url($id);
     }
 
     /**
@@ -444,7 +454,7 @@ class AISEO_Meta {
             if (!$user instanceof WP_User) {
                 return;
             }
-            $url = $paged > 1 ? get_pagenum_link($paged) : get_author_posts_url($user->ID);
+            $url = $paged > 1 ? get_pagenum_link($paged) : self::author_url($user->ID);
         } elseif (is_home()) {
             $posts_page = (int) get_option('page_for_posts');
             $url = $paged > 1 ? get_pagenum_link($paged) : ($posts_page ? get_permalink($posts_page) : home_url('/'));
@@ -490,15 +500,12 @@ class AISEO_Meta {
         if (!is_string($custom) || $custom === '') {
             $custom = get_post_meta($post->ID, '_aiseo_canonical', true);
         }
-        if (is_string($custom) && $custom !== '') {
-            return esc_url_raw($custom);
+        $permalink = is_string($custom) && $custom !== '' ? $custom : get_permalink($post);
+        if (!is_string($permalink) || $permalink === '') {
+            return '';
         }
         $page = (int) get_query_var('page');
-        if ($page > 1 && is_singular()) {
-            $permalink = get_permalink($post->ID);
-            if (!is_string($permalink) || $permalink === '') {
-                return '';
-            }
+        if ($page > 1 && is_singular() && (int) get_queried_object_id() === (int) $post->ID && self::is_site_url($permalink)) {
             if (get_option('permalink_structure') === '') {
                 return esc_url_raw(add_query_arg('page', $page, $permalink));
             }
@@ -508,10 +515,36 @@ class AISEO_Meta {
             } else {
                 $suffix = (string) $page;
             }
-            return esc_url_raw(trailingslashit($permalink) . user_trailingslashit($suffix, 'single_paged'));
+            $base = preg_split('/[?#]/', $permalink, 2)[0];
+            $query = wp_parse_url($permalink, PHP_URL_QUERY);
+            return esc_url_raw(trailingslashit($base) . user_trailingslashit($suffix, 'single_paged') . ($query ? '?' . $query : ''));
         }
-        $permalink = get_permalink($post->ID);
-        return is_string($permalink) ? esc_url_raw($permalink) : '';
+        return esc_url_raw($permalink);
+    }
+
+    /** Local discovery files should only advertise URLs belonging to this site. */
+    public static function local_canonical_url($post) {
+        $url = self::canonical_url_raw($post);
+        return self::is_site_url($url) ? $url : '';
+    }
+
+    public static function is_site_url($url) {
+        if (!is_string($url) || $url === '') {
+            return false;
+        }
+        $parts = wp_parse_url($url);
+        $home = wp_parse_url(home_url('/'));
+        if (empty($parts['host']) || empty($parts['scheme']) || isset($parts['user']) || isset($parts['pass'])
+            || !in_array(strtolower($parts['scheme']), array('http', 'https'), true)
+            || strcasecmp($parts['host'], $home['host']) !== 0) {
+            return false;
+        }
+        $port = $parts['port'] ?? (strtolower($parts['scheme']) === 'https' ? 443 : 80);
+        $home_port = $home['port'] ?? ($home['scheme'] === 'https' ? 443 : 80);
+        if ($port !== $home_port && (isset($parts['port']) || isset($home['port']))) {
+            return false;
+        }
+        return strpos(trailingslashit($parts['path'] ?? '/'), trailingslashit($home['path'] ?? '/')) === 0;
     }
 
     /**
@@ -554,6 +587,9 @@ class AISEO_Meta {
         if ($this->robot_meta_on($post->ID, '_aiseo_nosnippet')) {
             $robots['nosnippet'] = true;
         }
+        if ($this->robot_meta_on($post->ID, '_aiseo_noimageindex')) {
+            $robots['noimageindex'] = true;
+        }
         $max_snippet = $this->sanitize_max_number_meta(get_post_meta($post->ID, '_aiseo_max_snippet', true));
         if ($max_snippet !== '') {
             $robots['max-snippet'] = $max_snippet;
@@ -593,6 +629,9 @@ class AISEO_Meta {
             return true;
         }
         if (get_post_meta($post_id, '_aiseo_robots_index', true) === 'noindex') {
+            return true;
+        }
+        if (get_post_type($post_id) === 'product' && taxonomy_exists('product_visibility') && has_term('exclude-from-catalog', 'product_visibility', $post_id)) {
             return true;
         }
         return self::product_is_out_of_stock_noindex($post_id);
@@ -726,11 +765,11 @@ class AISEO_Meta {
      * @param WP_Post $post Post object
      * @return string Meta title
      */
-    private function get_meta_title($post) {
+    public function get_meta_title($post) {
         // Check for custom meta title
         $meta_title = get_post_meta($post->ID, '_aiseo_meta_title', true);
         
-        if (!empty($meta_title)) {
+        if (is_string($meta_title) && $meta_title !== '') {
             return $meta_title;
         }
 
@@ -751,11 +790,14 @@ class AISEO_Meta {
      * @param WP_Post $post Post object
      * @return string Meta description
      */
-    private function get_meta_description($post) {
+    public function get_meta_description($post) {
+        if ($post->post_password !== '') {
+            return '';
+        }
         // Check for custom meta description
         $meta_description = get_post_meta($post->ID, '_aiseo_meta_description', true);
         
-        if (!empty($meta_description)) {
+        if (is_string($meta_description) && $meta_description !== '') {
             return $meta_description;
         }
 
@@ -816,6 +858,7 @@ class AISEO_Meta {
         $nofollow = get_post_meta($post_id, '_aiseo_nofollow', true);
         $noarchive = get_post_meta($post_id, '_aiseo_noarchive', true);
         $nosnippet = get_post_meta($post_id, '_aiseo_nosnippet', true);
+        $noimageindex = get_post_meta($post_id, '_aiseo_noimageindex', true);
         
         $robots[] = $noindex ? 'noindex' : 'index';
         $robots[] = $nofollow ? 'nofollow' : 'follow';
@@ -826,6 +869,9 @@ class AISEO_Meta {
         
         if ($nosnippet) {
             $robots[] = 'nosnippet';
+        }
+        if ($noimageindex) {
+            $robots[] = 'noimageindex';
         }
 
         $max_snippet = $this->sanitize_max_number_meta(get_post_meta($post_id, '_aiseo_max_snippet', true));
@@ -894,6 +940,10 @@ class AISEO_Meta {
             update_post_meta($post_id, '_aiseo_nosnippet', (bool) $meta_data['nosnippet']);
             $updated = true;
         }
+        if (isset($meta_data['noimageindex'])) {
+            update_post_meta($post_id, '_aiseo_noimageindex', (bool) $meta_data['noimageindex']);
+            $updated = true;
+        }
         
         // Update keywords
         if (isset($meta_data['keywords'])) {
@@ -932,6 +982,17 @@ class AISEO_Meta {
                     <textarea class="large-text" rows="3" name="aiseo_author_description" id="aiseo_author_description"><?php echo esc_textarea(is_string($description) ? $description : ''); ?></textarea>
                 </td>
             </tr>
+            <?php foreach (array(
+                'aiseo_author_canonical' => __('Canonical URL', 'seo-wordpress'),
+                'aiseo_author_og_title' => __('Social title', 'seo-wordpress'),
+                'aiseo_author_og_description' => __('Social description', 'seo-wordpress'),
+                'aiseo_author_og_image' => __('Social image URL', 'seo-wordpress'),
+            ) as $key => $label) : ?>
+                <tr>
+                    <th scope="row"><label for="<?php echo esc_attr($key); ?>"><?php echo esc_html($label); ?></label></th>
+                    <td><input class="regular-text" id="<?php echo esc_attr($key); ?>" name="<?php echo esc_attr($key); ?>" type="<?php echo in_array($key, array('aiseo_author_canonical', 'aiseo_author_og_image'), true) ? 'url' : 'text'; ?>" value="<?php echo esc_attr(get_user_meta($user->ID, $key, true)); ?>" /></td>
+                </tr>
+            <?php endforeach; ?>
             <tr>
                 <th scope="row"><?php esc_html_e('Search engines', 'seo-wordpress'); ?></th>
                 <td>
@@ -958,6 +1019,20 @@ class AISEO_Meta {
         }
         $title = isset($_POST['aiseo_author_title']) ? sanitize_text_field(wp_unslash($_POST['aiseo_author_title'])) : '';
         $description = isset($_POST['aiseo_author_description']) ? sanitize_textarea_field(wp_unslash($_POST['aiseo_author_description'])) : '';
+        foreach (array('aiseo_author_canonical', 'aiseo_author_og_title', 'aiseo_author_og_description', 'aiseo_author_og_image') as $key) {
+            if (!isset($_POST[$key]) || !is_string($_POST[$key])) {
+                continue;
+            }
+            $value = sanitize_text_field(wp_unslash($_POST[$key]));
+            if (in_array($key, array('aiseo_author_canonical', 'aiseo_author_og_image'), true)) {
+                $value = esc_url_raw($value, array('http', 'https'));
+            }
+            if ($value === '') {
+                delete_user_meta($user_id, $key);
+            } else {
+                update_user_meta($user_id, $key, wp_slash($value));
+            }
+        }
         if ($title === '') {
             delete_user_meta($user_id, '_aiseo_title');
         } else {

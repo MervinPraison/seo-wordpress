@@ -19,6 +19,11 @@ class AISEO_Image_SEO {
      * Initialize the class
      */
     public function __construct() {
+        add_filter('manage_media_columns', array($this, 'media_columns'));
+        add_action('manage_media_custom_column', array($this, 'media_alt'), 10, 2);
+        add_filter('views_upload', array($this, 'missing_alt_view'));
+        add_action('pre_get_posts', array($this, 'filter_media_list'));
+        add_filter('ajax_query_attachments_args', array($this, 'filter_media_grid'));
         add_action('admin_menu', [$this, 'add_admin_menu'], 20);
         add_action('admin_enqueue_scripts', [$this, 'enqueue_scripts']);
         
@@ -31,6 +36,69 @@ class AISEO_Image_SEO {
         add_action('added_post_meta', [$this, 'maybe_clear_stats_cache_on_meta'], 10, 4);
         add_action('deleted_post_meta', [$this, 'maybe_clear_stats_cache_on_meta'], 10, 4);
         add_filter('wp_get_attachment_image_attributes', [$this, 'fill_empty_alt'], 10, 2);
+    }
+
+    public function media_columns($columns) {
+        $columns['aiseo_alt'] = __('Alt text', 'seo-wordpress');
+        return $columns;
+    }
+
+    public function media_alt($column, $id) {
+        if ($column !== 'aiseo_alt' || !wp_attachment_is_image($id)) {
+            return;
+        }
+        $alt = get_post_meta($id, '_wp_attachment_image_alt', true);
+        if ($alt !== '' || !current_user_can('edit_post', $id)) {
+            echo esc_html($alt);
+            return;
+        }
+        ?>
+        <div class="aiseo-media-alt">
+            <label><span class="screen-reader-text"><?php esc_html_e('Alt text', 'seo-wordpress'); ?></span><textarea rows="2"></textarea></label>
+            <button type="button" class="button button-small" data-image="<?php echo esc_attr($id); ?>"><?php esc_html_e('Save alt text', 'seo-wordpress'); ?></button>
+            <span role="status"></span>
+        </div>
+        <?php
+    }
+
+    public function missing_alt_view($views) {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list filter.
+        $active = isset($_GET['aiseo_needs_alt']) && $_GET['aiseo_needs_alt'] === '1';
+        $url = add_query_arg(array('aiseo_needs_alt' => '1', 'mode' => 'list'), admin_url('upload.php'));
+        $views['aiseo_needs_alt'] = '<a href="' . esc_url($url) . '"' . ($active ? ' class="current" aria-current="page"' : '') . '>'
+            . esc_html__('Missing alt text', 'seo-wordpress') . '</a>';
+        return $views;
+    }
+
+    private function missing_alt_query($existing) {
+        $missing = array(
+            'relation' => 'OR',
+            array('key' => '_wp_attachment_image_alt', 'compare' => 'NOT EXISTS'),
+            array('key' => '_wp_attachment_image_alt', 'value' => ''),
+        );
+        return empty($existing) ? $missing : array('relation' => 'AND', $existing, $missing);
+    }
+
+    public function filter_media_list($query) {
+        global $pagenow;
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list filter.
+        if ($pagenow === 'upload.php' && $query->is_main_query() && isset($_GET['aiseo_needs_alt']) && $_GET['aiseo_needs_alt'] === '1') {
+            $query->set('post_mime_type', 'image');
+            $query->set('meta_query', $this->missing_alt_query($query->get('meta_query')));
+        }
+    }
+
+    public function filter_media_grid($args) {
+        $referer = wp_get_referer();
+        if ($referer && wp_parse_url($referer, PHP_URL_PATH) === wp_parse_url(admin_url('upload.php'), PHP_URL_PATH)) {
+            wp_parse_str((string) wp_parse_url($referer, PHP_URL_QUERY), $params);
+            if (isset($params['aiseo_needs_alt']) && $params['aiseo_needs_alt'] === '1') {
+                $args['post_mime_type'] = 'image';
+                // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Only for the explicitly filtered media grid.
+                $args['meta_query'] = $this->missing_alt_query($args['meta_query'] ?? array());
+            }
+        }
+        return $args;
     }
 
     /**
@@ -74,6 +142,9 @@ class AISEO_Image_SEO {
      * Enqueue admin scripts and styles
      */
     public function enqueue_scripts($hook) {
+        if ($hook === 'upload.php') {
+            wp_enqueue_script('aiseo-media-alt', AISEO_PLUGIN_URL . 'js/aiseo-media-alt.js', array('wp-api-fetch', 'wp-i18n'), AISEO_VERSION, true);
+        }
         if ($hook !== 'aiseo_page_aiseo-image-seo') {
             return;
         }

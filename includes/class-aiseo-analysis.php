@@ -183,7 +183,7 @@ class AISEO_Analysis {
         $slug = array_key_exists('slug', $overrides) ? (string) $overrides['slug'] : (string) $post->post_name;
 
         // Get focus keyword if not provided
-        if (empty($keyword)) {
+        if (!is_string($keyword) || trim($keyword) === '') {
             $keyword = (string) get_post_meta($post_id, '_aiseo_focus_keyword', true);
         }
         $keyword = trim((string) $keyword);
@@ -214,6 +214,7 @@ class AISEO_Analysis {
             'passive_voice' => $this->analyze_passive_voice($content),
             'transition_words' => $this->analyze_transition_words($content),
             'subheading_distribution' => $this->analyze_subheading_distribution($content),
+            'inclusive_language' => $this->analyze_inclusive_language($content),
         );
 
         // Calculate overall score
@@ -321,7 +322,7 @@ class AISEO_Analysis {
      * @return array
      */
     public function check_keyword_in_description($description, $keyword) {
-        if (empty($keyword)) {
+        if (!is_string($keyword) || trim($keyword) === '') {
             return array(
                 'score' => 40,
                 'status' => 'warning',
@@ -362,7 +363,7 @@ class AISEO_Analysis {
      * @return array
      */
     public function check_keyword_in_slug($slug, $keyword) {
-        if (empty($keyword)) {
+        if (!is_string($keyword) || trim($keyword) === '') {
             return array(
                 'score' => 50,
                 'status' => 'warning',
@@ -439,7 +440,7 @@ class AISEO_Analysis {
      * @return array
      */
     public function check_keyword_in_image_alt($content, $keyword) {
-        if (empty($keyword)) {
+        if (!is_string($keyword) || trim($keyword) === '') {
             return array(
                 'score' => 60,
                 'status' => 'warning',
@@ -608,7 +609,7 @@ class AISEO_Analysis {
      * @return array Analysis result.
      */
     public function analyze_keyword_density($content, $keyword) {
-        if (empty($keyword)) {
+        if (!is_string($keyword) || trim($keyword) === '') {
             return array(
                 'score' => 40,
                 'status' => 'warning',
@@ -1076,7 +1077,7 @@ class AISEO_Analysis {
      * @return array Analysis result.
      */
     public function check_keyword_in_title($title, $keyword) {
-        if (empty($keyword)) {
+        if (!is_string($keyword) || trim($keyword) === '') {
             return array(
                 'score' => 40,
                 'status' => 'warning',
@@ -1117,7 +1118,7 @@ class AISEO_Analysis {
      * @return array Analysis result.
      */
     public function check_keyword_in_headings($content, $keyword) {
-        if (empty($keyword)) {
+        if (!is_string($keyword) || trim($keyword) === '') {
             return array(
                 'score' => 50,
                 'status' => 'warning',
@@ -1178,7 +1179,7 @@ class AISEO_Analysis {
      * @return array Analysis result.
      */
     public function check_keyword_in_intro($content, $keyword) {
-        if (empty($keyword)) {
+        if (!is_string($keyword) || trim($keyword) === '') {
             return array(
                 'score' => 40,
                 'status' => 'warning',
@@ -1360,6 +1361,52 @@ class AISEO_Analysis {
             'message' => $message,
             'total' => $image_count,
             'with_alt' => $images_with_alt,
+        );
+    }
+
+    /** Informational phrasing suggestions, excluded from score weights. */
+    public function analyze_inclusive_language($content) {
+        $text = strtolower(wp_strip_all_tags($content));
+        $phrases = array(
+            'mankind' => 'people or humanity',
+            'manpower' => 'workforce or staff',
+            'man-made' => 'artificial or synthetic',
+            'chairman' => 'chair',
+            'policeman' => 'police officer',
+            'policewoman' => 'police officer',
+            'fireman' => 'firefighter',
+            'salesman' => 'salesperson',
+            'cameraman' => 'camera operator',
+            'weatherman' => 'weather presenter',
+            'congressman' => 'member of congress',
+            'he or she' => 'they',
+            'he/she' => 'they',
+        );
+
+        $issues = array();
+        foreach ($phrases as $phrase => $suggestion) {
+            if (preg_match('/\b' . preg_quote($phrase, '/') . '\b/', $text)) {
+                $issues[] = sprintf(
+                    /* translators: 1: phrase in the text, 2: suggested wording. */
+                    __('“%1$s” can be replaced with %2$s.', 'seo-wordpress'), $phrase, $suggestion
+                );
+            }
+        }
+
+        if (empty($issues)) {
+            return array(
+                'score' => 100,
+                'status' => 'good',
+                'message' => __('No flagged phrases found.', 'seo-wordpress'),
+                'issues' => array(),
+            );
+        }
+
+        return array(
+            'score' => 60,
+            'status' => 'warning',
+            'message' => implode(' ', array_slice($issues, 0, 3)),
+            'issues' => $issues,
         );
     }
 

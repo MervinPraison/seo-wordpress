@@ -15,23 +15,6 @@ if (!defined('ABSPATH')) {
 class AISEO_Competitor {
     
     /**
-     * Strictly validate an external HTTP/HTTPS URL to prevent SSRF.
-     *
-     * @param mixed $url URL to validate.
-     * @return bool
-     */
-    private function validate_external_url($url) {
-        if (!is_string($url) || $url === '') {
-            return false;
-        }
-        $scheme = strtolower((string) wp_parse_url($url, PHP_URL_SCHEME));
-        if (!in_array($scheme, array('http', 'https'), true)) {
-            return false;
-        }
-        return (bool) wp_http_validate_url($url);
-    }
-
-    /**
      * Add a competitor
      *
      * @param string $url Competitor URL
@@ -40,7 +23,7 @@ class AISEO_Competitor {
      */
     public function add_competitor($url, $name = '') {
         // Validate URL (SSRF-safe http/https only)
-        if (!$this->validate_external_url($url)) {
+        if (!AISEO_Helpers::is_public_http_url($url)) {
             return new WP_Error('invalid_url', __('Invalid or unsafe URL provided.', 'seo-wordpress'));
         }
 
@@ -148,7 +131,7 @@ class AISEO_Competitor {
             return new WP_Error('not_found', 'Competitor not found');
         }
         
-        if (!$this->validate_external_url($competitor['url'])) {
+        if (!AISEO_Helpers::is_public_http_url($competitor['url'])) {
             return new WP_Error('invalid_url', __('Competitor URL is invalid or unsafe.', 'seo-wordpress'));
         }
 

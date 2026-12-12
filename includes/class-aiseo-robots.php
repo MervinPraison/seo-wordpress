@@ -38,6 +38,10 @@ class AISEO_Robots {
         'nofollow_author_archives' => false,
         'nofollow_date_archives' => false,
         'nofollow_external_links' => false,
+        'external_links_sponsored' => false,
+        'external_links_new_tab' => false,
+        'external_links_ugc' => false,
+        'external_link_exceptions' => '',
         
         // Other settings
         'noindex_empty_taxonomies' => true,
@@ -61,8 +65,11 @@ class AISEO_Robots {
         add_action('pre_get_posts', array($this, 'exclude_noindex_from_feed'));
         
         // Filter external links
-        add_filter('the_content', array($this, 'filter_external_links'), 99);
-        add_filter('comment_text', array($this, 'filter_external_links'), 99);
+        foreach (array('the_content', 'get_the_excerpt', 'comment_text', 'comment_excerpt', 'get_the_author_description',
+            'widget_text_content', 'widget_block_content', 'widget_custom_html_content', 'term_description',
+            'walker_nav_menu_start_el', 'render_block_core/navigation-link') as $hook) {
+            add_filter($hook, array($this, 'filter_external_links'), 99);
+        }
     }
     
     /**
@@ -87,7 +94,7 @@ class AISEO_Robots {
         // Sanitize and merge
         foreach ($settings as $key => $value) {
             if (array_key_exists($key, $this->defaults)) {
-                $current[$key] = (bool) $value;
+                $current[$key] = $key === 'external_link_exceptions' ? sanitize_textarea_field($value) : (bool) $value;
             }
         }
         
@@ -528,7 +535,9 @@ class AISEO_Robots {
             return;
         }
         $parent_id = wp_get_post_parent_id($attachment_id);
-        $target = $parent_id ? get_permalink($parent_id) : wp_get_attachment_url($attachment_id);
+        $parent = $parent_id ? get_post($parent_id) : null;
+        $target = $parent && $parent->post_status === 'publish' && $parent->post_password === '' && is_post_type_viewable($parent->post_type)
+            ? get_permalink($parent) : wp_get_attachment_url($attachment_id);
         if (!is_string($target) || $target === '') {
             return;
         }
@@ -550,7 +559,7 @@ class AISEO_Robots {
         if (!is_array($meta_query)) {
             $meta_query = array();
         }
-        $meta_query[] = array(
+        $visibility = array(
             'relation' => 'OR',
             array(
                 'key' => '_aiseo_noindex',
@@ -562,8 +571,32 @@ class AISEO_Robots {
                 'compare' => 'NOT IN',
             ),
         );
-        $query->set('meta_query', $meta_query);
+        $combined = array('relation' => 'AND', $visibility, array(
+            'relation' => 'OR',
+            array('key' => '_aiseo_robots_index', 'compare' => 'NOT EXISTS'),
+            array('key' => '_aiseo_robots_index', 'value' => 'noindex', 'compare' => '!='),
+        ));
+        if ($meta_query) {
+            $combined[] = $meta_query;
+        }
+        $query->set('meta_query', $combined);
         $query->set('has_password', false);
+        if (taxonomy_exists('product_visibility')) {
+            $visibility = array('exclude-from-catalog');
+            if ($this->get_settings()['noindex_out_of_stock']) {
+                $visibility[] = 'outofstock';
+            }
+            $filters = array(array('taxonomy' => 'product_visibility', 'field' => 'name', 'terms' => $visibility, 'operator' => 'NOT IN'));
+            if ($query->get('tax_query')) {
+                $filters[] = $query->get('tax_query');
+            }
+            $query->set('tax_query', $filters);
+        }
+        if (function_exists('wc_get_page_id')) {
+            $utility = array_filter(array_map('wc_get_page_id', array('cart', 'checkout', 'myaccount')), static function ($id) { return $id > 0; });
+            $query->set('post__not_in', array_merge((array) $query->get('post__not_in'), $utility));
+        }
+
     }
 
     /**
@@ -577,37 +610,74 @@ class AISEO_Robots {
             return $content;
         }
         $settings = $this->get_settings();
-        if (empty($settings['nofollow_external_links'])) {
+        $add = array();
+        if ($settings['nofollow_external_links']) {
+            $add[] = 'nofollow';
+        }
+        if ($settings['external_links_sponsored']) {
+            $add[] = 'sponsored';
+        }
+        if ($settings['external_links_ugc'] && in_array(current_filter(), array('comment_text', 'comment_excerpt'), true)) {
+            $add[] = 'ugc';
+        }
+        $new_tab = !empty($settings['external_links_new_tab']);
+        if (!$add && !$new_tab) {
             return $content;
         }
+        $add[] = 'noopener';
+        $internal = preg_split('/[\s,]+/', strtolower($settings['external_link_exceptions']), -1, PREG_SPLIT_NO_EMPTY);
+        $internal[] = preg_replace('/^www\./i', '', (string) wp_parse_url(home_url('/'), PHP_URL_HOST));
 
-        $site_host = strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST));
-        return preg_replace_callback('/<a\b[^>]*>/i', function ($matches) use ($site_host) {
-            $tag = $matches[0];
-            if (!preg_match('/\bhref\s*=\s*(["\'])([^"\']+)\1/i', $tag, $href_match)) {
-                return $tag;
-            }
-            $host = wp_parse_url(html_entity_decode($href_match[2], ENT_QUOTES), PHP_URL_HOST);
-            if (!is_string($host) || $host === '' || strtolower($host) === $site_host) {
-                return $tag;
-            }
-            if (preg_match('/\brel\s*=\s*(["\'])([^"\']*)\1/i', $tag, $rel_match)) {
-                $rels = preg_split('/\s+/', trim($rel_match[2]));
-                if (!is_array($rels)) {
-                    $rels = array();
+        if (class_exists('WP_HTML_Tag_Processor')) {
+            $tags = new WP_HTML_Tag_Processor($content);
+            while ($tags->next_tag('A')) {
+                if (!$this->external_host($tags->get_attribute('href'), $internal)) {
+                    continue;
                 }
-                foreach (array('nofollow', 'noopener') as $rel) {
-                    if (!in_array($rel, $rels, true)) {
-                        $rels[] = $rel;
-                    }
+                $tags->set_attribute('rel', $this->link_rel($tags->get_attribute('rel'), $add));
+                if ($new_tab && $tags->get_attribute('target') === null) {
+                    $tags->set_attribute('target', '_blank');
                 }
-                $rels = array_values(array_filter($rels, 'strlen'));
-                $new_rel = 'rel=' . $rel_match[1] . implode(' ', $rels) . $rel_match[1];
-                $updated = preg_replace('/\brel\s*=\s*(["\'])([^"\']*)\1/i', $new_rel, $tag, 1);
-                return is_string($updated) ? $updated : $tag;
             }
-            $updated = preg_replace('/<a\b/i', '<a rel="nofollow noopener"', $tag, 1);
-            return is_string($updated) ? $updated : $tag;
-        }, $content);
+            return $tags->get_updated_html();
+        }
+
+        // WordPress 5.4–6.1 predates the HTML tag processor.
+        $parts = wp_html_split($content);
+        foreach ($parts as &$tag) {
+            if (!preg_match('/^<a\s+(.*)>$/is', $tag, $match)) {
+                continue;
+            }
+            $attrs = wp_kses_hair($match[1], wp_allowed_protocols());
+            if (!$this->external_host(html_entity_decode($attrs['href']['value'] ?? '', ENT_QUOTES, 'UTF-8'), $internal)) {
+                continue;
+            }
+            $rel = $this->link_rel($attrs['rel']['value'] ?? '', $add);
+            $attrs['rel']['whole'] = 'rel="' . esc_attr($rel) . '"';
+            if ($new_tab && !isset($attrs['target'])) {
+                $attrs['target']['whole'] = 'target="_blank"';
+            }
+            $tag = '<a ' . implode(' ', wp_list_pluck($attrs, 'whole')) . '>';
+        }
+        return implode('', $parts);
+    }
+
+    private function link_rel($existing, $add) {
+        $tokens = is_string($existing) ? preg_split('/\s+/', trim($existing), -1, PREG_SPLIT_NO_EMPTY) : array();
+        return implode(' ', array_merge($tokens, array_diff($add, array_map('strtolower', $tokens))));
+    }
+
+    private function external_host($url, $internal) {
+        if (!is_string($url) || !preg_match('#^(?:https?:)?//#i', $url)) {
+            return false;
+        }
+        $host = strtolower((string) wp_parse_url($url, PHP_URL_HOST));
+        foreach ($internal as $domain) {
+            $domain = strtolower(trim($domain, '.'));
+            if ($domain !== '' && ($host === $domain || substr($host, -strlen('.' . $domain)) === '.' . $domain)) {
+                return false;
+            }
+        }
+        return $host !== '';
     }
 }

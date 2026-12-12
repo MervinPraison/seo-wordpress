@@ -207,6 +207,7 @@
             '#aiseo_nofollow': '_aiseo_nofollow',
             '#aiseo_noarchive': '_aiseo_noarchive',
             '#aiseo_nosnippet': '_aiseo_nosnippet',
+            '#aiseo_noimageindex': '_aiseo_noimageindex',
             '#aiseo_cornerstone': '_aiseo_cornerstone',
             '#aiseo_exclude_sitemap': '_aiseo_exclude_sitemap'
         };

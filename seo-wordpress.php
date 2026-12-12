@@ -3,7 +3,7 @@
  * Plugin Name: Praison AI SEO
  * Plugin URI: https://seo.praison.ai
  * Description: All-in-one free AI SEO plugin: real-time 20-check analysis, XML sitemaps, schema, redirects, llms.txt, Markdown twins & WP 7.0 AI Connectors.
- * Version: 5.1.0
+ * Version: 5.2.0
  * Author: MervinPraison
  * Author URI: https://mer.vin
  * License: GPL-2.0-or-later
@@ -20,7 +20,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('AISEO_VERSION', '5.1.0');
+define('AISEO_VERSION', '5.2.0');
 
 // Register AJAX actions immediately, before init hooks. Guard so aiseo_init() does not construct AISEO_Admin twice.
 if (is_admin() && defined('DOING_AJAX') && DOING_AJAX) {
@@ -249,16 +249,23 @@ function aiseo_create_tables() {
         target_url VARCHAR(500) NOT NULL,
         redirect_type VARCHAR(10) DEFAULT '301',
         is_regex TINYINT(1) DEFAULT 0,
+        managed_object VARCHAR(40) NOT NULL DEFAULT '',
         hits INT DEFAULT 0,
         created_at DATETIME NOT NULL,
         PRIMARY KEY (id),
         KEY source_url (source_url(191)),
+        KEY managed_object (managed_object),
         KEY is_regex_source (is_regex, source_url(191)),
         KEY hits (hits)
     ) $charset_collate;";
     dbDelta($sql);
 
-    update_option('aiseo_db_version', '2', true);
+    // dbDelta() can return after a failed ALTER. Retry on a later request in that case.
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify the required column after a schema migration.
+    if (!$wpdb->get_var("SHOW COLUMNS FROM {$wpdb->prefix}aiseo_redirects LIKE 'managed_object'")) {
+        return;
+    }
+    update_option('aiseo_db_version', '3', true);
 
     if (get_option('aiseo_redirects_count') === false) {
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time table creation/upgrade count sync.

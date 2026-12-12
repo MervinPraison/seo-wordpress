@@ -15,12 +15,24 @@ if (!defined('ABSPATH')) {
  */
 class AISEO_Redirects {
 
+    private $old_post_urls = array();
+    private $old_term_urls = array();
+
     /**
      * Apply stored redirects on the front end and record 404s.
      */
     public function init() {
         add_action('template_redirect', array($this, 'maybe_redirect'), 0);
         add_action('template_redirect', array($this, 'maybe_log_404'), 99);
+        add_action('pre_post_update', array($this, 'remember_post_urls'), 10, 2);
+        add_action('before_delete_post', array($this, 'remember_post_urls'));
+        add_action('after_delete_post', array($this, 'finish_post_change'));
+        add_action('transition_post_status', array($this, 'newly_published'), 10, 3);
+        add_action('edit_terms', array($this, 'remember_term_urls'), 10, 2);
+        add_action('pre_delete_term', array($this, 'remember_term_urls'), 10, 2);
+        add_action('edited_term', array($this, 'finish_term_change'), 20, 3);
+        add_action('delete_term', array($this, 'finish_term_change'), 20, 3);
+        add_action('created_term', array($this, 'new_term'), 20, 3);
         add_action('post_updated', array($this, 'redirect_changed_slug'), 10, 3);
     }
 
@@ -28,20 +40,12 @@ class AISEO_Redirects {
      * Create or upgrade the redirect tables when an older install does not have them.
      */
     public function ensure_tables() {
-        if (get_option('aiseo_db_version') === '2') {
+        if (get_option('aiseo_db_version') === '3') {
             return;
         }
-        if (wp_cache_get('aiseo_redirect_tables_ready', 'aiseo') === '1') {
-            return;
-        }
-        global $wpdb;
-        $table = $wpdb->prefix . 'aiseo_redirects';
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Runs only when aiseo_db_version !== '2'; cached below.
-        $found = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table)));
-        if (($found !== $table || get_option('aiseo_db_version') !== '2') && function_exists('aiseo_create_tables')) {
+        if (function_exists('aiseo_create_tables')) {
             aiseo_create_tables();
         }
-        wp_cache_set('aiseo_redirect_tables_ready', '1', 'aiseo', HOUR_IN_SECONDS);
     }
 
     /**
@@ -151,7 +155,7 @@ class AISEO_Redirects {
             return '';
         }
         if ($target[0] === '/') {
-            return self::normalize_path($target);
+            return esc_url_raw($target);
         }
         return esc_url_raw($target);
     }
@@ -416,8 +420,14 @@ class AISEO_Redirects {
         // Find similar URLs based on slug matching
         $matches = [];
         foreach ($posts as $post) {
+            if (!AISEO_Agent_Discovery::is_post_publicly_exposable($post)) {
+                continue;
+            }
             $post_slug = $post->post_name;
-            $post_url = get_permalink($post->ID);
+            $post_url = AISEO_Meta::local_canonical_url($post);
+            if ($post_url === '') {
+                continue;
+            }
             
             // Calculate similarity
             similar_text($url_slug, $post_slug, $percent);
@@ -495,6 +505,10 @@ class AISEO_Redirects {
             wp_safe_redirect(home_url($target), $status);
             return;
         }
+        if (AISEO_Meta::is_site_url($target)) {
+            wp_safe_redirect($target, $status);
+            return;
+        }
         if (!is_string($target) || !wp_http_validate_url($target)) {
             return;
         }
@@ -517,42 +531,107 @@ class AISEO_Redirects {
         }
     }
 
-    /**
-     * Keep a 301 when a published slug changes.
-     *
-     * @param int     $post_id     Post ID.
-     * @param WP_Post $post_after  Post after save.
-     * @param WP_Post $post_before Post before save.
-     */
-    public function redirect_changed_slug($post_id, $post_after, $post_before) {
-        if ((defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) || wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) {
+    /** Capture hierarchical addresses while the old parent and slug still resolve. */
+    public function remember_post_urls($id, $changes = null) {
+        $post = get_post($id);
+        if (!$post || $post->post_status !== 'publish' || $post->post_password !== '' || !is_post_type_viewable($post->post_type) || $post->post_type === 'attachment') {
             return;
         }
-        if (!$post_after instanceof WP_Post || !$post_before instanceof WP_Post) {
+        $urls = array($id => get_permalink($post));
+        $hierarchy_changes = $changes === null || $post->post_name !== ($changes['post_name'] ?? $post->post_name)
+            || $post->post_parent !== (int) ($changes['post_parent'] ?? $post->post_parent);
+        if ($hierarchy_changes && is_post_type_hierarchical($post->post_type)) {
+            $children = get_pages(array('post_type' => $post->post_type, 'child_of' => $id, 'post_status' => 'publish'));
+            foreach ($children as $child) {
+                if ($child->post_password === '') {
+                    $urls[$child->ID] = get_permalink($child);
+                }
+            }
+        }
+        $this->old_post_urls[$id] = $urls;
+    }
+
+    public function redirect_changed_slug($id, $after, $before) {
+        if ($after->post_status === 'publish' && $before->post_status === 'publish' && $before->post_password !== '' && $after->post_password === '') {
+            $this->newly_published('publish', 'private', $after);
+        }
+        $this->finish_post_change($id);
+    }
+
+    public function finish_post_change($id) {
+        $urls = $this->old_post_urls[$id] ?? array();
+        unset($this->old_post_urls[$id]);
+        foreach ($urls as $post_id => $url) {
+            $post = get_post($post_id);
+            $new = $post && $post->post_status === 'publish' && $post->post_password === '' ? get_permalink($post) : '';
+            $this->record_move('post-' . $post_id, $url, $new);
+        }
+    }
+
+    public function newly_published($new, $old, $post) {
+        if ($new === 'publish' && $old !== 'publish' && $post->post_password === '' && $post->post_type !== 'attachment' && is_post_type_viewable($post->post_type)) {
+            $this->record_move('post-' . $post->ID, '', get_permalink($post));
+        }
+    }
+
+    public function remember_term_urls($id, $taxonomy) {
+        $type = get_taxonomy($taxonomy);
+        if (!$type || !is_taxonomy_viewable($type)) {
             return;
         }
-        if ($post_before->post_status !== 'publish' || $post_after->post_status !== 'publish') {
+        $children = $type->hierarchical ? get_term_children($id, $taxonomy) : array();
+        $urls = array();
+        foreach (array_merge(array($id), is_array($children) ? $children : array()) as $child) {
+            $urls[$child] = get_term_link((int) $child, $taxonomy);
+        }
+        $this->old_term_urls[$taxonomy][$id] = $urls;
+    }
+
+    public function finish_term_change($id, $tt_id, $taxonomy) {
+        $urls = $this->old_term_urls[$taxonomy][$id] ?? array();
+        unset($this->old_term_urls[$taxonomy][$id]);
+        foreach ($urls as $child => $old) {
+            $new = get_term_link((int) $child, $taxonomy);
+            $this->record_move('term-' . $child, $old, is_wp_error($new) ? '' : $new);
+        }
+    }
+
+    public function new_term($id, $tt_id, $taxonomy) {
+        if (is_taxonomy_viewable($taxonomy)) {
+            $this->record_move('term-' . $id, '', get_term_link((int) $id, $taxonomy));
+        }
+    }
+
+    /** Only change rules generated for this object. An empty owner identifies an administrator's rule. */
+    private function record_move($owner, $old, $new) {
+        global $wpdb;
+        if ($old === $new || !get_option('permalink_structure')) {
             return;
         }
-        if (!is_post_type_viewable($post_after->post_type)) {
-            return;
-        }
-        if ($post_after->post_name === $post_before->post_name || $post_before->post_name === '') {
-            return;
-        }
-        $old_path = self::normalize_path((string) wp_parse_url(get_permalink($post_before), PHP_URL_PATH));
-        $new_url = get_permalink($post_after);
-        if (!is_string($new_url) || $new_url === '') {
-            return;
-        }
-        $new_path = self::normalize_path((string) wp_parse_url($new_url, PHP_URL_PATH));
-        if ($old_path === '' || $old_path === '/' || $old_path === $new_path) {
+        // A query-only address has no distinct path in the redirects table.
+        $home_path = self::normalize_path(home_url('/'));
+        $old_path = AISEO_Meta::is_site_url($old) && !wp_parse_url($old, PHP_URL_QUERY) ? self::normalize_path($old) : '';
+        $new_path = AISEO_Meta::is_site_url($new) && !wp_parse_url($new, PHP_URL_QUERY) ? self::normalize_path($new) : '';
+        if ($old_path === $new_path || ($new !== '' && $new_path === '')) {
             return;
         }
         $this->ensure_tables();
-        $this->create_redirect($old_path, $new_url, '301');
+        if ($new_path !== '') {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A republished or reclaimed address must be reachable.
+            $removed = $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}aiseo_redirects WHERE source_url = %s AND managed_object <> ''", $new_path));
+            if ($removed) {
+                $this->sync_redirects_count();
+                $this->clear_cache();
+            }
+        }
+        $kind = $new_path !== '' ? '301' : '410';
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Collapse this object's historical routes directly to its current destination.
+        $wpdb->update($wpdb->prefix . 'aiseo_redirects', array('target_url' => $new, 'redirect_type' => $kind), array('managed_object' => $owner));
+        if ($old_path !== '' && $old_path !== $home_path && $old_path !== '/') {
+            $this->insert_redirect($old_path, $new, $kind, array(), $owner);
+        }
     }
-    
+
     /**
      * Create redirect
      *
@@ -563,6 +642,10 @@ class AISEO_Redirects {
      * @return int|WP_Error Redirect ID or error
      */
     public function create_redirect($source, $target, $type = '301', $options = []) {
+        return $this->insert_redirect($source, $target, $type, $options, '');
+    }
+
+    private function insert_redirect($source, $target, $type, $options, $owner) {
         global $wpdb;
         
         // Validate redirect type
@@ -613,11 +696,12 @@ class AISEO_Redirects {
                 'source_url' => $source,
                 'target_url' => $target,
                 'redirect_type' => $type,
+                'managed_object' => $owner,
                 'is_regex' => $is_regex ? 1 : 0,
                 'hits' => 0,
                 'created_at' => current_time('mysql')
             ],
-            ['%s', '%s', '%s', '%d', '%d', '%s']
+            ['%s', '%s', '%s', '%s', '%d', '%d', '%s']
         );
         
         if ($result === false) {
@@ -625,6 +709,9 @@ class AISEO_Redirects {
         }
 
         $insert_id = $wpdb->insert_id;
+        if (!$is_regex && $owner === '') {
+            do_action('aiseo_redirect_created', $source);
+        }
         $this->sync_redirects_count();
         $this->clear_cache();
         
@@ -814,6 +901,17 @@ class AISEO_Redirects {
         }
         
         if ($redirect) {
+            // A short taxonomy address can be reclaimed by a page without the term itself being edited.
+            if ((int) $redirect['redirect_type'] === 301 && preg_match('/^term-([0-9]+)$/D', $redirect['managed_object'] ?? '', $owner)) {
+                $target = get_term_link((int) $owner[1]);
+                if (is_wp_error($target) || !AISEO_Meta::is_site_url($target)) {
+                    return false;
+                }
+                if (self::normalize_path($target) === $requested_url) {
+                    return false;
+                }
+                $redirect['target_url'] = $target;
+            }
             // Increment hit counter
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table update
             $wpdb->update(

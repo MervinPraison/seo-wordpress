@@ -165,6 +165,7 @@ class AISEO_Metabox {
         $nofollow = get_post_meta($post->ID, '_aiseo_nofollow', true);
         $noarchive = get_post_meta($post->ID, '_aiseo_noarchive', true);
         $nosnippet = get_post_meta($post->ID, '_aiseo_nosnippet', true);
+        $noimageindex = get_post_meta($post->ID, '_aiseo_noimageindex', true);
         $max_snippet = (string) get_post_meta($post->ID, '_aiseo_max_snippet', true);
         $max_image_preview = (string) get_post_meta($post->ID, '_aiseo_max_image_preview', true);
         $max_video_preview = (string) get_post_meta($post->ID, '_aiseo_max_video_preview', true);
@@ -627,6 +628,10 @@ class AISEO_Metabox {
                         <input type="checkbox" id="aiseo_nosnippet" name="aiseo_nosnippet" value="1" <?php checked(in_array($nosnippet, array(true, 1, '1'), true)); ?> />
                         <?php esc_html_e('No snippet', 'seo-wordpress'); ?>
                     </label>
+                    <label>
+                        <input type="checkbox" id="aiseo_noimageindex" name="aiseo_noimageindex" value="1" <?php checked(in_array($noimageindex, array(true, 1, '1'), true)); ?> />
+                        <?php esc_html_e('Do not index images', 'seo-wordpress'); ?>
+                    </label>
                 </fieldset>
                 <div class="aiseo-robots-limits-grid">
                     <div class="aiseo-metabox-field">
@@ -765,6 +770,7 @@ class AISEO_Metabox {
             update_post_meta($post_id, '_aiseo_nofollow', isset($_POST['aiseo_nofollow']) ? '1' : '0');
             update_post_meta($post_id, '_aiseo_noarchive', isset($_POST['aiseo_noarchive']) ? '1' : '0');
             update_post_meta($post_id, '_aiseo_nosnippet', isset($_POST['aiseo_nosnippet']) ? '1' : '0');
+            update_post_meta($post_id, '_aiseo_noimageindex', isset($_POST['aiseo_noimageindex']) ? '1' : '0');
 
             if (isset($_POST['aiseo_og_title'])) {
                 $og_title = sanitize_text_field(wp_unslash($_POST['aiseo_og_title']));
@@ -1002,7 +1008,7 @@ class AISEO_Metabox {
             wp_set_script_translations('aiseo-live-analyzer', 'seo-wordpress');
         }
 
-        $ai_ready = (class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready()) || (class_exists('AISEO_Helpers') && !empty(AISEO_Helpers::get_api_key()));
+        $ai_ready = AISEO_Helpers::is_ai_ready();
         $dup_info = $this->get_initial_keyword_uniqueness();
         wp_localize_script('aiseo-live-analyzer', 'aiseoEditorConfig', array(
             'ajaxUrl' => admin_url('admin-ajax.php'),

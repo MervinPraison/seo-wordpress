@@ -170,7 +170,7 @@ class AISEO_Schema {
                 'no_found_rows' => true,
             ));
             foreach ($posts as $post) {
-                if (class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post->ID)) {
+                if (!AISEO_Agent_Discovery::is_post_publicly_exposable($post)) {
                     continue;
                 }
                 $generated = $this->generate_schema($post->ID, 'auto');
@@ -222,7 +222,7 @@ class AISEO_Schema {
 
         $post_id = get_queried_object_id();
         $post = $post_id ? get_post($post_id) : null;
-        if (! $post || $post->post_status !== 'publish' || post_password_required($post)) {
+        if (! $post || $post->post_status !== 'publish' || $post->post_password !== '' || post_password_required($post)) {
             return;
         }
 
@@ -231,6 +231,12 @@ class AISEO_Schema {
             return;
         }
 
+        if ($post->post_type === 'product' && (in_array($generated['main']['@type'] ?? '', array('Product', 'ProductGroup'), true) || has_term('exclude-from-catalog', 'product_visibility', $post))) {
+            // Suppress only WooCommerce's copy for the queried product. Keep other WooCommerce entities.
+            add_filter('woocommerce_structured_data_product', static function ($markup, $product) use ($post_id) {
+                return $product && $product->get_id() === $post_id ? array() : $markup;
+            }, 99, 2);
+        }
         $this->echo_graph(array_merge(
             $this->connected_post_graph($post, $generated),
             $this->site_graph_nodes()
@@ -247,7 +253,7 @@ class AISEO_Schema {
     private function connected_post_graph($post, $generated) {
         $main = $generated['main'];
         unset($main['@context']);
-        $permalink = get_permalink($post);
+        $permalink = AISEO_Meta::canonical_url_raw($post);
         if (! is_string($permalink) || $permalink === '') {
             return array($main);
         }
@@ -255,7 +261,7 @@ class AISEO_Schema {
         $page_id = $permalink;
         $main_type = isset($generated['main']['@type']) ? $generated['main']['@type'] : '';
         $article_id = $permalink . '#article';
-        if ($main_type === 'Product') {
+        if (in_array($main_type, array('Product', 'ProductGroup'), true)) {
             $article_id = $permalink . '#product';
         } elseif ($main_type === 'HowTo') {
             $article_id = $permalink . '#howto';
@@ -271,7 +277,7 @@ class AISEO_Schema {
         $org_id = $this->site_entity_id();
         $website_id = $home . '#website';
         $type = isset($main['@type']) ? $main['@type'] : '';
-        if ($type !== 'Product') {
+        if (!in_array($type, array('Product', 'ProductGroup'), true)) {
             $main['publisher'] = array('@id' => $org_id);
         }
 
@@ -345,10 +351,10 @@ class AISEO_Schema {
         }
         $thumb = '';
         $image = $this->get_post_image($post->ID);
-        if (is_array($image) && ! empty($image['url']) && wp_http_validate_url($image['url'])) {
+        if (is_array($image) && ! empty($image['url']) && wp_parse_url($image['url'], PHP_URL_HOST)) {
             $thumb = $image['url'];
         }
-        if ($thumb === '' && preg_match('#(?:youtube\.com/watch\?v=|youtu\.be/)([A-Za-z0-9_-]{11})#', $video_url, $youtube)) {
+        if ($thumb === '' && preg_match('#^https://www\.youtube\.com/embed/([A-Za-z0-9_-]{11})$#D', $video_url, $youtube)) {
             $thumb = 'https://img.youtube.com/vi/' . $youtube[1] . '/hqdefault.jpg';
         }
         if ($thumb === '') {
@@ -364,11 +370,7 @@ class AISEO_Schema {
             'thumbnailUrl' => $thumb,
             'uploadDate' => get_the_date('c', $post),
         );
-        if (preg_match('#(?:youtube\.com/watch\?v=|youtu\.be/)([A-Za-z0-9_-]{11})#', $video_url, $youtube)) {
-            $node['embedUrl'] = 'https://www.youtube.com/embed/' . $youtube[1];
-        } else {
-            $node['contentUrl'] = $video_url;
-        }
+        $node['embedUrl'] = $video_url;
         return $node;
     }
 
@@ -421,8 +423,13 @@ class AISEO_Schema {
                 return $from_blocks;
             }
         }
-        if (preg_match('#https?://(?:www\.)?(?:youtube\.com/watch\?v=[A-Za-z0-9_-]{11}|youtu\.be/[A-Za-z0-9_-]{11}|vimeo\.com/[0-9]+)#i', $post->post_content, $match)) {
-            return esc_url_raw($match[0]);
+        if (preg_match_all('~https?://[^\s<>"\x27]+~i', $post->post_content, $matches)) {
+            foreach ($matches[0] as $candidate) {
+                $video = $this->video_player_url(html_entity_decode($candidate, ENT_QUOTES, 'UTF-8'));
+                if ($video !== '') {
+                    return $video;
+                }
+            }
         }
         return '';
     }
@@ -444,8 +451,8 @@ class AISEO_Schema {
             } elseif ($name === 'core/video' && ! empty($attrs['src'])) {
                 $url = (string) $attrs['src'];
             }
-            $url = esc_url_raw($url);
-            if ($url !== '' && wp_http_validate_url($url) && $this->is_supported_video_url($url)) {
+            $url = $this->video_player_url($url);
+            if ($url !== '') {
                 return $url;
             }
             if (! empty($block['innerBlocks']) && is_array($block['innerBlocks'])) {
@@ -460,10 +467,30 @@ class AISEO_Schema {
 
     /**
      * @param string $url Video URL.
-     * @return bool
+     * @return string Canonical embed URL, or an empty string.
      */
-    private function is_supported_video_url($url) {
-        return (bool) preg_match('#(?:youtube\.com/|youtu\.be/|vimeo\.com/|vimeo\.com/video/)#i', $url);
+    private function video_player_url($url) {
+        $parts = wp_parse_url($url);
+        if (empty($parts['host']) || !in_array(strtolower($parts['scheme'] ?? ''), array('http', 'https'), true)) {
+            return '';
+        }
+        $host = strtolower($parts['host']);
+        $path = trim($parts['path'] ?? '', '/');
+        $id = '';
+        if (in_array($host, array('youtube.com', 'www.youtube.com', 'm.youtube.com', 'www.youtube-nocookie.com'), true)) {
+            if ($path === 'watch') {
+                wp_parse_str($parts['query'] ?? '', $query);
+                $id = $query['v'] ?? '';
+            } elseif (preg_match('~^(?:embed|shorts)/([a-zA-Z0-9_-]+)$~D', $path, $match)) {
+                $id = $match[1];
+            }
+        } elseif ($host === 'youtu.be') {
+            $id = $path;
+        } elseif (in_array($host, array('vimeo.com', 'www.vimeo.com', 'player.vimeo.com'), true)
+            && preg_match('~^(?:video/)?([0-9]+)$~D', $path, $match)) {
+            return 'https://player.vimeo.com/video/' . $match[1];
+        }
+        return is_string($id) && preg_match('/^[a-zA-Z0-9_-]{11}$/D', $id) ? 'https://www.youtube.com/embed/' . $id : '';
     }
 
     /**
@@ -668,7 +695,7 @@ class AISEO_Schema {
             $type = 'ProfilePage';
             $name = $user->display_name;
             $description = get_user_meta($user->ID, 'description', true);
-            $url = get_author_posts_url($user->ID);
+            $url = AISEO_Meta::author_url($user->ID);
         } else {
             $term = get_queried_object();
             if (! $term instanceof WP_Term) {
@@ -991,13 +1018,13 @@ class AISEO_Schema {
             '@type' => 'Article',
             'headline' => $this->get_seo_title($post),
             'description' => $this->get_seo_description($post),
-            'url' => get_permalink($post->ID),
+            'url' => AISEO_Meta::canonical_url_raw($post),
             'datePublished' => get_the_date('c', $post->ID),
             'dateModified' => get_the_modified_date('c', $post->ID),
             'author' => $this->generate_author_schema($post),
             'mainEntityOfPage' => array(
                 '@type' => 'WebPage',
-                '@id' => get_permalink($post->ID),
+                '@id' => AISEO_Meta::canonical_url_raw($post),
             ),
         );
         
@@ -1010,6 +1037,9 @@ class AISEO_Schema {
         // Add word count
         $word_count = str_word_count(wp_strip_all_tags($post->post_content));
         $schema['wordCount'] = $word_count;
+        if ($word_count > 0) {
+            $schema['timeRequired'] = 'PT' . (int) ceil($word_count / 200) . 'M';
+        }
         
         $category = class_exists('AISEO_Breadcrumbs') ? AISEO_Breadcrumbs::primary_category($post->ID) : null;
         if ($category) {
@@ -1030,13 +1060,13 @@ class AISEO_Schema {
             '@type' => 'BlogPosting',
             'headline' => $this->get_seo_title($post),
             'description' => $this->get_seo_description($post),
-            'url' => get_permalink($post->ID),
+            'url' => AISEO_Meta::canonical_url_raw($post),
             'datePublished' => get_the_date('c', $post->ID),
             'dateModified' => get_the_modified_date('c', $post->ID),
             'author' => $this->generate_author_schema($post),
             'mainEntityOfPage' => array(
                 '@type' => 'WebPage',
-                '@id' => get_permalink($post->ID),
+                '@id' => AISEO_Meta::canonical_url_raw($post),
             ),
         );
         
@@ -1049,6 +1079,9 @@ class AISEO_Schema {
         // Add word count
         $word_count = str_word_count(wp_strip_all_tags($post->post_content));
         $schema['wordCount'] = $word_count;
+        if ($word_count > 0) {
+            $schema['timeRequired'] = 'PT' . (int) ceil($word_count / 200) . 'M';
+        }
 
         $category = class_exists('AISEO_Breadcrumbs') ? AISEO_Breadcrumbs::primary_category($post->ID) : null;
         if ($category) {
@@ -1069,7 +1102,7 @@ class AISEO_Schema {
             '@type' => 'WebPage',
             'name' => $this->get_seo_title($post),
             'description' => $this->get_seo_description($post),
-            'url' => get_permalink($post->ID),
+            'url' => AISEO_Meta::canonical_url_raw($post),
             'datePublished' => get_the_date('c', $post->ID),
             'dateModified' => get_the_modified_date('c', $post->ID),
         );
@@ -1090,85 +1123,651 @@ class AISEO_Schema {
      * @return array
      */
     private function generate_product_schema($post) {
-        if (! function_exists('wc_get_product')) {
+        if (!function_exists('wc_get_product')) {
             return $this->generate_webpage_schema($post);
         }
-        $product = wc_get_product($post->ID);
-        if (! $product) {
+        if (has_term('exclude-from-catalog', 'product_visibility', $post)) {
             return $this->generate_webpage_schema($post);
         }
 
+        $product = wc_get_product($post->ID);
+        if (!$product) {
+            return $this->generate_webpage_schema($post);
+        }
+
+        $description = $this->get_seo_description($post);
+        if ($description === '') {
+            $description = $product->get_short_description() ? $product->get_short_description() : $product->get_description();
+        }
         $schema = array(
             '@type' => 'Product',
             'name' => $product->get_name(),
-            'description' => $this->get_seo_description($post),
-            'url' => get_permalink($post->ID),
+            'description' => wp_strip_all_tags($description),
+            'url' => AISEO_Meta::canonical_url_raw($post),
         );
         $sku = $product->get_sku();
         if (is_string($sku) && $sku !== '') {
             $schema['sku'] = $sku;
         }
-        $brand = $product->get_attribute('brand');
+
+        $images = $this->product_images($post->ID, $product);
+        if (count($images) === 1) {
+            $schema['image'] = $images[0];
+        } elseif ($images) {
+            $schema['image'] = $images;
+        }
+
+        $category = $this->product_category_name($post->ID);
+        if ($category !== '') {
+            $schema['category'] = $category;
+        }
+
+        $schema = $this->attach_measurements($schema, $product);
+
+        $brand = get_post_meta($post->ID, '_aiseo_product_brand', true);
+        if (!is_string($brand) || trim($brand) === '') {
+            $brand = $this->woocommerce_brand($product);
+        }
         if (is_string($brand) && trim($brand) !== '') {
             $schema['brand'] = array(
                 '@type' => 'Brand',
-                'name' => wp_strip_all_tags($brand),
+                'name' => trim($brand),
             );
         }
-        foreach (array('color', 'size', 'material', 'mpn') as $attr) {
-            $value = $product->get_attribute($attr);
-            if (is_string($value) && trim($value) !== '') {
-                $schema[$attr] = wp_strip_all_tags($value);
-            }
+        $gtin = get_post_meta($post->ID, '_aiseo_product_gtin', true);
+        if (!is_string($gtin) || trim($gtin) === '') {
+            $gtin = $this->woocommerce_gtin($product);
         }
-        if (method_exists($product, 'get_global_unique_id')) {
-            $gtin = $product->get_global_unique_id();
-            if (is_string($gtin) && $gtin !== '') {
-                $schema['gtin'] = $gtin;
-            }
+        if (is_string($gtin) && trim($gtin) !== '') {
+            $schema[$this->gtin_property($gtin)] = trim($gtin);
         }
-        $image = $this->get_post_image($post->ID);
-        if ($image) {
-            $schema['image'] = $image;
+        $mpn = get_post_meta($post->ID, '_aiseo_product_mpn', true);
+        if (is_string($mpn) && trim($mpn) !== '') {
+            $schema['mpn'] = trim($mpn);
         }
 
-        $price = $product->is_type('variable') ? $product->get_variation_price('min', true) : $product->get_price();
-        $availability = 'https://schema.org/OutOfStock';
-        if (method_exists($product, 'is_on_backorder') && $product->is_on_backorder()) {
-            $availability = 'https://schema.org/BackOrder';
-        } elseif ($product->is_in_stock()) {
-            $availability = 'https://schema.org/InStock';
-        }
-        $offer = array(
-            '@type' => 'Offer',
-            'url' => get_permalink($post->ID),
-            'availability' => $availability,
-            'priceCurrency' => function_exists('get_woocommerce_currency') ? get_woocommerce_currency() : 'USD',
-        );
-        if ($price !== '' && $price !== null && is_numeric($price)) {
-            $offer['price'] = (string) $price;
-        }
-        if (method_exists($product, 'is_on_sale') && $product->is_on_sale() && method_exists($product, 'get_date_on_sale_to')) {
-            $sale_to = $product->get_date_on_sale_to();
-            if (is_object($sale_to) && method_exists($sale_to, 'date')) {
-                $offer['priceValidUntil'] = $sale_to->date('Y-m-d');
+        if ($product->get_reviews_allowed()) {
+            $review_count = (int) $product->get_review_count();
+            $rating = $product->get_average_rating();
+            if ($review_count > 0 && $rating !== '') {
+                $schema['aggregateRating'] = array(
+                    '@type' => 'AggregateRating',
+                    'ratingValue' => $rating,
+                    'reviewCount' => $review_count,
+                    'bestRating' => 5,
+                    'worstRating' => 1,
+                );
             }
         }
-        $schema['offers'] = $offer;
 
-        $rating_count = (int) $product->get_rating_count();
-        $average = (float) $product->get_average_rating();
-        if ($rating_count > 0 && $average > 0) {
-            $schema['aggregateRating'] = array(
-                '@type' => 'AggregateRating',
-                'ratingValue' => (string) $average,
-                'reviewCount' => $rating_count,
-            );
+        $variants = $this->product_variants($product, $schema['url']);
+        if ($variants) {
+            $schema['@type'] = 'ProductGroup';
+            $schema['productGroupID'] = (is_string($sku) && $sku !== '') ? $sku : 'product-' . $post->ID;
+            $schema['hasVariant'] = $variants['items'];
+            if ($variants['variesBy']) {
+                $schema['variesBy'] = $variants['variesBy'];
+            }
         }
 
+        if (!$variants) {
+            $offer = $this->product_offer($product, $schema['url']);
+            if ($this->offer_has_price($offer)) {
+                $schema['offers'] = $offer;
+            }
+        }
+        foreach (array('color', 'size', 'material', 'mpn') as $attribute) {
+            $value = $product->get_attribute($attribute);
+            if (!isset($schema[$attribute]) && is_string($value) && trim($value) !== '') {
+                $schema[$attribute] = wp_strip_all_tags($value);
+            }
+        }
         return $schema;
     }
-    
+
+    /**
+     * Brand saved by WooCommerce when the product field is empty.
+     *
+     * @param WC_Product $product Product.
+     * @return string
+     */
+    private function woocommerce_brand($product) {
+        if (taxonomy_exists('product_brand')) {
+            $terms = get_the_terms($product->get_id(), 'product_brand');
+            if (is_array($terms) && isset($terms[0]) && $terms[0] instanceof WP_Term) {
+                return $terms[0]->name;
+            }
+        }
+        if (method_exists($product, 'get_attribute')) {
+            foreach (array('brand', 'pa_brand') as $attribute) {
+                $value = $product->get_attribute($attribute);
+                if (is_string($value) && $value !== '') {
+                    return $value;
+                }
+            }
+        }
+        return '';
+    }
+
+    /**
+     * GTIN saved by WooCommerce when the product field is empty.
+     *
+     * @param WC_Product $product Product.
+     * @return string
+     */
+    private function woocommerce_gtin($product) {
+        if (method_exists($product, 'get_global_unique_id')) {
+            $value = $product->get_global_unique_id();
+            if (is_string($value) && $value !== '') {
+                return $value;
+            }
+        }
+        $value = get_post_meta($product->get_id(), '_global_unique_id', true);
+        return is_string($value) ? $value : '';
+    }
+
+    /**
+     * Schema property for a GTIN, chosen from the digit length.
+     *
+     * @param string $gtin Identifier.
+     * @return string
+     */
+    private function gtin_property($gtin) {
+        $digits = preg_replace('/\s+/', '', $gtin);
+        $lengths = array(
+            8 => 'gtin8',
+            12 => 'gtin12',
+            13 => 'gtin13',
+            14 => 'gtin14',
+        );
+        if (is_string($digits) && ctype_digit($digits) && isset($lengths[strlen($digits)])) {
+            return $lengths[strlen($digits)];
+        }
+        return 'gtin';
+    }
+
+    /**
+     * Add weight and dimensions when the product has them.
+     *
+     * @param array      $node    Schema node.
+     * @param WC_Product $product Product or variation.
+     * @return array
+     */
+    private function attach_measurements($node, $product) {
+        $weight_units = array(
+            'kg' => 'KGM',
+            'g' => 'GRM',
+            'lbs' => 'LBR',
+            'oz' => 'ONZ',
+        );
+        $dimension_units = array(
+            'm' => 'MTR',
+            'cm' => 'CMT',
+            'mm' => 'MMT',
+            'in' => 'INH',
+            'yd' => 'YRD',
+        );
+        $weight_unit = get_option('woocommerce_weight_unit', 'kg');
+        $dimension_unit = get_option('woocommerce_dimension_unit', 'cm');
+        if (isset($weight_units[$weight_unit]) && method_exists($product, 'get_weight')) {
+            $weight = $this->quantitative_value($product->get_weight(), $weight_units[$weight_unit]);
+            if ($weight) {
+                $node['weight'] = $weight;
+            }
+        }
+        if (isset($dimension_units[$dimension_unit])) {
+            $sides = array(
+                'width' => 'get_width',
+                'height' => 'get_height',
+                'depth' => 'get_length',
+            );
+            foreach ($sides as $property => $method) {
+                if (!method_exists($product, $method)) {
+                    continue;
+                }
+                $measure = $this->quantitative_value($product->$method(), $dimension_units[$dimension_unit]);
+                if ($measure) {
+                    $node[$property] = $measure;
+                }
+            }
+        }
+        return $node;
+    }
+
+    /**
+     * A measurement Google can read, or null when it is empty.
+     *
+     * @param mixed  $value Stored measurement.
+     * @param string $unit  UN/CEFACT unit code.
+     * @return array|null
+     */
+    private function quantitative_value($value, $unit) {
+        if ($value === '' || $value === null || !is_numeric($value) || (float) $value <= 0) {
+            return null;
+        }
+        return array(
+            '@type' => 'QuantitativeValue',
+            'value' => (string) $value,
+            'unitCode' => $unit,
+        );
+    }
+
+    /**
+     * Featured image and WooCommerce gallery images.
+     *
+     * @param int        $post_id Post ID.
+     * @param WC_Product $product Product.
+     * @return array
+     */
+    private function product_images($post_id, $product) {
+        if (get_post_meta($post_id, '_aiseo_noimageindex', true)) {
+            return array();
+        }
+        $images = array();
+        $seen = array();
+        $featured = $this->get_post_image($post_id);
+        if ($featured) {
+            $images[] = $featured;
+            $seen[] = $featured['url'];
+        }
+
+        $gallery_ids = method_exists($product, 'get_gallery_image_ids') ? $product->get_gallery_image_ids() : array();
+        foreach ($gallery_ids as $attachment_id) {
+            $image = wp_get_attachment_image_src($attachment_id, 'full');
+            if (!$image || in_array($image[0], $seen, true)) {
+                continue;
+            }
+            $seen[] = $image[0];
+            $images[] = array(
+                '@type' => 'ImageObject',
+                'url' => $image[0],
+                'width' => $image[1],
+                'height' => $image[2],
+            );
+        }
+
+        return $images;
+    }
+
+    /**
+     * Purchasable variations of a variable product.
+     *
+     * @param WC_Product $product Product.
+     * @param string     $url     Canonical product URL.
+     * @return array
+     */
+    private function product_variants($product, $url) {
+        if (!$product->is_type('variable') || !method_exists($product, 'get_children')) {
+            return array();
+        }
+        $items = array();
+        $varies = array();
+        foreach ($product->get_children() as $child_id) {
+            $variation = function_exists('wc_get_product') ? wc_get_product($child_id) : null;
+            if (!$variation || !method_exists($variation, 'variation_is_visible') || !$variation->variation_is_visible()) {
+                continue;
+            }
+            $offer = $this->product_offer($variation, get_permalink($variation->get_id()));
+            if (!$this->offer_has_price($offer)) {
+                continue;
+            }
+            $node = array(
+                '@type' => 'Product',
+                'name' => $variation->get_name(),
+                'offers' => $offer,
+            );
+            $child_sku = $variation->get_sku();
+            if (is_string($child_sku) && $child_sku !== '') {
+                $node['sku'] = $child_sku;
+            }
+            $child_gtin = $this->woocommerce_gtin($variation);
+            if (is_string($child_gtin) && trim($child_gtin) !== '') {
+                $node[$this->gtin_property($child_gtin)] = trim($child_gtin);
+            }
+            $child_mpn = get_post_meta($variation->get_id(), '_aiseo_product_mpn', true);
+            if (is_string($child_mpn) && trim($child_mpn) !== '') {
+                $node['mpn'] = trim($child_mpn);
+            }
+            $node = $this->attach_measurements($node, $variation);
+            $image_id = method_exists($variation, 'get_image_id') ? (int) $variation->get_image_id() : 0;
+            if ($image_id && !get_post_meta($product->get_id(), '_aiseo_noimageindex', true)) {
+                $image = wp_get_attachment_image_url($image_id, 'full');
+                if ($image) {
+                    $node['image'] = $image;
+                }
+            }
+            $attributes = method_exists($variation, 'get_variation_attributes') ? $variation->get_variation_attributes() : array();
+            $extra = array();
+            if (is_array($attributes)) {
+                foreach ($attributes as $key => $value) {
+                    if (!is_string($value) || $value === '') {
+                        continue;
+                    }
+                    $label = $this->variation_attribute_label($key, $value);
+                    $property = $this->variant_property($key);
+                    if ($property !== '') {
+                        $node[basename($property)] = $label;
+                    } else {
+                        $property = '';
+                        $extra[] = array(
+                            '@type' => 'PropertyValue',
+                            'name' => $this->attribute_name($key),
+                            'value' => $label,
+                        );
+                    }
+                    if ($property !== '') {
+                        $varies[$property] = $property;
+                    }
+                }
+            }
+            if ($extra) {
+                $node['additionalProperty'] = $extra;
+            }
+            $items[] = $node;
+        }
+        if (!$items) {
+            return array();
+        }
+        return array(
+            'items' => $items,
+            'variesBy' => array_values($varies),
+        );
+    }
+
+    /**
+     * Schema.org condition for a product offer.
+     *
+     * @param int $product_id Product ID.
+     * @return string
+     */
+    private function offer_condition($product_id) {
+        $condition = get_post_meta($product_id, '_aiseo_product_condition', true);
+        if (!is_string($condition) || $condition === '') {
+            $condition = get_option('aiseo_product_condition', 'omit');
+        }
+        $conditions = array(
+            'new' => 'https://schema.org/NewCondition',
+            'used' => 'https://schema.org/UsedCondition',
+            'refurbished' => 'https://schema.org/RefurbishedCondition',
+        );
+        return isset($conditions[$condition]) ? $conditions[$condition] : '';
+    }
+
+    /**
+     * Human label for a variation attribute value.
+     *
+     * @param string $key   Attribute key.
+     * @param string $value Attribute value or slug.
+     * @return string
+     */
+    private function variation_attribute_label($key, $value) {
+        $taxonomy = str_replace('attribute_', '', $key);
+        if (taxonomy_exists($taxonomy)) {
+            $term = get_term_by('slug', $value, $taxonomy);
+            if ($term && !is_wp_error($term)) {
+                return $term->name;
+            }
+        }
+        return $value;
+    }
+
+    /**
+     * Attribute name shown for a custom variation property.
+     *
+     * @param string $key Attribute key.
+     * @return string
+     */
+    private function attribute_name($key) {
+        $taxonomy = str_replace('attribute_', '', $key);
+        if (function_exists('wc_attribute_label')) {
+            return wc_attribute_label($taxonomy);
+        }
+        return $taxonomy;
+    }
+
+    /**
+     * Schema.org property a variation attribute varies by.
+     *
+     * @param string $key Attribute key.
+     * @return string
+     */
+    private function variant_property($key) {
+        $name = strtolower(str_replace('attribute_', '', $key));
+        $name = preg_replace('/^pa_/', '', $name);
+        $name = str_replace(array('-', '_', ' '), '', $name);
+        $map = array(
+            'color' => 'https://schema.org/color',
+            'colour' => 'https://schema.org/color',
+            'size' => 'https://schema.org/size',
+            'material' => 'https://schema.org/material',
+            'pattern' => 'https://schema.org/pattern',
+            'gender' => 'https://schema.org/suggestedGender',
+            'suggestedgender' => 'https://schema.org/suggestedGender',
+            'age' => 'https://schema.org/suggestedAge',
+            'suggestedage' => 'https://schema.org/suggestedAge',
+        );
+        return isset($map[$name]) ? $map[$name] : '';
+    }
+
+    /**
+     * Offer or AggregateOffer for a WooCommerce product.
+     *
+     * @param WC_Product $product Product.
+     * @param string     $url     Product URL.
+     * @return array
+     */
+    private function product_offer($product, $url) {
+        $currency = function_exists('get_woocommerce_currency') ? get_woocommerce_currency() : 'USD';
+        $availability = 'https://schema.org/OutOfStock';
+
+        if ($product->is_type('variable') || $product->is_type('grouped')) {
+            $amounts = array();
+            $in_stock = false;
+            $backorder = false;
+            foreach ($product->get_children() as $child_id) {
+                $variation = function_exists('wc_get_product') ? wc_get_product($child_id) : null;
+                $visible = $variation && (
+                    ($product->is_type('variable') && method_exists($variation, 'variation_is_visible') && $variation->variation_is_visible())
+                    || ($product->is_type('grouped') && method_exists($variation, 'is_visible') && $variation->is_visible())
+                );
+                if (!$visible) {
+                    continue;
+                }
+                $price = AISEO_Helpers::displayed_price($variation);
+                if ($price !== '' && $price !== null) {
+                    $amounts[] = $price;
+                }
+                if (method_exists($variation, 'is_on_backorder') && $variation->is_on_backorder()) {
+                    $backorder = true;
+                } elseif ($variation->is_in_stock()) {
+                    $in_stock = true;
+                }
+            }
+            if ($in_stock) {
+                $availability = 'https://schema.org/InStock';
+            } elseif ($backorder) {
+                $availability = 'https://schema.org/BackOrder';
+            }
+            $offer = array(
+                '@type' => 'AggregateOffer',
+                'offerCount' => count($amounts),
+                'priceCurrency' => $currency,
+                'availability' => $availability,
+                'url' => $url,
+                'seller' => array('@id' => $this->site_entity_id()),
+            );
+            if ($amounts) {
+                $offer['lowPrice'] = min($amounts);
+                $offer['highPrice'] = max($amounts);
+            }
+        } else {
+            if (method_exists($product, 'is_on_backorder') && $product->is_on_backorder()) {
+                $availability = 'https://schema.org/BackOrder';
+            } elseif ($product->is_in_stock()) {
+                $availability = 'https://schema.org/InStock';
+            }
+            $offer = array(
+                '@type' => 'Offer',
+                'priceCurrency' => $currency,
+                'availability' => $availability,
+                'url' => $url,
+                'seller' => array('@id' => $this->site_entity_id()),
+            );
+            $price = AISEO_Helpers::displayed_price($product);
+            if ($price !== '' && $price !== null) {
+                $offer['price'] = $price;
+            }
+        }
+        $condition_url = $this->offer_condition($product->get_id());
+        if ($condition_url !== '') {
+            $offer['itemCondition'] = $condition_url;
+        }
+        if (method_exists($product, 'get_date_on_sale_to')) {
+            $until = $product->get_date_on_sale_to();
+            if ($until && method_exists($until, 'date')) {
+                $offer['priceValidUntil'] = $until->date('Y-m-d');
+            }
+        }
+        if ($product->is_type('external') && method_exists($product, 'get_product_url')) {
+            $external = $product->get_product_url();
+            if (is_string($external) && preg_match('#^https?://#i', $external)) {
+                $offer['url'] = esc_url_raw($external);
+            }
+        }
+        return array_merge($offer, $this->offer_merchant_details($currency));
+    }
+
+    /**
+     * Whether an offer includes a price Google can read.
+     *
+     * @param array $offer Offer data.
+     * @return bool
+     */
+    private function offer_has_price($offer) {
+        if (!is_array($offer)) {
+            return false;
+        }
+        if (isset($offer['price']) && $offer['price'] !== '' && $offer['price'] !== null) {
+            return true;
+        }
+        return isset($offer['lowPrice']) && $offer['lowPrice'] !== '' && $offer['lowPrice'] !== null;
+    }
+
+    /**
+     * Return policy and shipping details the site has actually entered.
+     *
+     * @param string $currency Offer currency.
+     * @return array
+     */
+    private function offer_merchant_details($currency) {
+        $details = array();
+        $country = $this->shop_country();
+        if ($country === '') {
+            return $details;
+        }
+        $days = absint(get_option('aiseo_return_days', 0));
+        if ($days > 0) {
+            $fees = get_option('aiseo_return_fees', 'free') === 'customer'
+                ? 'https://schema.org/ReturnFeesCustomerResponsibility'
+                : 'https://schema.org/FreeReturn';
+            $details['hasMerchantReturnPolicy'] = array(
+                '@type' => 'MerchantReturnPolicy',
+                'applicableCountry' => $country,
+                'returnPolicyCategory' => 'https://schema.org/MerchantReturnFiniteReturnWindow',
+                'merchantReturnDays' => $days,
+                'returnMethod' => 'https://schema.org/ReturnByMail',
+                'returnFees' => $fees,
+            );
+        }
+        $rate = get_option('aiseo_shipping_rate', '');
+        if ($rate !== '' && is_numeric($rate) && (float) $rate >= 0) {
+            $handling = absint(get_option('aiseo_shipping_handling_days', 1));
+            $transit = absint(get_option('aiseo_shipping_transit_days', 5));
+            if ($transit < 1) {
+                $transit = 1;
+            }
+            $details['shippingDetails'] = array(
+                '@type' => 'OfferShippingDetails',
+                'shippingRate' => array(
+                    '@type' => 'MonetaryAmount',
+                    'value' => (string) $rate,
+                    'currency' => $currency,
+                ),
+                'shippingDestination' => array(
+                    '@type' => 'DefinedRegion',
+                    'addressCountry' => $country,
+                ),
+                'deliveryTime' => array(
+                    '@type' => 'ShippingDeliveryTime',
+                    'handlingTime' => array(
+                        '@type' => 'QuantitativeValue',
+                        'minValue' => 0,
+                        'maxValue' => $handling,
+                        'unitCode' => 'DAY',
+                    ),
+                    'transitTime' => array(
+                        '@type' => 'QuantitativeValue',
+                        'minValue' => 1,
+                        'maxValue' => $transit,
+                        'unitCode' => 'DAY',
+                    ),
+                ),
+            );
+        }
+        return $details;
+    }
+
+    /**
+     * Two-letter country for product offers.
+     *
+     * @return string
+     */
+    private function shop_country() {
+        $details = get_option('aiseo_organization_details', array());
+        $country = strtoupper(trim((string) ($details['country'] ?? '')));
+        if (preg_match('/^[A-Z]{2}$/D', $country)) {
+            return $country;
+        }
+        if (function_exists('wc_get_base_location')) {
+            $base = wc_get_base_location();
+            if (!empty($base['country']) && strlen($base['country']) === 2) {
+                return strtoupper($base['country']);
+            }
+        }
+        return '';
+    }
+
+    private function product_category_name($post_id) {
+        if (!taxonomy_exists('product_cat')) {
+            return '';
+        }
+        $terms = get_the_terms($post_id, 'product_cat');
+        if (empty($terms) || is_wp_error($terms)) {
+            return '';
+        }
+
+        $primary_id = (int) get_post_meta($post_id, '_aiseo_primary_category', true);
+        if ($primary_id > 0) {
+            foreach ($terms as $term) {
+                if ((int) $term->term_id === $primary_id) {
+                    return $term->name;
+                }
+            }
+        }
+
+        $chosen = $terms[0];
+        $depth = -1;
+        foreach ($terms as $term) {
+            $term_depth = count(get_ancestors($term->term_id, 'product_cat'));
+            if ($term_depth > $depth) {
+                $depth = $term_depth;
+                $chosen = $term;
+            }
+        }
+
+        return $chosen->name;
+    }
+
     /**
      * Generate Organization schema
      *
@@ -1220,14 +1819,21 @@ class AISEO_Schema {
                         'width' => $logo[1],
                         'height' => $logo[2],
                     );
+                    $schema['image'] = $schema['logo'];
                 }
             }
         }
         if (!empty($details['phone'])) {
             $schema['telephone'] = $details['phone'];
+            if (!$person) {
+                $schema['contactPoint'] = array('@type' => 'ContactPoint', 'telephone' => $details['phone'], 'contactType' => 'customer support');
+            }
         }
         if (!empty($details['email']) && is_email($details['email'])) {
             $schema['email'] = $details['email'];
+            if (isset($schema['contactPoint'])) {
+                $schema['contactPoint']['email'] = $details['email'];
+            }
         }
         $address = array();
         foreach (array(
@@ -1246,6 +1852,18 @@ class AISEO_Schema {
             $schema['address'] = $address;
             if (!$person && !empty($address['streetAddress']) && !empty($address['addressLocality'])) {
                 $schema['@type'] = array('Organization', 'LocalBusiness');
+                $hours = $this->opening_hours($details['opening_hours'] ?? '');
+                if ($hours) {
+                    $schema['openingHoursSpecification'] = $hours;
+                }
+                $lat = $this->coordinate($details['latitude'] ?? '', -90, 90);
+                $lng = $this->coordinate($details['longitude'] ?? '', -180, 180);
+                if ($lat !== null && $lng !== null) {
+                    $schema['geo'] = array('@type' => 'GeoCoordinates', 'latitude' => $lat, 'longitude' => $lng);
+                }
+                if (isset($details['price_range']) && $details['price_range'] !== '') {
+                    $schema['priceRange'] = $details['price_range'];
+                }
             }
         }
 
@@ -1271,6 +1889,85 @@ class AISEO_Schema {
         return $schema;
     }
     
+    private function opening_hours($raw) {
+        if (!is_string($raw) || trim($raw) === '') {
+            return array();
+        }
+        $days = array(
+            'mo' => 'Monday',
+            'tu' => 'Tuesday',
+            'we' => 'Wednesday',
+            'th' => 'Thursday',
+            'fr' => 'Friday',
+            'sa' => 'Saturday',
+            'su' => 'Sunday',
+        );
+        $order = array_keys($days);
+        $specs = array();
+        foreach (preg_split('/\r\n|\r|\n/', $raw) as $line) {
+            if (!preg_match('/^([A-Za-z]{2})(?:-([A-Za-z]{2}))?\s+(\d{2}:\d{2})-(\d{2}:\d{2})$/', trim($line), $match)) {
+                continue;
+            }
+            if (!$this->clock_time($match[3]) || !$this->clock_time($match[4])) {
+                continue;
+            }
+            $start = strtolower($match[1]);
+            $end = $match[2] !== '' ? strtolower($match[2]) : $start;
+            $from = array_search($start, $order, true);
+            $to = array_search($end, $order, true);
+            if ($from === false || $to === false) {
+                continue;
+            }
+            $ranges = ($to < $from) ? array(array($from, count($order) - 1), array(0, $to)) : array(array($from, $to));
+            foreach ($ranges as $range) {
+                $day_list = array();
+                for ($index = $range[0]; $index <= $range[1]; $index++) {
+                    $day_list[] = 'https://schema.org/' . $days[$order[$index]];
+                }
+                $specs[] = array(
+                    '@type' => 'OpeningHoursSpecification',
+                    'dayOfWeek' => $day_list,
+                    'opens' => $match[3],
+                    'closes' => $match[4],
+                );
+            }
+        }
+        return $specs;
+    }
+
+    /**
+     * Whether a value is a 24-hour clock time.
+     *
+     * @param string $time Time.
+     * @return bool
+     */
+    private function clock_time($time) {
+        return (bool) preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $time);
+    }
+
+    /**
+     * A latitude or longitude inside its allowed range.
+     *
+     * @param mixed $value Saved value.
+     * @param float $min   Lowest allowed value.
+     * @param float $max   Highest allowed value.
+     * @return float|null
+     */
+    private function coordinate($value, $min, $max) {
+        if (!is_string($value) && !is_numeric($value)) {
+            return null;
+        }
+        $value = str_replace(',', '.', trim((string) $value));
+        if ($value === '' || !is_numeric($value)) {
+            return null;
+        }
+        $number = (float) $value;
+        if ($number < $min || $number > $max) {
+            return null;
+        }
+        return $number;
+    }
+
     /**
      * Generate Author/Person schema
      *
@@ -1291,18 +1988,23 @@ class AISEO_Schema {
         $schema = array(
             '@type' => 'Person',
             'name' => $author->display_name,
-            'url' => get_author_posts_url($author_id),
+            'url' => AISEO_Meta::author_url($author_id),
         );
 
         $website = $author->user_url;
         if (is_string($website) && wp_http_validate_url($website) && untrailingslashit($website) !== untrailingslashit($schema['url'])) {
             $schema['sameAs'] = array($website);
         }
-        $avatar = get_avatar_data($author_id, array('size' => 256));
-        if (!empty($avatar['found_avatar']) && !empty($avatar['url']) && wp_http_validate_url($avatar['url'])) {
-            $schema['image'] = $avatar['url'];
+        $image = get_user_meta($author_id, 'aiseo_author_og_image', true);
+        if ($image !== '') {
+            $schema['image'] = esc_url_raw($image);
+        } else {
+            $avatar = get_avatar_data($author_id, array('size' => 256));
+            if (!empty($avatar['found_avatar']) && !empty($avatar['url']) && wp_http_validate_url($avatar['url'])) {
+                $schema['image'] = $avatar['url'];
+            }
         }
-        
+
         $description = get_user_meta($author_id, 'description', true);
         if (is_string($description) && trim($description) !== '') {
             $schema['description'] = wp_strip_all_tags($description);
@@ -1779,6 +2481,9 @@ class AISEO_Schema {
      */
     private function get_post_image($post_id) {
         $post_id = (int) $post_id;
+        if (get_post_meta($post_id, '_aiseo_noimageindex', true)) {
+            return false;
+        }
         if (array_key_exists($post_id, $this->post_image_cache)) {
             return $this->post_image_cache[$post_id];
         }

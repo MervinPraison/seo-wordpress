@@ -19,6 +19,13 @@ class AISEO_IndexNow {
     public function init() {
         add_action('template_redirect', array($this, 'maybe_serve_key'), 0);
         add_action('transition_post_status', array($this, 'queue_submission'), 10, 3);
+        add_action('pre_post_update', array($this, 'queue_previous_post'));
+        add_action('before_delete_post', array($this, 'queue_previous_post'));
+        add_action('edit_terms', array($this, 'queue_term_before_change'), 10, 2);
+        add_action('pre_delete_term', array($this, 'queue_term_before_change'), 10, 2);
+        add_action('created_term', array($this, 'queue_term'), 99, 3);
+        add_action('edited_term', array($this, 'queue_term'), 99, 3);
+        add_action('aiseo_redirect_created', array($this, 'queue_redirect'));
         add_action('aiseo_indexnow_submit', array($this, 'submit_url'));
     }
 
@@ -27,7 +34,7 @@ class AISEO_IndexNow {
      */
     public function is_enabled() {
         $enabled = get_option('aiseo_enable_indexnow', '1');
-        return !in_array($enabled, array(false, 0, '0', ''), true);
+        return AISEO_Agent_Discovery::is_site_public() && !in_array($enabled, array(false, 0, '0', ''), true);
     }
 
     /**
@@ -50,14 +57,14 @@ class AISEO_IndexNow {
     public function maybe_serve_key() {
         $requested = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
         $path = untrailingslashit((string) wp_parse_url($requested, PHP_URL_PATH));
-        if (!preg_match('#^/[a-f0-9]{32}\.txt$#', $path)) {
+        if (!preg_match('#/[a-f0-9]{32}\.txt$#D', $path)) {
             return;
         }
         if (!$this->is_enabled()) {
             return;
         }
         $key = get_option('aiseo_indexnow_key', '');
-        if (!is_string($key) || !preg_match('/^[a-f0-9]{32}$/', $key) || $path !== '/' . $key . '.txt') {
+        if (!is_string($key) || !preg_match('/^[a-f0-9]{32}$/', $key) || $path !== wp_parse_url(home_url('/' . $key . '.txt'), PHP_URL_PATH)) {
             return;
         }
         status_header(200);
@@ -78,19 +85,53 @@ class AISEO_IndexNow {
         if (!$this->is_enabled() || $new_status !== 'publish' || !($post instanceof WP_Post)) {
             return;
         }
-        $public_types = get_post_types(array('public' => true), 'names');
-        unset($public_types['attachment']);
-        if (!isset($public_types[$post->post_type]) || wp_is_post_revision($post->ID) || $post->post_password !== '') {
+        if (!AISEO_Agent_Discovery::is_post_publicly_exposable($post) || AISEO_Meta::post_is_noindex($post->ID)) {
             return;
         }
-        if (class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post->ID)) {
+        $this->queue_url(AISEO_Meta::local_canonical_url($post));
+    }
+
+    /** Capture the public address before WordPress changes a slug or trashes a post. */
+    public function queue_previous_post($post_id) {
+        if (!$this->is_enabled()) {
             return;
         }
-        $url = get_permalink($post);
-        if (!$url) {
+        $post = get_post($post_id);
+        if ($post && $post->post_status === 'publish') {
+            $this->queue_submission('publish', 'publish', $post);
+        }
+    }
+
+    public function queue_term_before_change($term_id, $taxonomy) {
+        $this->queue_term($term_id, 0, $taxonomy);
+    }
+
+    public function queue_term($term_id, $tt_id, $taxonomy) {
+        $object = get_taxonomy($taxonomy);
+        if (!$this->is_enabled() || !$object || !is_taxonomy_viewable($object)) {
             return;
         }
-        if (!wp_next_scheduled('aiseo_indexnow_submit', array($url))) {
+        $settings = (new AISEO_Robots())->get_settings();
+        if (($taxonomy === 'category' && $settings['noindex_categories']) || ($taxonomy === 'post_tag' && $settings['noindex_tags'])) {
+            return;
+        }
+        $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term_id, $taxonomy);
+        if (empty($meta['noindex'])) {
+            $url = $meta['canonical'] !== '' ? $meta['canonical'] : get_term_link((int) $term_id, $taxonomy);
+            $this->queue_url($url);
+        }
+    }
+
+    public function queue_redirect($path) {
+        if ($this->is_enabled() && is_string($path) && substr($path, 0, 1) === '/' && substr($path, 0, 2) !== '//') {
+            $base = wp_parse_url(home_url('/'));
+            $root = $base['scheme'] . '://' . $base['host'] . (isset($base['port']) ? ':' . $base['port'] : '');
+            $this->queue_url($root . $path);
+        }
+    }
+
+    private function queue_url($url) {
+        if (AISEO_Meta::is_site_url($url) && !wp_next_scheduled('aiseo_indexnow_submit', array($url))) {
             wp_schedule_single_event(time() + 15, 'aiseo_indexnow_submit', array($url));
         }
     }
@@ -105,12 +146,15 @@ class AISEO_IndexNow {
         if (!$this->is_enabled()) {
             return new WP_Error('aiseo_indexnow_disabled', 'IndexNow is disabled.');
         }
+        if (!AISEO_Meta::is_site_url($url)) {
+            return new WP_Error('aiseo_indexnow_invalid', __('The URL must belong to this site.', 'seo-wordpress'));
+        }
         $url = esc_url_raw($url);
         $post_id = url_to_postid($url);
         if ($post_id) {
             $post = get_post($post_id);
             $noindex = class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post_id);
-            if (($post instanceof WP_Post && $post->post_password !== '') || $noindex) {
+            if (!AISEO_Agent_Discovery::is_post_publicly_exposable($post) || $noindex) {
                 return new WP_Error('aiseo_indexnow_hidden', 'This URL is not indexable.');
             }
         }

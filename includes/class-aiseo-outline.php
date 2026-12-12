@@ -35,7 +35,7 @@ class AISEO_Outline {
         
         $prompt = "Create a detailed content outline for: '{$topic}'\n\n";
         
-        if (!empty($keyword)) {
+        if (is_string($keyword) && $keyword !== '') {
             $prompt .= "Focus keyword: {$keyword}\n";
         }
         
@@ -60,6 +60,9 @@ class AISEO_Outline {
         }
         
         $outline = $this->parse_outline_response($response);
+        if (is_wp_error($outline)) {
+            return $outline;
+        }
         
         return [
             'topic' => $topic,
@@ -79,156 +82,41 @@ class AISEO_Outline {
         $response = preg_replace('/```\s*$/', '', $response);
         $response = trim($response);
         
-        // Try JSON first
         $json = json_decode($response, true);
-        if ($json && is_array($json) && !empty($json)) {
-            // Check if it has content_outline structure and convert it
-            if (isset($json['content_outline']) && is_array($json['content_outline'])) {
-                return $this->convert_content_outline_format($json['content_outline']);
+        if (is_array($json)) {
+            $data = $json['content_outline'] ?? $json;
+            $outline = array();
+            foreach (array('introduction', 'conclusion', 'cta') as $key) {
+                $outline[$key] = $this->outline_points($data[$key] ?? array());
             }
-            // If it already has the expected structure, return it
-            if (isset($json['introduction']) || isset($json['sections']) || isset($json['conclusion'])) {
-                return $json;
-            }
-            // Try to convert if it has sections array
-            if (isset($json['sections']) && is_array($json['sections'])) {
-                return $this->convert_content_outline_format($json);
-            }
-            return $json;
-        }
-        
-        // Fallback: Return structured mock data instead of empty arrays
-        $outline = [
-            'introduction' => [
-                ['text' => 'Overview and importance of the topic'],
-                ['text' => 'Current challenges and opportunities'],
-                ['text' => 'What you will learn from this guide']
-            ],
-            'sections' => [
-                [
-                    'title' => 'Understanding the Fundamentals',
-                    'subsections' => [
-                        ['text' => 'Key concepts and definitions'],
-                        ['text' => 'Common misconceptions'],
-                        ['text' => 'Best practices overview']
-                    ]
-                ],
-                [
-                    'title' => 'Advanced Strategies',
-                    'subsections' => [
-                        ['text' => 'Professional techniques'],
-                        ['text' => 'Tools and resources'],
-                        ['text' => 'Real-world case studies']
-                    ]
-                ],
-                [
-                    'title' => 'Implementation Guide',
-                    'subsections' => [
-                        ['text' => 'Step-by-step process'],
-                        ['text' => 'Common pitfalls to avoid'],
-                        ['text' => 'Measuring success and ROI']
-                    ]
-                ]
-            ],
-            'conclusion' => [
-                ['text' => 'Key takeaways and summary'],
-                ['text' => 'Next steps and action items'],
-                ['text' => 'Additional resources']
-            ],
-            'cta' => [
-                ['text' => 'Subscribe for more insights'],
-                ['text' => 'Download our comprehensive guide'],
-                ['text' => 'Get started with our free trial']
-            ]
-        ];
-        
-        // Try to parse text format (fallback to mock if parsing fails)
-        if (!empty($response)) {
-            $parsed = $this->parse_text_outline($response);
-            if (!empty($parsed['sections'])) {
-                return $parsed;
-            }
-        }
-        
-        return $outline;
-    }
-    
-    /**
-     * Convert content_outline format to expected format
-     */
-    private function convert_content_outline_format($content_outline) {
-        $outline = [
-            'introduction' => [],
-            'sections' => [],
-            'conclusion' => [],
-            'cta' => []
-        ];
-        
-        // Extract sections
-        if (isset($content_outline['sections']) && is_array($content_outline['sections'])) {
-            foreach ($content_outline['sections'] as $section) {
-                if (is_string($section)) {
-                    // Simple string section
-                    $outline['sections'][] = [
-                        'title' => $section,
-                        'subsections' => []
-                    ];
-                } elseif (is_array($section)) {
-                    // Section with details
-                    $new_section = [
-                        'title' => $section['title'] ?? $section['heading'] ?? 'Section',
-                        'subsections' => []
-                    ];
-                    
-                    // Add subsections if present
-                    if (isset($section['subsections']) && is_array($section['subsections'])) {
-                        foreach ($section['subsections'] as $sub) {
-                            if (is_string($sub)) {
-                                $new_section['subsections'][] = ['text' => $sub];
-                            } elseif (is_array($sub)) {
-                                $new_section['subsections'][] = ['text' => $sub['text'] ?? $sub['title'] ?? 'Point'];
-                            }
-                        }
-                    } elseif (isset($section['points']) && is_array($section['points'])) {
-                        foreach ($section['points'] as $point) {
-                            $new_section['subsections'][] = ['text' => is_string($point) ? $point : ($point['text'] ?? 'Point')];
-                        }
-                    }
-                    
-                    $outline['sections'][] = $new_section;
+            $outline['sections'] = array();
+            foreach ((array) ($data['sections'] ?? array()) as $section) {
+                $heading = is_string($section) ? $section : ($section['heading'] ?? $section['title'] ?? '');
+                if (is_string($heading) && trim($heading) !== '') {
+                    $outline['sections'][] = array(
+                        'heading' => $heading,
+                        'points' => $this->outline_points($section['points'] ?? $section['subsections'] ?? array()),
+                    );
                 }
             }
+        } else {
+            $outline = $this->parse_text_outline($response);
         }
-        
-        // Add introduction if missing
-        if (empty($outline['introduction'])) {
-            $outline['introduction'] = [
-                ['text' => 'Overview and importance of the topic'],
-                ['text' => 'Current challenges and opportunities'],
-                ['text' => 'What you will learn']
-            ];
-        }
-        
-        // Add conclusion if missing
-        if (empty($outline['conclusion'])) {
-            $outline['conclusion'] = [
-                ['text' => 'Key takeaways and summary'],
-                ['text' => 'Next steps and action items'],
-                ['text' => 'Additional resources']
-            ];
-        }
-        
-        // Add CTA if missing
-        if (empty($outline['cta'])) {
-            $outline['cta'] = [
-                ['text' => 'Subscribe for more insights'],
-                ['text' => 'Download our comprehensive guide']
-            ];
-        }
-        
-        return $outline;
+
+        return $outline['sections'] ? $outline : new WP_Error('parse_error', __('The outline could not be read. Try again.', 'seo-wordpress'));
     }
-    
+
+    private function outline_points($items) {
+        $points = array();
+        foreach ((array) $items as $item) {
+            $text = is_array($item) ? ($item['text'] ?? $item['title'] ?? '') : $item;
+            if (is_string($text) && trim($text) !== '') {
+                $points[] = $text;
+            }
+        }
+        return $points;
+    }
+
     /**
      * Parse text format outline
      */
@@ -249,17 +137,10 @@ class AISEO_Outline {
             
             // H2 headings
             if (preg_match('/^##\s+(.+)$/', $line, $matches)) {
-                $current_section = [
-                    'title' => $matches[1],
-                    'subsections' => []
-                ];
-                $outline['sections'][] = &$current_section;
-            }
-            // Bullet points
-            elseif (preg_match('/^[-*]\s+(.+)$/', $line, $matches)) {
-                if ($current_section) {
-                    $current_section['subsections'][] = ['text' => $matches[1]];
-                }
+                $current_section = count($outline['sections']);
+                $outline['sections'][] = array('heading' => $matches[1], 'points' => array());
+            } elseif ($current_section !== null && preg_match('/^[-*]\s+(.+)$/', $line, $matches)) {
+                $outline['sections'][$current_section]['points'][] = $matches[1];
             }
         }
         
