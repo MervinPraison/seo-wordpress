@@ -8,157 +8,78 @@ Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-All-in-one free AI SEO plugin: real-time 20-check analysis, XML sitemaps, schema, redirects, llms.txt, Markdown twins & WP 7.0 AI Connectors.
+Write search titles and descriptions, create XML sitemaps, fix broken links, and add structured data in WordPress. AI writing tools are optional.
 
 == Description ==
 
-**Rank higher in Google, Bing, and AI search engines (ChatGPT, Claude, Perplexity) — without bloated dashboards, upsell nags, or paywalled pro tiers.**
+When someone finds a page in search, its title and description help them decide whether to visit. Praison AI SEO lets you write both in WordPress, preview them while you edit, and check which published pages still need attention. You can set up your site, edit metadata, and publish a sitemap without an AI account.
 
-**Praison AI SEO** is a fast, modern, 100% free WordPress SEO & GEO (Generative Engine Optimization) plugin built natively for WordPress 7.x and compatible all the way back to WordPress 5.4. Whether you run a personal blog, WooCommerce store, agency portfolio, or high-traffic publication, every essential and advanced SEO tool is unlocked out of the box — with **0 bytes of front-end CSS/JS** and a **single batched front-end database query**.
+= Start with one page =
 
-Switch from Yoast SEO, Rank Math, All in One SEO, or SEOPress in 60 seconds with our built-in Setup Wizard and one-click importer.
+1. Open **AISEO → Setup wizard**. Choose **Easy** mode, enter your site identity, and write a title and description for your homepage.
+2. Edit a post that answers a question your readers ask. Open the SEO panel, write a title that names the topic, and use the description to tell readers what they will learn. Check the desktop and mobile previews, then update the post.
+3. Open `/sitemap_index.xml` on your site. Follow the posts sitemap and look for the post you just updated. You can submit the index URL to your site's Google Search Console property.
 
-= Why Choose Praison AI SEO? =
+= Work through an existing site =
 
-* **100% Free — Zero Paywalls, Zero Upsell Nags:** Get XML/News/Video/Image sitemaps, 301/410 Redirect Manager, 404 Monitor, Inline Bulk SEO Spreadsheet, Google Search Console analytics, Local/FAQ/HowTo/Event/Job Schema, Image Alt Text AI, `/llms.txt`, `/llms-full.txt`, and Markdown twins for AI agents — features other SEO plugins lock behind $99–$299/year subscriptions.
-* **Ultra-Fast by Architecture:** **0 bytes** of front-end CSS or JavaScript, **<= 1 front-end SQL query**, ~2 KB autoloaded options, and zero orphaned background cron jobs.
-* **Zero Decision Paralysis (Easy & Advanced Modes):** Start clean with **Easy Mode** and a **60-second Setup Wizard** with live Google SERP preview. Flip to **Advanced Mode** anytime for full technical SEO, robots directives, and AI agent discovery controls.
-* **Native WordPress 7.0+ AI Connectors (BYO Provider):** Works seamlessly with WordPress 7.0+ **Settings → Connectors** (OpenAI, Google Gemini, Anthropic Claude, and any installed AI connector) — or connect your own encrypted OpenAI API key on WordPress 5.4–6.x. All core SEO features work completely without an API key.
-* **Built for Both Classic Search & AI Search (GEO / AEO):** Ready for today's Google rankings AND tomorrow's AI assistants with `/llms.txt`, `/llms-full.txt`, per-post `.md` Markdown twins, RFC 8288 `Link:` discovery headers, `Content-Signal` in `robots.txt`, and WordPress 6.9+/7.0 **Abilities API / MCP** integration.
+* **Find gaps in older posts.** In **Posts → All Posts**, select posts and choose **Fill empty SEO descriptions from page text**. Review the results for clarity. Existing descriptions are preserved.
+* **Describe images where you manage them.** Open **Media → Library**, switch to list view, and choose **Missing alt text**. On a phone, expand the image row with **Show more details**. Enter a description and click **Save alt text**. Describe what the image contributes in context. A purely decorative image can have empty alt text.
+* **Repair broken links.** Review the 404 monitor for addresses people still visit. If a page has moved, add a redirect to its replacement.
+* **Measure search traffic.** Connect your Google Search Console property to see queries, impressions, clicks, and average position. Use these reports to identify pages worth revisiting.
 
-= Real-Time Post Editor & Unified Gutenberg SEO Sidebar =
+= Other tools you can enable =
 
-Optimize every post, page, custom post type, category, and tag while you write — no page reloads required:
-
-* **Unified Gutenberg Sidebar with Live Score Pill:** One clean top-toolbar sidebar (General, Readability, Social, Schema, Advanced) instead of cluttered inspector panels.
-* **20 Real-Time SEO & Readability Checks:** Live character & pixel-width title/description meters, focus keyword placement (title, meta description, URL slug, intro, H2/H3 headings, image alt text, density, site-wide duplicate keyword check), secondary keywords, internal/external links, word count & reading time, Flesch Reading Ease, passive voice %, transition words %, paragraph/sentence length, and subheading distribution.
-* **Live Desktop & Mobile Google Snippet Preview:** Preview your search result in real time with dynamic title template variables (`%title%`, `%sep%`, `%sitename%`, `%category%`).
-* **Live Facebook & X (Twitter) Social Card Preview:** Customize Open Graph and Twitter Card titles, descriptions, and images (`summary` & `summary_large_image`).
-* **One-Click AI Optimization in the Editor:** Generate SEO titles, meta descriptions, focus keywords, or rewrite individual Gutenberg blocks with a non-destructive side-by-side preview diff.
-* **Posts List SEO Column, Filter & Quick/Bulk Edit:** Filter posts by SEO score, missing keyword, missing description, `noindex`, or cornerstone status; edit titles and descriptions directly from Quick Edit or Bulk Edit.
-
-= AI Content & On-Page Productivity Tools =
-
-* **AI Meta Titles, Descriptions & Keywords:** Generate high-CTR titles (50–60 chars) and meta descriptions (120–160 chars) tailored to your content.
-* **AI Image SEO & Bulk Alt Text:** Detect every image missing alt text across your Media Library and generate descriptive, accessible alt text in one click.
-* **Smart Content Rewriter:** Improve, simplify, expand, shorten, fix grammar, sharpen clarity, or shift tone while preserving inline formatting.
-* **AI Post Creator, Outlines, FAQs & Content Briefs:** Turn topics into structured Gutenberg blocks (headings, lists, FAQ schema blocks) and meta tags.
-* **Internal Linking & Orphan Post Detection:** Discover related internal links with 1-click Copy/Insert in Gutenberg and surface orphan posts automatically.
-
-= AI Agent Readiness (GEO / AEO) & MCP Integration =
-
-Make your WordPress site effortlessly readable by AI coding agents, research assistants, and answer engines without risking page-cache poisoning or SEO cloaking:
-
-* **`/llms.txt` & `/llms-full.txt`:** Clean, cached Markdown site indexes that automatically exclude drafts, password-protected posts, `noindex` pages, WooCommerce cart/checkout/account pages, and paywalled content — emitting `X-Robots-Tag: noindex` and `x-markdown-tokens`.
-* **Per-Post Markdown Twins (`/*.md` & `/index.md`):** Zero-dependency HTML-to-Markdown conversion with YAML frontmatter, `X-Robots-Tag: noindex`, and `Link: <canonical>; rel="canonical"` — completely cache-safe across WP Rocket, LiteSpeed, WP Engine, Kinsta, and Cloudflare.
-* **RFC 8288 HTTP `Link:` Discovery Headers:** Lightweight discovery headers advertising your enabled `/llms.txt`, `.md` mirrors, and MCP endpoints.
-* **`Content-Signal` & AI Crawler Controls in `robots.txt`:** Fine-grained `search`, `ai-input`, and `ai-train` preferences plus per-bot controls for GPTBot, OAI-SearchBot, ClaudeBot, Claude-SearchBot, PerplexityBot, Google-Extended, CCBot, and more.
-* **WordPress 6.9+/7.0 Abilities API & MCP Server Card:** Exposes 8 native SEO abilities to the official WordPress `mcp-adapter` plus optional `/.well-known/mcp/server-card.json` discovery.
-* **Opt-In Same-URL `Accept: text/markdown` Negotiation:** Available in Advanced Mode with `Vary: Accept` and strict cache-bypass headers for uncached origins.
-
-= Complete Technical SEO & Schema Markup =
-
-* **Automatic JSON-LD Schema Markup:** Article, BlogPosting, WebPage, Organization/Person, BreadcrumbList, Product, Event, JobPosting, HowTo, and FAQ schema — with live JSON-LD preview and one-click Google Rich Results Test link.
-* **Gutenberg FAQ & Breadcrumbs Blocks (Block API v3):** Native iframe-ready blocks with automatic structured data output.
-* **XML, Image, Video, News & HTML Sitemaps:** Fast, cached sitemaps (`sitemap_index.xml`, `wp-sitemap.xml`) with per-post-type and per-post exclusion controls.
-* **301 / 302 / 307 / 308 / 410 Redirect Manager & 404 Monitor:** Indexed redirect matching, regex support, automatic slug-change redirects, CSV import/export, and one-click 404-to-301 resolution.
-* **IndexNow Instant Indexing:** Automatically notify Bing, Yandex, and participating search engines the moment you publish or update content.
-* **Full Robots & Canonical Control:** Custom canonical URLs, `noindex`/`nofollow`, `max-snippet`, `max-image-preview`, `max-video-preview`, RSS feed customization, WooCommerce out-of-stock `noindex`, and Primary Category selection.
-* **Taxonomy & Homepage SEO:** Live SERP previews, length meters, and Open Graph overrides for Categories, Tags, custom taxonomies, and your homepage/blog archive.
-
-= Bulk SEO Editor, Monitoring & Analytics =
-
-* **Inline Spreadsheet Bulk SEO Editor:** Search, filter by post type/status/missing metadata, edit SEO titles, descriptions, and focus keywords inline with live character meters, or run batch AI fills and save all modified rows in one click.
-* **One-Click SEO Migration & Backup:** Import titles, descriptions, keywords, canonicals, social tags, and robots settings from **Yoast SEO**, **Rank Math**, **All in One SEO (AIOSEO)**, **SEOPress**, and legacy Praison SEO — plus full JSON/CSV export and JSON restore.
-* **4-Tab Monitoring Workbench:** Built-in **Google Search Console** (clicks, impressions, CTR, average position, top queries & top pages), **404 Monitor**, **Backlink Monitor** (with disavow export), and **Competitor Analyzer** (side-by-side on-page SEO diff).
-* **Webmaster Verification & GA4:** One-field verification for Google, Bing, Yandex, Pinterest, and Baidu, plus optional Google Analytics 4 with IP anonymization and admin exclusion.
-* **Role-Based Access Control:** Delegate SEO settings or redirect management safely to Editors and SEO Managers.
-
-= Built for Developers, Agencies & Multilingual Sites =
-
-* **60+ REST API Endpoints (`aiseo/v1`):** Full headless WordPress and automation support with strict capability checks.
-* **70+ WP-CLI Commands:** Script bulk meta generation, audits, sitemaps, redirects, imports, and exports from the terminal.
-* **Multilingual Ready:** Compatible with WPML, Polylang, and TranslatePress.
-* **WordPress 7.x Command Palette (`Cmd/Ctrl + K`):** Jump directly to any AISEO screen from anywhere in WordPress.
-* **Clean Security & Uninstall:** AES-256-CBC API key encryption, SSRF/XSS/CSV-injection hardening, and clean single-site and multisite uninstall.
+* Preview social cards, add canonical URLs, set robots directives, and edit titles and descriptions across several pages in the bulk editor.
+* Publish XML, image, video, and news sitemaps. Add breadcrumbs and structured data for articles, organizations, and WooCommerce products.
+* Under **AISEO → Settings → Search Appearance**, choose individual crawl cleanup options, such as removing WordPress shortlink tags and headers.
+* Publish an `/llms.txt` index and Markdown versions of eligible public posts. Configure AI crawler preferences and IndexNow notifications separately.
+* Connect an AI provider for draft titles, descriptions, outlines, and image descriptions. You can review its suggestions before using them.
+* Automate supported tasks with WP-CLI or the WordPress REST API. [Read the documentation](https://seo.praison.ai/).
 
 == Installation ==
 
-= Automatic Installation =
-
-1. Log in to your WordPress admin dashboard.
-2. Go to **Plugins → Add New**.
-3. Search for **Praison AI SEO** (or **AISEO**).
-4. Click **Install Now**, then click **Activate**.
-
-= Quick 60-Second Setup =
-
-1. Follow the automatic **Setup Wizard** (or open **AISEO → Setup wizard** anytime).
-2. If another SEO plugin is detected (Yoast SEO, Rank Math, AIOSEO, or SEOPress), click **Import** right inside Step 1 to migrate your existing SEO data safely.
-3. Choose your site identity (Organization or Person), toggle core features, and preview your homepage Google snippet.
-4. *(Optional)* To enable AI generation: on **WordPress 7.0+**, configure any provider under **Settings → Connectors** (OpenAI, Google Gemini, Anthropic Claude); on earlier WordPress versions, add your OpenAI API key under **AISEO → Settings**.
-
-= Manual Installation =
-
-1. Download the plugin ZIP file from WordPress.org.
-2. In your WordPress admin, go to **Plugins → Add New → Upload Plugin**.
-3. Upload the ZIP file, click **Install Now**, and **Activate**.
+1. In WordPress admin, open **Plugins → Add New Plugin**, search for **Praison AI SEO**, and click **Install Now**. If you already downloaded the ZIP, choose **Upload Plugin** on the same screen.
+2. Click **Activate**. Follow the setup wizard, or reopen it from **AISEO → Setup wizard**.
+3. Choose your site identity, review the sitemap setting, and save your homepage title and description. Open the dashboard when the wizard finishes.
 
 == Frequently Asked Questions ==
 
-= Is Praison AI SEO really 100% free? =
+= Do I need to pay or connect an AI provider? =
 
-Yes. Every feature in Praison AI SEO — including XML/News/Video/Image sitemaps, Redirect Manager, 404 Monitor, Inline Bulk SEO Spreadsheet, Google Search Console reports, Image SEO alt text, `/llms.txt`, `/llms-full.txt`, Markdown twins, Schema Markup, REST API, and WP-CLI — is 100% free with no pro paywall or locked tabs. If you choose to use optional AI generation features, you connect your own AI provider (via WordPress 7.0 Connectors or your own OpenAI API key) and pay only your provider's direct usage rate (typically fractions of a cent per post).
+The plugin is free. Search previews, manual editing, structured data, sitemaps, and redirects work without an AI provider. For optional AI generation, configure a supported provider under **Settings → Connectors** on WordPress 7.0 or later, or enter your OpenAI API key in **AISEO → Settings**. Your provider's usage charges may apply.
 
-= Can I migrate from Yoast SEO, Rank Math, All in One SEO, or SEOPress without losing rankings? =
+= Will search engines use my title and description exactly as written? =
 
-Yes! Praison AI SEO includes a built-in one-click importer (inside both the Setup Wizard and **AISEO → Bulk Operations**) that automatically detects your existing plugin, shows how many posts have SEO data, and migrates your meta titles, meta descriptions, focus keywords, canonical URLs, social metadata, and `noindex`/`nofollow` settings across all public post types (posts, pages, and custom post types). You can also export full JSON or CSV backups anytime.
+The preview shows how your wording could appear. Search engines choose the title and snippet they display and may adapt them to the query. Use Search Console to follow changes in impressions and clicks over time. A preview or an SEO score cannot predict a ranking.
 
-= Do I need an OpenAI API key to use this plugin? =
+= Can I bring over metadata from another SEO plugin? =
 
-No. All non-AI SEO features — real-time 20-check content analysis, Google SERP & social previews, XML sitemaps, JSON-LD schema markup, 301/410 redirects, 404 monitor, bulk spreadsheet editing, Google Search Console, IndexNow, `/llms.txt`, and Markdown twins — work 100% without any API key. On **WordPress 7.0+**, AI features work natively with **Settings → Connectors** (OpenAI, Google Gemini, Anthropic Claude, and more). On WordPress 5.4–6.x, you can optionally add an OpenAI API key under **AISEO → Settings**.
+The importer supports Yoast SEO, Rank Math, All in One SEO, and SEOPress. Back up your site first. Use the importer in the setup wizard or bulk operations, then compare titles, descriptions, canonicals, and indexing settings on a few important pages before you deactivate the old plugin.
 
-= Will Praison AI SEO slow down my WordPress website? =
+= Can I use the plugin with the Classic Editor or WooCommerce? =
 
-No. Praison AI SEO loads **0 bytes of front-end CSS or JavaScript** on visitor pages, runs at most **1 batched front-end SQL query** (with 0 redirect queries when no redirects are configured), keeps autoloaded options under ~2.1 KB, caches sitemaps and `/llms.txt` documents, and lazy-loads admin/AI/REST classes only when needed.
+The block editor has an SEO sidebar, and the Classic Editor has an SEO metabox. WooCommerce stores can add product structured data and configure visibility for out-of-stock products.
 
-= How does Praison AI SEO optimize my site for AI search engines like ChatGPT, Claude, and Perplexity (GEO / AEO)? =
+= Which features send data outside WordPress? =
 
-Beyond clean semantic JSON-LD schema markup and IndexNow, Praison AI SEO publishes a clean, cached `/llms.txt` (and optional `/llms-full.txt`), lets you enable cache-safe per-post Markdown twins (`/*.md` with YAML frontmatter, `X-Robots-Tag: noindex`, and canonical `Link:` headers), emits RFC 8288 HTTP `Link:` discovery headers, configures `Content-Signal` (`search`, `ai-input`, `ai-train`) and AI crawler rules in `robots.txt`, and registers 8 native WordPress Abilities API / MCP tools.
+Optional integrations include AI providers, Google Search Console, Google Analytics, IndexNow, and checks on competitor or backlink URLs. See the External Services section for what each feature sends and when.
 
-= Does it work with Gutenberg, Classic Editor, WooCommerce, and custom post types? =
+= Where can I get help? =
 
-Yes! You get a unified Gutenberg `PluginSidebar` with a live top-bar SEO score badge, full Classic Editor metabox support, automatic WooCommerce product schema and cart/checkout/out-of-stock protections, Taxonomy SEO for categories/tags/custom taxonomies, and per-post-type controls for all custom post types.
-
-= Does it work with page cache plugins like WP Rocket, LiteSpeed Cache, WP Engine, Kinsta, or Cloudflare? =
-
-Yes. `/llms.txt`, `/llms-full.txt`, XML sitemaps, HTTP `Link:` headers, and per-post `.md` Markdown twins all use distinct URLs or client-agnostic headers and have **zero** risk of page-cache poisoning. Same-URL `Accept: text/markdown` negotiation is strictly opt-in (off by default) with `Vary: Accept`, `DONOTCACHEPAGE`, and `Cache-Control: private, no-store` safeguards.
-
-= Is my site data sent to any third-party servers? =
-
-No data is ever sent to the plugin author's servers. External requests only happen when you explicitly trigger an optional feature (such as clicking an AI generate button, enabling IndexNow, connecting your own Google Search Console OAuth app, enabling GA4, or analyzing a competitor/backlink URL you enter). Your API key is stored encrypted in your database using AES-256-CBC.
-
-= Does it support WP-CLI, REST API, and multilingual plugins? =
-
-Yes! Praison AI SEO includes **70+ WP-CLI commands**, **60+ REST API endpoints** under `aiseo/v1`, WordPress 6.9+/7.0 Abilities API / MCP support, and compatibility with **WPML**, **Polylang**, and **TranslatePress**.
-
-= Where can I get documentation or report an issue? =
-
-* Documentation: https://seo.praison.ai/
-* GitHub Repository: https://github.com/MervinPraison/seo-wordpress
-* Issue Tracker: https://github.com/MervinPraison/seo-wordpress/issues
-* Website: https://praison.ai
+See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org support forum](https://wordpress.org/support/plugin/seo-wordpress/), or [report an issue on GitHub](https://github.com/MervinPraison/seo-wordpress/issues).
 
 == Screenshots ==
 
-1. Praison AI SEO dashboard with Easy/Advanced mode, site setup score, 1-click module toggles (Schema, XML sitemaps, llms.txt, IndexNow, MCP abilities), and metadata overview
-2. Unified Gutenberg SEO sidebar with live toolbar score badge, 20 real-time SEO & readability checks, 1-click AI generation, and desktop/mobile Google snippet preview
-3. Post editor SEO metabox with 0-100 real-time score, AI generation buttons, and SEO, Readability, Social, Schema, and Advanced tabs
-4. Content Analysis tool evaluating 20+ real-time SEO and readability factors including keyword density, passive voice, transition words, and link checks
-5. Settings screen with WordPress 7.0 AI Connectors support, Title Format variable chips, AI Agent Discovery (Markdown twins & MCP), Search appearance, and Connections
-6. Image SEO & Alt Text Optimization dashboard tracking missing alt text across your Media Library with one-click bulk AI generation
-7. Technical SEO Redirects Manager supporting 301/302/307/308/410 redirects, regular expressions, CSV import/export, and WP-CLI commands
-8. Inline Bulk SEO Editor & Import/Export with live character meters, one-click migration from Yoast SEO, Rank Math, All in One SEO, and SEOPress, plus JSON/CSV export and restore
+1. Dashboard showing the site setup score and switches for individual SEO features.
+2. Block editor with the SEO sidebar open alongside an article.
+3. Editor metabox showing the page score and suggestions while editing.
+4. Content Analysis results with individual scores for the selected page.
+5. General settings for AI connections and title formatting.
+6. Image SEO dashboard listing images that need an alt-text review.
+7. Redirect Manager form for sending an old URL to its replacement.
+8. Bulk editor for reviewing and updating metadata across multiple posts.
+9. Media Library list view with a saved image description and an alt-text field ready to save.
+10. Search Appearance settings with shortlink removal enabled and the other crawl cleanup options visible.
 
 == Changelog ==
 
