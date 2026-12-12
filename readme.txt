@@ -8,33 +8,47 @@ Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Write search titles and descriptions, create XML sitemaps, fix broken links, and add structured data in WordPress. AI writing tools are optional.
+Free WordPress SEO toolkit with live content checks, AI writing, WooCommerce schema, XML sitemaps, redirects, Search Console reports, and llms.txt.
 
 == Description ==
 
-When someone finds a page in search, its title and description help them decide whether to visit. Praison AI SEO lets you write both in WordPress, preview them while you edit, and check which published pages still need attention. You can set up your site, edit metadata, and publish a sitemap without an AI account.
+**See what to improve before you publish, fix older pages in bulk, and find your next opportunity in Google Search Console.** Praison AI SEO brings these tools into WordPress for bloggers, publishers, and WooCommerce stores. Every plugin feature is free. Connect your own AI provider when you want help writing.
 
-= Start with one page =
+= Feature highlights =
 
-1. Open **AISEO → Setup wizard**. Choose **Easy** mode, enter your site identity, and write a title and description for your homepage.
-2. Edit a post that answers a question your readers ask. Open the SEO panel, write a title that names the topic, and use the description to tell readers what they will learn. Check the desktop and mobile previews, then update the post.
-3. Open `/sitemap_index.xml` on your site. Follow the posts sitemap and look for the post you just updated. You can submit the index URL to your site's Google Search Console property.
+* **Live SEO score and 20+ content checks.** Open the Gutenberg sidebar as you write. Spot titles that may get cut off, focus keywords already used on another post, and paragraphs that run long. Classic Editor users can open the SEO metabox.
+* **Search and social previews.** Compare desktop and mobile search snippets, then choose the headline, description, and image readers will see in your Facebook and X card previews.
+* **AI writing inside the editor.** Turn a topic into a brief, outline, or FAQ. Generate titles and descriptions, or compare a rewritten block with your original before applying it.
+* **Bulk SEO editor and image alt text.** Edit titles, descriptions, and keywords in a spreadsheet-style view. Fill empty descriptions from page text, find images missing alt text, and describe them in the Media Library or use AI to draft descriptions.
+* **AI search and agent discovery.** Publish an `/llms.txt` index, extended excerpts at `/llms-full.txt`, and Markdown versions of eligible public pages. Set separate crawler preferences for search, AI input, and training.
+* **WooCommerce product SEO.** Give search engines structured product data for variants, prices, availability, identifiers, and shipping when those details are available. Choose how out-of-stock products are indexed.
+* **XML sitemaps, redirects, and 404 monitoring.** Help crawlers find articles, images, videos, and news. See which old URLs still get traffic and send visitors to the right replacement.
+* **Google Search Console in WordPress.** Find pages with plenty of impressions and few clicks, see which queries bring them up, and use the snippet preview to try a clearer title.
 
-= Work through an existing site =
+= Tools for publishers and content teams =
 
-* **Find gaps in older posts.** In **Posts → All Posts**, select posts and choose **Fill empty SEO descriptions from page text**. Review the results for clarity. Existing descriptions are preserved.
-* **Describe images where you manage them.** Open **Media → Library**, switch to list view, and choose **Missing alt text**. On a phone, expand the image row with **Show more details**. Enter a description and click **Save alt text**. Describe what the image contributes in context. A purely decorative image can have empty alt text.
-* **Repair broken links.** Review the 404 monitor for addresses people still visit. If a page has moved, add a redirect to its replacement.
-* **Measure search traffic.** Connect your Google Search Console property to see queries, impressions, clicks, and average position. Use these reports to identify pages worth revisiting.
+* **Internal links and orphan posts.** Find published posts with no incoming internal links and get suggestions for related articles to link from your content.
+* **Posts list and site-wide templates.** Filter for missing descriptions, focus keywords, or pages marked `noindex`. Use Quick Edit for one post or title templates for recurring formats across a post type.
+* **Structured data and editor blocks.** Preview JSON-LD for articles, local businesses, events, job postings, FAQs, and how-to guides. Insert FAQ and breadcrumb blocks directly into a post.
+* **Traffic and competitor research.** Compare a competitor page's on-page SEO, check backlinks you track, and connect GA4 or add webmaster verification codes.
 
-= Other tools you can enable =
+= Technical SEO and site management =
 
-* Preview social cards, add canonical URLs, set robots directives, and edit titles and descriptions across several pages in the bulk editor.
-* Publish XML, image, video, and news sitemaps. Add breadcrumbs and structured data for articles, organizations, and WooCommerce products.
-* Under **AISEO → Settings → Search Appearance**, choose individual crawl cleanup options, such as removing WordPress shortlink tags and headers.
-* Publish an `/llms.txt` index and Markdown versions of eligible public posts. Configure AI crawler preferences and IndexNow notifications separately.
-* Connect an AI provider for draft titles, descriptions, outlines, and image descriptions. You can review its suggestions before using them.
-* Automate supported tasks with WP-CLI or the WordPress REST API. [Read the documentation](https://seo.praison.ai/).
+* **Indexing and crawl controls.** Choose canonical URLs, robots directives, search preview limits, and individual crawl cleanup options. Set external link attributes, customize RSS output, or shorten taxonomy archive URLs with collision checks.
+* **Sitemaps for people and search engines.** Add a paginated HTML sitemap for visitors, control what goes into XML sitemaps, and use IndexNow to notify participating search engines when you publish changes.
+* **Automatic URL changes.** Send old post and category URLs to their replacements with 301 redirects, or return 410 Gone for removed content. Use regex rules for URL patterns and CSV import or export for larger moves.
+* **Caching for busy sites.** The plugin caches generated XML sitemaps and AI discovery indexes so repeated crawler visits can reuse the same output.
+* **Migration and backups.** Import SEO metadata from Yoast SEO, Rank Math, All in One SEO, or SEOPress. Export data as JSON or CSV and restore post metadata from a JSON backup.
+* **Multilingual sites and teams.** Work with WPML, Polylang, or TranslatePress for translated URLs and language annotations. Assign SEO permissions by role.
+* **Developer and AI integrations.** Automate work with WP-CLI and the REST API. Expose SEO abilities through the WordPress MCP Adapter or configure a supported AI provider under **Settings → Connectors** on WordPress 7.0 or later.
+
+= Try it on one post =
+
+1. Activate the plugin and open **AISEO → Setup wizard**. Choose **Easy** mode, enter your site identity, and preview your homepage title and description.
+2. Open a published post. In the SEO panel, write a title that names the topic and a description that gives readers a reason to click. Check the mobile preview and update the post.
+3. Visit `/sitemap_index.xml` on your site, open the posts sitemap, and look for that post. When you're ready to work across the site, open the bulk editor or switch to **Advanced** mode for more controls.
+
+[Explore the documentation](https://seo.praison.ai/).
 
 == Installation ==
 
