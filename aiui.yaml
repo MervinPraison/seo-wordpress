@@ -223,6 +223,8 @@ navbar:
     label: Quick start
     href: /docs/getting-started/installation
   links:
+  - label: Feature directory
+    href: /docs/feature-directory
   - label: GitHub
     href: https://github.com/MervinPraison/seo-wordpress
 footer:
