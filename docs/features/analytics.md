@@ -1,6 +1,6 @@
 # Google Analytics (GA4)
 
-Use a GA4 web stream to measure visits after people reach your site. Praison AI SEO can load the Google tag on eligible frontend pages. Events and visitor reports appear in your Google Analytics property.
+Use a GA4 web stream to measure visits to eligible frontend pages. Praison AI SEO loads the Google tag, and reports appear in your Analytics property.
 
 ```diagram
 type: flow
@@ -17,6 +17,8 @@ steps:
 
 ## Connect a web stream
 
+**Before enabling the tag**, check whether another plugin or your theme already inserts it. Use one installation of the tag so visits are counted once.
+
 <Steps>
 <Step title="Choose the stream">
 
@@ -30,14 +32,18 @@ In **AISEO → Settings → Connections → Google Analytics**, turn on **Enable
 </Step>
 <Step title="Set the tracking options">
 
-Review the IP anonymization and logged-in user options, then choose **Save Settings**. If another plugin or your theme already inserts the same tag, choose one place to manage it so visits are counted once.
+Review the IP anonymization and logged-in user options, then choose **Save Settings**.
 
 </Step>
 </Steps>
 
 ## Verify a visit
 
-Open a public page in a signed-out browser session. View its source and search for your measurement ID and `googletagmanager.com/gtag/js`. Then open the property's Realtime report and look for the visit. If the tag is present but the event is absent, check consent settings and browser tracking protection.
+1. Open a public page in a signed-out browser session.
+2. Search the page source for your measurement ID and `googletagmanager.com/gtag/js`.
+3. Open the property’s Realtime report and look for your visit.
+
+If the tag is present but no visit appears, check consent settings and browser tracking protection.
 
 <AccordionGroup>
 <Accordion title="Why does my own visit fail to appear?">

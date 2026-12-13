@@ -25,20 +25,30 @@ In **AISEO → Settings → Security & Access → Security & Logging**, review t
 
 <Step title="Locate the log">
 
-Confirm the host's PHP error-log destination. In version 5.2.0 the plugin's logging helper also checks the WordPress `WP_DEBUG_LOG` or plugin `AISEO_DEBUG` constant. Debug-level helper entries specifically require `AISEO_DEBUG`.
+Confirm the host’s PHP error-log destination.
+
+| Entry | Required logging constant in 5.2.0 |
+| --- | --- |
+| Helper entries | `WP_DEBUG_LOG` or `AISEO_DEBUG` |
+| Debug-level helper entries | `AISEO_DEBUG` |
 
 </Step>
 
 <Step title="Find the matching event">
 
-Reproduce the problem once. In the configured error log, search for `[AISEO` and the timestamp of the attempt. Record the level, category, and relevant message.
+1. Reproduce the problem once and record the time.
+2. Search the configured log for `[AISEO` near that time.
+3. Record the log level, category, and message.
 
 </Step>
 </Steps>
 
 <Accordion title="What should I include in a support request?">
 
-Include the time, operation, log level, category, and relevant error text. Remove credentials, account identifiers, and unrelated site details from the excerpt. Return any temporary debugging settings to their previous values after the session.
+- **Include** the time, operation, log level, category, and relevant error text.
+- **Remove** credentials, account identifiers, and unrelated site details.
+
+Restore temporary debugging settings after the session.
 
 </Accordion>
 

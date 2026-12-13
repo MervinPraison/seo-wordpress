@@ -58,12 +58,12 @@ Choose **Check** beside the record. Use **Check All** to refresh the listed link
 
 <Accordion title="Why does a visible link show as lost?">
 
-View the referring page’s source and look for the target URL exactly as you entered it. A relative path, a different trailing slash, or a link inserted by JavaScript can explain why an otherwise visible link was marked lost.
+View the referring page’s source and compare the target with the exact URL you entered. Check for a different trailing slash, a relative path, or a link inserted by JavaScript.
 
 </Accordion>
 
-**Export Disavow** creates a text file for review. Exporting it does not submit it to a search engine.
+**Export Disavow** creates a local text file. Review it before deciding whether to submit it to a search engine.
 
-For a comparison of two pages' headings, links, and content, use [competitor analysis](/docs/monitoring/competitor-analysis).
-
-For a closer review, use the [AI backlink assessment](backlink-quality.md) or [export selected source domains](disavow-export.md).
+- [Compare two pages](/docs/monitoring/competitor-analysis) by their headings, links, and content.
+- [Assess a backlink](backlink-quality.md) using its saved details.
+- [Export selected source domains](disavow-export.md) for disavow review.

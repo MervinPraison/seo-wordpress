@@ -25,21 +25,21 @@ Find the post ID and review its saved focus keyword.
 
 <Step title="Inspect the proposed slug">
 
-Run the preview below, replacing 123 with the actual ID. Compare the original and proposed slug, removed words, and suggestions.
-
-</Step>
-
-<Step title="Apply a reviewed change">
-
-If the new address is appropriate, run the same command with `--apply`. Record the old permalink first so you can check it after the update.
-
-</Step>
-</Steps>
+Replace `123` with the post ID and run either preview command. Compare the original slug, proposed slug, removed words, and suggestions.
 
 ```sh
 wp aiseo permalink optimize 123
 wp aiseo permalink optimize 123 --format=json
 ```
+
+</Step>
+
+<Step title="Apply a reviewed change">
+
+Record the old permalink. If the new address suits the article, run the same command with `--apply`.
+
+</Step>
+</Steps>
 
 <Accordion title="Can I preview more than one post?">
 
@@ -47,4 +47,5 @@ For a site overview, run `wp aiseo permalink analyze`. For a bounded preview acr
 
 </Accordion>
 
-After applying a change, open both the new URL and the previous URL. Verify that the new page loads and that visitors following the old link reach the intended page. Check the redirect manager if the old address no longer resolves.
+1. Open the new URL and confirm that the intended page loads.
+2. Visit the old URL and check its destination. If it no longer resolves, check the redirect manager.

@@ -50,7 +50,9 @@ Update the post and look for a `FAQPage` node in the public JSON-LD when schema 
 </Step>
 </Steps>
 
-The sidebar fields store structured data. Use the [FAQ block](faq-block.md) to display new questions and answers in the article itself. The schema output can also read supported Yoast and Rank Math FAQ blocks already in the article. If the same question appears in the sidebar and a supported block, review the resulting answer in the rendered schema.
+The sidebar stores structured data. Use the [FAQ block](faq-block.md) to display new questions and answers in the article.
+
+The plugin can also read supported Yoast and Rank Math FAQ blocks. If a question appears in both a block and the sidebar, inspect the resulting answer in the published schema.
 
 <Accordion title="Will filling these fields create an FAQ section for visitors?">
 

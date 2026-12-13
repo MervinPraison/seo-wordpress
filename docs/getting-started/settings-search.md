@@ -19,12 +19,19 @@ steps:
 <Tabs>
 <Tab title="I know its name">
 
-Type “default social image” in **Search settings**. Use the matching field, then select **Save Settings**.
+1. Type a field name such as “default social image” into **Search settings**.
+2. Edit the matching setting and select **Save Settings**.
 
 </Tab>
 <Tab title="I want to browse">
 
-Choose **Show all sections** or choose a tab such as **Search Appearance**. If a guide calls for a control hidden by the current view, switch to [Advanced mode](interface-modes.md).
+Choose **Show all sections** or open a tab such as **Search Appearance**. For controls hidden by the current view, switch to [Advanced mode](interface-modes.md).
 
 </Tab>
 </Tabs>
+
+<Accordion title="How do I return to the full settings layout?">
+
+Clear the search field or choose a section tab. After saving, check the public page or endpoint that uses the setting.
+
+</Accordion>

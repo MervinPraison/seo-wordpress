@@ -37,11 +37,18 @@ edges:
 
 ## Generate and choose an option
 
-Open **AISEO → SEO Tools → Meta Variations**, search for the saved post, then choose **Generate Title Variations** or **Generate Description Variations**. The results list presents alternatives and their character lengths. The plugin builds title options from the post title, focus keyword and site name. Description generation uses the site's AI provider.
+Open **AISEO → SEO Tools → Meta Variations** and find the saved post. Choose the field you want to compare.
 
-For an article about an April wildflower walk, compare a location-led title with one that names the plants. Choose the one that fits the article and makes sense to a reader seeing it in isolation. Copy your preferred candidate into the [SEO sidebar](/docs/editor/seo-sidebar), edit it and save the post.
+- **Generate Title Variations** uses the post title, focus keyword and site name.
+- **Generate Description Variations** uses the site’s AI provider.
 
-Reload the article's public page to confirm which title or description is in use. The list presents writing options. It does not run a search traffic experiment.
+The results show each candidate and its character length.
+
+For an April wildflower walk, compare a location-led title with one naming the plants. Which one best describes the article to a first-time visitor?
+
+Copy the candidate into the [SEO sidebar](/docs/editor/seo-sidebar), edit it and save.
+
+Reload the public page to verify its title or description. Comparing candidates here gives you wording options without running a search traffic experiment.
 
 <Accordion title="Does generating several options change the live search title?">
 

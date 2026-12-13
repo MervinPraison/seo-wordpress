@@ -1,6 +1,8 @@
 # Advanced content analysis
 
-Use the advanced analyzer to examine an existing post's structure, keyword use, readability, links, and technical signals together. It reads the saved content and metadata. The [editor analysis](../editor/content-analysis.md) gives feedback during writing.
+Analyze a saved post's structure, keyword use, readability, links, and technical signals. The analyzer reads its content and metadata.
+
+Use the [editor analysis](../editor/content-analysis.md) for feedback while writing.
 
 ## Investigate one saved article
 
@@ -22,11 +24,16 @@ steps:
 wp aiseo advanced analyze 123 --keyword="coastal walks" --format=json
 ```
 
-Replace the example ID and phrase. Start with one specific finding, such as missing alt text or an overly long first paragraph. Inspect the actual post before editing. Some signals, such as a call-to-action phrase, are more relevant to a landing page than to a reference article.
+Replace the example ID and phrase. Choose one finding, such as missing alt text or a long opening paragraph, and inspect the passage.
 
-Update the post and run the same command to compare the individual finding. The score is a set of plugin checks. For actual clicks and impressions use [Search Console](../monitoring/search-console.md). For a saved multi-section assessment use the [per-post report](../integrations/post-report.md).
+Consider what the page does. A call-to-action check can matter more for a landing page than for a reference article.
 
-[Analyze several posts at once](bulk-content-analysis.md).
+Update the post and run the same command to compare that finding.
+
+- Check actual clicks and impressions in [Search Console](../monitoring/search-console.md).
+- Read the [per-post report](../integrations/post-report.md) for a saved assessment across several sections.
+
+- [Analyze several posts at once](bulk-content-analysis.md) to find other pages needing attention.
 
 <Accordion title="What if my draft revision is missing from the analysis?">
 

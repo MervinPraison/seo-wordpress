@@ -1,6 +1,6 @@
 # MCP server discovery card
 
-A public JSON card tells compatible clients where to find your MCP endpoint. First configure an actual service, such as the [official WordPress MCP Adapter](/docs/integrations/abilities). The card describes that service.
+A public JSON card tells compatible clients where to find your MCP endpoint.
 
 ```diagram
 type: flow
@@ -15,6 +15,8 @@ steps:
 ```
 
 ## Publish and verify the card
+
+**Before you start**, configure a working HTTPS endpoint on a public site, such as the [official WordPress MCP Adapter](/docs/integrations/abilities). The card is off by default.
 
 <Steps>
 <Step title="Find the discovery panel">
@@ -36,7 +38,7 @@ Save and open `/.well-known/mcp/server-card.json` under the site's home URL. Che
 </Step>
 </Steps>
 
-The card is off by default and requires both a public site and a resolved endpoint. A request for the JSON should return a JSON content type and a noindex header.
+Check that the JSON response supplies a JSON content type and a noindex header.
 
 <Accordion title="What does publishing the card expose?">
 

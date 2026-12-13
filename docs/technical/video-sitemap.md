@@ -28,7 +28,12 @@ Give the post a meaningful title and description, and set a featured image. A su
 </Step>
 <Step title="Check both XML addresses">
 
-Open `/video-sitemap.xml` and inspect the XML. Check that `loc` leads to the landing page and `video:player_loc` leads to the intended player.
+Open `/video-sitemap.xml` and compare the XML fields.
+
+| Field | Expected destination |
+| --- | --- |
+| `loc` | The video’s landing page. |
+| `video:player_loc` | The intended player. |
 
 </Step>
 </Steps>
@@ -36,7 +41,9 @@ Open `/video-sitemap.xml` and inspect the XML. Check that `loc` leads to the lan
 <AccordionGroup>
 <Accordion title="Why is a playable video missing from the XML?">
 
-If a video is missing, check the thumbnail, description, page indexing settings and any `noimageindex` directive. A video injected solely by a theme or player script may be absent from the stored content that the collector scans.
+- Check the thumbnail and description.
+- Check the page’s indexing status and any `noimageindex` directive.
+- Look for the video in stored post content. The collector can miss videos inserted only by a theme or player script.
 
 </Accordion>
 </AccordionGroup>

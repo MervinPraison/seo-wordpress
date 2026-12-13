@@ -1,6 +1,6 @@
 # Extended excerpts at llms-full.txt
 
-Offer assistants more context than the short index by publishing a single Markdown document with excerpts from eligible articles. An excerpt is drawn from the converted article body and is limited to roughly 120 words per item.
+Publish a single Markdown document with longer excerpts from eligible articles. Each excerpt draws roughly 120 words or fewer from the converted article body.
 
 ```diagram
 type: flow
@@ -38,7 +38,9 @@ Open `/llms-full.txt` below the site's home URL. Search for **Full excerpts**, f
 
 <Accordion title="Why does the file contain so little text?">
 
-This option is off by default and depends on the short index. Both documents use the same post-type selection, item limits, and visibility checks. If the public file is unexpectedly short, check the body of the selected article and its indexing settings.
+The extended document is off by default. It uses the short index’s post types, item limits, and visibility checks.
+
+If a sample is unexpectedly short, compare the article body with its excerpt and check its indexing settings.
 
 </Accordion>
 

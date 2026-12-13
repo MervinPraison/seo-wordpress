@@ -1,6 +1,6 @@
 # Feature directory
 
-Choose a section to see its guides. Each link opens the instructions for that feature. If you already know a setting or command name, use site search.
+Expand a task below to find its guides. Use site search when you know the name of a setting or command.
 
 ```diagram
 type: mindmap
@@ -44,6 +44,8 @@ root:
 
 <Accordion title="Post editor">
 
+**Search snippets**
+
 - [SEO sidebar and metabox](editor/seo-sidebar.md)
 - [Search metadata](features/meta-optimization.md)
 - [SEO titles](features/title-optimization.md)
@@ -52,9 +54,15 @@ root:
 - [Meta description templates](editor/description-templates.md)
 - [Fill empty SEO metadata when saving a post](editor/metadata-on-save.md)
 - [Desktop and mobile search previews](editor/search-preview.md)
+
+**Social sharing**
+
 - [Social cards and previews](editor/social-previews.md)
 - [Default social sharing image](editor/default-social-image.md)
 - [Default X card type and account](editor/default-x-card.md)
+
+**Content checks and organization**
+
 - [Focus and secondary keywords](editor/focus-keywords.md)
 - [Content analysis and live SEO score](editor/content-analysis.md)
 - [Readability checks](editor/readability.md)
@@ -112,6 +120,8 @@ root:
 
 <Accordion title="Crawling and indexing">
 
+**Sitemaps and notifications**
+
 - [XML sitemap index](features/sitemap.md)
 - [Exclude a post from the XML sitemap](technical/sitemap-exclusion.md)
 - [Archive sitemaps](technical/archive-sitemaps.md)
@@ -120,6 +130,9 @@ root:
 - [Google News sitemap](technical/news-sitemap.md)
 - [HTML sitemap for visitors](technical/html-sitemap.md)
 - [IndexNow notifications](technical/indexnow.md)
+
+**Eligibility, preferred URLs, and search previews**
+
 - [Indexing and search preview controls](technical/robots-meta.md)
 - [Indexing for archives and site search](technical/archive-indexing.md)
 - [Limit text, image, and video previews](technical/search-preview-limits.md)
@@ -131,14 +144,22 @@ root:
 
 <Accordion title="Redirects and feeds">
 
+**Write and manage redirects**
+
 - [Redirect manager](technical/redirects.md)
 - [Redirect an individual post from the editor](technical/post-redirect.md)
 - [Redirect a group of URLs with one rule](technical/regex-redirects.md)
 - [Redirects after slug and status changes](technical/automatic-redirects.md)
+- [Redirect CSV import and export](technical/redirect-csv.md)
+
+**Fix missing URLs**
+
 - [Find and resolve 404 errors](technical/monitor-404.md)
 - [Find a redirect destination for a missing URL](technical/redirect-suggestions.md)
-- [Redirect CSV import and export](technical/redirect-csv.md)
 - [Attachment page redirects](technical/attachment-redirects.md)
+
+**Links and feeds**
+
 - [External link attributes](technical/external-links.md)
 - [RSS feed customization](technical/rss.md)
 
@@ -161,9 +182,15 @@ root:
 
 <Accordion title="Structured data">
 
+**Page and site schema**
+
 - [Page schema and JSON-LD](editor/schema.md)
 - [Articles, blog posts, and web pages](reference/article-schema.md)
 - [Local business schema](technical/local-business.md)
+- [Site-wide schema map](integrations/schema-map.md)
+
+**Schema for specific content types**
+
 - [FAQ block](editor/faq-block.md)
 - [FAQ schema fields in the SEO sidebar](editor/faq-schema-fields.md)
 - [Recipe schema](reference/recipe-schema.md)
@@ -171,7 +198,6 @@ root:
 - [Event schema](reference/event-schema.md)
 - [Course schema](reference/course-schema.md)
 - [Job posting schema](reference/job-schema.md)
-- [Site-wide schema map](integrations/schema-map.md)
 
 </Accordion>
 
@@ -207,13 +233,21 @@ root:
 
 <Accordion title="AI discovery">
 
+**Publish plain-text alternatives**
+
 - [Publish llms.txt](integrations/llms-txt.md)
 - [Extended excerpts at llms-full.txt](integrations/llms-full.md)
 - [Per-post Markdown twins](integrations/markdown-twins.md)
 - [Request Markdown at the article URL](integrations/markdown-negotiation.md)
+
+**Set access preferences and advertise resources**
+
 - [Rules for individual AI crawlers](integrations/ai-crawler-rules.md)
 - [Declare Content-Signal preferences](integrations/content-signal.md)
 - [Discover resources through HTTP Link headers](integrations/discovery-headers.md)
+
+**Connect AI clients to WordPress**
+
 - [WordPress abilities and MCP tools](integrations/abilities.md)
 - [MCP server discovery card](integrations/mcp-server-card.md)
 

@@ -16,6 +16,8 @@ steps:
 
 ## Publish and check your index
 
+**Before enabling the index**, check WordPress **Settings → Reading**. A site that discourages indexing does not serve the plugin’s public index.
+
 <Steps>
 <Step title="Enable the public index">
 
@@ -38,7 +40,9 @@ Save and open `/llms.txt` relative to your site's home URL. Look for a published
 
 <Accordion title="Why are some published posts missing?">
 
-Drafts, password-protected pages, noindexed posts, sitemap exclusions, and WooCommerce transactional pages are filtered out. The query applies the per-type limit before filtering for eligibility, so a section can contain fewer entries than the configured maximum. A site that discourages indexing under WordPress **Settings → Reading** does not serve the plugin's public index.
+- **Post visibility.** Drafts, password-protected pages, and noindexed posts are filtered out.
+- **Site exclusions.** Sitemap exclusions and WooCommerce transactional pages are also filtered out.
+- **Item limits.** The query applies its per-type limit before filtering, so a section can contain fewer entries than the configured maximum.
 
 </Accordion>
 

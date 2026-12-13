@@ -41,9 +41,9 @@ Save and inspect the published page. Read each question beside its answer, then 
 </Step>
 </Steps>
 
-Use this block when you already know the answers. For suggested questions based on existing source material, see the [FAQ generator](/docs/content/faq-generator). Review generated answers before publishing them in the block.
+- **Need suggested questions?** Use the [FAQ generator](/docs/content/faq-generator) with your source material. Review the answers before adding them to the block.
 
-[Describe questions already on the page using the SEO sidebar](faq-schema-fields.md).
+- **Already display your questions?** [Describe questions already on the page using the SEO sidebar](faq-schema-fields.md).
 
 <Accordion title="Should I enter every block question again in the schema sidebar?">
 

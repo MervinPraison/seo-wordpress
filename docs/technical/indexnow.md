@@ -36,13 +36,21 @@ On a site with WP-CLI, inspect pending events with the read-only command below s
 wp cron event list --fields=hook,next_run_gmt
 ```
 
+Look for the `aiseo_indexnow_submit` hook soon after an update.
+
 </Step>
 </Steps>
+
+Each request identifies the site host, verification key, public key-file URL and changed URL. Participating search engines decide when to crawl or index the page.
 
 <AccordionGroup>
 <Accordion title="Why did the scheduled event disappear?">
 
-Look for the hook named `aiseo_indexnow_submit`. A job can disappear after it runs. For delivery troubleshooting, verify that WordPress cron runs, the site is public, and outbound requests to `api.indexnow.org` are permitted. The request includes the site's host, a verification key and URL, and the changed URL. The plugin serves the public key file for ownership verification. Search engines determine when they crawl or index a submitted page.
+A completed job can disappear from the queue. If delivery is uncertain, check each dependency.
+
+- WordPress cron runs on the site.
+- The site and its verification key file are publicly accessible.
+- The server permits outbound requests to `api.indexnow.org`.
 
 </Accordion>
 </AccordionGroup>

@@ -33,7 +33,12 @@ Enter one fixed **To URL**, select the status, and save.
 </Step>
 <Step title="Test both kinds of path">
 
-Test a matching path such as `/old-guides/42/` and a path that should stay untouched, such as `/old-guides/about/`. Check the initial status and destination before trying a broader pattern.
+| Test path | Expected result |
+| --- | --- |
+| `/old-guides/42/` | The rule matches and sends the request to the fixed target. |
+| `/old-guides/about/` | The path keeps its usual response. |
+
+Inspect the first status and destination before broadening the pattern.
 
 </Step>
 </Steps>

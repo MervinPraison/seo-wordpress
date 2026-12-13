@@ -16,17 +16,27 @@ steps:
 
 ## Import from the WordPress dashboard
 
-If the site used an older Praison SEO plugin, use **AISEO → Bulk Editor → Import / Export** and choose its legacy Praison source. Back up WordPress first, keep overwrite off for the first run, and check a sample of the imported posts.
+1. Back up your WordPress database.
+2. In **AISEO → Bulk Editor → Import / Export**, choose the legacy Praison source.
+3. Keep overwrite off for the first import.
+4. Compare a sample of the imported fields with the public tags.
 
 ## Inspect legacy data through the REST API
 
-An account with AISEO settings access can request `GET /wp-json/aiseo/v1/import/check` to see if old data exists and `GET /wp-json/aiseo/v1/import/preview` to review the mapped options and the counts of posts and terms with legacy metadata. Review any output privately because it includes option values.
+Use an account with AISEO settings access. Keep preview output private because it includes option values.
 
-The dedicated legacy import route is `POST /wp-json/aiseo/v1/import/run`. It also processes eligible legacy options and taxonomy metadata. Its `overwrite` argument defaults to false. Compare the saved result and public tags before considering cleanup.
+| Request | What to check |
+| --- | --- |
+| `GET /wp-json/aiseo/v1/import/check` | Whether legacy data exists. |
+| `GET /wp-json/aiseo/v1/import/preview` | Mapped options and counts of posts and terms with legacy metadata. |
+
+When the preview matches your expectations, use `POST /wp-json/aiseo/v1/import/run` to process eligible legacy settings and post and taxonomy metadata. The `overwrite` argument defaults to false.
+
+**Before cleanup**, verify the saved values and public tags. Keep the backup until the old plugin is retired.
 
 <Accordion title="When should I use the cleanup route?">
 
-The separate `POST /wp-json/aiseo/v1/import/cleanup` route removes legacy data. Keep the backup until you have verified the new values and confirmed the old plugin is retired.
+After verifying the migration and retiring the old plugin, use `POST /wp-json/aiseo/v1/import/cleanup` only if you intend to remove the legacy data.
 
 </Accordion>
 

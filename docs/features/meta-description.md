@@ -45,7 +45,17 @@ Check the [search preview](/docs/editor/search-preview), update the post and loo
 
 ## What happens when the field is empty?
 
-A public post can use the configured [description format](/docs/editor/title-templates), then an excerpt or shortened page text. A dynamically produced description can appear in HTML even when the saved editing field is empty. Password-protected posts omit their description. On a Bricks-built page with no excerpt or body text, a description format using `%excerpt%` can read saved text from Bricks text, basic text and section elements. Dynamic tags are stripped. Check the public source on an actual builder page, then write a custom description if the extract misses its main point.
+A public post can show a description even when its stored editing field is empty. Its fallback starts with the [description format](/docs/editor/title-templates) and can use an excerpt or shortened page text.
+
+**Password-protected posts** omit their description.
+
+<Accordion title="What happens on a Bricks-built page with no excerpt or body text?">
+
+A format using `%excerpt%` can read saved text from Bricks text, basic text and section elements. The plugin strips dynamic tags.
+
+Inspect the public source on a builder page. If the extract misses the page’s main point, write a custom description.
+
+</Accordion>
 
 To populate empty saved fields on existing posts, use [Fill empty SEO descriptions](/docs/editor/bulk-fill-descriptions).
 

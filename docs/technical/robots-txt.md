@@ -46,10 +46,12 @@ Save and open `/robots.txt` on your own domain. Check the group, the literal pat
 </Step>
 </Steps>
 
+A disallow rule asks crawlers to avoid a path. It provides no access control. For removal from search results, use the page’s [indexing controls](robots-meta.md).
+
 <AccordionGroup>
 <Accordion title="Why do saved rules fail to appear?">
 
-A static robots.txt served by your host can take precedence over the virtual response. If the saved lines do not appear, check for that file and any cached response. A disallow rule is guidance for crawlers and provides no access control. To ask for removal from search results, see [indexing controls](robots-meta.md).
+A static robots.txt served by the host can take precedence over the virtual response. Check for a physical file, then compare the public response after clearing the relevant cache.
 
 </Accordion>
 </AccordionGroup>

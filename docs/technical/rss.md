@@ -23,7 +23,11 @@ Switch AISEO to **Advanced Mode**. Open **Settings → Search Appearance → RSS
 </Step>
 <Step title="Set the attribution">
 
-Enable **Add text before or after each post in the RSS feed**. In the after-content field try `First published on %site_name%: %post_url%`. Save.
+Enable **Add text before or after each post in the RSS feed**. Put this example in the after-content field and save.
+
+```text
+First published on %site_name%: %post_url%
+```
 
 </Step>
 <Step title="Check a feed item">
@@ -33,10 +37,16 @@ Open the site's posts feed, usually `/feed/`, and locate a recent item. Check it
 </Step>
 </Steps>
 
+The plugin can also use the post’s SEO title, description and canonical link in its feed entry.
+
 <AccordionGroup>
 <Accordion title="How do I include a featured image as well?">
 
-The featured-image switch works independently. To test it, assign a featured image to a published post, enable **Include featured images in RSS items and Media RSS**, and look for its image URL in the feed. The plugin can also use a post's SEO title, description and canonical link in feed output. Test against the posts feed when checking an article.
+The featured-image switch works independently of the attribution text.
+
+- Assign a featured image to a published post.
+- Enable **Include featured images in RSS items and Media RSS**.
+- Find that post in the posts feed and check the image URL.
 
 </Accordion>
 </AccordionGroup>

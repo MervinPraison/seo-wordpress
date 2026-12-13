@@ -1,6 +1,6 @@
 # Automate SEO with WP-CLI
 
-WP-CLI exposes plugin commands for editors and developers who work from a terminal. Run commands from the site's WordPress directory, or pass the installation path with `--path`. On multisite, select the intended site with `--url`.
+Use WP-CLI to inspect your WordPress installation, preview changes to a post, and generate reports.
 
 ```diagram
 type: graph
@@ -30,6 +30,8 @@ edges:
 
 ## Inspect before changing anything
 
+Run commands from the WordPress directory or specify it with `--path`. On multisite, select the target site with `--url`.
+
 ```sh
 wp plugin get seo-wordpress --field=version
 wp help aiseo
@@ -52,4 +54,10 @@ If the namespace is missing, confirm the plugin is active for the selected site 
 | Generate a detailed post report | `wp aiseo report unified 123 --format=json` |
 | Read available rank records | `wp aiseo rank list` |
 
-Replace 123 with a post ID from the target site. The report command stores analysis metadata. Generating AI content can call an external provider. Use `wp help` for the individual command before scheduling repeat runs. [Permalink optimization](/docs/integrations/permalink-optimization) · [Rank data limits](/docs/monitoring/rank-data)
+Use a post ID from the target site for `123`.
+
+- [Permalink optimization](/docs/integrations/permalink-optimization) explains the preview and apply options.
+- A unified report stores analysis metadata.
+- [Rank data limits](/docs/monitoring/rank-data) explains when saved records are available.
+
+Before scheduling repeat runs, inspect the command with `wp help`. AI content generation can call an external provider.

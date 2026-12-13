@@ -37,9 +37,23 @@ edges:
 
 ## Generate and review a field
 
-In the block editor, open **Praison AI SEO → General**. With an AI provider connected, select **Generate with AI** beside the field you want help with. Review and edit the wording in that field, then update the post. The SEO title gives the page a search title while the article heading remains under WordPress's post title control.
+<Tabs>
+<Tab title="Block editor">
 
-From the dashboard, **AISEO → SEO Tools → Meta Generator** lets you choose a saved post and request a title, description or keyword. Review the generated result and confirm your final choice in the editor. If you want several approaches to a headline, use [Meta Variations](/docs/content/meta-variations).
+Open **Praison AI SEO → General**. With a provider connected, choose **Generate with AI** beside the field you want to fill.
+
+Edit the suggestion and update the post. WordPress keeps the visible article heading in its own post title field.
+
+</Tab>
+
+<Tab title="Dashboard">
+
+Open **AISEO → SEO Tools → Meta Generator**, select a saved post and request a title, description or keyword.
+
+Confirm your final choice in the editor. For several headline options, try [Meta Variations](/docs/content/meta-variations).
+
+</Tab>
+</Tabs>
 
 After saving, compare the [search preview](/docs/editor/search-preview) with the public page's HTML source.
 

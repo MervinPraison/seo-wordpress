@@ -19,7 +19,11 @@ steps:
 <Steps>
 <Step title="Identify the article">
 
-Find the post ID in WordPress. In the command below, substitute that ID for 123.
+Find the post ID in WordPress and substitute it for `123`.
+
+```sh
+wp aiseo report unified 123 --format=json
+```
 
 </Step>
 
@@ -31,15 +35,14 @@ Review section scores and the prioritized recommendations. For example, inspect 
 
 <Step title="Refresh after editing">
 
-Save your article changes and run the report again with `--force-refresh` to bypass a cached result.
+Save your changes, then bypass the cached result for the same post.
+
+```sh
+wp aiseo report unified 123 --force-refresh --format=json
+```
 
 </Step>
 </Steps>
-
-```sh
-wp aiseo report unified 123 --format=json
-wp aiseo report unified 123 --force-refresh --format=json
-```
 
 An authenticated integration can request `GET /wp-json/aiseo/v1/report/unified/123` with permission to edit the post.
 
@@ -49,6 +52,5 @@ The report reads saved metadata and post content. Theme output, global schema, a
 
 </Accordion>
 
-To share a snapshot of metadata coverage across posts, use the [site HTML report](/docs/monitoring/site-report).
-
-[Retrieve the saved report](report-history.md) before generating a fresh assessment.
+- [Site HTML report](/docs/monitoring/site-report) for a shareable snapshot across posts.
+- [Saved post reports](report-history.md) for a baseline before recalculating.

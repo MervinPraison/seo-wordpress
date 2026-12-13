@@ -23,20 +23,36 @@ edges:
 <Tabs>
 <Tab title="Missing descriptions">
 
-In **Quick wins — add meta descriptions**, select an article. A flag means the post has no saved custom description. A template may already supply a fallback. Write a [meta description](../features/meta-description.md), check the preview, then update the post.
+1. Select an article in **Quick wins — add meta descriptions**.
+2. Write a custom [meta description](../features/meta-description.md).
+3. Check the preview and update the post.
+
+The audit flags a missing saved description even when a template supplies a fallback.
 
 </Tab>
 <Tab title="Duplicate titles">
 
-In **Duplicate titles to resolve**, compare the articles. The audit compares a custom SEO title where present and uses the WordPress title otherwise. Give articles with different purposes distinct titles, then inspect each affected page.
+1. Compare the articles listed in **Duplicate titles to resolve**.
+2. Give articles with different purposes distinct SEO titles.
+3. Update and inspect each affected page.
+
+The audit compares the custom SEO title when saved and uses the WordPress title as a fallback.
 
 </Tab>
 </Tabs>
 
 <Accordion title="Why hasn’t the audit count changed?">
 
-The audit checks up to 200 recently modified, published, non-password-protected items in the selected post types. Results can be cached for five minutes. Confirm that the edit appears in the public page before rechecking the count.
+- **Coverage.** The audit checks up to 200 recently updated, published items in the selected post types, skipping password-protected items.
+- **Timing.** Results can be cached for five minutes. Check the published edit before refreshing the count.
 
 </Accordion>
 
-For a large backlog, open the [bulk editor](../editor/bulk-editor.md). To improve internal linking, use the [orphan post guide](../content/orphan-posts.md).
+<CardGroup cols={2}>
+<Card title="Edit metadata in bulk" href="../editor/bulk-editor.md">
+Work through a backlog from one screen.
+</Card>
+<Card title="Find posts that need links" href="../content/orphan-posts.md">
+See which published posts the content scan flagged for missing incoming links.
+</Card>
+</CardGroup>

@@ -37,13 +37,28 @@ edges:
 
 ## Analyze a specific revision
 
-The editor's live score responds to changes in the current draft. To analyze a saved post from the dashboard, open **AISEO → SEO Tools → Content Analysis**, select the post, and choose **Analyze Content**. Review the overall result and the individual checks.
+<Tabs>
+<Tab title="Current draft">
 
-For a page with a low links score, inspect whether readers can reach the next useful article. Add a descriptive internal link if it fits, save the post, and analyze the saved version again. Other checks cover focus phrase placement, the length of search metadata, headings and readability. A high score measures those checks, while Search Console reports actual search performance.
+The editor’s live score includes your unsaved changes. Watch the individual checks as you revise.
 
-See [focus keywords](/docs/editor/focus-keywords), [readability](/docs/editor/readability), and [internal link suggestions](/docs/content/internal-links).
+</Tab>
+<Tab title="Saved post">
 
-For a more detailed review of one published post, see [advanced content analysis](/docs/reference/advanced-content-analysis).
+Open **AISEO → SEO Tools → Content Analysis**, select the post and choose **Analyze Content**. Review the overall score and the individual checks.
+
+</Tab>
+</Tabs>
+
+If a page scores poorly on links, look for a passage where another article would help the reader. Add a descriptive link, save, and analyze the post again.
+
+Other checks cover focus phrase placement, metadata length, headings and readability. Search Console reports the page’s actual search performance.
+
+- Choose phrases with [focus keywords](/docs/editor/focus-keywords).
+- Review sentence and paragraph structure with [readability](/docs/editor/readability).
+- Find a useful destination with [internal link suggestions](/docs/content/internal-links).
+
+- Inspect a published post in detail with [advanced content analysis](/docs/reference/advanced-content-analysis).
 
 <Accordion title="Why do live and saved analyses show different results?">
 

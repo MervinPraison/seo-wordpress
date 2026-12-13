@@ -22,9 +22,13 @@ steps:
 wp aiseo internal-linking distribution 123 --format=json
 ```
 
-Replace `123` with the article's post ID. Review the total, unique destinations, and list of URL and anchor-text pairs. For example, five links to one older guide may be useful in a long reference page. Check whether another relevant article would help in a specific paragraph.
+Replace `123` with the article’s post ID. Compare the total links with the number of unique destinations, then inspect the URLs and anchor text.
 
-The report reads links from the saved post body. Navigation menus and widgets rendered by the theme are outside that scope. Add a relevant link, save, and rerun the report. For new destinations to consider, see [internal linking suggestions](../content/internal-links.md).
+Five links to one guide can be useful in a long article. Read each passage to see whether a different destination would help.
+
+The report reads links from the saved body. Theme menus and widgets fall outside its scope.
+
+Add a relevant link, save and rerun the report. For potential destinations, see [internal linking suggestions](../content/internal-links.md).
 
 <Accordion title="Why does the reported total differ from the links I see in the browser?">
 

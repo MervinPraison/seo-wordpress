@@ -28,17 +28,19 @@ edges:
     to: later-archive-pages
 ```
 
-Open **AISEO → Settings → Search Appearance** and review the separate noindex switches:
+Open **AISEO → Settings → Search Appearance**. Choose the noindex switch for the collection you want to keep out of search results.
 
 - Internal search results and date archives.
 - Author archives.
 - Category and tag archives, including a separate setting for empty categories and tags.
 - Paginated archives, such as the second page of a category.
 
+Save the settings and inspect the public robots tag of an affected URL. Compare it with an eligible page outside that group.
+
 <AccordionGroup>
 <Accordion title="How do I test a change to paginated archives?">
 
-Turn on the option for the group you want to keep out of search results. After saving, inspect the public HTML of an affected archive and compare it with an eligible page. For a paginated group, inspect page two as well as page one.
+Open the first page of the archive and then page two. Inspect the robots tag on both URLs to see where the paginated-archive rule applies.
 
 </Accordion>
 </AccordionGroup>

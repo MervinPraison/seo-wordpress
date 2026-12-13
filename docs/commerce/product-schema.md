@@ -1,6 +1,6 @@
 # WooCommerce product schema
 
-For a public catalog product, Praison AI SEO builds JSON-LD from WooCommerce data. It can include the product name, description, images, SKU, brand, GTIN and a priced offer. Populate the actual product record so the markup matches what shoppers see.
+Praison AI SEO uses the details on a public WooCommerce product to build its structured data. Check a priced product against what shoppers see on its page.
 
 ```diagram
 type: flow
@@ -23,7 +23,11 @@ With WooCommerce active, enable **AISEO → Settings → General & AI → Enable
 </Step>
 <Step title="Review the product record">
 
-Open **Products**, edit a published catalog product, and check its displayed price, stock status, images and identifying fields. Update the product.
+Open **Products** and edit a published catalog product. Check these details before updating it.
+
+- Name, description and product images.
+- SKU, brand and GTIN where available.
+- Displayed price and stock status.
 
 </Step>
 <Step title="Compare the public offer">
@@ -36,9 +40,24 @@ View the product signed out and inspect the JSON-LD in its source. For a simple 
 <AccordionGroup>
 <Accordion title="Why do I see no rating or a different product type?">
 
-A missing value can be omitted. For example, aggregate ratings depend on reviews being enabled and actual review data. A [variable product](product-variants.md) can produce a product group. A catalog-hidden product receives different treatment, so use a publicly listed product when verifying the integration.
+Missing fields can be omitted.
+
+- Ratings require enabled reviews and real review data.
+- A [variable product](product-variants.md) can produce a product group.
+- Use a publicly listed product for this test. Catalog-hidden items receive different markup.
 
 </Accordion>
 </AccordionGroup>
 
-[Add shipping and returns](shipping-and-returns.md) · [Control catalog visibility](product-visibility.md)
+<CardGroup cols={2}>
+<Card title="Add shipping and returns" icon="truck" href="/docs/commerce/shipping-and-returns" horizontal>
+
+Describe delivery prices, timing and return terms on product offers.
+
+</Card>
+<Card title="Control catalog visibility" icon="eye" href="/docs/commerce/product-visibility" horizontal>
+
+Check which products qualify for the sitemap and product markup.
+
+</Card>
+</CardGroup>

@@ -40,7 +40,10 @@ Open **AISEO → Settings → Social & Schema**.
 </Step>
 <Step title="Set account and card type">
 
-Enter the site's **X username** and select its **Default X card type**. Use **Summary** for the compact layout or **Summary with large image** for an image-led card.
+Enter the site’s **X username** and choose its **Default X card type**.
+
+- **Summary** gives the post a compact card.
+- **Summary with large image** emphasizes the picture.
 
 </Step>
 <Step title="Verify the published tags">

@@ -36,7 +36,8 @@ Select the changes you want to apply and choose **Save Approved Changes**. Open 
 </Step>
 </Steps>
 
-Use [manual bulk editing](bulk-editor.md) to enter the wording yourself. To fill only missing descriptions from existing post text, use [bulk description filling](bulk-fill-descriptions.md).
+- To enter wording for individual rows, use [manual bulk editing](bulk-editor.md).
+- To fill missing descriptions from existing post text, use [bulk description filling](bulk-fill-descriptions.md).
 
 <Accordion title="What if the generated wording only suits some posts?">
 

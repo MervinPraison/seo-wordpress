@@ -28,10 +28,12 @@ Open **AISEO → Settings → Search Appearance → Homepage SEO → Blog Page S
 </Step>
 <Step title="Verify the index">
 
-Open the public posts page signed out. Check the document title and the `description` meta tag. If the wording differs, check for custom SEO metadata saved on the designated WordPress page. It can take precedence over the blog settings.
+Open the public posts page signed out. Inspect its document title and `description` meta tag.
 
 </Step>
 </Steps>
+
+A title or description saved in the designated page’s own SEO fields can take precedence over **Blog Page Settings**. Check the page editor if the published wording differs.
 
 <AccordionGroup>
 <Accordion title="Where do I edit a blog that opens at the site root?">

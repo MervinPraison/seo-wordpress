@@ -36,7 +36,9 @@ Inspect the published JSON-LD for `HowTo` and its `step` entries. Compare their 
 </Step>
 </Steps>
 
-The generator uses the first ordered list with at least two usable steps. Put the procedure ahead of any unrelated numbered list. If no qualifying list exists, the plugin falls back to Article markup. See [schema previews](../editor/schema.md) for how to inspect the graph.
+The generator uses the first ordered list with at least two usable steps. Put the procedure before unrelated numbered lists.
+
+If there is no qualifying list, the plugin falls back to Article. Use [schema previews](../editor/schema.md) to inspect the graph.
 
 <Accordion title="Why does the output show Article markup after I selected HowTo?">
 

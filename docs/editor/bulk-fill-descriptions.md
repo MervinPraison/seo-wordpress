@@ -23,9 +23,15 @@ steps:
 
 ## Fill selected posts
 
-In **Posts → All Posts**, select a few posts and choose **Fill empty SEO descriptions from page text** under **Bulk actions**. Click **Apply**. WordPress reports the number of descriptions filled.
+In **Posts → All Posts**, select a few posts. Under **Bulk actions**, choose **Fill empty SEO descriptions from page text** and click **Apply**. WordPress reports the number filled.
 
-The action prefers the excerpt and otherwise uses the post body. It removes shortcodes and markup and shortens the result. It skips password-protected posts, existing saved descriptions, empty results and posts you cannot edit. If a batch of five reports two changes, check those conditions before retrying it.
+The action uses the excerpt first, then the body. It strips shortcodes and markup and shortens the result.
+
+If only two of five descriptions were filled, check which posts were skipped:
+
+- A description was already saved.
+- The post is password-protected or you cannot edit it.
+- The source text produced an empty result.
 
 Use [Quick Edit](/docs/editor/quick-edit) to review the saved descriptions. Replace an extract that starts with formatting boilerplate or an unrelated introduction with a more useful sentence.
 

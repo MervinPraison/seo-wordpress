@@ -36,7 +36,10 @@ Turn the switch on and update the post.
 </Step>
 <Step title="Check the child sitemap">
 
-Open `/sitemap_index.xml`, follow the relevant child sitemap, and confirm the URL is absent. On a large site, check the correct paginated child file. If you use a page cache or CDN, check the refreshed response.
+Open `/sitemap_index.xml` and check that the post is absent from its child sitemap.
+
+- For a large post type, inspect the relevant paginated child file.
+- If a page cache or CDN serves the sitemap, check the refreshed response.
 
 </Step>
 </Steps>
@@ -44,7 +47,9 @@ Open `/sitemap_index.xml`, follow the relevant child sitemap, and confirm the UR
 <AccordionGroup>
 <Accordion title="Can visitors and search engines still find the URL?">
 
-The URL can remain publicly accessible and eligible for search indexing. To request exclusion from a search index, set the post's [robots meta directive](robots-meta.md). See the [XML sitemap guide](../features/sitemap.md) for other reasons a URL can be missing.
+The URL stays public and can still be indexed. Set its [robots meta directive](robots-meta.md) to request exclusion from search.
+
+The [XML sitemap guide](../features/sitemap.md) covers other reasons for missing entries.
 
 </Accordion>
 </AccordionGroup>

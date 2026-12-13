@@ -23,13 +23,17 @@ steps:
 
 ## Review and place a suggestion
 
-Open **AISEO → SEO Tools → Internal Linking**. Select the post you are editing and request link suggestions. Review the proposed destinations and anchor wording. The editor can also offer copy or insert actions for related content where available.
+Open **AISEO → SEO Tools → Internal Linking**. Select the source post and request suggestions. Review the proposed destinations and anchor text.
 
-For example, a walk description that mentions a protected meadow could link to a visitor guide explaining access rules. Put the link on words that describe that destination. Avoid adding a link solely because two posts happen to share a keyword.
+In the editor, use the copy or insert action for related content when available.
 
-Update the source post and follow the link on its public page. Check that the destination is published and still answers the intended question. To find articles waiting for links, review [orphan posts](/docs/content/orphan-posts).
+A walk through a protected meadow could link to a guide to local access rules. Link the words that name that guide. A shared keyword alone gives readers little reason to follow a link.
 
-To examine which targets receive links from a post, see [link distribution](/docs/reference/link-distribution).
+Update the source post and follow the link on its public page. Check that the destination is published and answers the intended question.
+
+- Find posts awaiting an incoming link with [orphan posts](/docs/content/orphan-posts).
+
+- See which targets the source already links to in [link distribution](/docs/reference/link-distribution).
 
 <Accordion title="Which words should I use as the link text?">
 

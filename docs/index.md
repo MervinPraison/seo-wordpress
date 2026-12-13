@@ -71,17 +71,22 @@ root:
 <Tabs>
 <Tab title="New installation">
 
-[Install Praison AI SEO](getting-started/installation.md), then use the [setup wizard](getting-started/setup-wizard.md) to set the publisher and choose which outputs to enable.
+1. [Install Praison AI SEO](getting-started/installation.md) in WordPress.
+2. Use the [setup wizard](getting-started/setup-wizard.md) to set the publisher and choose which outputs to enable.
 
 </Tab>
 <Tab title="Existing WordPress site">
 
-[Import SEO metadata](management/migration.md) from a supported plugin, [repair an old URL](technical/redirects.md), or [edit metadata in bulk](editor/bulk-editor.md).
+- [Import SEO metadata](management/migration.md) from a supported plugin.
+- [Repair an old URL](technical/redirects.md) with a redirect.
+- [Edit metadata in bulk](editor/bulk-editor.md) to work through a backlog.
 
 </Tab>
 <Tab title="Check a published page">
 
-[Review the search snippet](editor/search-preview.md), inspect the [canonical URL](technical/canonical-urls.md), and see whether the page appears in the [XML sitemap](features/sitemap.md).
+- [Review the search snippet](editor/search-preview.md) on desktop and mobile.
+- [Inspect the canonical URL](technical/canonical-urls.md) to check which page it points to.
+- [Check the XML sitemap](features/sitemap.md) for the page you expect to see.
 
 </Tab>
 </Tabs>

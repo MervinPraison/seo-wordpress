@@ -23,11 +23,16 @@ steps:
 
 ## Use AI Optimize
 
-Open a draft in Gutenberg, then choose **Praison AI SEO → General → AI Optimize**. A configured AI provider is required for generated proposals. Choose **Generate Suggestions** and review the proposals against the article's purpose. A short search title can be useful even when you want the longer headline to stay at the top of the article.
+With a provider configured, open a Gutenberg draft and choose **Praison AI SEO → General → AI Optimize → Generate Suggestions**.
 
-Select just the proposals you want to keep and click **Apply Selected**. Re-read any changed block in context, inspect the search preview, then update the post to persist those edits. Reopen it to confirm the final title and description.
+Review proposals against the article’s purpose. You can keep a long article headline while accepting a shorter search title.
 
-For a focused change to a single passage, use the [block rewrite tool](/docs/content/content-rewriter). To generate a single field at a time, use [AI metadata generation](/docs/content/ai-metadata).
+Select the proposals you want and choose **Apply Selected**. Read changed blocks in context and inspect the search preview.
+
+Update the post, then reopen it to confirm the saved title and description.
+
+- To edit one passage, use the [block rewrite tool](/docs/content/content-rewriter).
+- To request a single field, use [AI metadata generation](/docs/content/ai-metadata).
 
 <Accordion title="Can I accept a metadata change while keeping the article text?">
 

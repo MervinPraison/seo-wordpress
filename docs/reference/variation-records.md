@@ -1,6 +1,8 @@
 # Metadata variation test records
 
-Praison AI SEO 5.2.0 can store candidate descriptions and initialize a test record for a post. If you see an A/B test success message in WP-CLI, it means the candidate set, start time, and zeroed counters were saved. Version 5.2.0 has no built-in traffic split or click collector for those counters.
+Praison AI SEO 5.2.0 can store candidate descriptions and initialize a test record. A successful WP-CLI response means it saved the candidates, start time and zeroed counters.
+
+Version 5.2.0 includes no automatic traffic split or click collection for those counters.
 
 ## Trace a variation test record
 
@@ -36,7 +38,7 @@ If you need a fresh test record, run `wp aiseo meta-variations-test 123`. Runnin
 </Step>
 </Steps>
 
-For a manual trial, save the selected description in the editor, record the change date, and follow the page's later impressions and clicks in [Search Console](../monitoring/search-console.md). Query mix and changes in position can also affect that comparison.
+For a manual trial, save the chosen description and record the change date. Follow that page’s later clicks and impressions in [Search Console](../monitoring/search-console.md). Query mix and position changes can affect the comparison.
 
 <Accordion title="What does a successful test initialization measure?">
 

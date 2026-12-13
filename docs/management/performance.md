@@ -34,7 +34,7 @@ Select **Advanced** mode, then open **AISEO → Settings → General & AI → Pe
 
 <Step title="Set the AI request limit">
 
-Review **Rate Limit (requests/minute)** before a batch generation job. The setting accepts 1–60 requests per minute. Save the setting. A provider or WordPress connector can also apply its own limits.
+Set **Rate Limit (requests/minute)** to a value from 1–60 before a batch generation job, then save. Your provider or WordPress connector can apply its own limits.
 
 </Step>
 
@@ -45,10 +45,13 @@ To rebuild plugin summaries, select **Clear All Caches**. Reload the affected sc
 </Step>
 </Steps>
 
-The plugin clears selected stored dashboard, image, redirect, sitemap, llms.txt, schema, internal-link, and Search Console cache entries. Re-fetch Search Console data from **Monitoring** after clearing. A host or CDN may still serve its own copy of a page.
+| Cached data | After clearing |
+| --- | --- |
+| Selected dashboard, image, redirect, sitemap, llms.txt, schema, and internal-link entries | Reload the affected screen or public resource. A host or CDN may still serve its own copy. |
+| Search Console data | Re-fetch the report from **Monitoring**. |
 
 <Accordion title="Does Cache TTL change every feature’s expiration?">
 
-The **Cache TTL (seconds)** field saves a preference. Individual features also have their own lifetimes, including the six-hour successful [Search Console summary](/docs/monitoring/search-console). Changing that field alone does not set every feature's expiration.
+**Cache TTL (seconds)** saves a preference. Individual features also have their own lifetimes. For example, a successful [Search Console summary](/docs/monitoring/search-console) is cached for six hours.
 
 </Accordion>

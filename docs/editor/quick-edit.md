@@ -31,7 +31,9 @@ Open **Posts → All Posts** and choose **Quick Edit** beneath the post title.
 </Step>
 <Step title="Make the correction">
 
-In the **AISEO** fields, review the SEO title, meta description and keyword. The **Noindex** checkbox controls whether search engines are asked to omit this post from search results.
+Edit the **AISEO** title, meta description or keyword.
+
+Use **Noindex** only when you want to ask search engines to omit this post from results.
 
 </Step>
 <Step title="Confirm the saved row">

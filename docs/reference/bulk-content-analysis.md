@@ -22,7 +22,11 @@ steps:
 wp aiseo advanced bulk --post-type=page --limit=10 --min-score=70
 ```
 
-The result shows the scores for the matching pages. Select one post and run [its individual analysis](advanced-content-analysis.md) to see the details behind the score. If you only need readability results, use `wp aiseo readability bulk` and consult [readability](../editor/readability.md) for interpreting those checks. The results describe the plugin's content checks. Search Console provides observed performance.
+Select one matching post and run [its individual analysis](advanced-content-analysis.md) to see the findings behind its score.
+
+For readability alone, run `wp aiseo readability bulk`. Use [readability](../editor/readability.md) to interpret those results.
+
+The scores describe the plugin’s checks. Use Search Console to see observed search performance.
 
 <Accordion title="Why can two posts with the same score need different work?">
 

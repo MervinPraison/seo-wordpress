@@ -21,7 +21,10 @@ steps:
 <Steps>
 <Step title="Write the two lists">
 
-Put ingredients in a bulleted list and preparation steps in a numbered list. Each needs at least two non-empty items. Keep unrelated lists after these.
+Write the ingredients and preparation as separate lists. Keep unrelated lists after these.
+
+- **Ingredients:** At least two non-empty bulleted items.
+- **Preparation:** At least two non-empty numbered steps.
 
 </Step>
 <Step title="Choose Recipe">

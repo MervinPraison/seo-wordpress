@@ -1,6 +1,8 @@
 # Short taxonomy archive URLs
 
-Turn a category path such as `/category/guides/fieldwork/` into `/guides/fieldwork/` when the shorter path is available. The plugin preserves the term hierarchy and checks the site's rewrite rules for conflicts.
+Turn `/category/guides/fieldwork/` into `/guides/fieldwork/` when the shorter path is available.
+
+Praison AI SEO preserves the term hierarchy and checks WordPress rewrite rules for conflicts.
 
 ```diagram
 type: flow
@@ -33,10 +35,16 @@ Open **Posts → Categories**, choose **View** on the term, and inspect the resu
 </Step>
 </Steps>
 
+Use the link WordPress generates when updating menus. Test existing inbound links separately and [add a redirect](redirects.md) if needed.
+
 <AccordionGroup>
 <Accordion title="Why does my archive keep its original base?">
 
-If a page already owns the shorter path, a reserved route matches it, or two selected taxonomies request the same path, the plugin keeps the original base. Use the link WordPress generates when updating menus. Inspect existing inbound URLs separately when planning a migration and [add a redirect](redirects.md) if needed.
+The original base stays in place when any of these conditions apply.
+
+- A page already owns the shorter path.
+- The path matches a reserved route.
+- Two selected taxonomies request the same path.
 
 </Accordion>
 </AccordionGroup>

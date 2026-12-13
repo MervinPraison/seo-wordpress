@@ -23,9 +23,19 @@ steps:
 
 ## Review the wording in context
 
-Run **AISEO → SEO Tools → Content Analysis** on a saved article and look for the **inclusive language** score in the results. For the exact matches and alternatives, the authenticated `POST /wp-json/aiseo/v1/analyze` endpoint accepts a `post_id` you can edit and returns them under `analyses.inclusive_language.issues`. Review each phrase with the surrounding sentence in mind. For example, an article about staffing might replace “additional manpower” with “additional staff”. A quotation or official title may need its original wording.
+Run **AISEO → SEO Tools → Content Analysis** on a saved article. Look for the **inclusive language** score in the results.
 
-Edit the passage yourself, save the post and run the analysis again. A matched phrase disappears from the suggestions when the stored wording changes. These checks offer editorial feedback independently of the overall SEO score. The phrase list covers selected English terms and does not assess every accessibility or language issue.
+Read each flagged phrase in its sentence. For example, “additional staff” may fit a staffing article better than “additional manpower”. A quotation or official title may need its original wording.
+
+<Accordion title="How do I retrieve the matched phrases and alternatives?">
+
+Send an authenticated `POST /wp-json/aiseo/v1/analyze` request with a `post_id` you can edit. Read the matches in `analyses.inclusive_language.issues`.
+
+</Accordion>
+
+Edit the passage, save the post and run the analysis again. When the saved wording changes, the phrase should disappear from the matches.
+
+The check covers selected English terms. It provides feedback independently of the overall SEO score and reviews only part of a page’s language and accessibility.
 
 <Accordion title="Will accepting a suggested phrase change the overall SEO score?">
 

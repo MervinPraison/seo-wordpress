@@ -1,6 +1,6 @@
 # XML sitemap index
 
-The sitemap index is the entry point for crawlers. It links to smaller XML files for posts, pages, archives and media. Submit the index once so search engines can discover additional files as your site grows.
+Submit the sitemap index once to help crawlers find your posts, pages, archives and media. It points to the individual XML files and updates as your site grows.
 
 ```diagram
 type: flow
@@ -46,7 +46,13 @@ In your site's **Google Search Console → Sitemaps**, submit the index URL. The
 <AccordionGroup>
 <Accordion title="Why is my public page missing?">
 
-Check **AISEO → Advanced → Custom Post Types** for the selected types. In the post's SEO controls, check **Exclude from XML sitemap**, the index setting and the canonical URL. A canonical pointing off-site leaves the post out of the sitemap. After changing a setting, reopen the XML and clear any page or CDN cache that still serves the old response.
+Start in **AISEO → Advanced → Custom Post Types** and confirm the post type is selected. Then check the post itself.
+
+- Turn off **Exclude from XML sitemap** for a post you want listed.
+- Check that the post permits indexing.
+- Inspect the canonical URL. An off-site canonical leaves the post out.
+
+Reopen the XML. Clear any page or CDN cache that still serves the previous response.
 
 </Accordion>
 </AccordionGroup>
@@ -55,7 +61,8 @@ Check **AISEO → Advanced → Custom Post Types** for the selected types. In th
 |---|---|
 | Categories, tags and author archives | [Archive sitemaps](../technical/archive-sitemaps.md) |
 | Featured, inline or product gallery images | [Image sitemap](../technical/image-sitemap.md) |
-| Video landing pages or recent journalism | [Video sitemap](../technical/video-sitemap.md) · [News sitemap](../technical/news-sitemap.md) |
+| Pages containing supported videos | [Video sitemap](../technical/video-sitemap.md) |
+| Recently published news stories | [News sitemap](../technical/news-sitemap.md) |
 | A browsable directory to put on your site | [HTML sitemap](../technical/html-sitemap.md) |
 
 [Exclude a post from the XML sitemap](../technical/sitemap-exclusion.md).

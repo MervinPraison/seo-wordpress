@@ -39,10 +39,14 @@ For a page with a relevant replacement, enter the replacement's path in **Redire
 
 
 
+For a permanently removed page with no suitable replacement, consider a [410 rule](redirects.md).
+
 <AccordionGroup>
 <Accordion title="Why is a missing URL absent from the monitor?">
 
-For a genuinely removed article with no suitable destination, consider a [410 rule](redirects.md). A request already answered by your CDN or web server never reaches this monitor. Common probes and static-file misses are filtered, so test the feature on staging with an unused article-style path such as `/unpublished-field-guide/`.
+A request answered by your CDN or web server never reaches the WordPress monitor. The monitor also filters common probes and static-file misses.
+
+On staging, try an unused article-style path such as `/unpublished-field-guide/`.
 
 </Accordion>
 </AccordionGroup>

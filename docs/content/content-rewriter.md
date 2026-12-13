@@ -1,11 +1,11 @@
 ---
 title: "AI content rewriting"
-description: "Revise a single block in context or use the Content Studio to produce a different version of a passage."
+description: "Rewrite one Gutenberg block or a passage in Content Studio using your configured AI provider."
 ---
 
 # AI content rewriting
 
-Revise a single block in context or use the Content Studio to produce a different version of a passage.
+Rewrite one Gutenberg block or a passage in Content Studio using your configured AI provider.
 
 ## Choose a rewrite surface
 
@@ -35,14 +35,22 @@ edges:
 <Tabs>
 <Tab title="Rewrite a block">
 
-Select a supported text block in Gutenberg and choose **AI rewrite** from its block toolbar. Pick the editing instruction and review the original alongside the proposal. Choose **Replace** to change the block, **Insert below** to keep both versions, or **Discard** to close the preview. Save the post to keep accepted edits.
+Select a supported text block in Gutenberg. Choose **AI rewrite** from the toolbar, pick an instruction and compare the proposal with the original.
+
+- **Replace** changes the selected block.
+- **Insert below** keeps both versions.
+- **Discard** closes the preview.
+
+Save the post to keep an accepted edit.
 
 </Tab>
 <Tab title="Rewrite a passage">
 
-Open **AISEO → AI Content → Rewriter**, paste the source text and choose **Rewrite Mode**. The options include simplify, improve, expand, shorten, professional and casual. Select **Rewrite Content**. You can copy the result into an existing post or create a draft from it.
+Open **AISEO → AI Content → Rewriter** and paste the passage. Under **Rewrite Mode**, choose simplify, improve, expand, shorten, professional or casual.
+
+Select **Rewrite Content**. Copy the result into an existing post or create a draft.
 
 </Tab>
 </Tabs>
 
-Both routes use your configured AI provider. After rewriting, compare proper names, measurements, quotations and links against the source. Read the surrounding paragraphs to check that the revised passage still fits the article.
+Compare names, measurements, quotations and links with the source. Read the surrounding paragraphs to check that the new wording fits.

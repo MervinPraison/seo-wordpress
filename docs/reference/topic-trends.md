@@ -1,6 +1,6 @@
 # Topic trends and seasonal ideas
 
-A publisher preparing a seasonal calendar can ask the configured AI provider for possible angles in a niche or for a seasonal interpretation of one phrase. These tools generate editorial hypotheses from prompts. They have no live search-volume feed.
+Ask your configured AI provider for seasonal angles in a niche or possible peak months for a phrase. Its suggestions come from prompts without a live search-volume feed.
 
 ## Choose a seasonal research angle
 

@@ -1,6 +1,8 @@
 # Shipping, returns and item condition
 
-Add shared merchant policy details to WooCommerce product offer markup. These fields describe your existing policies to search engines. Configure actual checkout prices, tax and fulfillment rules separately in WooCommerce.
+Describe your shipping and return policies to search engines in WooCommerce offer markup.
+
+Use WooCommerce settings to set checkout prices, tax, and fulfillment rules.
 
 ```diagram
 type: graph
@@ -36,12 +38,18 @@ With WooCommerce active, open **AISEO → Settings → Social & Schema → Produ
 </Step>
 <Step title="Enter delivery terms">
 
-Enter a **Flat shipping price** using your WooCommerce currency. Use `0` for free delivery. Add maximum handling and transit days if appropriate. Leave the price empty to omit shipping details.
+Set **Flat shipping price** in your WooCommerce currency.
+
+- Enter `0` for free delivery.
+- Leave the field empty to omit shipping details.
+- Add maximum handling and transit times in days if they apply.
 
 </Step>
 <Step title="Save the return policy">
 
-Enter the return window in days and choose whether returns are free or the customer pays postage. Select the item condition only if it applies to the offers you sell. Save.
+Enter the return window in days and choose who pays return postage.
+
+Select an item condition only if it describes the products carrying these offers. Save the settings.
 
 </Step>
 </Steps>
@@ -49,7 +57,14 @@ Enter the return window in days and choose whether returns are free or the custo
 <AccordionGroup>
 <Accordion title="How can I verify the published policy details?">
 
-Check the country in your local business details or WooCommerce shop settings. On a public, priced product, inspect the JSON-LD for `shippingDetails` and `hasMerchantReturnPolicy`. Compare the destination, charges and timings against the delivery and returns pages your shoppers use. Leave unsupported policies empty if a single shop-wide value would misrepresent them.
+Use a public product with a price. Compare its JSON-LD with your published delivery and returns policies.
+
+| Offer detail | Compare with the shop policy |
+| --- | --- |
+| `shippingDetails` | Destination country, charge, handling time and transit time. |
+| `hasMerchantReturnPolicy` | Return window and responsibility for postage. |
+
+The country comes from local business details or WooCommerce shop settings. Leave a shared policy field empty if its value varies across the products.
 
 </Accordion>
 </AccordionGroup>

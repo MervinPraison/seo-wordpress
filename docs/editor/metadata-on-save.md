@@ -1,6 +1,6 @@
 # Fill empty SEO metadata when saving a post
 
-The fill-on-save switches store a title or description made from the site's templates when a post is saved and its corresponding SEO field is empty. Existing custom values are preserved. The formatting step can run without an AI provider.
+When a post is saved, fill empty SEO fields from the site’s title or description template. Existing custom values stay in place. This feature works without an AI provider.
 
 ## When does a template become a stored value?
 
@@ -40,7 +40,10 @@ Open **AISEO → Settings → General & AI → Features**.
 </Step>
 <Step title="Select the fields to fill">
 
-Enable **Fill empty SEO titles from the title format when a post is saved**, **Fill empty meta descriptions from the description format when a post is saved**, or both.
+Enable either or both switches:
+
+- **Fill empty SEO titles from the title format when a post is saved**
+- **Fill empty meta descriptions from the description format when a post is saved**
 
 </Step>
 <Step title="Compare blank and custom values">
@@ -50,7 +53,10 @@ Save a test post with those SEO fields empty, reopen it, and check its stored va
 </Step>
 </Steps>
 
-A stored value can continue to take precedence after you change the template. Use the live [title format](title-templates.md) and [description format](description-templates.md) when you want to update fallback wording centrally. Use [bulk description filling](bulk-fill-descriptions.md) to act on existing posts in one batch.
+Stored text can take precedence over a later template change. Choose the method that matches your task:
+
+- Change fallback wording centrally with the [title format](title-templates.md) or [description format](description-templates.md).
+- Populate existing posts in one batch with [bulk description filling](bulk-fill-descriptions.md).
 
 <Accordion title="Why did a later template change have no effect on this post?">
 

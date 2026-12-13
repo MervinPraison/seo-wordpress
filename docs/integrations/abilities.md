@@ -46,6 +46,10 @@ Ask the client to read the site SEO status and compare its sitemap and llms.txt 
 
 <Accordion title="Does generating a draft update the post?">
 
-Generation returns candidate text and requires a working [AI provider](/docs/integrations/ai-providers). Updating a post is a separate ability. The client's authenticated WordPress user determines what it may read or change. For automatic endpoint discovery, publish a [server card](/docs/integrations/mcp-server-card).
+Generating a draft returns candidate text and requires a working [AI provider](/docs/integrations/ai-providers).
+
+To save the draft, call the update ability as a WordPress user who can edit the post.
 
 </Accordion>
+
+For automatic endpoint discovery, publish a [server card](/docs/integrations/mcp-server-card).

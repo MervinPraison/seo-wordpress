@@ -37,15 +37,17 @@ edges:
 
 ## Edit and verify the card
 
-Open the post's **Praison AI SEO → Social** tab. Enter the Open Graph details and check the Facebook preview. Switch to the X preview to see the same share headline, description and image in its card layout. Choose the summary or large-image card type as appropriate. Use an image that communicates the subject even when cropped.
+Open **Praison AI SEO → Social**. Enter the Open Graph details and check the Facebook preview.
 
-For an article about plant identification, try an informative close-up for the share image and a headline such as “Tell these two yellow flowers apart”. You can keep a more descriptive [search title](/docs/features/title-optimization) for the same page.
+Switch to the X preview to inspect the same headline, description and image. Choose a summary or large-image card and check that the subject is clear when cropped.
+
+For a plant guide, try a close-up image and the headline “Tell these two yellow flowers apart”. You can keep a more descriptive [search title](/docs/features/title-optimization) for the same page.
 
 Save, then inspect the public source for `og:title`, `og:image` and `twitter:card`. A platform may cache the first preview it fetched, so check the actual tags before changing the post again.
 
-Set the [default sharing image](default-social-image.md) for posts without their own picture.
+- For posts without their own picture, set the [default sharing image](default-social-image.md).
 
-[Set the default X card and account](default-x-card.md).
+- [Set the default X card and account](default-x-card.md).
 
 <Accordion title="What if a platform still shows the old picture?">
 

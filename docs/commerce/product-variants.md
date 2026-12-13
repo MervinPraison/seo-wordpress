@@ -31,7 +31,11 @@ edges:
 <Steps>
 <Step title="Prepare the variations">
 
-Create or edit a **Variable product** in WooCommerce. Set up its variation attributes, add the variations, give each an actual price and make it visible. Add variation-level SKUs, identifiers or images where applicable.
+Create or edit a **Variable product** in WooCommerce.
+
+- Set its variation attributes and add the choices customers can buy.
+- Give each variation a price and make it visible.
+- Add its SKU, identifiers or images where available.
 
 </Step>
 <Step title="Inspect the product group">
@@ -49,7 +53,7 @@ Change a staging variation's price and reopen the source after clearing page cac
 <AccordionGroup>
 <Accordion title="Why is a size missing from the group?">
 
-Check the variation's enabled state and price. Compare its public product selector with the structured data.
+Check the product type, enable the missing variation and give it a price. Compare the visible choices in the storefront selector with the entries in the structured data.
 
 </Accordion>
 <Accordion title="Why does a bundle show a price range?">
@@ -59,6 +63,6 @@ For a grouped product, the plugin can summarize the prices of eligible children 
 </Accordion>
 </AccordionGroup>
 
-Only visible variations with priced offers qualify for individual entries. If you expected a variant and see only a parent product, review its type, variation visibility and pricing.
+Only visible variations with priced offers qualify for individual entries.
 
 [Product schema setup](product-schema.md)

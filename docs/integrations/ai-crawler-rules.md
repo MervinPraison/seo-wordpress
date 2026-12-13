@@ -45,7 +45,9 @@ Visit the public `/robots.txt` and search for each selected name. Each blocked u
 </Step>
 </Steps>
 
-For example, review GPTBot and OAI-SearchBot independently when deciding how OpenAI crawlers may use the site. These rules communicate instructions to crawlers that honor robots.txt. Continue using WordPress access controls for private material.
+Review GPTBot and OAI-SearchBot separately when setting your policy. These rules apply to crawlers that honor robots.txt.
+
+Keep private content behind WordPress access controls.
 
 <Accordion title="Why does the public robots.txt look unchanged?">
 

@@ -56,6 +56,8 @@ Connect a provider and try generating text on a draft you can review.
 
 <Accordion title="Where is the setting I need?">
 
-Use [settings search](settings-search.md) to find it by name. The [dashboard](dashboard.md) shows enabled modules. If you are verifying a public change and still see the old value, follow the [troubleshooting guide](../guides/troubleshooting.md).
+- **Find a field by its label.** Use [settings search](settings-search.md).
+- **See which modules are on.** Open the [dashboard](dashboard.md).
+- **Still seeing the old value?** Follow the [public output checks](../guides/troubleshooting.md).
 
 </Accordion>

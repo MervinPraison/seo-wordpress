@@ -49,7 +49,12 @@ Open the public source and find `rel="canonical"`. Follow its `href` and confirm
 <AccordionGroup>
 <Accordion title="Will the canonical send visitors to the other URL?">
 
-For example, a duplicate landing page can point to the main guide on the same site. The [sitemap](../features/sitemap.md) uses an eligible local canonical. A post whose canonical points to another site is omitted. Visitors can still reach the original address. To send them directly to a replacement, create a [redirect](redirects.md).
+A visitor can still open the duplicate URL. To send visitors directly to the main guide, create a [redirect](redirects.md).
+
+| Canonical points to | Effect on the [sitemap](../features/sitemap.md) |
+| --- | --- |
+| Another page on this site | The sitemap can use the eligible local canonical. |
+| Another website | The post is omitted. |
 
 </Accordion>
 </AccordionGroup>

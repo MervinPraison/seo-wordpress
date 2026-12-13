@@ -23,14 +23,14 @@ steps:
 
 ## Write a title and description together
 
-For a guide about early spring flowers, the title might name the plants and region. The description can explain that the guide includes photographs and flowering times. Repeating the title in the description uses up space without helping the reader.
+For a guide to early spring flowers, name the plants and region in the title. Use the description to explain what the reader gets, such as photographs and flowering times.
 
 ## Choose the right editing surface
 
 <Tabs>
 <Tab title="One page">
 
-Open the [SEO sidebar](/docs/editor/seo-sidebar), write the [SEO title](/docs/features/title-optimization) and [description](/docs/features/meta-description), and check both device previews. Update the post.
+Open the [SEO sidebar](/docs/editor/seo-sidebar). Write the [SEO title](/docs/features/title-optimization) and [description](/docs/features/meta-description), compare the device previews and update the post.
 
 </Tab>
 <Tab title="Many pages">
@@ -40,4 +40,4 @@ Use [metadata templates](/docs/editor/title-templates) for recurring formats. To
 </Tab>
 </Tabs>
 
-Visit the public page and open its HTML source. Search for `<title>` and `name="description"`. These are the values a crawler can read. The wording a search engine displays can vary by query.
+Open the public page source. Look for `<title>` and `name="description"` to verify the values a crawler can read. Search engines can choose different wording for individual queries.

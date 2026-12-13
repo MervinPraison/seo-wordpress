@@ -37,9 +37,15 @@ edges:
 
 ## Review a passage
 
-Open **Praison AI SEO → Readability** in the block editor. The live analyzer examines reading ease, long sentences, paragraph length, passive voice, transitions and subheading distribution. A technical term can be necessary even when it makes a reading score lower.
+Open **Praison AI SEO → Readability** in the block editor. The live checks cover reading ease, sentence and paragraph length, passive voice, transitions and subheading distribution.
 
-Try breaking a long instruction into an action and a separate explanation. For example, “After selecting the correct settings and reviewing the preview, you may proceed to save” becomes “Review the preview. Then save the settings.” Recheck the live feedback and read both versions aloud before keeping the edit.
+Try separating an action from its explanation.
+
+| Original instruction | Simpler version |
+| --- | --- |
+| After selecting the correct settings and reviewing the preview, you may proceed to save. | Review the preview. Then save the settings. |
+
+Read both versions aloud and recheck the live feedback before keeping the edit. Keep technical terms when the passage needs them.
 
 For feedback about particular English words or phrases, see [inclusive-language suggestions](/docs/editor/inclusive-language).
 

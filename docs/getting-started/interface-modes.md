@@ -34,16 +34,26 @@ edges:
 <Tabs>
 <Tab title="Easy">
 
-Use Easy for day-to-day editing. Start on the dashboard, open a post that needs a description, and use the editor preview. The setup wizard also offers this mode when you first activate the plugin.
+Choose **Easy** in the setup wizard or in the AISEO top bar for day-to-day editing.
+
+Try it from the [dashboard](dashboard.md). Open a post that needs a description and use the editor preview to check your draft.
 
 </Tab>
 <Tab title="Advanced">
 
-Switch to Advanced when you need settings such as AI request limits, additional technical controls, or detailed monitoring. Open **AISEO → Settings** after switching. Access to individual tools still depends on your [role](../management/roles.md).
+Choose **Advanced** and open **AISEO → Settings** for controls such as AI request limits, technical settings, and detailed monitoring.
+
+Access to individual tools depends on your [role](../management/roles.md).
 
 </Tab>
 </Tabs>
 
-The wizard sets a site default and a preference for the user running setup. Later switches in the top bar are saved for the current user. Two editors can therefore see different layouts. Reload an AISEO page to confirm your selection persists.
+<Accordion title="Why does another editor see a different mode?">
 
-To change an actual output, such as XML sitemaps, use its feature switch in Settings or on the [dashboard](dashboard.md).
+The wizard saves a site default and a preference for the person running setup. Later changes in the top bar apply to the current user. Reload an AISEO page to verify your preference.
+
+</Accordion>
+
+<Note title="Feature switches control site output">
+To change what the plugin publishes, use the module switch in **Settings** or on the [dashboard](dashboard.md).
+</Note>

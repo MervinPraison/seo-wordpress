@@ -37,7 +37,12 @@ edges:
 
 ## Choose and save the phrases
 
-In **Praison AI SEO → General**, enter one **Focus keyword**. Use a phrase a reader might actually type, such as “identify yellow wildflowers”. Add up to four related phrases in **Secondary keywords**, separated by commas. The checks examine placement in the title, URL, description, opening text and headings, among other signals.
+In **Praison AI SEO → General**, choose the phrases to check:
+
+- **Focus keyword:** Enter one phrase a reader might type, such as “identify yellow wildflowers”.
+- **Secondary keywords:** Add up to four related phrases, separated by commas.
+
+Checks include placement in the title, URL, description, opening text and headings.
 
 If the analyzer flags another published post using that focus phrase, open it to compare the questions the two pages answer. A beginner’s identification guide and a seasonal flowering calendar can target different phrases.
 

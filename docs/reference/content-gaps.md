@@ -22,9 +22,16 @@ steps:
 wp aiseo content gaps "Coastal walking guides" --limit=30 --format=json
 ```
 
-The command collects titles from the selected published posts and supplies them with the niche. Inspect each suggested topic and its reasoning. A title can omit a subject that the article already covers, and sites with larger archives may have relevant older posts outside the sample.
+The command supplies the niche and titles from the selected published posts to your provider. Read each proposed topic and its reasoning.
 
-Search your site for each suggestion. When an existing page already answers the question, update it or link to it. For a genuinely new subject, turn the idea into a [content brief](../content/content-briefs.md). Treat AI estimates as planning input and use [Search Console](../monitoring/search-console.md) for measured search performance.
+A title can omit something the article already covers. Older posts can also fall outside the sample.
+
+Search your site for each suggestion.
+
+- **Already covered:** Update the existing page or link to it.
+- **New subject:** Turn the idea into a [content brief](../content/content-briefs.md).
+
+Use AI estimates for planning. Check measured search performance in [Search Console](../monitoring/search-console.md).
 
 <Accordion title="Why did it suggest something we already cover?">
 

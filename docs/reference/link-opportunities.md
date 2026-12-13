@@ -1,6 +1,8 @@
 # Find places to add an internal link
 
-When editing an established post, check whether a related article's title is already mentioned in its text. The opportunities command combines [internal link suggestions](../content/internal-links.md) with a search of the source post's saved content.
+Find places to link where an existing post mentions a related article's title.
+
+The command searches saved content and uses [internal link suggestions](../content/internal-links.md) to find destinations.
 
 ## Interpret a suggested placement
 
@@ -36,7 +38,15 @@ edges:
 wp aiseo internal-linking opportunities 123 --format=json
 ```
 
-Replace 123 with the source post ID. An `exact_match` means a suggested destination's title appears in the source. A `contextual` result identifies a related destination and can include proposed anchor text. Open both articles and choose a placement that helps the reader. An empty result can simply mean there was no suitable related post.
+Replace `123` with the source post ID. Read the result by match type:
+
+| Result | Meaning |
+| --- | --- |
+| `exact_match` | The suggested destination’s title appears in the source post. |
+| `contextual` | A related destination was found. The result may include proposed anchor text. |
+| Empty result | The plugin may have found no suitable related post. |
+
+Open both articles and choose a placement that helps the reader.
 
 Insert the link in the source article, save, and follow it from the public page. The [link distribution report](link-distribution.md) shows which destinations are now linked from that post.
 

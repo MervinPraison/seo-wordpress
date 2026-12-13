@@ -1,6 +1,8 @@
 # Import from another SEO plugin
 
-Move supported post metadata from Yoast SEO, Rank Math, All in One SEO, or SEOPress into Praison AI SEO. The import screen also supports legacy Praison metadata. Field coverage varies by source and by which values were actually saved.
+Import supported post metadata from Yoast SEO, Rank Math, All in One SEO, or SEOPress into Praison AI SEO.
+
+The importer also supports legacy Praison metadata. It can copy the fields each source actually saved.
 
 ```diagram
 type: flow

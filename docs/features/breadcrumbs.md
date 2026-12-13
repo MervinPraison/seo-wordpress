@@ -52,12 +52,18 @@ Place a Shortcode block in the template where supported. Preview a single post a
 [aiseo_breadcrumbs separator="/" home_text="Start"]
 ```
 
-Automatic placement is off by default. The homepage normally has no trail. Change the site-wide **Separator** and **Home label** in the Breadcrumbs settings. For a post assigned to several categories, choose its primary category in the post's SEO controls.
+| Breadcrumb option | Behavior |
+| --- | --- |
+| Automatic placement | Off by default. The homepage normally has no trail. |
+| **Separator** and **Home label** | Change these in the site-wide Breadcrumbs settings. |
+| Posts in multiple categories | Choose a primary category in the post’s SEO controls. |
 
 <AccordionGroup>
 <Accordion title="How do I check a category in the trail?">
 
-Open a published post signed out. Follow the category or parent-page link and confirm it leads to the intended archive. If the page shows two trails, choose one placement method and check the theme template as well as the post content.
+Follow the category or parent-page link from a published post while signed out. Check that it opens the intended archive.
+
+If two trails appear, check the template and post content. Keep one placement method.
 
 </Accordion>
 </AccordionGroup>

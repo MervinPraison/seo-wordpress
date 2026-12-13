@@ -23,11 +23,47 @@ steps:
 
 ## Generate questions from source text
 
-Open **AISEO → AI Content → FAQ Generator** with an AI provider connected. Paste the passage that should support the answers, choose **3**, **5** or **10** under **Number of FAQs**, and select **Generate FAQs**. A venue policy that explicitly lists the meeting point and cancellation window is a useful input.
+<Steps>
+<Step title="Open the FAQ generator">
 
-Check each suggested answer, especially dates, prices, exceptions and the meaning of “you”. Remove any answer the source does not support. Use **Copy to Clipboard** or choose a post type and **Create Post** to review the result in the editor.
+With an [AI provider connected](../integrations/ai-providers.md), open **AISEO → AI Content → FAQ Generator**.
 
-To publish hand-reviewed question-and-answer pairs as a visible component, use the [AISEO FAQ block](/docs/editor/faq-block).
+</Step>
+<Step title="Supply the source text">
+
+Paste the passage that should support the answers.
+
+**Example.** For a venue, use the policy that gives guests the meeting point and cancellation window.
+
+</Step>
+<Step title="Generate the questions">
+
+Under **Number of FAQs**, choose **3**, **5** or **10**. Select **Generate FAQs**.
+
+</Step>
+<Step title="Verify each answer">
+
+- Find the sentence that supports the answer.
+- Check dates, prices, exceptions, and who “you” refers to.
+- Remove any answer you cannot verify.
+
+</Step>
+</Steps>
+
+## Use the reviewed answers
+
+<Tabs>
+<Tab title="Add to an existing post">
+
+Choose **Copy to Clipboard**. Open the post and paste the reviewed text. To show each question beside its answer, use the [AISEO FAQ block](/docs/editor/faq-block).
+
+</Tab>
+<Tab title="Create a new post">
+
+Choose a post type and select **Create Post**. Open the new entry in the editor to review the questions and answers in context.
+
+</Tab>
+</Tabs>
 
 <Accordion title="What if the generator gives a plausible but unsupported answer?">
 

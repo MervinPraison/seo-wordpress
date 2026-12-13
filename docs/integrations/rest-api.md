@@ -31,16 +31,16 @@ For authenticated requests, use a WordPress account with permission for the task
 
 <Step title="Make a status request">
 
-Request the site's status over HTTPS. Replace the example username and host. When curl prompts for the password, enter the application password.
-
-</Step>
-</Steps>
+Use an account that can manage AISEO settings. Replace the username and host, then enter the application password when curl prompts.
 
 ```sh
 curl --user 'seo-manager' 'https://example.com/wp-json/aiseo/v1/status'
 ```
 
-The status endpoint requires permission to manage AISEO settings and returns the plugin version, AI readiness, and feature flags.
+</Step>
+</Steps>
+
+A successful response returns the plugin version, AI readiness, and feature flags.
 
 <Accordion title="How do I check access for a specific post?">
 
@@ -54,6 +54,6 @@ Request `GET /wp-json/aiseo/v1/report/unified/123` with the account and post ID 
 | 403 | Check the authenticated account's site or post permissions. |
 | 404 | Verify the namespace in the site's REST index, the route spelling, and the post ID where applicable. |
 
-[Role permissions](/docs/management/roles) · [Per-post report](/docs/integrations/post-report)
-
-[Read headless metadata, social tags, and schema](head-api.md).
+- [Role permissions](/docs/management/roles) for site-level access.
+- [Per-post report](/docs/integrations/post-report) for editorial analysis.
+- [Headless metadata, social tags, and schema](head-api.md) for a frontend.

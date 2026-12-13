@@ -21,18 +21,23 @@ steps:
 <Tabs>
 <Tab title="macOS">
 
-Press **⌘ K**, type **AISEO**, and use the arrow keys to highlight **AISEO: Bulk Editor & Import/Export**. Press **Enter** to open it.
+1. Press **⌘ K**.
+2. Type **AISEO** and highlight **AISEO: Bulk Editor & Import/Export** with the arrow keys.
+3. Press **Enter** to open the tool.
 
 </Tab>
 <Tab title="Windows and Linux">
 
-Press **Ctrl K**, type **AISEO**, and use the arrow keys to highlight **AISEO: Bulk Editor & Import/Export**. Press **Enter** to open it.
+1. Press **Ctrl K**.
+2. Type **AISEO** and highlight **AISEO: Bulk Editor & Import/Export** with the arrow keys.
+3. Press **Enter** to open the tool.
 
 </Tab>
 </Tabs>
 
 <Accordion title="Why does a command fail to appear?">
 
-WordPress must have loaded the command system. On an older installation or an unsupported screen, use the **AISEO** sidebar. If a colleague sees more options, compare [role permissions](../management/roles.md).
+- **Palette unavailable.** Use the **AISEO** sidebar if WordPress did not load the command system on this version or screen.
+- **A colleague sees more tools.** Compare your [role permissions](../management/roles.md).
 
 </Accordion>

@@ -23,7 +23,9 @@ Open **Users → Profile**, or edit a user whose profile you can manage, and fin
 </Step>
 <Step title="Write archive metadata">
 
-Enter an SEO title and description, for example a writer's name and the subjects they cover. Optional overrides include a canonical URL, social title, social description and social image URL.
+Write an SEO title and description explaining who the author is and what they cover.
+
+Optional fields include a canonical URL, social title, social description and social image URL.
 
 </Step>
 <Step title="Inspect the public archive">
@@ -36,7 +38,9 @@ Save the profile. Open the public archive using the author link on one of their 
 <AccordionGroup>
 <Accordion title="Why is this author absent from the sitemap?">
 
-If the archive should be public but excluded from search, select **Noindex this author archive**. A site-wide author noindex setting also affects inclusion. Look in the [archive sitemap](archive-sitemaps.md) when checking discovery of a public author with published posts.
+Select **Noindex this author archive** to keep this public profile out of search. Check the site-wide author noindex setting as well.
+
+For an indexable author with eligible published posts, look for the profile in the [archive sitemap](archive-sitemaps.md).
 
 </Accordion>
 </AccordionGroup>

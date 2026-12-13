@@ -1,6 +1,6 @@
 # Request Markdown at the article URL
 
-Experimental content negotiation lets a client ask for Markdown at the original article permalink using the HTTP `Accept` header. Use this on an origin whose hosting and cache rules distinguish representations. Sites sharing one cached HTML response across visitors can use [separate Markdown URLs](/docs/integrations/markdown-twins).
+Let a client request Markdown at the regular article permalink by sending the HTTP `Accept` header.
 
 ```diagram
 type: graph
@@ -25,6 +25,8 @@ edges:
 
 ## Test negotiation on a published article
 
+**Hosting requirement.** Your origin and any shared cache must distinguish HTML from Markdown. If visitors share one cached HTML response, use [separate Markdown URLs](/docs/integrations/markdown-twins).
+
 <Steps>
 <Step title="Find the advanced setting">
 
@@ -40,17 +42,22 @@ Enable **Same-URL Accept: text/markdown negotiation (Experimental)** and save.
 
 <Step title="Try each representation">
 
-Request the same eligible published article twice. Substitute your actual permalink.
-
-</Step>
-</Steps>
+Request the same eligible public article with each header. Substitute its permalink.
 
 ```sh
 curl -sS -D - -o /dev/null -H 'Accept: text/markdown' https://example.com/guides/flowers/
 curl -sS -D - -o /dev/null -H 'Accept: text/html' https://example.com/guides/flowers/
 ```
 
-The Markdown response should have a Markdown content type, `Vary: Accept`, and a private/no-store cache policy. The HTML request should return HTML. Test both orders through your normal public hostname to include any CDN.
+</Step>
+</Steps>
+
+| Request | Expected response |
+| --- | --- |
+| `Accept: text/markdown` | Markdown content type, `Vary: Accept`, and a private/no-store cache policy. |
+| `Accept: text/html` | HTML for the same article. |
+
+Repeat in reverse order using your normal public hostname to include the CDN.
 
 <Accordion title="What if the CDN returns the wrong format?">
 

@@ -26,12 +26,17 @@ steps:
 <Steps>
 <Step title="Set up the provider">
 
-Open **AISEO → AI Content → Post Creator**. If generation is disabled, an administrator can configure a supported provider under **Settings → Connectors** on WordPress 7.0 or later, or an OpenAI key in **AISEO → Settings**.
+Open **AISEO → AI Content → Post Creator**. If generation is disabled, ask an administrator to configure a provider.
+
+- **WordPress 7.0 or later:** Configure a supported provider under **Settings → Connectors**.
+- **OpenAI key:** Enter the key in **AISEO → Settings**.
 
 </Step>
 <Step title="Describe the assignment">
 
-Enter a focused topic, choose the post type and content length, and optionally provide a focus keyword. “How to distinguish three UK spring wildflowers by their leaves” is easier to check than “wildflowers”.
+Enter a focused topic, post type and content length. Add a focus keyword if you have one.
+
+**Example topic:** “How to distinguish three UK spring wildflowers by their leaves” gives the writer a clearer assignment than “wildflowers”.
 
 </Step>
 <Step title="Review the generated article">
@@ -41,7 +46,7 @@ Choose **Generate Post** and read the generated content. Use **Create Post** to 
 </Step>
 </Steps>
 
-Check the draft under **Posts** or **Pages**, according to the type you chose. Verify names, dates and sources, and edit the [title and description](/docs/features/meta-optimization) for the article you actually intend to publish.
+Find the draft under **Posts** or **Pages**, depending on your selected type. Verify names, dates and sources before you edit its [title and description](/docs/features/meta-optimization).
 
 For a batch of topics, see [bulk drafts](/docs/reference/bulk-drafts).
 

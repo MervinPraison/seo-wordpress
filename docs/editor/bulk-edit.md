@@ -37,11 +37,17 @@ edges:
 
 ## Apply one setting to several posts
 
-In **Posts → All Posts**, select the rows you intend to change. Choose **Edit** under **Bulk actions**, then **Apply** to open the form. Choose the desired AISEO value for **Noindex**, **Sitemap** or **Cornerstone**. Keep **No Change** selected for the other fields and click **Update**.
+1. In **Posts → All Posts**, select the rows to change.
+2. Choose **Bulk actions → Edit → Apply**.
+3. Set **Noindex**, **Sitemap** or **Cornerstone**. Leave other fields at **No Change**.
+4. Click **Update**.
 
-For example, mark an editorial series as cornerstone content, then use the cornerstone filter to check the result. The sitemap control changes inclusion in the plugin's sitemap. Noindex separately asks search engines to omit a URL from search results.
+For an editorial series, mark the posts as cornerstone content and verify them with the cornerstone filter.
 
-For different titles or descriptions on each row, use the [inline bulk editor](/docs/editor/bulk-editor). A separate [fill empty descriptions](/docs/editor/bulk-fill-descriptions) action works from the same posts table.
+**Sitemap** controls inclusion in the plugin’s sitemap. **Noindex** separately asks search engines to omit the URL from results.
+
+- To enter different text on each row, use the [inline bulk editor](/docs/editor/bulk-editor).
+- To populate missing descriptions from the posts table, use [fill empty descriptions](/docs/editor/bulk-fill-descriptions).
 
 <Accordion title="How do I avoid changing unrelated settings?">
 

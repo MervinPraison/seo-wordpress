@@ -23,11 +23,18 @@ steps:
 
 ## Prepare the assignment
 
-Open **AISEO → Advanced → Content Briefs** with settings access and an AI provider configured. Enter the topic and optionally a target keyword, then select **Generate Content Brief**. Try a specific assignment such as “a first-time visitor's guide to the North Downs in April”.
+You’ll need access to plugin settings and a configured AI provider. Open **AISEO → Advanced → Content Briefs**.
 
-Read the **Generated Content Brief**. Keep the sections your writer can support with first-hand details. Replace generic target lengths or vague topics with the material you actually have. The brief plans an article and does not establish that a suggestion has search demand.
+Enter a topic, add a target keyword if you have one, and select **Generate Content Brief**. Try “a first-time visitor’s guide to the North Downs in April”.
 
-Use [keyword research](/docs/content/keyword-research) to explore another phrase, or use [Post Creator](/docs/content/ai-post-creator) when you need an editable draft.
+Read the **Generated Content Brief** as an assignment for your writer.
+
+- Keep sections the writer can support with first-hand details.
+- Replace vague topics or generic target lengths with the material you have.
+- Check demand separately before commissioning the article.
+
+- Explore another phrase with [keyword research](/docs/content/keyword-research).
+- Start an editable draft in [Post Creator](/docs/content/ai-post-creator).
 
 <Accordion title="How can I decide whether a proposed section belongs?">
 

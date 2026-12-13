@@ -41,7 +41,9 @@ Reload the filter. Open the attachment to confirm the saved text. Check the actu
 </Step>
 </Steps>
 
-For a flower identification guide, “A yellow buttercup with five open petals” explains more than a file name. If an image is purely decorative in its context, an empty alt attribute can be appropriate. You can also [generate descriptions for selected images](/docs/content/bulk-image-alt-text).
+For a flower guide, “A yellow buttercup with five open petals” tells the reader what to look for. A purely decorative image can have an empty alt attribute.
+
+To work through a batch, [generate descriptions for selected images](/docs/content/bulk-image-alt-text).
 
 For the attachment's other checks, see [image analysis](/docs/reference/image-analysis).
 

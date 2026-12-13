@@ -34,18 +34,21 @@ edges:
 <Tabs>
 <Tab title="On a published page">
 
-Sign in with permission to edit the page. Open **AISEO → Edit SEO** in the toolbar. The shortcut opens the WordPress editor for the page you are viewing.
+1. Sign in with permission to edit the page and open it on the public site.
+2. Choose **AISEO → Edit SEO** to open that page in the WordPress editor.
 
 </Tab>
 <Tab title="In WordPress admin">
 
-Use **AISEO → Settings** or **Setup wizard** in the toolbar if you manage SEO settings. From supported admin screens, the [Command Palette](command-palette.md) also offers keyboard shortcuts to AISEO tools.
+- **Settings or setup.** Open **AISEO → Settings** or **Setup wizard** if you manage SEO settings.
+- **Keyboard shortcuts.** Use the [Command Palette](command-palette.md) from a supported admin screen.
 
 </Tab>
 </Tabs>
 
 <Accordion title="Why is the toolbar or Edit SEO missing?">
 
-Check that the front-end toolbar is enabled in your WordPress profile. **Edit SEO** depends on whether you can edit the current page. Ask a site manager to check [the account's permissions](../management/roles.md) if a control is unavailable.
+- **Toolbar missing.** Enable the front-end toolbar in your WordPress profile.
+- **Edit SEO missing.** Ask a site manager to check that [your role](../management/roles.md) can edit this page.
 
 </Accordion>

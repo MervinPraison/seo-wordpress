@@ -36,14 +36,22 @@ edges:
 | A single category, tag or author | Edit the [taxonomy](taxonomy-seo.md) or [author profile](author-seo.md) and select its noindex option. |
 | A whole class of pages | Open **AISEO → Settings → Search Appearance** and review author, date, category, tag, search and paginated archive switches. Save the settings. |
 
-The plugin defaults to noindex on internal search results, date archives and empty categories or tags. An ordinary populated category can still be indexable. WordPress also has a site-wide search visibility setting under **Settings → Reading**.
+Default noindex applies to internal search results, date archives and empty categories or tags. A populated category can still be indexable.
 
-In the editor, **No follow** adds the page-level `nofollow` value. **No archive** emits `noarchive`, whose treatment depends on the crawler. Use the separate preview controls for limits on displayed content.
+Check WordPress’s site-wide search visibility separately in **Settings → Reading**.
+
+| Editor control | What the crawler receives |
+| --- | --- |
+| **No follow** | The page-level `nofollow` value. |
+| **No archive** | `noarchive`. Each crawler determines its treatment. |
+| Preview limits | Directives that limit displayed content. |
 
 <AccordionGroup>
 <Accordion title="How do I verify the directive a crawler can see?">
 
-Open the affected URL signed out and search its page source for `name="robots"`. Compare a page you changed and one you expect to stay indexable. A crawler must be allowed to fetch the page to read the directive. See [robots.txt](robots-txt.md) for crawl access.
+Open the affected URL signed out and find `name="robots"` in its source. Compare it with a page expected to stay indexable.
+
+Check [robots.txt](robots-txt.md) for crawl access. The crawler must fetch the page to read its directive.
 
 </Accordion>
 </AccordionGroup>

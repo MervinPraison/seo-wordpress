@@ -38,7 +38,12 @@ edges:
 | What would readers ask about that topic? | `wp aiseo keyword questions "coastal walks" --format=json` |
 | Why might this phrase be hard to cover well? | `wp aiseo keyword difficulty "coastal walks" --format=json` |
 
-The difficulty response identifies its source as `ai_estimate`. A difficulty label is an editorial opinion based on the phrase. Search volume and cost per click are unavailable from this tool. Review the actual page, audience, and coverage you can provide before choosing a [focus keyword](../editor/focus-keywords.md).
+Check the source of the difficulty result:
+
+- `ai_estimate` identifies a provider’s editorial assessment of the phrase.
+- The tool supplies no search volume or cost per click.
+
+Consider your audience, the page and the coverage you can offer before choosing a [focus keyword](../editor/focus-keywords.md).
 
 <Accordion title="Where do I find a measured search volume or cost per click?">
 

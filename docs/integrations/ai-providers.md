@@ -1,6 +1,6 @@
 # Connect an AI provider
 
-You can edit metadata, publish sitemaps, and manage redirects without a provider. Connect one to draft titles, descriptions, articles, and image descriptions. The selected provider receives the content needed for the task and may charge for usage.
+Connect a provider to draft titles, descriptions, articles, and image descriptions. Editing metadata, publishing sitemaps, and managing redirects work independently.
 
 ```diagram
 type: graph
@@ -25,6 +25,8 @@ edges:
 
 ## Choose a connection
 
+The selected provider receives the content needed for generation and may charge for usage. A ready WordPress connector takes priority.
+
 <Tabs>
 <Tab title="WordPress connector">
 
@@ -38,14 +40,17 @@ Enter your OpenAI API key in **API Settings**, choose the available model and sa
 </Tab>
 </Tabs>
 
-A ready WordPress connector takes priority.
-
 <Accordion title="What does a successful text draft verify?">
 
-The model must support the operation you request. A successful text draft establishes that text generation works. Image understanding requires file or vision support for the image itself to be analyzed. Review generated alt text against the actual image.
+A description draft verifies text generation.
+
+Image analysis requires a model with file or vision support. Compare generated alt text with the actual image.
 
 </Accordion>
 
 ## Check the connection
 
-Open an existing post and generate a description. Read the draft before saving it. If the action is unavailable, check whether WordPress site policy permits AI, the provider has credentials, and the model supports the request. For rate limits and repeated failures, see [Performance controls](/docs/management/performance).
+1. Open an existing post and generate a description.
+2. Read the draft before saving it.
+
+If generation is unavailable, check the WordPress AI policy, provider credentials, and model capabilities. For repeated failures, see [Performance controls](/docs/management/performance).

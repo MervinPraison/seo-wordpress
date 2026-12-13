@@ -23,7 +23,18 @@ edges:
     to: file-fallback
 ```
 
-Open **AISEO → Settings → Search Appearance** and find **Redirect attachment pages to the parent post, or to the file**. This switch is enabled by default in the plugin. Save the setting, then test an attachment page permalink from **Media → Library**.
+<Steps>
+<Step title="Choose the redirect behavior">
+
+Open **AISEO → Settings → Search Appearance**. Find **Redirect attachment pages to the parent post, or to the file**, which is enabled by default.
+
+</Step>
+<Step title="Test the attachment page">
+
+Save the setting. Open an attachment page permalink from **Media → Library** and compare its destination with the table below.
+
+</Step>
+</Steps>
 
 | Attachment state | Expected destination |
 |---|---|
@@ -33,7 +44,9 @@ Open **AISEO → Settings → Search Appearance** and find **Redirect attachment
 <AccordionGroup>
 <Accordion title="How do I confirm the attachment redirect?">
 
-The redirect uses status 301. Inspect the attachment-page request in your browser's Network tab and check its Location header. Visiting the image file directly tests a different URL. If WordPress or your host handles attachment pages before the plugin runs, check its attachment-page settings too.
+Inspect the attachment-page request in the browser’s Network tab. Look for status 301 and the destination in its `Location` header.
+
+A direct image-file request bypasses this test. If the page behaves differently, check whether WordPress or the host handles attachment pages first.
 
 </Accordion>
 </AccordionGroup>

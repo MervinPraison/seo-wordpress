@@ -1,6 +1,15 @@
 # Install Praison AI SEO
 
-You need a WordPress site running WordPress 5.4 or later and PHP 7.4 or later, and an account allowed to install and activate plugins. Check the versions under **Tools → Site Health → Info**. You can use the editor, schema, redirects, and sitemaps before connecting an AI provider.
+Install Praison AI SEO from the WordPress plugin directory or from a downloaded ZIP.
+
+<Note title="Before you install">
+
+- Check **Tools → Site Health → Info** for WordPress 5.4 or later and PHP 7.4 or later.
+- Sign in with permission to install and activate plugins. On multisite, ask your network administrator if installation is unavailable.
+
+An AI provider is optional for the SEO editor, schema, redirects, and sitemaps.
+
+</Note>
 
 ```diagram
 type: graph
@@ -39,6 +48,14 @@ edges:
 
 ## Check the installation
 
-In **Plugins → Installed Plugins**, find **Praison AI SEO** and confirm the action reads **Deactivate**. Open its dashboard from the WordPress sidebar. On a multisite network, ask the network administrator if your account cannot install plugins.
+- In **Plugins → Installed Plugins**, confirm that the action next to **Praison AI SEO** reads **Deactivate**.
+- In the WordPress sidebar, open **AISEO → Dashboard**.
 
-If your site already uses another SEO plugin, back up the site and review the [migration guide](../management/migration.md) before changing which plugin produces public metadata. For a new site, continue with the [setup wizard](setup-wizard.md).
+<CardGroup cols={2}>
+<Card title="Set up a new site" href="setup-wizard.md">
+Configure the publisher identity, search appearance, and modules.
+</Card>
+<Card title="Switch from another SEO plugin" href="../management/migration.md">
+Back up the site and review the import before switching the public metadata output.
+</Card>
+</CardGroup>

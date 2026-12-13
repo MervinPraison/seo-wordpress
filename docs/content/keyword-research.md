@@ -37,11 +37,13 @@ edges:
 
 ## Start with a seed phrase
 
-Open **AISEO → Advanced → Keyword Research** with settings access and an AI provider configured. Enter a seed phrase and choose **Research Keyword**. For example, from “urban wildflowers” you might look for phrases about pavement plants or seasonal identification.
+You need settings access and an AI provider. Open **AISEO → Advanced → Keyword Research**, enter a seed phrase and choose **Research Keyword**.
 
-Read the suggestions in context. Select one you can answer with your own article, then add it as the [focus keyword](/docs/editor/focus-keywords). If your provider is unavailable, manual keyword entry and the editor's checks continue to work.
+“Urban wildflowers” might suggest pavement plants or seasonal identification.
 
-The suggestions come from your provider. To evaluate actual impressions and clicks, use a connected Google Search Console property and review queries that already bring traffic to your site.
+Choose a suggestion your article can answer, then add it as the [focus keyword](/docs/editor/focus-keywords). If the provider is unavailable, you can still enter a keyword manually and run the editor checks.
+
+To see which queries actually bring traffic, check impressions and clicks in your connected Google Search Console property.
 
 <Accordion title="Does a suggested keyword have measured search volume?">
 

@@ -40,18 +40,28 @@ Turn on **Per-post Markdown twins** and save. Test a public post that you can al
 
 <Step title="Choose the matching URL">
 
-With pretty permalinks, a post at `/guides/flowers/` has its twin at `/guides/flowers.md`. A configured static front page can use `/index.md`. With plain permalinks, append `aiseo_format=markdown` to the post query, as in `/?p=123&aiseo_format=markdown`.
+| WordPress URL format | Markdown address |
+| --- | --- |
+| Pretty permalink `/guides/flowers/` | `/guides/flowers.md` |
+| Configured static front page | `/index.md` |
+| Plain permalink `/?p=123` | `/?p=123&aiseo_format=markdown` |
 
 </Step>
 </Steps>
 
 ## Verify the representation
 
-Open the twin and check the title, frontmatter, and article text. The response supplies `Content-Type: text/markdown`, `X-Robots-Tag: noindex`, and a canonical link back to the article. Test a password-protected or noindexed post as a signed-out reader as well. Its Markdown body should be unavailable.
+- **Article.** Open the twin and compare its title, frontmatter, and text with the published article.
+- **Format.** Look for `Content-Type: text/markdown`.
+- **Indexing.** Look for `X-Robots-Tag: noindex`.
+- **Canonical.** Check that the link points to the original article.
+- **Access.** While signed out, request a password-protected or noindexed post’s twin. Its Markdown body should be unavailable.
 
 <Accordion title="How can I restrict custom member content?">
 
-The plugin also checks supported membership restrictions and WooCommerce transactional pages. Sites with custom visibility rules can further restrict eligibility with the `aiseo_markdown_can_expose_post` filter.
+The plugin checks supported membership restrictions and WooCommerce transactional pages.
+
+For custom visibility rules, use the `aiseo_markdown_can_expose_post` filter to restrict eligibility.
 
 </Accordion>
 

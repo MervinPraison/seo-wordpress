@@ -40,9 +40,11 @@ Open **AISEO → Settings → Search Appearance**. Set the relevant switches, th
 <AccordionGroup>
 <Accordion title="How do I exempt a partner website?">
 
-Enter **Domains excluded from external link settings** one per line, such as `partner.example`. A matching host and its subdomains are exempt. The plugin preserves existing relation tokens and includes `noopener` when applying these changes.
+Enter one host per line under **Domains excluded from external link settings**. For example, `partner.example` exempts that host and its subdomains.
 
 </Accordion>
 </AccordionGroup>
 
-View a post with an external link and inspect the rendered anchor. Compare it with an internal link and a link to an excluded domain.
+Inspect the rendered anchor in a published post. Compare an external link with an internal link and one to an excluded host.
+
+The plugin preserves existing relation tokens and includes `noopener` when applying its changes.

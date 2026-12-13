@@ -46,12 +46,18 @@ Compare one in-stock and one out-of-stock product. Inspect the public robots met
 </Step>
 </Steps>
 
-Catalog visibility is a separate WooCommerce setting. Items marked **exclude from catalog** are excluded from product sitemap listings and do not receive this plugin's full product schema. Cart, checkout and My Account page IDs are excluded from the page sitemap. Filtered shop and product taxonomy URLs using supported sorting or price query parameters also receive specific indexing treatment.
+| WooCommerce setting or URL | Effect |
+| --- | --- |
+| **Exclude from catalog** | Leaves the product out of the product sitemap and omits this plugin’s full product schema. |
+| Cart, checkout and My Account | The assigned pages are excluded from the page sitemap. |
+| Filtered shop or product taxonomy | Sorting, price filters and supported filtering parameters can add a noindex directive. |
 
 <AccordionGroup>
 <Accordion title="What should I check after restocking?">
 
-After restocking an item, revisit both its source and the [XML sitemap](../features/sitemap.md). If a product remains absent, check its catalog visibility, page-level robots directive and canonical URL.
+Open the [XML sitemap](../features/sitemap.md) and check the product’s public robots tag again.
+
+If it is still absent, inspect its catalog visibility, page-level robots directive and canonical URL.
 
 </Accordion>
 </AccordionGroup>

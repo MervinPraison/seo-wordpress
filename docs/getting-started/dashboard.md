@@ -40,17 +40,20 @@ edges:
 <Tabs>
 <Tab title="Site setup">
 
-**Site SEO Overview** shows enabled checks such as XML sitemaps, schema, search visibility, and the Search Console connection. Open a setting from the dashboard when you intend to use it. Leave optional services off if they do not fit the site.
+- **Check readiness.** Look under **Site SEO Overview** for sitemaps, schema, search visibility, and Search Console.
+- **Change a setting.** Open it from the dashboard if you plan to use the feature. Optional services can stay off.
 
 </Tab>
 <Tab title="Fix older posts">
 
-Open the [Content Health Audit](content-health-audit.md). Choose a missing description or duplicate title, open that post, and verify the edit on its public page.
+1. In the [Content Health Audit](content-health-audit.md), choose a post with a missing description or duplicate title.
+2. Edit the post and verify the update on its public page.
 
 </Tab>
 <Tab title="Share progress">
 
-Use the [site report](../monitoring/site-report.md) for a shareable snapshot of metadata coverage. The score in an individual editor measures that post's content checks.
+- **Entire site.** Use the [site report](../monitoring/site-report.md) to share metadata coverage.
+- **One post.** Use the score in its editor to see the content checks for that post.
 
 </Tab>
 </Tabs>

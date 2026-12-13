@@ -40,7 +40,10 @@ Open **AISEO → Settings → Search Appearance → Meta description formats**.
 </Step>
 <Step title="Choose the right variables">
 
-Choose the format for the content type. For a post with a written excerpt, try `%excerpt%`. For a category with its own description, use `%term_description%`. The variable chips show which fields each template supports.
+Choose the content type, then check the available variable chips.
+
+- **Post with an excerpt:** Try `%excerpt%`.
+- **Category with a description:** Use `%term_description%`.
 
 </Step>
 <Step title="Verify a matching URL">

@@ -37,11 +37,19 @@ edges:
 
 ## Compare the two previews
 
-Open **Praison AI SEO → General** in the block editor. Edit **SEO title** and **Meta description** and watch the **Search preview**. Switch between **Desktop** and **Mobile**. If the distinctive part of the title disappears on mobile, move it closer to the beginning.
+Open **Praison AI SEO → General** in the block editor. Edit **SEO title** and **Meta description**, then switch the **Search preview** between **Desktop** and **Mobile**.
 
-For example, change “Field Notes | A practical illustrated guide to early-flowering plants” to “Early-flowering plants | Illustrated field guide”. The pixel meter helps when two titles have similar character counts but use letters of different widths.
+If the distinctive words disappear on mobile, move them nearer the beginning.
 
-Save the post and inspect its public HTML to confirm the underlying metadata. A search engine generates its own display for each query. To choose the image and text shown when a link is shared, use [social previews](/docs/editor/social-previews).
+| Original title | Shorter lead |
+| --- | --- |
+| Field Notes &vert; A practical illustrated guide to early-flowering plants | Early-flowering plants &vert; Illustrated field guide |
+
+The pixel meter helps when titles have similar character counts but their letters have different widths.
+
+Save and inspect the public HTML to verify the metadata. Search engines can change the display for individual queries.
+
+To choose the image and text for a shared link, use [social previews](/docs/editor/social-previews).
 
 <Accordion title="Why can a search result differ from the preview?">
 

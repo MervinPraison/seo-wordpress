@@ -36,10 +36,12 @@ From an authenticated integration, send a `POST` request to `/wp-json/aiseo/v1/4
 </Tab>
 </Tabs>
 
+Check that the suggested page answers the original visitor’s question. A high confidence label measures slug similarity.
+
 <AccordionGroup>
 <Accordion title="How reliable is a high-confidence match?">
 
-Read the suggested page before using it. The confidence label measures slug similarity. For example, “winter walks 2023” and “winter walks 2026” might have similar slugs while describing unrelated events.
+“Winter walks 2023” and “winter walks 2026” can have similar slugs but describe different events. Read the destination before deciding whether to redirect.
 
 </Accordion>
 </AccordionGroup>

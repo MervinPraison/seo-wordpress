@@ -23,9 +23,12 @@ steps:
 
 ## Mark and locate cornerstone posts
 
-In the post's SEO **Advanced** controls, enable **Cornerstone content** and update. For several posts, use the [WordPress bulk edit controls](/docs/editor/bulk-edit). Open **Posts → All Posts**, select the cornerstone SEO filter and apply it to list the marked articles.
+1. In the post’s SEO **Advanced** controls, enable **Cornerstone content** and update. For several posts, use the [WordPress bulk edit controls](/docs/editor/bulk-edit).
+2. Open **Posts → All Posts** and apply the cornerstone SEO filter to find the marked articles.
 
-For example, mark a complete wildflower identification guide and keep its shorter seasonal updates as supporting articles. When refreshing the guide, check that those articles link readers back to it where relevant. The cornerstone flag organizes your own workflow and can be removed at any time.
+A complete wildflower identification guide might be cornerstone content. When refreshing it, check whether the shorter seasonal updates link to it where relevant.
+
+You can remove the flag whenever your team’s priorities change.
 
 <Accordion title="Does the flag add links to my main guide?">
 

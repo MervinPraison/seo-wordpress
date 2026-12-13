@@ -23,15 +23,32 @@ steps:
 
 ## Set the page type
 
-In the post editor, open **Praison AI SEO → Schema**. Choose a type that matches the visible content. For example, use an event type for a workshop page and enter its actual start date and location. For a job listing, use the job-specific fields. Keep names, dates and other facts consistent with what readers see.
+In **Praison AI SEO → Schema**, choose a type that fits what visitors see.
 
-Use **Preview JSON-LD** to inspect the proposed structure. Save and view the public source for `application/ld+json`. The editor also links to Google's Rich Results Test for the published URL. Its eligibility checks depend on the selected type and data present.
+- **Workshop:** Select the event type and enter the actual start date and location.
+- **Job listing:** Choose the job type and fill its role-specific fields.
 
-For visible questions and answers, use the [FAQ block](/docs/editor/faq-block). To add a navigable trail, use the [breadcrumbs block](/docs/editor/breadcrumbs-block).
+Check names, dates and other facts against the visible page.
+
+Choose **Preview JSON-LD** to inspect the proposed structure. After saving, look for `application/ld+json` in the public page source.
+
+Use the editor’s link to Google’s Rich Results Test to check the published URL. Eligibility depends on the selected type and data present.
+
+- To display questions and answers, use the [FAQ block](/docs/editor/faq-block).
+- To display the page’s navigation trail, use the [breadcrumbs block](/docs/editor/breadcrumbs-block).
 
 ## Fields by schema type
 
-Use the detailed examples for [articles](/docs/reference/article-schema), [events](/docs/reference/event-schema), [job postings](/docs/reference/job-schema), [how-to guides](/docs/reference/howto-schema), [recipes](/docs/reference/recipe-schema) and [courses](/docs/reference/course-schema). To publish a browsable index of structured data for eligible pages, configure the [site-wide schema map](/docs/integrations/schema-map).
+| What does the page describe? | Field guide |
+| --- | --- |
+| A blog post or news story | [articles](/docs/reference/article-schema) |
+| A scheduled event | [events](/docs/reference/event-schema) |
+| An open role | [job postings](/docs/reference/job-schema) |
+| A procedure | [how-to guides](/docs/reference/howto-schema) |
+| Ingredients and instructions | [recipes](/docs/reference/recipe-schema) |
+| A course | [courses](/docs/reference/course-schema) |
+
+Configure the [site-wide schema map](/docs/integrations/schema-map) for a browsable index of eligible pages.
 
 <Accordion title="Which preview should I use for a published page?">
 

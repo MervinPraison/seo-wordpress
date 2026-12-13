@@ -41,7 +41,9 @@ Select **Save sitemap inclusion**. Open a published item in that type and inspec
 </Step>
 <Step title="Open the child sitemap">
 
-Visit the [sitemap index](../features/sitemap.md) and look for the type's child sitemap. It needs published eligible items. For example, a book entry must be public and indexable for its canonical URL to appear.
+Open the [sitemap index](../features/sitemap.md) and look for the type’s child sitemap.
+
+For example, a book’s canonical URL can appear when the item is published, public and eligible for indexing.
 
 </Step>
 </Steps>
@@ -49,7 +51,7 @@ Visit the [sitemap index](../features/sitemap.md) and look for the type's child 
 <AccordionGroup>
 <Accordion title="Will removing a post type stop its pages appearing in search?">
 
-Removing a type from the XML index changes what the plugin advertises to crawlers. If a particular item should stay out of search results, set its [robots directive](robots-meta.md) as well.
+Removing a type changes which URLs the plugin advertises to crawlers. Set the item’s [robots directive](robots-meta.md) to request its exclusion from search results.
 
 </Accordion>
 </AccordionGroup>

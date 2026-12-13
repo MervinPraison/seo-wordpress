@@ -31,7 +31,9 @@ In **Schema**, choose **Course** and update. The provider name comes from the [s
 </Step>
 <Step title="Verify the published fields">
 
-Inspect the published JSON-LD and check the `Course` node's name, description, provider, and URL. If the provider is wrong across multiple courses, review the site identity before editing them individually.
+Inspect the public JSON-LD for the `Course` name, description, provider and URL.
+
+If several courses show the wrong provider, correct the site identity before editing them individually.
 
 </Step>
 </Steps>

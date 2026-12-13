@@ -55,11 +55,17 @@ Open the old path in a private browser window. In the Network tab inspect the **
 <AccordionGroup>
 <Accordion title="When should I use a regular expression?">
 
-Exact rules match paths. The optional **From URL is a regular expression** setting matches a group of paths to one fixed target. For example, `^/old-guides/[0-9]+$` can send numbered guides to an overview. Test both a matching and an unrelated path. Exact rules are checked before regular expressions.
+Use **From URL is a regular expression** when several old paths share a pattern and one fixed destination.
+
+For example, `^/old-guides/[0-9]+$` can send numbered guides to an overview. Test a matching path and an unrelated one. Exact path rules are checked first.
 
 </Accordion>
 </AccordionGroup>
 
-[Automatic URL changes](automatic-redirects.md) · [Import redirect rules](redirect-csv.md) · [Find broken links](monitor-404.md)
-
-[Set a redirect on an existing post](post-redirect.md) · [Create a regex rule](regex-redirects.md)
+| What changed | Which tool to use |
+| --- | --- |
+| An existing post needs a new destination | [Set its redirect in the editor](post-redirect.md). |
+| A slug or publication status changed | [Review automatic URL changes](automatic-redirects.md). |
+| You already have a list of old paths | [Import redirect rules](redirect-csv.md). |
+| Several old paths share one target | [Create a regex rule](regex-redirects.md). |
+| Visitors request missing pages | [Find broken links](monitor-404.md). |

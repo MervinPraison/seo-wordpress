@@ -1,6 +1,6 @@
 # Category, tag and taxonomy archive SEO
 
-A category or tag archive can have its own search title, description, canonical and social preview. Use these controls when the archive serves as a landing page, such as a category collecting all your gardening tutorials.
+Give a category or tag archive its own search title, description, canonical and social preview. For example, a gardening category can serve as a landing page for your tutorials.
 
 ```diagram
 type: graph
@@ -54,7 +54,11 @@ View the archive signed out. Inspect the page source for its description and can
 <AccordionGroup>
 <Accordion title="Why is an indexable term absent from its archive sitemap?">
 
-Check the archive's site-wide indexing setting under **AISEO → Settings → Search Appearance** as well. The [archive sitemap](archive-sitemaps.md) considers the site's taxonomy policy, the individual term's noindex flag and the eligible posts assigned to it.
+The [archive sitemap](archive-sitemaps.md) checks three things.
+
+- The taxonomy’s site-wide indexing policy in **AISEO → Settings → Search Appearance**.
+- The individual term’s noindex setting.
+- Eligible posts assigned to that term.
 
 </Accordion>
 </AccordionGroup>

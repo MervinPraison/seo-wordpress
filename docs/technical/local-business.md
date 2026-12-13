@@ -23,17 +23,19 @@ Enable schema in **AISEO → Settings → General & AI**. Open **Social & Schema
 </Step>
 <Step title="Enter the address">
 
-For a business, enter its public name and logo. Supplying both a street address and city adds the `LocalBusiness` type. Complete the relevant country, region, telephone and opening hours fields with details visitors can verify.
+Enter the organization’s public name and logo. Supply both a street address and a city to add the `LocalBusiness` type.
+
+Add country, region, telephone and opening hours where applicable.
 
 </Step>
 <Step title="Save business details">
 
-Save the organization details. Compare them with the address and opening hours on your public contact page.
+Save the organization details.
 
 </Step>
 <Step title="Check the public markup">
 
-Inspect the homepage source for the JSON-LD node with your business name. Compare the address, business hours and logo with your contact page.
+Inspect the homepage’s JSON-LD node for the business. Compare its address, hours and logo with the public contact page.
 
 </Step>
 </Steps>

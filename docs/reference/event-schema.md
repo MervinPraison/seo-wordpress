@@ -36,7 +36,12 @@ Save and inspect the rendered JSON-LD. Compare the full `startDate`, including t
 </Step>
 </Steps>
 
-An empty start can fall back to the publication time and an empty location can fall back to the organization name. Enter the event's actual details even when it takes place at your own venue. See [schema previews](../editor/schema.md).
+Check both fallback values before sharing the event:
+
+- A missing start can fall back to the publication time.
+- A missing location can fall back to the organization name.
+
+Enter the actual date and venue, even for events hosted at your own premises. To inspect the output, see [schema previews](../editor/schema.md).
 
 <Accordion title="Why does the date match the article publication time?">
 

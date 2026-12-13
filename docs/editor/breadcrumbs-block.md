@@ -23,9 +23,15 @@ steps:
 
 ## Configure the block
 
-Insert **AISEO Breadcrumbs** above the main text, where readers can easily find their way back to a broader section. In the block settings, adjust **Separator** and **Home label**. Breadcrumbs must be enabled under **AISEO → Settings → Search Appearance** for the public trail to display. A field guide might show “Home › Plants › Yellow wildflowers”.
+<Note title="Enable breadcrumbs first">
 
-Preview the published page rather than relying solely on the editor's example trail. Follow each parent link and check that the final item describes the current page. If a post belongs to several categories, select its [primary category](/docs/editor/primary-category).
+In **AISEO → Settings → Search Appearance**, enable breadcrumbs for the public trail to display.
+
+</Note>
+
+Insert **AISEO Breadcrumbs** above the main text. Adjust **Separator** and **Home label** in the block settings. A field guide might show “Home › Plants › Yellow wildflowers”.
+
+On the published page, follow each parent link and check the final label. If the post belongs to several categories, select its [primary category](/docs/editor/primary-category). The editor shows an example trail.
 
 For site-wide breadcrumb settings and other ways to display the trail, see [Breadcrumbs](/docs/features/breadcrumbs).
 

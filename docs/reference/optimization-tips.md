@@ -1,6 +1,6 @@
 # AI optimization tips for an existing post
 
-Use this report when a post already has a draft and you want a prioritized list of possible revisions. The plugin sends the post title, focus keyword, word count, and findings from its content analysis to the configured [AI provider](../integrations/ai-providers.md).
+Use this report to prioritize revisions to an existing draft. The plugin sends the title, focus keyword, word count and content analysis findings to the configured [AI provider](../integrations/ai-providers.md).
 
 ## Turn a suggestion into a checked edit
 
@@ -22,9 +22,12 @@ steps:
 wp aiseo content optimize 123 --format=json
 ```
 
-Replace 123 with the post ID. Read the proposed changes alongside the article. For instance, if a tip recommends a more specific heading, check that the paragraph below it actually answers the question. Apply the changes you agree with in the editor. Generating the report leaves the article available for your review.
+Replace `123` with the post ID. Read each proposed change alongside the article.
 
-Use [live content analysis](../editor/content-analysis.md) to check the revised draft. If you want a candidate rewrite of a particular block, use the [content rewriter](../content/content-rewriter.md).
+If a tip recommends a more specific heading, check whether the paragraph below answers that question. Apply the changes you accept in the editor.
+
+- Check the revised draft with [live content analysis](../editor/content-analysis.md).
+- Request new wording for one block with the [content rewriter](../content/content-rewriter.md).
 
 <Accordion title="Does running the command rewrite my post?">
 

@@ -37,7 +37,9 @@ edges:
 
 ## Build and test a format
 
-Open **AISEO → Settings → Search Appearance**. Under **Title formats**, choose a separator and edit the appropriate format. To build a post title, try `%title% %sep% %sitename%`. With a vertical bar separator, a site called Field Notes can produce “Spring wildflowers | Field Notes”.
+Open **AISEO → Settings → Search Appearance → Title formats**. Choose a separator and the format for your content type.
+
+For a site called Field Notes, `%title% %sep% %sitename%` with a vertical bar produces “Spring wildflowers | Field Notes”.
 
 | Context | Useful variables |
 | --- | --- |
@@ -46,11 +48,20 @@ Open **AISEO → Settings → Search Appearance**. Under **Title formats**, choo
 | Descriptions | `%excerpt%` or `%content%` where offered |
 | Search or author archives | `%search%` or `%author%` respectively |
 
-Click a variable chip offered for the field, review the sample preview and choose **Save Settings**. Test a public URL with **no saved custom value** so you can see the template take effect. Under **AISEO → Settings → General & AI → Features**, the separate **Fill empty SEO titles** and **Fill empty meta descriptions** switches allow the plugin to store the formatted value when a post is saved. Existing custom text is preserved. To check, enable one switch, save a test post with that field empty, then reopen the post and inspect the field. A stored value can continue to override later format changes.
+Choose a variable chip offered for the field, review the preview and select **Save Settings**. Test a public URL with **no saved custom value** to see the format take effect.
 
-To change just one exception, edit its [SEO title](/docs/features/title-optimization) or [meta description](/docs/features/meta-description).
+<Accordion title="How can I store the formatted text when a post is saved?">
 
-[Set description formats](description-templates.md) · [Fill metadata when saving](metadata-on-save.md)
+Open **AISEO → Settings → General & AI → Features**. Enable **Fill empty SEO titles**, **Fill empty meta descriptions**, or both. Existing custom text is preserved.
+
+Save a test post with the corresponding field empty. Reopen it to see the stored wording. That value can override later format changes.
+
+</Accordion>
+
+For an exception on one post, edit its [SEO title](/docs/features/title-optimization) or [meta description](/docs/features/meta-description).
+
+- [Set description formats](description-templates.md) for excerpts and other description fallbacks.
+- [Fill metadata when saving](metadata-on-save.md) to store a formatted value on the post.
 
 <Accordion title="Why does the sample preview change while one article stays the same?">
 

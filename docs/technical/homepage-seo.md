@@ -31,21 +31,27 @@ edges:
 <Tabs>
 <Tab title="Latest posts on the homepage">
 
-Open **AISEO → Settings → Search Appearance → Homepage SEO**. Write the homepage title and description and save. The setup wizard also offers homepage fields. Test the site's root URL.
+Open **AISEO → Settings → Search Appearance → Homepage SEO**. Write the homepage title and description, then save. The setup wizard also offers these fields.
 
 </Tab>
 <Tab title="Static homepage">
 
-Edit the WordPress page selected as the homepage. Set its SEO title and description in the editor and update the page. A saved page SEO title takes priority over the site's homepage title. Test the site's root URL.
+Edit the page selected as the homepage and update its SEO title and description. A saved page SEO title takes priority over the site’s homepage title.
 
 </Tab>
 <Tab title="Separate posts page">
 
-Review the designated posts page's SEO fields and the blog title and description in AISEO settings. Saved page-specific values take priority over blog defaults. Test the posts page URL.
+Review the designated posts page’s SEO fields. Saved page-specific values take priority over the blog title and description in AISEO settings.
 
 </Tab>
 </Tabs>
 
-For a site with a static **Home** and a separate **Journal**, open both published URLs in a signed-out browser. Verify each page's browser title and inspect its `meta name="description"`. If you see unexpected wording, check the selected page's saved overrides before changing the site-wide templates.
+Test the published URLs in a signed-out browser.
+
+- For a latest-posts homepage, inspect the root URL.
+- For a static **Home** and separate **Journal**, inspect both URLs.
+- Compare each browser title and `meta name="description"` with the expected text.
+
+If the wording differs, check the selected page’s saved overrides before editing site-wide templates.
 
 [Configure a separate posts page](blog-index-seo.md).

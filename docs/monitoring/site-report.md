@@ -38,7 +38,11 @@ Select **Export Report (HTML)** after the report loads. Open the downloaded HTML
 
 <Accordion title="What counts toward coverage and recent scores?">
 
-The site totals cover published public post types, excluding attachments. The recent score list samples up to ten posts. A saved focus keyword contributes to the dashboard's analyzed-post count.
+| Report figure | Scope |
+| --- | --- |
+| Published content | Public post types, excluding attachments. |
+| Recent scores | Up to ten posts. |
+| Analyzed posts | A saved focus keyword contributes to this dashboard count. |
 
 </Accordion>
 

@@ -16,14 +16,29 @@ steps:
 
 ## Read a stored report
 
+<Tabs>
+<Tab title="WP-CLI">
+
+Replace `123` with the post ID.
+
 ```sh
 wp aiseo report history 123 --limit=5
 ```
 
-Substitute your post ID. A REST client with permission to edit that post can also request `GET /wp-json/aiseo/v1/report/history/123`. Review the generated date and the section scores in the returned records.
+</Tab>
+<Tab title="REST API">
+
+With permission to edit the target post, request `GET /wp-json/aiseo/v1/report/history/123` using its ID.
+
+</Tab>
+</Tabs>
+
+Check the generated date and section scores in the returned records.
 
 <Accordion title="Why do I only see one stored record?">
 
-The normal report generator updates the saved report for a post. An installation may return just one record, even after several runs. For a before-and-after comparison, save the first [unified report](post-report.md) output before generating the next.
+The generator updates the saved report for a post, so the installation can return a single record after several runs.
+
+For a before-and-after comparison, save the first [unified report](post-report.md) output before generating the next.
 
 </Accordion>

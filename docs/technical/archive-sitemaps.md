@@ -46,9 +46,14 @@ Open `/sitemap_index.xml`, follow the taxonomy file, and look for the archive's 
 <AccordionGroup>
 <Accordion title="How do I include an author archive?">
 
-For authors, enable indexable author archives in **Settings → Search Appearance**. Follow `author-sitemap.xml` from the index and check for an author with an eligible published post or WooCommerce product. An individual author's noindex setting can still exclude that profile.
+Enable indexable author archives in **Settings → Search Appearance**.
+
+- Open `author-sitemap.xml` from the index.
+- Look for an author with an eligible published post or WooCommerce product.
+- If the author is missing, check the individual profile’s noindex setting.
 
 </Accordion>
 </AccordionGroup>
 
-[Edit a term archive](taxonomy-seo.md) · [Author SEO](author-seo.md) · [XML sitemap index](../features/sitemap.md)
+- Change the archive itself in the [term editor](taxonomy-seo.md) or [author profile](author-seo.md).
+- Find the child file in the [XML sitemap index](../features/sitemap.md).

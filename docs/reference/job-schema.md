@@ -26,7 +26,11 @@ Put the role, responsibilities, location, and application instructions in the vi
 </Step>
 <Step title="Fill the job fields">
 
-In the SEO **Schema** panel, choose the job posting type. Fill **Job location**, **Employment type**, and **Application closes** where applicable. Full time is the fallback employment type.
+In **Schema**, choose the job posting type. Fill the applicable fields:
+
+- **Job location**
+- **Employment type** (defaults to full time)
+- **Application closes**
 
 </Step>
 <Step title="Inspect the published offer">

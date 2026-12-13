@@ -47,7 +47,10 @@ Request each old URL. A 301 should lead to the new guide. A 410 should return Go
 <AccordionGroup>
 <Accordion title="Why did fewer rules import than expected?">
 
-A source that already has a rule is skipped. Import creates ordinary path rules. Create regular-expression rules separately in the [redirect manager](redirects.md). Exported hit counts and creation dates are informational and are not imported as traffic history.
+An existing rule for the same source causes that row to be skipped.
+
+- CSV import creates ordinary path rules. Use the [redirect manager](redirects.md) to create regular-expression rules.
+- Exported hit counts and creation dates are informational. Importing the CSV does not restore traffic history.
 
 </Accordion>
 </AccordionGroup>

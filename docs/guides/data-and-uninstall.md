@@ -27,9 +27,26 @@ edges:
 
 ## Before removal
 
-1. Back up your WordPress database. Export the [SEO metadata](../management/backup-restore.md) and [redirect rules](../technical/redirect-csv.md) you want to retain.
-2. If replacing the plugin, verify a representative title, description, canonical, redirect, and sitemap with the replacement on a staging copy.
-3. **Deactivate** stops the plugin's output. **Delete** runs the uninstaller, removing its options, plugin-prefixed metadata, tables including redirects and 404 logs, and scheduled jobs. On multisite the uninstaller processes each site.
+<Steps>
+<Step title="Back up WordPress">
+
+Back up the database. Export any [SEO metadata](../management/backup-restore.md) and [redirect rules](../technical/redirect-csv.md) you want to retain.
+
+</Step>
+<Step title="Verify a replacement on staging">
+
+If you are switching plugins, check a representative title, description, canonical, redirect, and sitemap on a staging copy.
+
+</Step>
+<Step title="Choose what to remove">
+
+- **Deactivate** stops the plugin's output and keeps its data in WordPress.
+- **Delete** removes plugin options, plugin-prefixed metadata, and scheduled jobs.
+
+Uninstall also removes plugin tables, including redirects and 404 logs. On multisite it processes each site.
+
+</Step>
+</Steps>
 
 <Accordion title="What does a post metadata export leave out?">
 

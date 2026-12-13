@@ -36,7 +36,11 @@ Follow one image URL as a signed-out visitor and confirm it opens.
 <AccordionGroup>
 <Accordion title="Why is an image visible on the page but absent from the sitemap?">
 
-The collector reads the featured image, product gallery and image tags in stored post content. It deduplicates image URLs and limits each page to 1,000 images. A page-level `noimageindex` directive removes its image entries. If a photo only appears after a theme script runs, check the stored post content or set the photo as a featured image.
+- Check the featured image, WooCommerce gallery or an image tag in stored post content. A photo added only by a theme script can be absent.
+- Check the page’s `noimageindex` directive. It removes the page’s image entries.
+- Check for duplicate URLs. The collector lists unique images, up to 1,000 per page.
+
+To expose a theme-only image to the collector, set it as the featured image or include it in stored post content.
 
 </Accordion>
 </AccordionGroup>

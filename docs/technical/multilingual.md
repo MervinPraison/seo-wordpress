@@ -1,6 +1,6 @@
 # Multilingual SEO and hreflang
 
-Praison AI SEO uses language and translation relationships supplied by WPML, Polylang or TranslatePress. These become language alternate links for supported public pages and archives. The plugin does not translate your articles.
+Add language alternate links to supported public pages and archives. Praison AI SEO reads translation relationships from WPML, Polylang, or TranslatePress.
 
 ```diagram
 type: flow
@@ -28,7 +28,12 @@ Open **AISEO → Advanced → Multilingual SEO** to check the integration. Publi
 </Step>
 <Step title="Verify both language URLs">
 
-Open each translation's public page source. Look for `rel="alternate"` with a `hreflang` value and the URL of its counterpart. Check that each address opens the correct language. Inspect the post or term XML sitemap for alternate entries where supported.
+Check the published translations in both places.
+
+| Output | Expected result |
+| --- | --- |
+| Page source | Each `rel="alternate"` link has a `hreflang` value and opens the counterpart in the correct language. |
+| Post or term XML sitemap | Look for language alternate entries where supported. |
 
 </Step>
 </Steps>
@@ -43,7 +48,7 @@ wp aiseo multilingual languages
 <AccordionGroup>
 <Accordion title="What can cause a missing language alternate?">
 
-If a counterpart is missing, check that the translation plugin returns a distinct public URL and that the translations are linked. Translating an article's body alone does not establish the relationship.
+Confirm that the translation plugin links the two versions and returns distinct public URLs. Translating the body alone does not establish that relationship.
 
 </Accordion>
 </AccordionGroup>

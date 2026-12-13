@@ -38,7 +38,9 @@ edges:
 <AccordionGroup>
 <Accordion title="What happens after a second rename?">
 
-Try a slug change on a staging post and inspect the first response to the former URL. If it moves again, the plugin updates that object's historical rules to lead to the latest destination. Existing manual rules take precedence. Look under **AISEO → Technical SEO → Redirects Manager** if the result differs from the expected path.
+Rename a staging post twice. Request the first path and inspect its initial response. Managed historical paths for that post should lead to the latest destination.
+
+If you see another destination, check **AISEO → Technical SEO → Redirects Manager**. Existing manual rules take precedence.
 
 </Accordion>
 </AccordionGroup>

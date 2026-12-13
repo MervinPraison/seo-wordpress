@@ -41,7 +41,9 @@ Reopen a saved post or refresh the table and check its stored wording.
 </Step>
 </Steps>
 
-To generate candidates with a connected AI provider, select the posts and choose **Generate Titles for Selected** or **Generate Descriptions for Selected**. Review the generated rows and choose **Save Approved Changes** for the selections you want to keep. For a batch that can use existing excerpts, see [fill empty descriptions](/docs/editor/bulk-fill-descriptions).
+With an AI provider connected, select posts and choose **Generate Titles for Selected** or **Generate Descriptions for Selected**.
+
+Review the generated rows. Select the changes you intend to apply and choose **Save Approved Changes**. For a batch that can use existing excerpts, see [fill empty descriptions](/docs/editor/bulk-fill-descriptions).
 
 ![The inline bulk editor showing separate SEO fields for each post.](https://ps.w.org/seo-wordpress/assets/screenshot-8.png)
 

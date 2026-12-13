@@ -36,7 +36,13 @@ Open `/google-news-sitemap.xml`. Locate the article's canonical URL and verify t
 <AccordionGroup>
 <Accordion title="Why is a new blog post missing from the news file?">
 
-An ordinary blog post with Article schema does not qualify solely because it was published today. For a missing story, check its publication time, schema type, password, indexing status and sitemap exclusion setting. Inclusion in this file is separate from eligibility for a news search result.
+Check the story against these conditions.
+
+- Published within the last 48 hours.
+- Public `news` post type or **News article** schema. Ordinary Article schema alone does not qualify.
+- Eligible post type, no password, indexing allowed and no sitemap exclusion.
+
+Inclusion in this file does not guarantee a news search result.
 
 </Accordion>
 </AccordionGroup>

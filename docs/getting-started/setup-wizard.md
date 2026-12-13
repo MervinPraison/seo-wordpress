@@ -1,6 +1,13 @@
 # Setup wizard
 
-Open **AISEO → Setup wizard** as an administrator or a user with permission to manage SEO settings. Have the site name and a public-facing description ready. For an organization, also have a logo in the Media Library. You can return to setup later.
+Open **AISEO → Setup wizard** with an administrator account or permission to manage SEO settings. You can return to the wizard later.
+
+<Note title="What to have ready">
+
+- The site name and a public-facing description.
+- A logo in the Media Library if you publish as an organization.
+
+</Note>
 
 ```diagram
 type: flow
@@ -21,23 +28,30 @@ steps:
     description: Enter a search title and description, save the step, and open the public homepage to check the result.
 ```
 
-
 ## Set up the site
 
 <Steps>
-<Step title="Choose the view and publisher">
+<Step title="Choose the view">
 
-Select [Easy or Advanced](interface-modes.md) and choose **Start Setup**. Then select **Organization or Brand** or **Person** and save the details. The organization form can use a logo from the Media Library.
+Select [Easy or Advanced](interface-modes.md), then choose **Start Setup**.
+
+</Step>
+<Step title="Identify the publisher">
+
+Select **Organization or Brand** or **Person** and save the details. For an organization, select its logo from the Media Library.
 
 </Step>
 <Step title="Review what the plugin will publish">
 
-Review the schema, sitemaps, AI discovery, IndexNow, and social metadata switches. If another tool supplies one of these outputs, choose which tool should own it.
+Choose which switches to enable for schema, sitemaps, AI discovery, IndexNow, and social metadata. Give each output one owner if another tool can also produce it.
 
 </Step>
 <Step title="Save and verify the homepage">
 
-Enter the homepage SEO title and description and review the live preview. On the summary, check search visibility and open the dashboard. Open the homepage signed out and inspect the title and description. If you enabled sitemaps, open [the sitemap index](../features/sitemap.md).
+- **Preview.** Enter the homepage SEO title and description and check the live preview.
+- **Finish setup.** Review search visibility on the summary screen and open the dashboard.
+- **Verify the homepage.** Open it signed out and inspect the title and description.
+- **Check sitemaps if enabled.** Open [the sitemap index](../features/sitemap.md).
 
 </Step>
 </Steps>

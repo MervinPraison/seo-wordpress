@@ -1,6 +1,6 @@
 # Site-wide schema map
 
-The optional schema map publishes JSON-LD at `/aiseo-schema.json`. Use it when a consumer needs one document describing the site and its recent public content. For example, a catalog tool can resolve several article publishers to the same organization node by its `@id`.
+Publish JSON-LD at `/aiseo-schema.json` for consumers that need one document describing your site and recent public content.
 
 ```diagram
 type: flow
@@ -16,6 +16,8 @@ steps:
 
 ## Publish the map
 
+**Before enabling the map**, check that your site is indexable. The map is off by default.
+
 <Steps>
 <Step title="Enable schema output">
 
@@ -25,7 +27,7 @@ In **AISEO → Settings → General & AI → Features**, enable **Schema Markup 
 
 <Step title="Publish the site map">
 
-Enable **Publish a site-wide schema map at /aiseo-schema.json for AI systems** and save. This map is off by default and requires an indexable site.
+Enable **Publish a site-wide schema map at /aiseo-schema.json for AI systems** and save.
 
 </Step>
 
@@ -36,10 +38,16 @@ Open `/aiseo-schema.json` on the site. Look for `@context`, the `@graph` array, 
 </Step>
 </Steps>
 
-The builder considers up to 50 recently modified, published items from public post types, applies public-content checks, and merges nodes that share an identifier. This bounded map can contain fewer items than the [XML sitemap](../features/sitemap.md). The JSON endpoint sends an `X-Robots-Tag: noindex` header. WordPress's virtual robots.txt can advertise its URL.
+| What to inspect | What the map contains |
+| --- | --- |
+| Content selection | Up to 50 recently modified published items from public post types, subject to public-content checks. Coverage can differ from the [XML sitemap](../features/sitemap.md). |
+| Shared identifiers | Nodes with the same `@id` merge. Several article publishers can resolve to one organization. |
+| Discovery | WordPress’s virtual robots.txt can advertise the URL. The JSON endpoint sends `X-Robots-Tag: noindex`. |
 
 <Accordion title="How do I refresh a cached map?">
 
-The [REST API](rest-api.md) also serves `GET /wp-json/aiseo/v1/schema-aggregation` when the feature is enabled. The map can be cached for an hour. When signed in as a settings manager, open `/aiseo-schema.json?refresh=1` to rebuild it.
+The map may be cached for an hour. To rebuild it, sign in as a settings manager and open `/aiseo-schema.json?refresh=1`.
+
+When enabled, the map is also available through the [REST API](rest-api.md) at `GET /wp-json/aiseo/v1/schema-aggregation`.
 
 </Accordion>

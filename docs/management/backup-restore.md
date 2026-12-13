@@ -1,6 +1,6 @@
 # Export and restore SEO metadata
 
-Create a portable snapshot of the AISEO post metadata on your site. Choose JSON for restoring supported fields and CSV for reviewing rows in a spreadsheet. The export covers post metadata, so keep a separate database backup for site settings, users, and content.
+Export AISEO post metadata to JSON for a later restore or to CSV for spreadsheet review. Keep a separate database backup for site settings, users, and content.
 
 ```diagram
 type: graph
@@ -25,9 +25,13 @@ edges:
 
 ## Export
 
-Open **AISEO → Bulk Editor → Import / Export → Export SEO Data**. Choose **Export to JSON** or **Export to CSV**. Open the file and locate one known post to check its ID and SEO fields before relying on the backup.
+1. Open **AISEO → Bulk Editor → Import / Export → Export SEO Data**.
+2. Choose **Export to JSON** or **Export to CSV**.
+3. Open the file and verify the ID and SEO fields of one known post.
 
 ## Restore
+
+**Before uploading**, confirm that the posts exist and you can edit them. The admin accepts Praison AI SEO JSON exports up to 5 MiB.
 
 <Steps>
 <Step title="Match destination IDs">
@@ -38,13 +42,13 @@ Use a Praison AI SEO JSON export on a site where the target post IDs still ident
 
 <Step title="Upload the JSON backup">
 
-In **Restore / Import AISEO JSON**, select the `.json` file and choose **Restore JSON Backup**. The admin upload limit is 5 MiB.
+In **Restore / Import AISEO JSON**, select the `.json` file. Leave overwrite off to preserve existing populated fields, then choose **Restore JSON Backup**.
 
 </Step>
 
 <Step title="Check restored fields">
 
-Review the result counts and inspect a restored post. With overwrite off, existing populated fields are skipped. Posts must exist and the importing account must be able to edit them.
+Review the result counts and open a restored post to check its fields.
 
 </Step>
 </Steps>

@@ -46,7 +46,8 @@ Open a published post without images. View the public page source and find `og:i
 A post marked to suppress image indexing skips this image selection.
 </Note>
 
-Use the [post's social card settings](social-previews.md) to override the image for one story. Review the [site identity](../getting-started/site-identity.md) separately when changing the publisher logo.
+- To override the image for one story, use the [post's social card settings](social-previews.md).
+- To change the publisher logo, edit the [site identity](../getting-started/site-identity.md).
 
 <Accordion title="How can I test the fallback if my featured image always appears?">
 

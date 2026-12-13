@@ -36,7 +36,10 @@ Open **AISEO → Settings → Search Appearance → Crawl cleanup**.
 </Step>
 <Step title="Test shortlink removal">
 
-For example, enable **Remove shortlink tags and headers** and save. Open a published post's source and look for the `rel="shortlink"` entry. Check the response headers as well if your theme or host has supplied one.
+Enable **Remove shortlink tags and headers** and save.
+
+- Search a published post’s source for `rel="shortlink"`.
+- Inspect its response headers if your theme or host supplied a shortlink there.
 
 </Step>
 <Step title="Check related output">
@@ -46,10 +49,15 @@ Compare the same post's canonical and ordinary links. Other independent switches
 </Step>
 </Steps>
 
+| Other cleanup switch | What to test |
+| --- | --- |
+| oEmbed | Open an article with embedded content after changing the switch. |
+| Comment replies | The switch redirects `replytocom` when threaded comments are off. Test a normal threaded reply when they are enabled. |
+
 <AccordionGroup>
 <Accordion title="Will removing REST discovery disable the API?">
 
-The REST setting removes **discovery links**. Applications that already know the API address can still use it. Check embedded content before enabling oEmbed cleanup. The comment-reply switch redirects `replytocom` parameters when threaded comments are off, preserving normal threaded replies when enabled.
+The REST switch removes discovery links. Applications that already know the API address can still use it.
 
 </Accordion>
 </AccordionGroup>

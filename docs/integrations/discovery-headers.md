@@ -32,7 +32,9 @@ edges:
 | MCP card with a configured endpoint | `describedby`, JSON |
 | Aggregated schema with schema output and aggregation enabled | `describedby`, JSON-LD |
 
-**HTTP Link: discovery headers** is on by default. Find it in **Advanced** mode under **AISEO → Settings → General & AI → Features → AI Agent Discovery & Dual-Surface Markdown**. Enable the resources you want to advertise, then inspect a public post's response:
+1. In **Advanced** mode, open **AISEO → Settings → General & AI → Features → AI Agent Discovery & Dual-Surface Markdown**.
+2. Check **HTTP Link: discovery headers** (on by default) and enable the resources you want to advertise.
+3. Request the headers for a public post. Substitute its URL in the command below.
 
 ```sh
 curl -sS -D - -o /dev/null https://example.com/guides/flowers/
@@ -42,8 +44,10 @@ Read the `Link` header and follow a listed address.
 
 <Accordion title="Why is a resource missing from the header?">
 
-The plugin limits the combined discovery entries to 1 KiB and skips previews, errors, and transactional pages. If a resource is absent, verify that it serves directly and test a signed-out visit to an eligible post.
+- **Page eligibility.** Try a signed-out visit to a public post. Previews, errors, and transactional pages are skipped.
+- **Resource availability.** Open the resource URL directly.
+- **Header size.** The combined discovery entries are limited to 1 KiB.
 
 </Accordion>
 
-[Markdown twins](/docs/integrations/markdown-twins) · [MCP server card](/docs/integrations/mcp-server-card)
+For article-level discovery, see [Markdown twins](/docs/integrations/markdown-twins). For an assistant endpoint, see the [MCP server card](/docs/integrations/mcp-server-card).

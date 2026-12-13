@@ -57,7 +57,9 @@ Check the character and pixel-width meters and compare the [mobile and desktop p
 
 ## Check the result
 
-Open the public URL. The browser tab and the page source's `<title>` should reflect your saved SEO title. The heading in the article is controlled by the WordPress post title. If many pages need the same brand suffix, configure a [title template](/docs/editor/title-templates). A saved custom title takes precedence over that site's format.
+Open the public URL. Check the browser tab and the source’s `<title>` for the saved SEO title. The WordPress post title controls the visible article heading.
+
+For a brand suffix across many pages, configure a [title template](/docs/editor/title-templates). A saved custom title takes precedence over the site’s format.
 
 <Accordion title="How can I test the effect of a brand suffix?">
 

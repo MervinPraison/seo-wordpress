@@ -1,6 +1,6 @@
 # Set a custom breadcrumb title
 
-Give a long article title a shorter label in the breadcrumb trail. A post titled “Identifying bluebells in spring in the British Isles” could appear as “Identifying bluebells” in the trail.
+Give a long article title a shorter label in its breadcrumb trail. “Identifying bluebells in spring in the British Isles” could appear as “Identifying bluebells”.
 
 ## Three labels on one article
 

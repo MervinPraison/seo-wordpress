@@ -23,9 +23,13 @@ steps:
 
 ## Choose a representative category
 
-Assign categories to the post in WordPress first. Open **Praison AI SEO → General → Primary category**, choose an assigned category, then update. A wildflower article filed under both “Field guides” and “Spring” could use “Field guides” as its main route.
+Assign categories to the post first. Under **Praison AI SEO → General → Primary category**, choose an assigned category and update.
 
-Open the published post and inspect its [breadcrumb trail](/docs/features/breadcrumbs). If your permalink structure includes the category, also check the public post URL after changing the selection. A category that has been removed from the post cannot continue to serve as an assigned primary category.
+A guide filed under “Field guides” and “Spring” could use “Field guides” as its main route.
+
+Check the published [breadcrumb trail](/docs/features/breadcrumbs). If your permalinks include the category, check the post URL too.
+
+Removing a category from the post also makes it ineligible as that post’s primary category.
 
 <Accordion title="Why is the category I want missing from the selector?">
 

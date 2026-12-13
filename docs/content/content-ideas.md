@@ -37,13 +37,16 @@ edges:
 
 ## Explore one niche
 
-With a provider configured, open **AISEO → AI Content → Content Ideas**. Enter a topic or niche, such as “evening wildflower walks for beginners”, and choose **Get Suggestions**. Read the output alongside the articles your site already has.
+With an AI provider configured, open **AISEO → AI Content → Content Ideas**. Enter a topic such as “evening wildflower walks for beginners” and choose **Get Suggestions**.
 
-Keep an idea only if you can identify who would use it and what information you can add. For example, a packing checklist and a flower identification guide answer different questions even if they use the same location. Search your existing posts before starting a second guide on the same subject.
+Compare each idea with your existing posts. Who needs it, and what information can you add?
 
-Take the chosen angle into the [outline generator](/docs/content/content-outlines) or write a [content brief](/docs/content/content-briefs) to hand to another editor.
+A packing checklist and a flower identification guide can serve different readers at the same location. Search your site before commissioning another guide to the same question.
 
-To look for topics your existing articles leave uncovered, see [content gap analysis](/docs/reference/content-gaps).
+- Plan the sections with the [outline generator](/docs/content/content-outlines).
+- Hand a writer a [content brief](/docs/content/content-briefs).
+
+- Find missing subjects with [content gap analysis](/docs/reference/content-gaps).
 
 <Accordion title="Do five generated ideas mean I should publish five posts?">
 

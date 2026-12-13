@@ -1,6 +1,6 @@
 # Limit text, image, and video previews
 
-Use the post's SEO **Advanced** tab to ask supporting search engines to limit what they display from a published page. These directives differ from the [editor's search preview](../editor/search-preview.md), which shows how your own metadata may look.
+Control the snippet, image or video a supporting search engine may show for a published post. The [editor’s search preview](../editor/search-preview.md) shows how your metadata may look.
 
 ```diagram
 type: graph
@@ -36,10 +36,12 @@ edges:
 | **Max video preview (sec)** | `max-video-preview:5`, for example, requests at most five seconds. |
 | **Do not index images** | `noimageindex` requests exclusion of the page's images from image indexing. |
 
-<AccordionGroup>
-<Accordion title="How do I see the exact directive from my settings?">
+Open the post’s SEO **Advanced** tab and set the preview limit. Update the post and inspect the directives in its public `meta name="robots"` tag.
 
-Update the post, view the public page source, and check the exact directives in `meta name="robots"`. Search engines choose what to display from the directives and page content they process. Use [robots meta indexing controls](robots-meta.md) for the page itself.
+<AccordionGroup>
+<Accordion title="Will the search result display my exact preview?">
+
+Search engines choose what to show from the directives and page content they process. To control indexing of the page itself, use [robots meta indexing controls](robots-meta.md).
 
 </Accordion>
 </AccordionGroup>

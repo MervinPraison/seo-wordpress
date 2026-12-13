@@ -1,6 +1,6 @@
 # Create a batch of AI drafts
 
-Use [WP-CLI](../integrations/wp-cli.md) when you already have a list of topics and want a separate WordPress draft for each one. Configure an [AI provider](../integrations/ai-providers.md) and first review the result of [creating one post](../content/ai-post-creator.md).
+Use [WP-CLI](../integrations/wp-cli.md) to turn a topic list into separate WordPress drafts. Configure an [AI provider](../integrations/ai-providers.md) and try [creating one post](../content/ai-post-creator.md) before submitting a batch.
 
 ## Take a topic list through draft creation
 
@@ -32,7 +32,9 @@ From the target WordPress installation, run:
 wp aiseo post bulk-create topics.csv --post-status=draft
 ```
 
-Read the successful and failed counts, then open **Posts → All Posts → Drafts**. Verify each draft's facts, sources, headings, and metadata. Multiple topics can incur multiple provider requests. If some rows fail, retry only the failed topics after checking the drafts already created.
+Read the successful and failed counts, then open **Posts → All Posts → Drafts**. Verify each draft’s facts, sources, headings and metadata.
+
+Multiple topics can trigger multiple provider requests. Compare existing drafts with the successful rows before retrying failed topics.
 
 <Accordion title="What should I do if only part of the batch succeeds?">
 

@@ -40,7 +40,14 @@ Open the page signed out, follow a link, and use **Next page** if it appears. Th
 <AccordionGroup>
 <Accordion title="How many links will an unconfigured shortcode show?">
 
-With no attributes, the shortcode lists public viewable post types, excluding attachments, with a default limit of 100 per group. The maximum is 1,000. Add `authors="1"` to request author archives. Taxonomy names are their WordPress slugs. Password protection, canonical URLs and indexing exclusions affect which links are displayed.
+| Shortcode option | Behavior |
+| --- | --- |
+| `post_types` | Defaults to public, viewable post types excluding attachments. |
+| `limit` | Defaults to 100 per group and accepts up to 1,000. |
+| `taxonomies` | Use WordPress taxonomy slugs such as `category`. |
+| `authors="1"` | Requests author archive links. |
+
+Password protection, canonical URLs and indexing exclusions also affect which links appear.
 
 </Accordion>
 </AccordionGroup>

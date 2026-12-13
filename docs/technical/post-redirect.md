@@ -36,7 +36,12 @@ Update the post. Load its original URL while signed out and check the first resp
 <AccordionGroup>
 <Accordion title="How do I retire the page or remove its redirect?">
 
-Select **410 (Deleted)** to serve that status when there is no replacement. Select **None** and update to remove the per-post redirect. Test the original URL again after any change.
+| What you want | Editor setting |
+| --- | --- |
+| Retire the page with no replacement | Select **410 (Deleted)**. |
+| Serve the original page again | Select **None** and update. |
+
+Request the original URL again after saving the change.
 
 </Accordion>
 </AccordionGroup>

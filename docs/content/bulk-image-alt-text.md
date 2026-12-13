@@ -23,9 +23,14 @@ steps:
 
 ## Generate a selected batch
 
-With an appropriate AI provider configured, open **AISEO → Image SEO**. Use the list of images missing alt text to identify the images you want. Select a small batch and choose **Generate Alt Text for Selected**. For an individual attachment use **Generate Alt Text** on its row.
+With an AI provider configured, open **AISEO → Image SEO** and find the images missing alt text.
 
-The operation saves generated text on the attachment. Open each attachment afterward and compare the wording to the image and its use. Correct specific errors such as the species name or the number of objects. The provider may have attachment context rather than the context of a particular article.
+- **Several attachments:** Select a small batch and choose **Generate Alt Text for Selected**.
+- **One attachment:** Choose **Generate Alt Text** on its row.
+
+Generation saves a description on each attachment. Compare the wording to the image and correct details such as the species or number of objects.
+
+Check how the image is used in the article. The provider may only have attachment-level context.
 
 Recheck a published image's `alt` attribute, especially if an older image block has its own copy. [Media Library alt text](/docs/content/image-alt-text) explains the manual route.
 
