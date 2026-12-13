@@ -8,20 +8,24 @@ Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Free WordPress SEO toolkit with live content checks, AI writing, WooCommerce schema, XML sitemaps, redirects, Search Console reports, and llms.txt.
+Free WordPress SEO tools for content audits, search previews, bulk editing, AI writing, WooCommerce schema, XML sitemaps, redirects, and llms.txt.
 
 == Description ==
 
-**See what to improve before you publish, fix older pages in bulk, and find your next opportunity in Google Search Console.** Praison AI SEO brings these tools into WordPress for bloggers, publishers, and WooCommerce stores. Every plugin feature is free. Connect your own AI provider when you want help writing.
+**Find your next SEO fix on the WordPress dashboard.** The Content Health Audit flags duplicate titles and missing descriptions among your recently published posts. Pick a post to see a live search preview, or use the bulk editor to update a group of posts together.
 
-= Feature highlights =
+Every plugin feature is free, including WooCommerce product schema, redirects, and AI discovery tools. Core SEO works without an AI account. If you want AI writing or image descriptions, connect your own provider. Its usage charges may apply.
+
+**Switching SEO plugins?** The setup wizard supports importing metadata from Yoast SEO, Rank Math, All in One SEO, and SEOPress. [See the dashboard, editor, and bulk tools in 10 screenshots](https://wordpress.org/plugins/seo-wordpress/#screenshots).
+
+= What you can do with Praison AI SEO =
 
 * **Live SEO score and 20+ content checks.** Open the Gutenberg sidebar as you write. Spot titles that may get cut off, focus keywords already used on another post, and paragraphs that run long. Classic Editor users can open the SEO metabox.
 * **Search and social previews.** Compare desktop and mobile search snippets, then choose the headline, description, and image readers will see in your Facebook and X card previews.
-* **AI writing inside the editor.** Turn a topic into a brief, outline, or FAQ. Generate titles and descriptions, or compare a rewritten block with your original before applying it.
+* **AI writing inside the editor.** Draft a brief, outline, or FAQ from a topic. For an existing article, select one block, ask for a clearer version, and compare both drafts before choosing which to keep. You can also generate titles and descriptions.
 * **Bulk SEO editor and image alt text.** Edit titles, descriptions, and keywords in a spreadsheet-style view. Fill empty descriptions from page text, find images missing alt text, and describe them in the Media Library or use AI to draft descriptions.
-* **AI search and agent discovery.** Publish an `/llms.txt` index, extended excerpts at `/llms-full.txt`, and Markdown versions of eligible public pages. Set separate crawler preferences for search, AI input, and training.
-* **WooCommerce product SEO.** Give search engines structured product data for variants, prices, availability, identifiers, and shipping when those details are available. Choose how out-of-stock products are indexed.
+* **AI search and agent discovery.** Give AI tools a readable index of your eligible public content at `/llms.txt`, longer excerpts at `/llms-full.txt`, and Markdown versions of individual pages. Choose which AI crawlers may visit and publish your preferences for search, AI input, and training.
+* **WooCommerce product SEO.** Sell a shirt in several sizes? Product schema can describe its variants, prices, availability, and GTINs using your WooCommerce data. Add shipping details when you have them. Choose how out-of-stock products are indexed.
 * **XML sitemaps, redirects, and 404 monitoring.** Help crawlers find articles, images, videos, and news. See which old URLs still get traffic and send visitors to the right replacement.
 * **Google Search Console in WordPress.** Find pages with plenty of impressions and few clicks, see which queries bring them up, and use the snippet preview to try a clearer title.
 
@@ -30,7 +34,7 @@ Free WordPress SEO toolkit with live content checks, AI writing, WooCommerce sch
 * **Internal links and orphan posts.** Find published posts with no incoming internal links and get suggestions for related articles to link from your content.
 * **Posts list and site-wide templates.** Filter for missing descriptions, focus keywords, or pages marked `noindex`. Use Quick Edit for one post or title templates for recurring formats across a post type.
 * **Structured data and editor blocks.** Preview JSON-LD for articles, local businesses, events, job postings, FAQs, and how-to guides. Insert FAQ and breadcrumb blocks directly into a post.
-* **Traffic and competitor research.** Compare a competitor page's on-page SEO, check backlinks you track, and connect GA4 or add webmaster verification codes.
+* **Traffic and competitor research.** Compare a competitor page with one of yours on title length, headings, word count, images, and links. Check backlinks you track, connect GA4, or add webmaster verification codes.
 
 = Technical SEO and site management =
 
@@ -38,15 +42,15 @@ Free WordPress SEO toolkit with live content checks, AI writing, WooCommerce sch
 * **Sitemaps for people and search engines.** Add a paginated HTML sitemap for visitors, control what goes into XML sitemaps, and use IndexNow to notify participating search engines when you publish changes.
 * **Automatic URL changes.** Send old post and category URLs to their replacements with 301 redirects, or return 410 Gone for removed content. Use regex rules for URL patterns and CSV import or export for larger moves.
 * **Caching for busy sites.** The plugin caches generated XML sitemaps and AI discovery indexes so repeated crawler visits can reuse the same output.
-* **Migration and backups.** Import SEO metadata from Yoast SEO, Rank Math, All in One SEO, or SEOPress. Export data as JSON or CSV and restore post metadata from a JSON backup.
+* **Migration and backups.** Back up your site before importing. Check titles, descriptions, and canonicals on a few important pages after the switch. Export data as JSON or CSV and restore post metadata from a JSON backup.
 * **Multilingual sites and teams.** Work with WPML, Polylang, or TranslatePress for translated URLs and language annotations. Assign SEO permissions by role.
 * **Developer and AI integrations.** Automate work with WP-CLI and the REST API. Expose SEO abilities through the WordPress MCP Adapter or configure a supported AI provider under **Settings → Connectors** on WordPress 7.0 or later.
 
-= Try it on one post =
+= Get your first result =
 
-1. Activate the plugin and open **AISEO → Setup wizard**. Choose **Easy** mode, enter your site identity, and preview your homepage title and description.
-2. Open a published post. In the SEO panel, write a title that names the topic and a description that gives readers a reason to click. Check the mobile preview and update the post.
-3. Visit `/sitemap_index.xml` on your site, open the posts sitemap, and look for that post. When you're ready to work across the site, open the bulk editor or switch to **Advanced** mode for more controls.
+* **Starting a site?** Open **AISEO → Setup wizard**, choose **Easy Mode**, and write your homepage search title and description. Visit `/sitemap_index.xml` and follow the posts sitemap to see which URLs it lists.
+* **Improving an established site?** Open **AISEO → Dashboard → Content Health Audit** and pick a post under **Quick wins — add meta descriptions**. Write a description, check its mobile preview, and update the post. To work through several posts, select them in **Posts → All Posts** and apply **Fill empty SEO descriptions from page text**.
+* **Choosing what to improve next?** Connect Google Search Console and look at your top pages and queries. If a page earns impressions for a relevant query but few clicks, revisit its title and description, then follow its performance over time.
 
 [Explore the documentation](https://seo.praison.ai/).
 
@@ -84,16 +88,16 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 
 == Screenshots ==
 
-1. Dashboard showing the site setup score and switches for individual SEO features.
-2. Block editor with the SEO sidebar open alongside an article.
-3. Editor metabox showing the page score and suggestions while editing.
-4. Content Analysis results with individual scores for the selected page.
-5. General settings for AI connections and title formatting.
-6. Image SEO dashboard listing images that need an alt-text review.
-7. Redirect Manager form for sending an old URL to its replacement.
-8. Bulk editor for reviewing and updating metadata across multiple posts.
-9. Media Library list view with a saved image description and an alt-text field ready to save.
-10. Search Appearance settings with shortlink removal enabled and the other crawl cleanup options visible.
+1. See which setup tasks are complete and switch individual SEO features on from the dashboard.
+2. Check a focus keyword and edit search metadata alongside the article in the Gutenberg sidebar.
+3. Preview a search snippet and see the SEO score while editing a post.
+4. Compare individual content analysis scores to decide what to revise first.
+5. Connect an AI provider for optional writing tools and choose a title format.
+6. Find images with empty alt text and select an image to generate a description.
+7. Enter an old URL and its replacement to create a redirect.
+8. Review several posts together and edit their titles, descriptions, and keywords in the bulk editor.
+9. Write and save alt text beside the image in the WordPress Media Library.
+10. Choose individual crawl cleanup settings, shown here with shortlink removal enabled.
 
 == Changelog ==
 
