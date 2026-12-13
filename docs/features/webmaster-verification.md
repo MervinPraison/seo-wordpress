@@ -1,58 +1,20 @@
-# Webmaster Verification
+# Webmaster verification
 
-Verify site ownership with major search engines.
+A verification tag lets a webmaster service check that you control a site's public homepage. Use this when the service offers HTML tag verification for your property.
 
-## Overview
+| Provider | Tag name to look for in the homepage source |
+| --- | --- |
+| Google Search Console | `google-site-verification` |
+| Bing Webmaster Tools | `msvalidate.01` |
+| Yandex Webmaster | `yandex-verification` |
+| Pinterest | `p:domain_verify` |
+| Baidu | `baidu-site-verification` |
 
-Webmaster verification proves you own your site to search engines, giving you access to powerful webmaster tools.
+## Verify the homepage
 
-## Supported Platforms
+1. Select the correct site property in the provider's account and choose the HTML tag method. For a Google domain property, complete DNS verification with your DNS host.
+2. Open **AISEO → Settings → Connections → Webmaster Verification**. Paste the provider's tag or its `content` value into the matching field and save.
+3. Load the public homepage while signed out. Search the page source for the tag name and compare the content value with the one in the provider's account.
+4. Return to the provider and finish verification. Keep the tag in place for future ownership checks.
 
-### Google Search Console
-
-1. Go to [Google Search Console](https://search.google.com/search-console)
-2. Add your property
-3. Choose "HTML tag" verification
-4. Copy the content value
-5. Enter in **Settings → Praison SEO → Verification**
-
-```html
-<meta name="google-site-verification" content="your-verification-code">
-```
-
-### Bing Webmaster Tools
-
-1. Go to [Bing Webmaster Tools](https://www.bing.com/webmasters)
-2. Add your site
-3. Choose "Meta tag" verification
-4. Copy the content value
-5. Enter in plugin settings
-
-```html
-<meta name="msvalidate.01" content="your-verification-code">
-```
-
-### Alexa
-
-1. Get your Alexa verification code
-2. Enter in plugin settings
-
-```html
-<meta name="alexaVerifyID" content="your-verification-code">
-```
-
-## Configuration
-
-1. Go to **Settings → Praison SEO**
-2. Find the "Webmaster Verification" section
-3. Enter your verification codes
-4. Save settings
-5. Return to webmaster tools to verify
-
-## Benefits of Verification
-
-| Platform | Benefits |
-|----------|----------|
-| Google | Search performance data, indexing control, sitemap submission |
-| Bing | Bing search insights, URL submission, SEO reports |
-| Alexa | Traffic rankings, competitive analysis |
+If verification fails, clear any cached homepage HTML and check the exact hostname and protocol registered with the provider. For Google reporting in WordPress, also [connect Search Console](/docs/monitoring/search-console).

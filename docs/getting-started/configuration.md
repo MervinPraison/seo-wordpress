@@ -1,45 +1,17 @@
-# Configuration
+# Configure your site
 
-Set up your SEO settings.
+Once you've [installed the plugin](installation.md), go to **AISEO → Settings**. The [setup wizard](setup-wizard.md) covers the first decisions. Use Settings when you want to revisit one choice, such as who your site represents or which plugin owns your social tags.
 
-```mermaid
-graph LR
-    A[⚙️ Settings] --> B[📝 Meta]
-    A --> C[🗺️ Sitemap]
-    A --> D[📊 Analytics]
-    
-    style A fill:#6366F1,stroke:#7C90A0,color:#fff
-    style B fill:#10B981,stroke:#7C90A0,color:#fff
-    style C fill:#F59E0B,stroke:#7C90A0,color:#fff
-    style D fill:#8B5CF6,stroke:#7C90A0,color:#fff
-```
+| What you want to change | Where to start | How to check the result |
+|---|---|---|
+| Site name or identity in structured data | [Site identity](site-identity.md) | Inspect the organization or person in the homepage JSON-LD. |
+| Homepage search title and description | [Homepage SEO](../technical/homepage-seo.md) | View the public homepage source after saving. |
+| Titles across a post type | [Title templates](../editor/title-templates.md) | Preview a post that has no manual override. |
+| Public URL discovery | [XML sitemap](../features/sitemap.md) | Follow a child sitemap to a published post. |
+| Social cards | [Social previews](../editor/social-previews.md) | Inspect the Open Graph tags for a published article. |
+| AI writing | [AI providers](../integrations/ai-providers.md) | Try generation on a draft you can review. |
+| Google search performance | [Search Console](../monitoring/search-console.md) | Check the connected property and its reporting period. |
 
-## Access Settings
+## Save and verify one change
 
-Go to **SEO WordPress** in your admin sidebar.
-
-## Dashboard Tabs
-
-| Tab | Purpose |
-|-----|---------|
-| **Dashboard** | Overview & quick settings |
-| **Authorship** | Google authorship setup |
-| **XML Sitemap** | Sitemap configuration |
-| **Breadcrumbs** | Navigation breadcrumbs |
-| **RSS** | RSS feed settings |
-
-## Verification Codes
-
-Add your verification codes:
-
-- ✅ Google Webmaster Tools
-- ✅ Bing Webmaster Tools
-- ✅ Alexa
-
-## Google Analytics
-
-Paste your Analytics tracking ID to enable tracking.
-
-## Done!
-
-Your SEO is now configured. [Learn about meta optimization →](../features/meta-optimization.md)
+For example, update the homepage description, save settings, and open the homepage signed out. Search the HTML source for `name="description"`. If the old value appears, check the [troubleshooting guide](../guides/troubleshooting.md). The [dashboard](dashboard.md) shows which modules are enabled.

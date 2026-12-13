@@ -1,61 +1,33 @@
 # Troubleshooting
 
-Common issues and fixes.
+Start with the symptom you can reproduce. Check the affected URL signed out, keep a copy of the unexpected output, and change one setting at a time.
 
-```mermaid
-graph TB
-    P[🔴 Problem]
-    P --> C1{Meta not showing?}
-    P --> C2{Sitemap error?}
-    P --> C3{Analytics not working?}
-    
-    C1 --> S1[✅ Clear cache]
-    C2 --> S2[✅ Check permalinks]
-    C3 --> S3[✅ Verify tracking ID]
-    
-    style P fill:#8B0000,stroke:#7C90A0,color:#fff
-    style C1 fill:#F59E0B,stroke:#7C90A0,color:#fff
-    style C2 fill:#F59E0B,stroke:#7C90A0,color:#fff
-    style C3 fill:#F59E0B,stroke:#7C90A0,color:#fff
-    style S1 fill:#10B981,stroke:#7C90A0,color:#fff
-    style S2 fill:#10B981,stroke:#7C90A0,color:#fff
-    style S3 fill:#10B981,stroke:#7C90A0,color:#fff
-```
+<AccordionGroup>
+<Accordion title="The public title or description is missing, stale, or duplicated">
 
-## Meta Tags Not Showing
+Update the post, then inspect its HTML source for `<title>` and `name="description"`. Compare the values with the saved [SEO title](../features/title-optimization.md) and [description](../features/meta-description.md). If the values are stale, purge the affected page from your site or CDN cache. If there are two tags, identify which theme or plugin emits each one. A search engine may still choose a different snippet after the HTML is correct.
 
-**Cause:** Caching or theme conflict
+</Accordion>
+<Accordion title="A sitemap is missing or a post is absent">
 
-**Fix:**
-1. Clear your cache plugin
-2. Check if theme has its own SEO output
-3. View page source to verify tags exist
+Open the [sitemap index](../features/sitemap.md) from the public site and follow the relevant child map. Check that the module and post type are enabled, that the post is published and publicly viewable, and that its canonical and indexing settings are intentional. If the entire index returns an error, confirm that requests reach WordPress and another plugin or a static XML file has not taken over that URL.
 
-## Sitemap 404 Error
+</Accordion>
+<Accordion title="A setting or tool is missing from my account">
 
-**Cause:** Permalink issue
+Switch to [Advanced Mode](../getting-started/interface-modes.md) in the AISEO top bar. Ask a settings manager to check your [role](../management/roles.md) if a tool is still missing. On an older WordPress installation, navigate using the AISEO menu if the Command Palette is unavailable.
 
-**Fix:**
-1. Go to **Settings → Permalinks**
-2. Click **Save Changes** (triggers rewrite rules)
-3. Try sitemap URL again
+</Accordion>
+<Accordion title="AI generation is unavailable">
 
-## Analytics Not Tracking
+Open [AI provider settings](../integrations/ai-providers.md). Confirm that the configured provider supports the requested operation. Text generation and image descriptions can require different capabilities. Try a small draft, and review the returned error before retrying. Never include API keys in a support request.
 
-**Cause:** Missing or wrong tracking ID
+</Accordion>
+<Accordion title="Search Console or Analytics has no data">
 
-**Fix:**
-1. Verify your tracking ID format
-2. Check if another plugin is adding Analytics
-3. Wait 24-48 hours for data to appear
+For [Search Console](../monitoring/search-console.md), verify the connected property, account access, and reporting period. For [Google Analytics](../features/analytics.md), check the measurement ID, consent configuration, and whether tracking excludes your logged-in admin session. The two services collect different data.
 
-## Plugin Conflict
+</Accordion>
+</AccordionGroup>
 
-**Fix:**
-1. Deactivate other plugins
-2. Test one by one
-3. Identify the conflict
-
-## Still Stuck?
-
-[Open an issue on GitHub](https://github.com/MervinPraison/seo-wordpress/issues)
+If the issue persists, record the plugin, WordPress, and PHP versions, the steps to reproduce, and what you expected to see. Use the [support forum](https://wordpress.org/support/plugin/seo-wordpress/) for setup questions or the [issue tracker](https://github.com/MervinPraison/seo-wordpress/issues) for a reproducible defect.

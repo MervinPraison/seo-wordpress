@@ -1,0 +1,209 @@
+# Feature directory
+
+Choose a section to see its guides. Each link opens the instructions for that feature. If you already know a setting or command name, use site search.
+
+<AccordionGroup>
+
+<Accordion title="First installation">
+
+- [Install Praison AI SEO](getting-started/installation.md)
+- [Setup wizard](getting-started/setup-wizard.md)
+- [Site identity](getting-started/site-identity.md)
+- [Configure your site](getting-started/configuration.md)
+- [Easy and Advanced modes](getting-started/interface-modes.md)
+
+</Accordion>
+
+<Accordion title="Daily workflow">
+
+- [SEO dashboard](getting-started/dashboard.md)
+- [Content Health Audit](getting-started/content-health-audit.md)
+- [WordPress Command Palette](getting-started/command-palette.md)
+- [Review a published page](guides/best-practices.md)
+- [Troubleshooting](guides/troubleshooting.md)
+
+</Accordion>
+
+<Accordion title="Post editor">
+
+- [SEO sidebar and metabox](editor/seo-sidebar.md)
+- [Search metadata](features/meta-optimization.md)
+- [SEO titles](features/title-optimization.md)
+- [Meta descriptions](features/meta-description.md)
+- [Title and description templates](editor/title-templates.md)
+- [Desktop and mobile search previews](editor/search-preview.md)
+- [Social cards and previews](editor/social-previews.md)
+- [Default social sharing image](editor/default-social-image.md)
+- [Focus and secondary keywords](editor/focus-keywords.md)
+- [Content analysis and live SEO score](editor/content-analysis.md)
+- [Readability checks](editor/readability.md)
+- [Inclusive-language suggestions](editor/inclusive-language.md)
+- [Cornerstone content](editor/cornerstone-content.md)
+- [Primary category](editor/primary-category.md)
+
+</Accordion>
+
+<Accordion title="AI Content Studio">
+
+- [AI post and page drafts](content/ai-post-creator.md)
+- [AI content ideas](content/content-ideas.md)
+- [AI keyword research](content/keyword-research.md)
+- [AI content briefs](content/content-briefs.md)
+- [AI content outlines](content/content-outlines.md)
+- [AI FAQ generator](content/faq-generator.md)
+- [AI content rewriting](content/content-rewriter.md)
+- [AI Optimize in the editor](editor/ai-optimize.md)
+- [AI metadata generation](content/ai-metadata.md)
+- [Title and description variations](content/meta-variations.md)
+
+</Accordion>
+
+<Accordion title="Editing at scale">
+
+- [Posts list SEO filters](editor/posts-list.md)
+- [Quick Edit](editor/quick-edit.md)
+- [Bulk edit indexing and cornerstone flags](editor/bulk-edit.md)
+- [Inline bulk SEO editor](editor/bulk-editor.md)
+- [Fill empty descriptions from page text](editor/bulk-fill-descriptions.md)
+- [Media Library alt text](content/image-alt-text.md)
+- [AI alt text for selected images](content/bulk-image-alt-text.md)
+- [Internal link suggestions](content/internal-links.md)
+- [Orphan post detection](content/orphan-posts.md)
+
+</Accordion>
+
+<Accordion title="Editorial analysis and automation">
+
+- [Advanced content analysis](reference/advanced-content-analysis.md)
+- [Image SEO analysis](reference/image-analysis.md)
+- [Internal link distribution](reference/link-distribution.md)
+- [Content gap analysis](reference/content-gaps.md)
+- [Topic trends and seasonal ideas](reference/topic-trends.md)
+- [Keyword intent and difficulty estimates](reference/keyword-intent.md)
+- [AI optimization tips for an existing post](reference/optimization-tips.md)
+- [Find places to add an internal link](reference/link-opportunities.md)
+- [Metadata variation test records](reference/variation-records.md)
+- [Create a batch of AI drafts](reference/bulk-drafts.md)
+
+</Accordion>
+
+<Accordion title="Crawling and indexing">
+
+- [XML sitemap index](features/sitemap.md)
+- [Archive sitemaps](technical/archive-sitemaps.md)
+- [Image sitemap](technical/image-sitemap.md)
+- [Video sitemap](technical/video-sitemap.md)
+- [Google News sitemap](technical/news-sitemap.md)
+- [HTML sitemap for visitors](technical/html-sitemap.md)
+- [IndexNow notifications](technical/indexnow.md)
+- [Indexing and search preview controls](technical/robots-meta.md)
+- [Edit robots.txt](technical/robots-txt.md)
+- [Canonical URLs](technical/canonical-urls.md)
+- [Crawl cleanup](technical/crawl-cleanup.md)
+
+</Accordion>
+
+<Accordion title="Redirects and feeds">
+
+- [Redirect manager](technical/redirects.md)
+- [Redirects after slug and status changes](technical/automatic-redirects.md)
+- [Find and resolve 404 errors](technical/monitor-404.md)
+- [Redirect CSV import and export](technical/redirect-csv.md)
+- [Attachment page redirects](technical/attachment-redirects.md)
+- [External link attributes](technical/external-links.md)
+- [RSS feed customization](technical/rss.md)
+
+</Accordion>
+
+<Accordion title="Site structure">
+
+- [Homepage and blog index SEO](technical/homepage-seo.md)
+- [Author profile SEO](technical/author-seo.md)
+- [SEO for custom post types](technical/custom-post-types.md)
+- [Category, tag and taxonomy archive SEO](technical/taxonomy-seo.md)
+- [Short taxonomy archive URLs](technical/taxonomy-urls.md)
+- [Multilingual SEO and hreflang](technical/multilingual.md)
+- [Breadcrumb navigation](features/breadcrumbs.md)
+- [Breadcrumbs block](editor/breadcrumbs-block.md)
+
+</Accordion>
+
+<Accordion title="Structured data">
+
+- [Page schema and JSON-LD](editor/schema.md)
+- [Articles, blog posts, and web pages](reference/article-schema.md)
+- [Local business schema](technical/local-business.md)
+- [FAQ block](editor/faq-block.md)
+- [Recipe schema](reference/recipe-schema.md)
+- [How-to schema](reference/howto-schema.md)
+- [Event schema](reference/event-schema.md)
+- [Course schema](reference/course-schema.md)
+- [Job posting schema](reference/job-schema.md)
+- [Site-wide schema map](integrations/schema-map.md)
+
+</Accordion>
+
+<Accordion title="WooCommerce">
+
+- [WooCommerce product schema](commerce/product-schema.md)
+- [Product variants and grouped offers](commerce/product-variants.md)
+- [Shipping, returns and item condition](commerce/shipping-and-returns.md)
+- [WooCommerce catalog visibility and indexing](commerce/product-visibility.md)
+
+</Accordion>
+
+<Accordion title="Search and analytics">
+
+- [Google Search Console](monitoring/search-console.md)
+- [Webmaster verification](features/webmaster-verification.md)
+- [Google Analytics (GA4)](features/analytics.md)
+- [Search positions and keyword rank history](monitoring/rank-data.md)
+
+</Accordion>
+
+<Accordion title="Research and reports">
+
+- [Competitor page comparison](monitoring/competitor-analysis.md)
+- [Backlink monitoring](monitoring/backlinks.md)
+- [AI backlink quality assessment](monitoring/backlink-quality.md)
+- [Export a backlink disavow file](monitoring/disavow-export.md)
+- [Site SEO report and HTML export](monitoring/site-report.md)
+- [Per-post unified SEO report](integrations/post-report.md)
+
+</Accordion>
+
+<Accordion title="AI discovery">
+
+- [Publish llms.txt](integrations/llms-txt.md)
+- [Extended excerpts at llms-full.txt](integrations/llms-full.md)
+- [Per-post Markdown twins](integrations/markdown-twins.md)
+- [Request Markdown at the article URL](integrations/markdown-negotiation.md)
+- [Rules for individual AI crawlers](integrations/ai-crawler-rules.md)
+- [Declare Content-Signal preferences](integrations/content-signal.md)
+- [Discover resources through HTTP Link headers](integrations/discovery-headers.md)
+- [WordPress abilities and MCP tools](integrations/abilities.md)
+- [MCP server discovery card](integrations/mcp-server-card.md)
+
+</Accordion>
+
+<Accordion title="Administration">
+
+- [Import from another SEO plugin](management/migration.md)
+- [Export and restore SEO metadata](management/backup-restore.md)
+- [SEO roles and permissions](management/roles.md)
+- [Connect an AI provider](integrations/ai-providers.md)
+- [Caches and AI request limits](management/performance.md)
+- [Diagnostic logging](management/logging.md)
+- [Data, deactivation, and uninstall](guides/data-and-uninstall.md)
+
+</Accordion>
+
+<Accordion title="Developer tools">
+
+- [WordPress REST API](integrations/rest-api.md)
+- [Automate SEO with WP-CLI](integrations/wp-cli.md)
+- [Preview shorter permalinks](integrations/permalink-optimization.md)
+
+</Accordion>
+
+</AccordionGroup>

@@ -29,9 +29,11 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install PraisonAIUI
-        run: pip install --upgrade "aiui>=0.3.189"
+        run: pip install --upgrade "aiui[og]>=0.3.208"
       - name: Build documentation site
-        run: aiui build --config aiui.yaml --output site --minify
+        run: |
+          aiui validate --config aiui.yaml --strict
+          aiui build --config aiui.yaml --output site --minify --strict
       - name: Copy CNAME if present
         run: |
           if [ -f docs/CNAME ]; then

@@ -1,38 +1,51 @@
 ---
 layout: home
-title: Praison SEO WordPress
+title: Praison AI SEO documentation
 nav_title: Home
-description: Meta titles, descriptions, sitemaps, and breadcrumbs for WordPress.
+description: Practical guides for editing search snippets, fixing older posts, managing a WooCommerce catalog, and connecting search tools in WordPress.
 hero:
-  name: Praison SEO WordPress
-  text: SEO settings for every WordPress page.
-  tagline: Set meta titles and descriptions, publish an XML sitemap, and add breadcrumbs from the WordPress admin.
+  name: Praison AI SEO for WordPress
+  text: Find your next SEO fix.
+  tagline: Follow a post from draft to search preview, give crawlers the right URLs, or find the older pages that deserve another edit.
   actions:
-    - text: Installation
+    - text: Set up the plugin
       link: getting-started/installation.md
-    - text: View on GitHub
-      link: https://github.com/MervinPraison/seo-wordpress
+    - text: Browse every feature
+      link: feature-directory.md
       theme: alt
 features:
-  - title: Meta titles and descriptions
-    icon: file-text
-    details: Write the title and description for each page, or generate them from the content.
-    link: features/meta-optimization.md
-    linkText: Meta titles
-  - title: XML sitemap
-    icon: map
-    details: Publish a sitemap search engines can read, and keep it up to date as pages change.
+  - title: Improve a published post
+    icon: layout-dashboard
+    details: Find missing descriptions or duplicate titles in your recent posts and open one to edit.
+    link: getting-started/content-health-audit.md
+    linkText: Open the audit guide
+  - title: Write with AI
+    icon: bot
+    details: Start with a topic and create a WordPress draft you can review before publishing.
+    link: content/ai-post-creator.md
+    linkText: Create a draft
+  - title: Control crawling and indexing
+    icon: panels-top-left
+    details: Check which URLs appear in your XML sitemap and which pages are eligible.
     link: features/sitemap.md
-    linkText: Sitemap
-  - title: Breadcrumbs
-    icon: route
-    details: Show the path to the current page for visitors and search engines.
-    link: features/breadcrumbs.md
-    linkText: Breadcrumbs
+    linkText: Inspect your sitemap
+  - title: Describe a product
+    icon: book-open
+    details: Turn the price, availability, and identifiers in WooCommerce into structured product data.
+    link: commerce/product-schema.md
+    linkText: Review product schema
+  - title: Measure search traffic
+    icon: plug
+    details: Connect Google Search Console to see which pages and queries attract impressions and clicks.
+    link: monitoring/search-console.md
+    linkText: Connect Search Console
+  - title: Help AI tools discover content
+    icon: code
+    details: Publish a machine-readable guide to the public content you choose to share.
+    link: integrations/llms-txt.md
+    linkText: Configure llms.txt
 ---
 
-## Next steps
+## Working on an existing site?
 
-1. [Install the plugin](getting-started/installation.md) and activate it.
-2. [Configure SEO settings](getting-started/configuration.md) in the WordPress admin.
-3. Set [meta descriptions](features/meta-description.md), [titles](features/title-optimization.md), and [webmaster verification](features/webmaster-verification.md).
+[Import SEO metadata](management/migration.md) from a supported plugin, [repair an old URL](technical/redirects.md), or [edit metadata in bulk](editor/bulk-editor.md).

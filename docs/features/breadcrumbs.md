@@ -1,54 +1,21 @@
-# Breadcrumbs
+# Breadcrumb navigation
 
-Navigation trail for better UX and SEO.
+Breadcrumbs give visitors a route back from a post, product or nested page. A field guide assigned to the primary category “Wildflowers” might show **Home » Wildflowers » Identifying bluebells**.
 
-```mermaid
-graph LR
-    A[🏠 Home] --> B[📂 Category]
-    B --> C[📄 Post]
-    
-    style A fill:#6366F1,stroke:#7C90A0,color:#fff
-    style B fill:#F59E0B,stroke:#7C90A0,color:#fff
-    style C fill:#10B981,stroke:#7C90A0,color:#fff
+## Choose where the trail appears
+
+| Placement | How to enable it |
+|---|---|
+| At the beginning of posts and pages | Open **AISEO → Settings → Search Appearance → Breadcrumbs**, enable **Show the breadcrumb trail at the start of each post and page**, then save. |
+| At a specific spot | Insert the plugin's Breadcrumbs block or add the shortcode below to a WordPress Shortcode block. |
+| In an existing theme layout | Place a Shortcode block in the template where supported. Preview a single post and check whether the theme already prints a trail. |
+
+```text
+[aiseo_breadcrumbs separator="/" home_text="Start"]
 ```
 
-## What It Does
+Automatic placement is off by default. The homepage normally has no trail. Change the site-wide **Separator** and **Home label** in the Breadcrumbs settings. For a post assigned to several categories, choose its primary category in the post's SEO controls.
 
-Shows a navigation path like: `Home > Category > Post Title`
+## Verify the result
 
-## Benefits
-
-| Benefit | Description |
-|---------|-------------|
-| 🧭 Navigation | Users know where they are |
-| 🔍 SEO | Rich snippets in search results |
-| ⬅️ Easy Back | Quick return to parent pages |
-
-## Enable Breadcrumbs
-
-1. Go to **SEO WordPress → Breadcrumbs**
-2. Enable the feature
-3. Add shortcode to your theme
-
-## Shortcode
-
-```php
-<?php echo do_shortcode('[praison_breadcrumbs]'); ?>
-```
-
-Add this to your theme's `single.php` or `page.php`.
-
-## Customization
-
-Style with CSS:
-
-```css
-.praison-breadcrumbs {
-    font-size: 14px;
-    color: #666;
-}
-
-.praison-breadcrumbs a {
-    color: #4F46E5;
-}
-```
+Open a published post signed out. Follow the category or parent-page link and confirm it leads to the intended archive. If the page shows two trails, choose one placement method and check the theme template as well as the post content.

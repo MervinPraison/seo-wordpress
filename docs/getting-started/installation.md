@@ -1,34 +1,26 @@
-# Installation
+# Install Praison AI SEO
 
-Get Praison SEO running in 2 minutes.
+You need a WordPress site running WordPress 5.4 or later and PHP 7.4 or later, and an account allowed to install and activate plugins. Check the versions under **Tools → Site Health → Info**. You can use the editor, schema, redirects, and sitemaps before connecting an AI provider.
 
-```mermaid
-graph TB
-    A[📥 Download] --> B[📤 Upload]
-    B --> C[✅ Activate]
-    C --> D[🎉 Done!]
-    
-    style A fill:#6366F1,stroke:#7C90A0,color:#fff
-    style B fill:#F59E0B,stroke:#7C90A0,color:#fff
-    style C fill:#189AB4,stroke:#7C90A0,color:#fff
-    style D fill:#10B981,stroke:#7C90A0,color:#fff
-```
+<Tabs>
+<Tab title="WordPress directory">
 
-## Option 1: WordPress Admin
+1. Go to **Plugins → Add New Plugin** and search for **Praison AI SEO** by Mervin Praison.
+2. Select **Install Now**, then **Activate**.
+3. Open **AISEO → Setup wizard** if the welcome screen does not open automatically.
 
-1. Go to **Plugins → Add New**
-2. Search for "Praison SEO"
-3. Click **Install Now**
-4. Click **Activate**
+</Tab>
+<Tab title="Downloaded ZIP">
 
-## Option 2: Manual Upload
+1. Download the ZIP from the [WordPress.org listing](https://wordpress.org/plugins/seo-wordpress/).
+2. Open **Plugins → Add New Plugin → Upload Plugin**, choose the ZIP, and select **Install Now**.
+3. Activate the plugin and open **AISEO** in the admin menu.
 
-1. Download the plugin ZIP
-2. Go to **Plugins → Add New → Upload Plugin**
-3. Choose the ZIP file
-4. Click **Install Now**
-5. Click **Activate**
+</Tab>
+</Tabs>
 
-## Next Step
+## Check the installation
 
-→ [Configure SEO settings](configuration.md)
+In **Plugins → Installed Plugins**, find **Praison AI SEO** and confirm the action reads **Deactivate**. Open its dashboard from the WordPress sidebar. On a multisite network, ask the network administrator if your account cannot install plugins.
+
+If your site already uses another SEO plugin, back up the site and review the [migration guide](../management/migration.md) before changing which plugin produces public metadata. For a new site, continue with the [setup wizard](setup-wizard.md).

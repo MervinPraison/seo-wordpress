@@ -1,47 +1,28 @@
-# SEO Best Practices
+# Review a published page
 
-Get the most out of Praison SEO.
+Use one important page as a test case before applying changes across your site. A product, service page, or article that already attracts search impressions is a good starting point.
 
-## Content Optimization
+<Steps>
+<Step title="Pick a page and a reader's question">
 
-| Practice | Why |
-|----------|-----|
-| 📝 Unique titles | Each page needs a unique title |
-| 📋 Meta descriptions | Write compelling 150-160 char descriptions |
-| 🔗 Internal links | Link between your pages |
-| 📸 Image alt text | Describe your images |
+Use the [Content Health Audit](../getting-started/content-health-audit.md) for missing descriptions, or [Search Console](../monitoring/search-console.md) for pages that get impressions. Read the page and identify what a visitor should learn or do.
 
-## Technical SEO
+</Step>
+<Step title="Improve how the page is presented">
 
-```mermaid
-graph TB
-    A[Fast Loading] --> B[Better Rankings]
-    C[Mobile Friendly] --> B
-    D[Secure HTTPS] --> B
-    
-    style A fill:#6366F1,stroke:#7C90A0,color:#fff
-    style B fill:#10B981,stroke:#7C90A0,color:#fff
-    style C fill:#F59E0B,stroke:#7C90A0,color:#fff
-    style D fill:#8B5CF6,stroke:#7C90A0,color:#fff
-```
+Write a distinct [SEO title](../features/title-optimization.md) and [meta description](../features/meta-description.md). For a page about coastal walks, name the location and say whether the guide includes distances or access information. Check how the opening reads in the [mobile search preview](../editor/search-preview.md).
 
-## Checklist
+</Step>
+<Step title="Make the next step easy">
 
-- [ ] Install and activate plugin
-- [ ] Add Google Analytics
-- [ ] Submit sitemap to Google
-- [ ] Verify with Google Search Console
-- [ ] Write meta descriptions for top pages
-- [ ] Enable breadcrumbs
-- [ ] Set canonical URLs
+Add a [relevant internal link](../content/internal-links.md) where it helps the reader. Check [alt text](../content/image-alt-text.md) for images that convey information. Choose [structured data](../editor/schema.md) that matches the visible page content.
 
-## Avoid These Mistakes
+</Step>
+<Step title="Verify the public output">
 
-!!! warning "Don't stuff keywords"
-    Write naturally. Google penalizes keyword stuffing.
+Update the post. View the public HTML and inspect the title, description, and [canonical](../technical/canonical-urls.md). Check that an eligible URL appears in its [sitemap](../features/sitemap.md). After search engines revisit the page, use Search Console to follow impressions and clicks for a comparable period.
 
-!!! warning "Don't duplicate content"
-    Each page should have unique content.
+</Step>
+</Steps>
 
-!!! warning "Don't ignore mobile"
-    Over 50% of traffic is mobile.
+Search engines can choose different wording for a result. Use the editor score to prioritize revisions and real query and page data to evaluate their effects.

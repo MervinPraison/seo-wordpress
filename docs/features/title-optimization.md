@@ -1,62 +1,16 @@
-# Title Optimization
+---
+title: "SEO titles"
+description: "Give a post a search title that explains its subject even when the reader sees it out of context."
+---
 
-Optimize page titles for both SEO and user experience.
+# SEO titles
 
-## Overview
+Give a post a search title that explains its subject even when the reader sees it out of context.
 
-Page titles are the most important on-page SEO factor. Praison SEO provides complete control over title tags.
+1. Edit a post and open **Praison AI SEO → General** in the block editor, or the SEO metabox in the Classic Editor.
+2. In **SEO title**, put the subject first. For a post headed “What we saw in April”, try “April wildflowers on the North Downs”.
+3. Check the character and pixel-width meters and compare the [mobile and desktop previews](/docs/editor/search-preview). Save or update the post.
 
-## Features
+## Check the result
 
-### Title Templates
-
-Configure title patterns for different content types:
-
-- **Posts**: `%title% | %sitename%`
-- **Pages**: `%title% | %sitename%`
-- **Categories**: `%category% Archives | %sitename%`
-- **Tags**: `%tag% Archives | %sitename%`
-
-### Available Variables
-
-| Variable | Description |
-|----------|-------------|
-| `%title%` | Post/page title |
-| `%sitename%` | WordPress site name |
-| `%category%` | Category name |
-| `%tag%` | Tag name |
-| `%author%` | Author display name |
-| `%date%` | Publication date |
-
-### Custom Titles
-
-Override the title for any post/page:
-
-1. Edit the post or page
-2. Find the "Praison SEO" meta box
-3. Enter your custom title
-4. Title length counter helps optimize
-
-### Home Page Title
-
-Set a specific title for your home page:
-
-1. Go to **Settings → Praison SEO**
-2. Configure home page title
-3. Save settings
-
-## Best Practices
-
-| Guideline | Recommendation |
-|-----------|----------------|
-| Length | 50-60 characters |
-| Keywords | Primary keyword near start |
-| Branding | Site name at end |
-| Uniqueness | Unique for each page |
-
-## Title Separator
-
-Customize the separator between title parts:
-
-- Default: `|`
-- Options: `|`, `-`, `»`, `•`
+Open the public URL. The browser tab and the page source's `<title>` should reflect your saved SEO title. The heading in the article is controlled by the WordPress post title. If many pages need the same brand suffix, configure a [title template](/docs/editor/title-templates). A saved custom title takes precedence over that site's format.

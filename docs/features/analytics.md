@@ -1,37 +1,15 @@
-# Analytics Integration
+# Google Analytics (GA4)
 
-Track your visitors with Google Analytics.
+Use a GA4 web stream to measure visits after people reach your site. Praison AI SEO can load the Google tag on eligible frontend pages. Events and visitor reports appear in your Google Analytics property.
 
-```mermaid
-graph LR
-    A[👤 Visitor] --> B[🌐 Your Site]
-    B --> C[📊 Google Analytics]
-    
-    style A fill:#6366F1,stroke:#7C90A0,color:#fff
-    style B fill:#F59E0B,stroke:#7C90A0,color:#fff
-    style C fill:#10B981,stroke:#7C90A0,color:#fff
-```
+## Connect a web stream
 
-## Setup
+1. Copy the measurement ID for the stream that matches your website. A GA4 ID starts with `G-`.
+2. In **AISEO → Settings → Connections → Google Analytics**, turn on **Enable Google Analytics** and paste the ID under **Tracking ID**.
+3. Review the IP anonymization and logged-in user options, then choose **Save Settings**. If another plugin or your theme already inserts the same tag, choose one place to manage it so visits are counted once.
 
-1. Go to **SEO WordPress → Dashboard**
-2. Find **Google Analytics** section
-3. Paste your tracking ID (e.g., `UA-XXXXX-X` or `G-XXXXXX`)
-4. Save
+## Verify a visit
 
-## What's Tracked
+Open a public page in a signed-out browser session. View its source and search for your measurement ID and `googletagmanager.com/gtag/js`. Then open the property's Realtime report and look for the visit. If the tag is present but the event is absent, check consent settings and browser tracking protection.
 
-| Metric | Description |
-|--------|-------------|
-| 📊 Page Views | Which pages are visited |
-| 👥 Users | How many visitors |
-| ⏱️ Time on Site | How long they stay |
-| 📱 Devices | Mobile vs Desktop |
-
-## View Reports
-
-Go to [Google Analytics](https://analytics.google.com) to see your data.
-
-## No Code Needed
-
-The tracking code is automatically added to all pages. No theme editing required!
+To find which queries produced search impressions before a visit, use [Google Search Console](/docs/monitoring/search-console).
