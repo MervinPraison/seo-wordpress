@@ -7,6 +7,22 @@ site:
     radius: md
     mode: system
   description: Practical WordPress guides for content, technical SEO, WooCommerce, search reporting, and AI discovery.
+  customCss: |
+    @media (min-width: 640px) and (max-width: 1199px) {
+      .aiui-docs-header .aiui-docs-search { display: none; }
+      .aiui-docs-header .aiui-docs-search-icon { display: inline-flex !important; }
+      .aiui-docs-header .aiui-docs-header-inner { gap: 0.5rem; }
+    }
+    @media (min-width: 768px) and (max-width: 999px) {
+      .aiui-docs { --docs-header-h: 5.5rem; }
+      .aiui-docs-header .aiui-docs-header-inner { flex-wrap: wrap; row-gap: 0; }
+      .aiui-docs-header .aiui-docs-tabs {
+        order: 1;
+        flex: 0 0 100%;
+        margin-left: 0;
+        min-height: 2.25rem;
+      }
+    }
 seo:
   siteUrl: https://seo.praison.ai
 navigation:
@@ -220,13 +236,8 @@ navigation:
 navbar:
   primary:
     type: button
-    label: Quick start
-    href: /docs/getting-started/installation
-  links:
-  - label: Feature directory
+    label: Feature directory
     href: /docs/feature-directory
-  - label: GitHub
-    href: https://github.com/MervinPraison/seo-wordpress
 footer:
   socials:
     github: https://github.com/MervinPraison/seo-wordpress
