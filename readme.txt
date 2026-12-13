@@ -22,29 +22,33 @@ Every plugin feature is free, including WooCommerce product schema, redirects, a
 
 * **Live SEO score and 20+ content checks.** Open the Gutenberg sidebar as you write. Spot titles that may get cut off, focus keywords already used on another post, and paragraphs that run long. Classic Editor users can open the SEO metabox.
 * **Search and social previews.** Compare desktop and mobile search snippets, then choose the headline, description, and image readers will see in your Facebook and X card previews.
-* **AI writing inside the editor.** Draft a brief, outline, or FAQ from a topic. For an existing article, select one block, ask for a clearer version, and compare both drafts before choosing which to keep. You can also generate titles and descriptions.
-* **Bulk SEO editor and image alt text.** Edit titles, descriptions, and keywords in a spreadsheet-style view. Fill empty descriptions from page text, find images missing alt text, and describe them in the Media Library or use AI to draft descriptions.
-* **AI search and agent discovery.** Give AI tools a readable index of your eligible public content at `/llms.txt`, longer excerpts at `/llms-full.txt`, and Markdown versions of individual pages. Choose which AI crawlers may visit and publish your preferences for search, AI input, and training.
+* **AI Content Studio and in-editor rewriting.** Turn a topic into a full post draft, brief, outline, or FAQ. When editing an existing article, select one block and compare a rewrite with your original. Use Meta Variations to compare alternative SEO titles and descriptions.
+* **Bulk SEO editor and image alt text.** Edit titles, descriptions, and keywords in a spreadsheet-style view. Fill empty descriptions from page text, find images missing alt text, and describe them in the Media Library or generate alt text for a batch of images with AI.
+* **AI search and agent discovery.** Give AI tools a readable index of your eligible public content at `/llms.txt`, longer excerpts at `/llms-full.txt`, and Markdown versions of individual pages. Set robots.txt rules for individual AI crawlers and publish your preferences for search, AI input, and training.
 * **WooCommerce product SEO.** Sell a shirt in several sizes? Product schema can describe its variants, prices, availability, and GTINs using your WooCommerce data. Add shipping details when you have them. Choose how out-of-stock products are indexed.
 * **XML sitemaps, redirects, and 404 monitoring.** Help crawlers find articles, images, videos, and news. See which old URLs still get traffic and send visitors to the right replacement.
-* **Google Search Console in WordPress.** Find pages with plenty of impressions and few clicks, see which queries bring them up, and use the snippet preview to try a clearer title.
+* **Google Search Console in WordPress.** Review clicks, impressions, average click-through rate, and average position, then explore the top pages and queries. Pick a page with high impressions and few clicks, then use the snippet preview to try a clearer title.
 
 = Tools for publishers and content teams =
 
+* **Keyword research and content ideas.** Give your AI provider a seed phrase to get related keywords, or enter a topic in Content Studio to brainstorm articles. Use Search Console for measured query performance.
+* **Readability and inclusive language.** Check reading ease, sentence length, and passive voice. Content analysis also flags selected English phrases and suggests alternatives you can use at your discretion.
 * **Internal links and orphan posts.** Find published posts with no incoming internal links and get suggestions for related articles to link from your content.
-* **Posts list and site-wide templates.** Filter for missing descriptions, focus keywords, or pages marked `noindex`. Use Quick Edit for one post or title templates for recurring formats across a post type.
-* **Structured data and editor blocks.** Preview JSON-LD for articles, local businesses, events, job postings, FAQs, and how-to guides. Insert FAQ and breadcrumb blocks directly into a post.
+* **Posts list and site-wide templates.** Mark cornerstone articles and filter the posts list for them, missing metadata, or pages marked `noindex`. Use Quick Edit for a single post or title templates for a recurring format.
+* **Structured data and editor blocks.** Preview JSON-LD for articles, local businesses, events, job postings, FAQs, and how-to guides. Insert FAQ and breadcrumb blocks, choose a primary category for breadcrumbs, and open Google’s Rich Results Test from the editor.
+* **Shareable SEO reports.** Open **AISEO → Advanced → Unified Reports** to see how many published posts have SEO metadata and review recent post scores. Download the HTML report to share with your team.
 * **Traffic and competitor research.** Compare a competitor page with one of yours on title length, headings, word count, images, and links. Check backlinks you track, connect GA4, or add webmaster verification codes.
 
 = Technical SEO and site management =
 
+* **Custom post types and archive SEO.** Choose which public post types get SEO controls and which taxonomies appear in the sitemap. Write distinct search titles and descriptions for category and tag archives or mark an individual archive `noindex`.
 * **Indexing and crawl controls.** Choose canonical URLs, robots directives, search preview limits, and individual crawl cleanup options. Set external link attributes, customize RSS output, or shorten taxonomy archive URLs with collision checks.
 * **Sitemaps for people and search engines.** Add a paginated HTML sitemap for visitors, control what goes into XML sitemaps, and use IndexNow to notify participating search engines when you publish changes.
 * **Automatic URL changes.** Send old post and category URLs to their replacements with 301 redirects, or return 410 Gone for removed content. Use regex rules for URL patterns and CSV import or export for larger moves.
 * **Caching for busy sites.** The plugin caches generated XML sitemaps and AI discovery indexes so repeated crawler visits can reuse the same output.
 * **Migration and backups.** Back up your site before importing. Check titles, descriptions, and canonicals on a few important pages after the switch. Export data as JSON or CSV and restore post metadata from a JSON backup.
-* **Multilingual sites and teams.** Work with WPML, Polylang, or TranslatePress for translated URLs and language annotations. Assign SEO permissions by role.
-* **Developer and AI integrations.** Automate work with WP-CLI and the REST API. Expose SEO abilities through the WordPress MCP Adapter or configure a supported AI provider under **Settings → Connectors** on WordPress 7.0 or later.
+* **Multilingual sites and teams.** Work with WPML, Polylang, or TranslatePress for translated URLs and language annotations. Assign SEO permissions by role. Use Easy or Advanced Mode to choose which controls you see, and jump to SEO screens from the WordPress Command Palette where available.
+* **Developer and AI integrations.** Use WP-CLI to preview shorter permalinks or the REST API to retrieve a per-post report with readability, link, and image analysis. Expose SEO abilities through the WordPress MCP Adapter or configure a supported AI provider under **Settings → Connectors** on WordPress 7.0 or later.
 
 = Get your first result =
 
