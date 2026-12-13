@@ -26,3 +26,5 @@ edges:
 For a genuinely removed article with no suitable destination, consider a [410 rule](redirects.md). A request already answered by your CDN or web server never reaches this monitor. Common probes and static-file misses are filtered, so test the feature on staging with an unused article-style path such as `/unpublished-field-guide/`.
 
 The monitor includes **Clear 404 Log**. Capture any observations you need before clearing its history.
+
+[Find possible redirect destinations](redirect-suggestions.md).

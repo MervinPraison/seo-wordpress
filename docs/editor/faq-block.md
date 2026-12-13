@@ -12,3 +12,5 @@ Publish a set of questions and answers that readers can see and the plugin can u
 3. Save and inspect the published page. Read each question beside its answer, then look for the question text in the page's JSON-LD when schema output is enabled.
 
 Use this block when you already know the answers. For suggested questions based on existing source material, see the [FAQ generator](/docs/content/faq-generator). Review generated answers before publishing them in the block.
+
+[Describe questions already on the page using the SEO sidebar](faq-schema-fields.md).

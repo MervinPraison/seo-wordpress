@@ -21,3 +21,5 @@ The status endpoint requires permission to manage AISEO settings and returns the
 | 404 | Verify the namespace in the site's REST index, the route spelling, and the post ID where applicable. |
 
 [Role permissions](/docs/management/roles) · [Per-post report](/docs/integrations/post-report)
+
+[Read headless metadata, social tags, and schema](head-api.md).

@@ -8,3 +8,5 @@ Move supported post metadata from Yoast SEO, Rank Math, All in One SEO, or SEOPr
 4. Review the import results and compare representative posts, pages, and custom post types. Check the saved fields in the editor and the tags in the public HTML after switching which plugin supplies them.
 
 If a source count is zero, confirm the old plugin saved metadata on the relevant posts. A title calculated from its global template might never have existed as a post-level field. For a file already exported by Praison AI SEO, use [JSON restore](/docs/management/backup-restore).
+
+[Inspect and import legacy Praison SEO data](legacy-praison-import.md).

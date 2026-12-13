@@ -14,3 +14,5 @@ Open **AISEO → Dashboard** for a site-level view. The **Site SEO Overview** sh
 | No search performance data | Connect a verified [Search Console property](../monitoring/search-console.md) and check the period shown. |
 
 A post's live editor score evaluates its content. For a summary you can send to a colleague, generate a [site report](../monitoring/site-report.md).
+
+[Open SEO shortcuts from the WordPress toolbar](admin-toolbar.md).

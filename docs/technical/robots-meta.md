@@ -12,4 +12,8 @@ A robots meta tag tells a crawler what it may do with a fetched page. Use it to 
 
 The plugin defaults to noindex on internal search results, date archives and empty categories or tags. An ordinary populated category can still be indexable. WordPress also has a site-wide search visibility setting under **Settings → Reading**.
 
+In the editor, **No follow** adds the page-level `nofollow` value. **No archive** emits `noarchive`, whose treatment depends on the crawler. Use the separate preview controls for limits on displayed content.
+
 Open the affected URL signed out and search its page source for `name="robots"`. Compare a page you changed and one you expect to stay indexable. A crawler must be allowed to fetch the page to read the directive. See [robots.txt](robots-txt.md) for crawl access.
+
+[Choose archive and site search defaults](archive-indexing.md) · [Set search result preview limits](search-preview-limits.md)

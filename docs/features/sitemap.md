@@ -33,3 +33,5 @@ Check **AISEO → Advanced → Custom Post Types** for the selected types. In th
 | Featured, inline or product gallery images | [Image sitemap](../technical/image-sitemap.md) |
 | Video landing pages or recent journalism | [Video sitemap](../technical/video-sitemap.md) · [News sitemap](../technical/news-sitemap.md) |
 | A browsable directory to put on your site | [HTML sitemap](../technical/html-sitemap.md) |
+
+[Exclude a post from the XML sitemap](../technical/sitemap-exclusion.md).

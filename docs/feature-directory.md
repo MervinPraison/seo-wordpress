@@ -10,6 +10,7 @@ Choose a section to see its guides. Each link opens the instructions for that fe
 - [Setup wizard](getting-started/setup-wizard.md)
 - [Site identity](getting-started/site-identity.md)
 - [Configure your site](getting-started/configuration.md)
+- [Find a setting with settings search](getting-started/settings-search.md)
 - [Easy and Advanced modes](getting-started/interface-modes.md)
 
 </Accordion>
@@ -19,6 +20,7 @@ Choose a section to see its guides. Each link opens the instructions for that fe
 - [SEO dashboard](getting-started/dashboard.md)
 - [Content Health Audit](getting-started/content-health-audit.md)
 - [WordPress Command Palette](getting-started/command-palette.md)
+- [AISEO shortcuts in the WordPress toolbar](getting-started/admin-toolbar.md)
 - [Review a published page](guides/best-practices.md)
 - [Troubleshooting](guides/troubleshooting.md)
 
@@ -31,9 +33,12 @@ Choose a section to see its guides. Each link opens the instructions for that fe
 - [SEO titles](features/title-optimization.md)
 - [Meta descriptions](features/meta-description.md)
 - [Title and description templates](editor/title-templates.md)
+- [Meta description templates](editor/description-templates.md)
+- [Fill empty SEO metadata when saving a post](editor/metadata-on-save.md)
 - [Desktop and mobile search previews](editor/search-preview.md)
 - [Social cards and previews](editor/social-previews.md)
 - [Default social sharing image](editor/default-social-image.md)
+- [Default X card type and account](editor/default-x-card.md)
 - [Focus and secondary keywords](editor/focus-keywords.md)
 - [Content analysis and live SEO score](editor/content-analysis.md)
 - [Readability checks](editor/readability.md)
@@ -64,6 +69,7 @@ Choose a section to see its guides. Each link opens the instructions for that fe
 - [Quick Edit](editor/quick-edit.md)
 - [Bulk edit indexing and cornerstone flags](editor/bulk-edit.md)
 - [Inline bulk SEO editor](editor/bulk-editor.md)
+- [Generate and review metadata in bulk](editor/bulk-ai-metadata.md)
 - [Fill empty descriptions from page text](editor/bulk-fill-descriptions.md)
 - [Media Library alt text](content/image-alt-text.md)
 - [AI alt text for selected images](content/bulk-image-alt-text.md)
@@ -75,6 +81,7 @@ Choose a section to see its guides. Each link opens the instructions for that fe
 <Accordion title="Editorial analysis and automation">
 
 - [Advanced content analysis](reference/advanced-content-analysis.md)
+- [Analyze a batch of published posts](reference/bulk-content-analysis.md)
 - [Image SEO analysis](reference/image-analysis.md)
 - [Internal link distribution](reference/link-distribution.md)
 - [Content gap analysis](reference/content-gaps.md)
@@ -90,6 +97,7 @@ Choose a section to see its guides. Each link opens the instructions for that fe
 <Accordion title="Crawling and indexing">
 
 - [XML sitemap index](features/sitemap.md)
+- [Exclude a post from the XML sitemap](technical/sitemap-exclusion.md)
 - [Archive sitemaps](technical/archive-sitemaps.md)
 - [Image sitemap](technical/image-sitemap.md)
 - [Video sitemap](technical/video-sitemap.md)
@@ -97,6 +105,8 @@ Choose a section to see its guides. Each link opens the instructions for that fe
 - [HTML sitemap for visitors](technical/html-sitemap.md)
 - [IndexNow notifications](technical/indexnow.md)
 - [Indexing and search preview controls](technical/robots-meta.md)
+- [Indexing for archives and site search](technical/archive-indexing.md)
+- [Limit text, image, and video previews](technical/search-preview-limits.md)
 - [Edit robots.txt](technical/robots-txt.md)
 - [Canonical URLs](technical/canonical-urls.md)
 - [Crawl cleanup](technical/crawl-cleanup.md)
@@ -106,8 +116,11 @@ Choose a section to see its guides. Each link opens the instructions for that fe
 <Accordion title="Redirects and feeds">
 
 - [Redirect manager](technical/redirects.md)
+- [Redirect an individual post from the editor](technical/post-redirect.md)
+- [Redirect a group of URLs with one rule](technical/regex-redirects.md)
 - [Redirects after slug and status changes](technical/automatic-redirects.md)
 - [Find and resolve 404 errors](technical/monitor-404.md)
+- [Find a redirect destination for a missing URL](technical/redirect-suggestions.md)
 - [Redirect CSV import and export](technical/redirect-csv.md)
 - [Attachment page redirects](technical/attachment-redirects.md)
 - [External link attributes](technical/external-links.md)
@@ -118,6 +131,7 @@ Choose a section to see its guides. Each link opens the instructions for that fe
 <Accordion title="Site structure">
 
 - [Homepage and blog index SEO](technical/homepage-seo.md)
+- [SEO for a separate posts page](technical/blog-index-seo.md)
 - [Author profile SEO](technical/author-seo.md)
 - [SEO for custom post types](technical/custom-post-types.md)
 - [Category, tag and taxonomy archive SEO](technical/taxonomy-seo.md)
@@ -125,6 +139,7 @@ Choose a section to see its guides. Each link opens the instructions for that fe
 - [Multilingual SEO and hreflang](technical/multilingual.md)
 - [Breadcrumb navigation](features/breadcrumbs.md)
 - [Breadcrumbs block](editor/breadcrumbs-block.md)
+- [Set a custom breadcrumb title](editor/breadcrumb-title.md)
 
 </Accordion>
 
@@ -134,6 +149,7 @@ Choose a section to see its guides. Each link opens the instructions for that fe
 - [Articles, blog posts, and web pages](reference/article-schema.md)
 - [Local business schema](technical/local-business.md)
 - [FAQ block](editor/faq-block.md)
+- [FAQ schema fields in the SEO sidebar](editor/faq-schema-fields.md)
 - [Recipe schema](reference/recipe-schema.md)
 - [How-to schema](reference/howto-schema.md)
 - [Event schema](reference/event-schema.md)
@@ -169,6 +185,7 @@ Choose a section to see its guides. Each link opens the instructions for that fe
 - [Export a backlink disavow file](monitoring/disavow-export.md)
 - [Site SEO report and HTML export](monitoring/site-report.md)
 - [Per-post unified SEO report](integrations/post-report.md)
+- [Retrieve saved post SEO reports](integrations/report-history.md)
 
 </Accordion>
 
@@ -189,6 +206,7 @@ Choose a section to see its guides. Each link opens the instructions for that fe
 <Accordion title="Administration">
 
 - [Import from another SEO plugin](management/migration.md)
+- [Import legacy Praison SEO data](management/legacy-praison-import.md)
 - [Export and restore SEO metadata](management/backup-restore.md)
 - [SEO roles and permissions](management/roles.md)
 - [Connect an AI provider](integrations/ai-providers.md)
@@ -201,6 +219,7 @@ Choose a section to see its guides. Each link opens the instructions for that fe
 <Accordion title="Developer tools">
 
 - [WordPress REST API](integrations/rest-api.md)
+- [Read SEO metadata through the REST API](integrations/head-api.md)
 - [Automate SEO with WP-CLI](integrations/wp-cli.md)
 - [Preview shorter permalinks](integrations/permalink-optimization.md)
 

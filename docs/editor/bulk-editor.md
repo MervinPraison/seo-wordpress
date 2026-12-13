@@ -14,3 +14,5 @@ Review multiple posts in a spreadsheet-style view and give each its own title, d
 To generate candidates with a connected AI provider, select the posts and choose **Generate Titles for Selected** or **Generate Descriptions for Selected**. Review the generated rows and choose **Save Approved Changes** for the selections you want to keep. For a batch that can use existing excerpts, see [fill empty descriptions](/docs/editor/bulk-fill-descriptions).
 
 ![The inline bulk editor showing separate SEO fields for each post.](https://ps.w.org/seo-wordpress/assets/screenshot-8.png)
+
+[Generate and approve AI-written metadata in bulk](bulk-ai-metadata.md).

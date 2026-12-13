@@ -19,3 +19,5 @@ Automatic placement is off by default. The homepage normally has no trail. Chang
 ## Verify the result
 
 Open a published post signed out. Follow the category or parent-page link and confirm it leads to the intended archive. If the page shows two trails, choose one placement method and check the theme template as well as the post content.
+
+[Customize the breadcrumb title of a single post](../editor/breadcrumb-title.md).

@@ -21,3 +21,5 @@ Review the designated posts page's SEO fields and the blog title and description
 </Tabs>
 
 For a site with a static **Home** and a separate **Journal**, open both published URLs in a signed-out browser. Verify each page's browser title and inspect its `meta name="description"`. If you see unexpected wording, check the selected page's saved overrides before changing the site-wide templates.
+
+[Configure a separate posts page](blog-index-seo.md).

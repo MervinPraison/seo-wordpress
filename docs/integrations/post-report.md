@@ -14,3 +14,5 @@ wp aiseo report unified 123 --force-refresh --format=json
 An authenticated integration can request `GET /wp-json/aiseo/v1/report/unified/123` with permission to edit the post. The report reads saved metadata and post content. Theme output, global schema, and dynamically rendered blocks can change what appears to visitors, so confirm important findings in the live page source.
 
 To share a snapshot of metadata coverage across posts, use the [site HTML report](/docs/monitoring/site-report).
+
+[Retrieve the saved report](report-history.md) before generating a fresh assessment.

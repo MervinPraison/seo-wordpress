@@ -14,3 +14,5 @@ For an article about plant identification, try an informative close-up for the s
 Save, then inspect the public source for `og:title`, `og:image` and `twitter:card`. A platform may cache the first preview it fetched, so check the actual tags before changing the post again.
 
 Set the [default sharing image](default-social-image.md) for posts without their own picture.
+
+[Set the default X card and account](default-x-card.md).

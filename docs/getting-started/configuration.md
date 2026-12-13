@@ -15,3 +15,5 @@ Once you've [installed the plugin](installation.md), go to **AISEO → Settings*
 ## Save and verify one change
 
 For example, update the homepage description, save settings, and open the homepage signed out. Search the HTML source for `name="description"`. If the old value appears, check the [troubleshooting guide](../guides/troubleshooting.md). The [dashboard](dashboard.md) shows which modules are enabled.
+
+[Find controls with settings search](settings-search.md).

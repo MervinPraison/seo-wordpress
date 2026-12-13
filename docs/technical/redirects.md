@@ -15,3 +15,5 @@ A redirect sends a request for an old address to a replacement. Create rules und
 Exact rules match paths. The optional **From URL is a regular expression** setting matches a group of paths to one fixed target. For example, `^/old-guides/[0-9]+$` can send numbered guides to an overview. Test both a matching and an unrelated path. Exact rules are checked before regular expressions.
 
 [Automatic URL changes](automatic-redirects.md) · [Import redirect rules](redirect-csv.md) · [Find broken links](monitor-404.md)
+
+[Set a redirect on an existing post](post-redirect.md) · [Create a regex rule](regex-redirects.md)

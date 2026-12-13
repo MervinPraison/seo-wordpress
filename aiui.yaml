@@ -25,6 +25,7 @@ navigation:
       - getting-started/setup-wizard
       - getting-started/site-identity
       - getting-started/configuration
+      - getting-started/settings-search
       - getting-started/interface-modes
     - group: Daily workflow
       icon: layout-dashboard
@@ -32,6 +33,7 @@ navigation:
       - getting-started/dashboard
       - getting-started/content-health-audit
       - getting-started/command-palette
+      - getting-started/admin-toolbar
       - guides/best-practices
       - guides/troubleshooting
   - tab: Editing & AI
@@ -44,9 +46,12 @@ navigation:
       - features/title-optimization
       - features/meta-description
       - editor/title-templates
+      - editor/description-templates
+      - editor/metadata-on-save
       - editor/search-preview
       - editor/social-previews
       - editor/default-social-image
+      - editor/default-x-card
       - editor/focus-keywords
       - editor/content-analysis
       - editor/readability
@@ -73,6 +78,7 @@ navigation:
       - editor/quick-edit
       - editor/bulk-edit
       - editor/bulk-editor
+      - editor/bulk-ai-metadata
       - editor/bulk-fill-descriptions
       - content/image-alt-text
       - content/bulk-image-alt-text
@@ -82,6 +88,7 @@ navigation:
       icon: terminal
       pages:
       - reference/advanced-content-analysis
+      - reference/bulk-content-analysis
       - reference/image-analysis
       - reference/link-distribution
       - reference/content-gaps
@@ -97,6 +104,7 @@ navigation:
       icon: route
       pages:
       - features/sitemap
+      - technical/sitemap-exclusion
       - technical/archive-sitemaps
       - technical/image-sitemap
       - technical/video-sitemap
@@ -104,6 +112,8 @@ navigation:
       - technical/html-sitemap
       - technical/indexnow
       - technical/robots-meta
+      - technical/archive-indexing
+      - technical/search-preview-limits
       - technical/robots-txt
       - technical/canonical-urls
       - technical/crawl-cleanup
@@ -111,8 +121,11 @@ navigation:
       icon: route
       pages:
       - technical/redirects
+      - technical/post-redirect
+      - technical/regex-redirects
       - technical/automatic-redirects
       - technical/monitor-404
+      - technical/redirect-suggestions
       - technical/redirect-csv
       - technical/attachment-redirects
       - technical/external-links
@@ -121,6 +134,7 @@ navigation:
       icon: panels-top-left
       pages:
       - technical/homepage-seo
+      - technical/blog-index-seo
       - technical/author-seo
       - technical/custom-post-types
       - technical/taxonomy-seo
@@ -128,6 +142,7 @@ navigation:
       - technical/multilingual
       - features/breadcrumbs
       - editor/breadcrumbs-block
+      - editor/breadcrumb-title
   - tab: Schema & stores
     groups:
     - group: Structured data
@@ -137,6 +152,7 @@ navigation:
       - reference/article-schema
       - technical/local-business
       - editor/faq-block
+      - editor/faq-schema-fields
       - reference/recipe-schema
       - reference/howto-schema
       - reference/event-schema
@@ -168,6 +184,7 @@ navigation:
       - monitoring/disavow-export
       - monitoring/site-report
       - integrations/post-report
+      - integrations/report-history
   - tab: Integrations
     groups:
     - group: AI discovery
@@ -186,6 +203,7 @@ navigation:
       icon: shield-check
       pages:
       - management/migration
+      - management/legacy-praison-import
       - management/backup-restore
       - management/roles
       - integrations/ai-providers
@@ -196,6 +214,7 @@ navigation:
       icon: terminal
       pages:
       - integrations/rest-api
+      - integrations/head-api
       - integrations/wp-cli
       - integrations/permalink-optimization
 navbar:
