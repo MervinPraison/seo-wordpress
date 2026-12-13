@@ -2,6 +2,22 @@
 
 Choose a section to see its guides. Each link opens the instructions for that feature. If you already know a setting or command name, use site search.
 
+```diagram
+type: mindmap
+label: Start from the kind of work you need to do and expand the corresponding guide group below.
+root:
+  title: Feature directory
+  children:
+    - title: Start here
+    - title: Editing and AI
+    - title: Technical SEO
+    - title: Schema and stores
+    - title: Monitoring
+    - title: Integrations
+```
+
+## Browse by task
+
 <AccordionGroup>
 
 <Accordion title="First installation">

@@ -2,6 +2,22 @@
 
 Use one important page as a test case before applying changes across your site. A product, service page, or article that already attracts search impressions is a good starting point.
 
+```diagram
+type: flow
+label: Choose a published page, improve it for readers, verify the public output, then compare search data.
+steps:
+  - title: Choose a page
+    description: Use the Content Health Audit for metadata gaps or Search Console for a page receiving impressions.
+  - title: Improve the result
+    description: Match the proposed title and description to the reader's question, then check the mobile preview.
+  - title: Check the public page
+    description: Verify the HTML tags, canonical, and crawl eligibility once the post is updated.
+  - title: Compare search data
+    description: Allow time for a recrawl and compare impressions and clicks over comparable periods.
+```
+
+## Work through one page
+
 <Steps>
 <Step title="Pick a page and a reader's question">
 
@@ -25,4 +41,8 @@ Update the post. View the public HTML and inspect the title, description, and [c
 </Step>
 </Steps>
 
-Search engines can choose different wording for a result. Use the editor score to prioritize revisions and real query and page data to evaluate their effects.
+<Accordion title="How do I know whether the change helped?">
+
+Search engines can choose different wording for a result. Use the editor score to prioritize revisions and real query and page data to evaluate their effects. Keep a record of the date and check whether the query mix changed before interpreting click-through rate.
+
+</Accordion>

@@ -2,6 +2,35 @@
 
 Use the **Easy** and **Advanced** buttons in the AISEO top bar to choose how much of the admin interface you see. You can change modes while the site is running.
 
+```diagram
+type: graph
+direction: LR
+label: A user can switch between Easy and Advanced without changing which features are active.
+nodes:
+  - id: start
+    title: Choose your AISEO view
+    description: A user can switch between Easy and Advanced without changing which features are active.
+  - id: choice-1
+    title: Easy
+    description: Start with core settings and everyday tasks such as reviewing SEO metadata in the editor.
+  - id: choice-2
+    title: Advanced
+    description: View deeper technical, monitoring, and AI request controls. Your permissions still apply.
+  - id: choice-3
+    title: Feature switches
+    description: Use Settings or the dashboard to change whether a module runs or publishes output.
+    href: /docs/getting-started/dashboard
+edges:
+  - from: start
+    to: choice-1
+  - from: start
+    to: choice-2
+  - from: start
+    to: choice-3
+```
+
+## Compare the modes
+
 <Tabs>
 <Tab title="Easy">
 

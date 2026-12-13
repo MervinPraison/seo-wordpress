@@ -2,6 +2,20 @@
 
 The Backlinks screen can turn tracked source domains into a text file. Use this when you already have links you intend to review for disavowal. A lost link or a low score alone is insufficient reason to include a domain.
 
+```diagram
+type: flow
+label: Review a domain export
+steps:
+  - title: Choose source records
+    description: The monitoring screen exports the displayed rows. Use the CLI with explicit record IDs to select a narrower group.
+  - title: Inspect each domain
+    description: Each domain line affects the whole source domain. Review active sources as well as links flagged lost.
+  - title: Keep the reviewed file
+    description: Open the downloaded text file and remove domains you intend to retain. A separate decision is needed to submit it.
+```
+
+## Choose which sources to export
+
 <Tabs>
 <Tab title="From the monitoring screen">
 

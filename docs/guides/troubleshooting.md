@@ -2,6 +2,23 @@
 
 Start with the symptom you can reproduce. Check the affected URL signed out, keep a copy of the unexpected output, and change one setting at a time.
 
+```diagram
+type: graph
+direction: LR
+label: Route a repeatable symptom to the public output, account permissions, or data connection that controls it.
+nodes:
+  - {id: symptom, title: Reproduce the issue, description: "Save the affected URL, screen, or error before changing a setting."}
+  - {id: html, title: Wrong public output, description: "Check HTML metadata or the sitemap in a signed-out browser, then review visibility and cache settings."}
+  - {id: access, title: Missing control, description: "Check Advanced mode, account permissions, and WordPress compatibility."}
+  - {id: services, title: No data or AI result, description: "Verify the relevant Google property, time window, or AI provider capabilities."}
+edges:
+  - {from: symptom, to: html}
+  - {from: symptom, to: access}
+  - {from: symptom, to: services}
+```
+
+## Choose your symptom
+
 <AccordionGroup>
 <Accordion title="The public title or description is missing, stale, or duplicated">
 

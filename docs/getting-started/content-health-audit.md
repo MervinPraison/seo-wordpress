@@ -1,10 +1,42 @@
 # Content Health Audit
 
-Use **AISEO → Dashboard → Content Health Audit** to pick an older article to improve. The audit checks up to 200 recently modified, published, non-password-protected items in the selected post types. Its results can be cached for five minutes.
+Go to **AISEO → Dashboard → Content Health Audit** and choose an article to improve.
 
-1. Open **Quick wins — add meta descriptions** and select a title. A missing description here means there is no saved custom description on the post. A template can still produce a description on the public page.
-2. Write a [meta description](../features/meta-description.md) that tells a reader what the article helps them do. Check the preview and update the post.
-3. For **Duplicate titles to resolve**, compare the articles. The audit uses the custom SEO title where present and the WordPress title otherwise. Give pages with different purposes distinct wording.
-4. Reopen the public page and inspect its title and description. Allow the audit cache to refresh before expecting a different count.
+```diagram
+type: graph
+direction: LR
+label: An audit finding leads to a targeted edit and a public check.
+nodes:
+  - {id: audits, title: Review the audit, description: "Check recently modified, eligible published content."}
+  - {id: desc, title: Missing description, description: "Write a custom description that states what the article helps readers do."}
+  - {id: titles, title: Duplicate title, description: "Compare the articles and distinguish their titles if they answer different questions."}
+  - {id: verify, title: Verify the page, description: "Confirm the title or description in the public source and allow the audit cache to refresh."}
+edges:
+  - {from: audits, to: desc}
+  - {from: audits, to: titles}
+  - {from: desc, to: verify}
+  - {from: titles, to: verify}
+```
 
-For a larger backlog, use [the spreadsheet-style bulk editor](../editor/bulk-editor.md). If an article needs internal links, use the separate [orphan post guide](../content/orphan-posts.md).
+## Act on a finding
+
+<Tabs>
+<Tab title="Missing descriptions">
+
+In **Quick wins — add meta descriptions**, select an article. A flag means the post has no saved custom description. A template may already supply a fallback. Write a [meta description](../features/meta-description.md), check the preview, then update the post.
+
+</Tab>
+<Tab title="Duplicate titles">
+
+In **Duplicate titles to resolve**, compare the articles. The audit compares a custom SEO title where present and uses the WordPress title otherwise. Give articles with different purposes distinct titles, then inspect each affected page.
+
+</Tab>
+</Tabs>
+
+<Accordion title="Why hasn’t the audit count changed?">
+
+The audit checks up to 200 recently modified, published, non-password-protected items in the selected post types. Results can be cached for five minutes. Confirm that the edit appears in the public page before rechecking the count.
+
+</Accordion>
+
+For a large backlog, open the [bulk editor](../editor/bulk-editor.md). To improve internal linking, use the [orphan post guide](../content/orphan-posts.md).

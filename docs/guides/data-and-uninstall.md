@@ -2,6 +2,21 @@
 
 Metadata, options, and report caches live in your WordPress installation. Know what to save before moving sites or deleting the plugin.
 
+```diagram
+type: graph
+direction: LR
+label: Keep a backup first, then choose whether to pause plugin output or remove stored data.
+nodes:
+  - {id: backup, title: Back up WordPress, description: "Keep a database copy and export the metadata and redirects you need."}
+  - {id: deactivate, title: Deactivate, description: "Stops the plugin from publishing output while leaving its stored data in WordPress."}
+  - {id: delete, title: Delete, description: "Runs uninstall cleanup for plugin options, metadata, tables and scheduled tasks on the site."}
+edges:
+  - {from: backup, to: deactivate}
+  - {from: deactivate, to: delete, label: Proceed only if removing}
+```
+
+## Decide what to retain
+
 | When you use this feature | Where data goes |
 |---|---|
 | [AI generation](../integrations/ai-providers.md) | The provider receives the content required for the action, such as a topic, post text, or image information. |
@@ -16,4 +31,8 @@ Metadata, options, and report caches live in your WordPress installation. Know w
 2. If replacing the plugin, verify a representative title, description, canonical, redirect, and sitemap with the replacement on a staging copy.
 3. **Deactivate** stops the plugin's output. **Delete** runs the uninstaller, removing its options, plugin-prefixed metadata, tables including redirects and 404 logs, and scheduled jobs. On multisite the uninstaller processes each site.
 
-A post metadata export has a narrower scope than a database backup. Keep the database backup if you need to recover settings, term metadata, or historical data.
+<Accordion title="What does a post metadata export leave out?">
+
+Keep a database backup to recover site settings, term metadata, or historical data. Use the guide for [exporting and restoring post metadata](../management/backup-restore.md) to check which fields are included in that file.
+
+</Accordion>

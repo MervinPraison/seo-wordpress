@@ -2,8 +2,41 @@
 
 Add attribution, a link to the original post or a featured image for people who read your posts in a feed reader.
 
-1. Switch AISEO to **Advanced Mode**. Open **Settings → Search Appearance → RSS feed**.
-2. Enable **Add text before or after each post in the RSS feed**. In the after-content field try `First published on %site_name%: %post_url%`. Save.
-3. Open the site's posts feed, usually `/feed/`, and locate a recent item. Check its content in the raw feed or a feed reader. The placeholders should expand to your site name and post URL.
+```diagram
+type: flow
+label: How a post gains attribution in a feed reader
+numbered: true
+steps:
+  - title: Feed settings
+    description: Select before- or after-content text in the Advanced Mode RSS settings.
+  - title: Post values
+    description: Site and post placeholders expand for each item. The featured-image switch is independent.
+  - title: Feed item
+    description: Inspect a recent entry in the site's posts feed and open the resulting source link.
+```
+
+<Steps>
+<Step title="Open RSS settings">
+
+Switch AISEO to **Advanced Mode**. Open **Settings → Search Appearance → RSS feed**.
+
+</Step>
+<Step title="Set the attribution">
+
+Enable **Add text before or after each post in the RSS feed**. In the after-content field try `First published on %site_name%: %post_url%`. Save.
+
+</Step>
+<Step title="Check a feed item">
+
+Open the site's posts feed, usually `/feed/`, and locate a recent item. Check its content in the raw feed or a feed reader. The placeholders should expand to your site name and post URL.
+
+</Step>
+</Steps>
+
+<AccordionGroup>
+<Accordion title="How do I include a featured image as well?">
 
 The featured-image switch works independently. To test it, assign a featured image to a published post, enable **Include featured images in RSS items and Media RSS**, and look for its image URL in the feed. The plugin can also use a post's SEO title, description and canonical link in feed output. Test against the posts feed when checking an article.
+
+</Accordion>
+</AccordionGroup>

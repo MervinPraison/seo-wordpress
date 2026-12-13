@@ -1,9 +1,51 @@
 # AISEO shortcuts in the WordPress toolbar
 
-Use the **AISEO** menu in the WordPress toolbar to open SEO controls while viewing a published page. Sign in with editing permissions and make sure your WordPress profile shows the front-end toolbar.
+Use the **AISEO** toolbar menu to inspect or edit SEO while looking at the published page.
 
-- **Edit SEO** opens the editor for the current page when you can edit it. The menu can also display a previously saved SEO score.
-- **AISEO: noindex** identifies a singular page with a noindex status as determined by the plugin. Check the [robots meta tag](../technical/robots-meta.md) in the public source to confirm it.
-- Users who manage AISEO settings can open **Settings** or the **Setup wizard**, and jump to enabled public outputs such as the XML sitemap, llms.txt, or the schema map.
+```diagram
+type: graph
+direction: LR
+label: The AISEO toolbar opens the editor, shows the current indexing state, and links to site tools.
+nodes:
+  - id: start
+    title: AISEO toolbar
+    description: The AISEO toolbar opens the editor, shows the current indexing state, and links to site tools.
+  - id: choice-1
+    title: Edit SEO
+    description: Open the editor for the current page if your account can edit it. A saved SEO score may also appear.
+  - id: choice-2
+    title: AISEO noindex
+    description: Check the public robots meta tag when the menu flags a single page as noindex.
+    href: /docs/technical/robots-meta
+  - id: choice-3
+    title: Site tools
+    description: Settings managers can open AISEO settings, restart setup, or visit enabled sitemap, llms.txt, and schema outputs.
+edges:
+  - from: start
+    to: choice-1
+  - from: start
+    to: choice-2
+  - from: start
+    to: choice-3
+```
 
-When working inside WordPress admin, use the [Command Palette](command-palette.md) for keyboard navigation to supported tools.
+## Open the right control
+
+<Tabs>
+<Tab title="On a published page">
+
+Sign in with permission to edit the page. Open **AISEO → Edit SEO** in the toolbar. The shortcut opens the WordPress editor for the page you are viewing.
+
+</Tab>
+<Tab title="In WordPress admin">
+
+Use **AISEO → Settings** or **Setup wizard** in the toolbar if you manage SEO settings. From supported admin screens, the [Command Palette](command-palette.md) also offers keyboard shortcuts to AISEO tools.
+
+</Tab>
+</Tabs>
+
+<Accordion title="Why is the toolbar or Edit SEO missing?">
+
+Check that the front-end toolbar is enabled in your WordPress profile. **Edit SEO** depends on whether you can edit the current page. Ask a site manager to check [the account's permissions](../management/roles.md) if a control is unavailable.
+
+</Accordion>

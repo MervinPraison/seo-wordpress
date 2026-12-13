@@ -46,6 +46,42 @@ features:
     linkText: Configure llms.txt
 ---
 
-## Working on an existing site?
+## Choose a task
+
+```diagram
+type: mindmap
+label: Start from the task you need to complete in WordPress.
+root:
+  title: WordPress SEO
+  children:
+    - title: Set up a site
+      children:
+        - title: Install and activate
+        - title: Set your site identity
+    - title: Improve a page
+      children:
+        - title: Edit the search snippet
+        - title: Check indexing
+    - title: Maintain a site
+      children:
+        - title: Import SEO settings
+        - title: Fix broken URLs
+```
+
+<Tabs>
+<Tab title="New installation">
+
+[Install Praison AI SEO](getting-started/installation.md), then use the [setup wizard](getting-started/setup-wizard.md) to set the publisher and choose which outputs to enable.
+
+</Tab>
+<Tab title="Existing WordPress site">
 
 [Import SEO metadata](management/migration.md) from a supported plugin, [repair an old URL](technical/redirects.md), or [edit metadata in bulk](editor/bulk-editor.md).
+
+</Tab>
+<Tab title="Check a published page">
+
+[Review the search snippet](editor/search-preview.md), inspect the [canonical URL](technical/canonical-urls.md), and see whether the page appears in the [XML sitemap](features/sitemap.md).
+
+</Tab>
+</Tabs>

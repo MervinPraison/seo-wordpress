@@ -4,6 +4,7 @@ Open **AISEO → Setup wizard** as an administrator or a user with permission to
 
 ```diagram
 type: flow
+label: Choose the interface mode, identify the publisher, review features, and preview the homepage.
 eyebrow: First installation
 steps:
   - title: Choose a mode
@@ -20,10 +21,36 @@ steps:
     description: Enter a search title and description, save the step, and open the public homepage to check the result.
 ```
 
-1. On the welcome screen, choose your [interface mode](interface-modes.md) and select **Start Setup**. If the wizard detects SEO data from another plugin, follow the [import guide](../management/migration.md).
-2. Choose **Organization or Brand** or **Person**, enter the matching identity, and save.
-3. Review the switches for schema, sitemaps, AI discovery, IndexNow, and social metadata. Decide which service owns each output if your site already has SEO tools.
-4. Enter your homepage SEO title and description. The live preview lets you inspect the wording before saving.
-5. On the summary, check the indexing status and open the dashboard. A staging site may deliberately discourage search engines. Review **Settings → Reading** before a public launch.
 
-Open the homepage in a signed-out window and inspect its page source for the saved title and description. If you enabled sitemaps, open [the sitemap index](../features/sitemap.md) as a second check.
+## Set up the site
+
+<Steps>
+<Step title="Choose the view and publisher">
+
+Select [Easy or Advanced](interface-modes.md) and choose **Start Setup**. Then select **Organization or Brand** or **Person** and save the details. The organization form can use a logo from the Media Library.
+
+</Step>
+<Step title="Review what the plugin will publish">
+
+Review the schema, sitemaps, AI discovery, IndexNow, and social metadata switches. If another tool supplies one of these outputs, choose which tool should own it.
+
+</Step>
+<Step title="Save and verify the homepage">
+
+Enter the homepage SEO title and description and review the live preview. On the summary, check search visibility and open the dashboard. Open the homepage signed out and inspect the title and description. If you enabled sitemaps, open [the sitemap index](../features/sitemap.md).
+
+</Step>
+</Steps>
+
+<AccordionGroup>
+<Accordion title="What if the wizard detects another SEO plugin?">
+
+Follow the [import guide](../management/migration.md) and compare a few important public pages after the switch.
+
+</Accordion>
+<Accordion title="Should search visibility be enabled on staging?">
+
+A staging site may deliberately discourage search engines. Review **Settings → Reading** against the intended visibility before you launch the public copy.
+
+</Accordion>
+</AccordionGroup>

@@ -7,6 +7,36 @@ description: "Edit a page's search metadata, social cards and structured data fr
 
 Edit a page's search metadata, social cards and structured data from within the WordPress editor.
 
+## Choose the controls for this edit
+
+```diagram
+type: graph
+label: "SEO sidebar and metabox. Choose the controls for this edit"
+direction: LR
+nodes:
+  - id: topic
+    title: Choose the controls for this edit
+    description: Where can I find the same fields in Classic Editor? Open the Praison AI SEO metabox beneath the post editor.
+  - id: choice1
+    title: General and Readability
+    description: Review the search snippet, focus phrase and writing checks as you draft.
+  - id: choice2
+    title: Social and Schema
+    description: Set share-card details and describe the content in structured data.
+  - id: choice3
+    title: Advanced
+    description: Inspect indexing, canonical or other page-specific controls when they are relevant.
+edges:
+  - from: topic
+    to: choice1
+  - from: topic
+    to: choice2
+  - from: topic
+    to: choice3
+```
+
+## Open the SEO controls
+
 <Tabs>
 <Tab title="Block editor">
 

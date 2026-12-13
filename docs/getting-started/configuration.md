@@ -1,19 +1,61 @@
 # Configure your site
 
-Once you've [installed the plugin](installation.md), go to **AISEO → Settings**. The [setup wizard](setup-wizard.md) covers the first decisions. Use Settings when you want to revisit one choice, such as who your site represents or which plugin owns your social tags.
+Open **AISEO → Settings** to change an individual setting after the [setup wizard](setup-wizard.md).
 
-| What you want to change | Where to start | How to check the result |
-|---|---|---|
-| Site name or identity in structured data | [Site identity](site-identity.md) | Inspect the organization or person in the homepage JSON-LD. |
-| Homepage search title and description | [Homepage SEO](../technical/homepage-seo.md) | View the public homepage source after saving. |
-| Titles across a post type | [Title templates](../editor/title-templates.md) | Preview a post that has no manual override. |
-| Public URL discovery | [XML sitemap](../features/sitemap.md) | Follow a child sitemap to a published post. |
-| Social cards | [Social previews](../editor/social-previews.md) | Inspect the Open Graph tags for a published article. |
-| AI writing | [AI providers](../integrations/ai-providers.md) | Try generation on a draft you can review. |
-| Google search performance | [Search Console](../monitoring/search-console.md) | Check the connected property and its reporting period. |
+```diagram
+type: graph
+direction: LR
+label: From AISEO Settings, choose the output you want to configure.
+nodes:
+  - id: start
+    title: AISEO Settings
+    description: From AISEO Settings, choose the output you want to configure.
+  - id: choice-1
+    title: Search appearance
+    description: Set homepage metadata, title formats and rules for archives. Inspect the public HTML after saving.
+    href: /docs/technical/homepage-seo
+  - id: choice-2
+    title: Social and schema
+    description: Set the publisher identity and a fallback sharing image. Check JSON-LD or Open Graph tags.
+    href: /docs/getting-started/site-identity
+  - id: choice-3
+    title: General and AI
+    description: Enable XML sitemaps or connect an AI provider for optional drafting.
+    href: /docs/features/sitemap
+  - id: choice-4
+    title: Connections
+    description: Connect your verified Search Console property and check the report window.
+    href: /docs/monitoring/search-console
+edges:
+  - from: start
+    to: choice-1
+  - from: start
+    to: choice-2
+  - from: start
+    to: choice-3
+  - from: start
+    to: choice-4
+```
 
-## Save and verify one change
+## Find the right setting
 
-For example, update the homepage description, save settings, and open the homepage signed out. Search the HTML source for `name="description"`. If the old value appears, check the [troubleshooting guide](../guides/troubleshooting.md). The [dashboard](dashboard.md) shows which modules are enabled.
+<CardGroup cols={2}>
+<Card title="Search output" icon="file-text" href="../technical/homepage-seo.md">
+Set the homepage title and description, then view its public source.
+</Card>
+<Card title="Templates" icon="panels-top-left" href="../editor/title-templates.md">
+Set a title format and preview a post with no manual override.
+</Card>
+<Card title="Social cards" icon="image" href="../editor/social-previews.md">
+Check your Open Graph title, description, and image.
+</Card>
+<Card title="AI provider" icon="bot" href="../integrations/ai-providers.md">
+Connect a provider and try generating text on a draft you can review.
+</Card>
+</CardGroup>
 
-[Find controls with settings search](settings-search.md).
+<Accordion title="Where is the setting I need?">
+
+Use [settings search](settings-search.md) to find it by name. The [dashboard](dashboard.md) shows enabled modules. If you are verifying a public change and still see the old value, follow the [troubleshooting guide](../guides/troubleshooting.md).
+
+</Accordion>
