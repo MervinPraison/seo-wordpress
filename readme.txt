@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.3.0
+Stable tag: 5.3.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -28,7 +28,7 @@ Every plugin feature is free, including WooCommerce product schema, redirects, a
 * **AI search and agent discovery.** Give AI tools a readable index of your eligible public content at `/llms.txt`, longer excerpts at `/llms-full.txt`, and Markdown versions of individual pages. Set robots.txt rules for individual AI crawlers and publish your preferences for search, AI input, and training.
 * **WooCommerce product SEO.** Sell a shirt in several sizes? Product schema can describe its variants, prices, availability, and GTINs using your WooCommerce data. Add shipping details when you have them. Choose how out-of-stock products are indexed.
 * **XML sitemaps, redirects, and 404 monitoring.** Help crawlers find articles, images, videos, and news. See which old URLs still get traffic and send visitors to the right replacement.
-* **Google Search Console in WordPress.** Compare 28- or 90-day results, sort pages by click or impression gains and losses, and drill into a page's top queries. Filter by device or country, check submitted sitemaps, and schedule Google index status checks for priority pages. Open **Pages to review** to find pages with high impressions and few clicks.
+* **Google Search Console in WordPress.** Compare 28- or 90-day results to see which pages and search queries gained or lost clicks and impressions. Filter by device, country, or page, and save the filtered results as CSV. Check submitted sitemaps, schedule Google index status checks for priority pages, or open **Pages to review** to find pages with high impressions and few clicks.
 
 = Tools for publishers and content teams =
 
@@ -47,7 +47,7 @@ Every plugin feature is free, including WooCommerce product schema, redirects, a
 * **Sitemaps for people and search engines.** Add a paginated HTML sitemap for visitors, control what goes into XML sitemaps, and use IndexNow to notify participating search engines when you publish changes.
 * **Automatic URL changes.** Send old post and category URLs to their replacements with 301 redirects, or return 410 Gone for removed content. Use regex rules for URL patterns and CSV import or export for larger moves.
 * **Caching for busy sites.** The plugin caches generated XML sitemaps and AI discovery indexes so repeated crawler visits can reuse the same output.
-* **Migration and backups.** Preview what will change, preserve existing destination values, and review skipped fields. Move supported post metadata from seven SEO plugins, selected taxonomy fields and templates where supported, and compatible rules from Redirection JSON or supported vendor CSV files.
+* **Migration and backups.** Preview what will change, preserve existing destination values, and review skipped fields. Move supported post metadata from seven SEO plugins, including taxonomy fields or title and description templates where supported by Yoast SEO, Rank Math, All in One SEO, and SEOPress. Import compatible rules from Redirection JSON or vendor CSV files.
 * **Multilingual sites and teams.** Work with WPML, Polylang, or TranslatePress for translated URLs and language annotations. Assign SEO permissions by role. Use Easy or Advanced Mode to choose which controls you see, and jump to SEO screens from the WordPress Command Palette where available.
 * **Developer and AI integrations.** Use WP-CLI to preview shorter permalinks or the REST API to retrieve a per-post report with readability, link, and image analysis. Expose SEO abilities through the WordPress MCP Adapter or configure a supported AI provider under **Settings → Connectors** on WordPress 7.0 or later.
 * **Optional keyword rank checks.** Connect your own DataForSEO account and confirm an on-demand Google organic rank check through WP-CLI or REST. The history records matching results. DataForSEO charges for each check.
@@ -106,6 +106,11 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 10. Choose individual crawl cleanup settings, shown here with shortlink removal enabled.
 
 == Changelog ==
+
+= 5.3.1 =
+* Compare query gains and losses for the site or a single page. See click and impression changes for queries returned in each period.
+* Download page changes, query changes, or top queries as CSV from a saved Search Console report. Exports retain the report filters and mark missing samples with blank cells.
+* Preview and import supported All in One SEO Pro taxonomy metadata and saved title and description templates from Lite or Pro. The preview flags incompatible values and visibility settings that need review.
 
 = 5.3.0 =
 * Compare 28- and 90-day Search Console reports, sort page gains and losses, and review queries for an individual page. Check submitted sitemaps and schedule URL Inspection for priority pages.
