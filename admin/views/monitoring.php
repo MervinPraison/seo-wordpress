@@ -338,6 +338,9 @@ function aiseo_render_monitoring_view() {
                             <div class="aiseo-card">
                                 <div class="aiseo-card-header">
                                     <h4 class="aiseo-card-title"><?php esc_html_e('Top Queries', 'seo-wordpress'); ?></h4>
+                                    <?php if ($show_detailed && !empty($detailed_report['report_id']) && !empty($detailed_report['queries'])) : ?>
+                                        <a class="button button-small" href="<?php echo esc_url(AISEO_Search_Console::report_export_url($detailed_report['report_id'], 'queries', $gsc_report_mode === 'site-detailed')); ?>"><?php esc_html_e('Download queries CSV', 'seo-wordpress'); ?></a>
+                                    <?php endif; ?>
                                 </div>
                                 <div class="aiseo-card-body">
                                     <?php if (!empty($gsc_summary['queries']) && is_array($gsc_summary['queries'])) : ?>

@@ -103,6 +103,9 @@ $aiseo_previous_period = $detailed_report['previous'];
                     <?php endforeach; ?>
                 </select>
                 <button class="button" type="submit"><?php esc_html_e('Sort', 'seo-wordpress'); ?></button>
+                <?php if (!empty($detailed_report['report_id'])) : ?>
+                    <a class="button" href="<?php echo esc_url(AISEO_Search_Console::report_export_url($detailed_report['report_id'], 'page-changes', $gsc_report_mode === 'site-detailed', $aiseo_change_sort)); ?>"><?php esc_html_e('Download page changes CSV', 'seo-wordpress'); ?></a>
+                <?php endif; ?>
             </form>
             <div class="aiseo-table-wrap">
                 <table class="widefat striped" aria-labelledby="aiseo-gsc-page-changes-heading">

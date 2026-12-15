@@ -215,6 +215,7 @@ root:
 <Accordion title="Search and analytics">
 
 - [Google Search Console](monitoring/search-console.md)
+- [Download Search Console reports](monitoring/search-console-csv.md)
 - [Webmaster verification](features/webmaster-verification.md)
 - [Google Analytics (GA4)](features/analytics.md)
 - [Search positions and keyword rank history](monitoring/rank-data.md)

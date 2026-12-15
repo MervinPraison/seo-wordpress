@@ -111,6 +111,8 @@ Select **View queries** on a published page you can edit. The query report uses 
 
 </Accordion>
 
+[Download the page comparison or query table as CSV](search-console-csv.md).
+
 ## Inspect a published URL
 
 1. Open **URL Inspection**, paste a published page's permalink, and select **Inspect URL**.

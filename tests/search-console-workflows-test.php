@@ -156,6 +156,9 @@ try {
                 return new WP_Error('mock_previous_page_error');
             }
             $rows = $dimension === 'page' ? ($age > 20 ? $prior : $current) : array($row('example query', 17, 110));
+            if ($dimension === 'query') {
+                $rows[] = $row('=SUM(1,2)', 1, 10);
+            }
             $data = isset($body['endDate']) ? array('rows' => $rows) : array('sitemap' => array());
         } else {
             return new WP_Error('qa_unexpected_url', $url);
@@ -177,6 +180,17 @@ try {
     $sorted_losses = AISEO_Search_Console::sort_page_changes($report['page_changes'], 'losses');
     $check($sorted_gains[0]['url'] === $exact_gain && $sorted_losses[0]['url'] === get_permalink($loss)
         && end($sorted_losses)['click_change'] === null, 'Sorted gains and losses place measured changes ahead of missing values.');
+    $csv_rows = static function ($csv) {
+        return array_map(static function ($line) {
+            return str_getcsv($line, ',', '"', '');
+        }, explode("\r\n", rtrim((string) $csv, "\r\n")));
+    };
+    $page_rows = $csv_rows($gsc->report_csv($report['report_id'], 'page-changes', true, 'losses'));
+    $check(count($page_rows) === count($changes) + 1 && $page_rows[1][0] === get_permalink($loss)
+        && $page_rows[1][1] === '0' && $page_rows[1][3] === '-15'
+        && end($page_rows)[3] === '' && array_slice($page_rows[1], 7, 4) === array($report['start'], $report['end'], 'mobile', 'gbr')
+        && array_slice($page_rows[1], 11, 2) === array($report['previous']['start'], $report['previous']['end'])
+        && count($requests) === 9, 'Page CSV includes every sorted page, keeps negative changes numeric, preserves blanks and dates, and skips Google requests.');
     $_GET['gsc_report'] = 'site-detailed';
     ob_start();
     require_once dirname(__DIR__) . '/admin/views/monitoring.php';
@@ -187,7 +201,9 @@ try {
     $second_page = ob_get_clean();
     unset($_GET['gsc_report'], $_GET['gsc_paged']);
     $check(count($requests) === 9 && strpos($first_page, 'Page 1 of 2') !== false && strpos($second_page, 'Page 2 of 2') !== false
-        && strpos($first_page, 'name="site_query"') !== false && strpos($first_page, 'View queries') !== false, 'Page sorting and pagination render the drill-down without new Google requests.');
+        && strpos($first_page, 'name="site_query"') !== false && strpos($first_page, 'View queries') !== false
+        && strpos($first_page, 'Download page changes CSV') !== false && strpos($first_page, 'Download queries CSV') !== false,
+        'Page sorting, pagination, and downloads appear with the drill-down without new Google requests.');
 
     // Simulate opening a comparison cached before the Pacific date rolled over.
     $cached = get_transient($detail . '_site');
@@ -198,6 +214,15 @@ try {
     $check(count($requests) === 17 && $page_report['end'] === $cached['end'] && $page_report['filters']['days'] === 90
         && $applied === array('device' => 'MOBILE', 'country' => 'gbr', 'page' => $exact_gain)
         && $gsc->detailed_report(null, true) === $cached, 'Query drill-down keeps the exact saved dates and filters with eight data requests.');
+    $query_rows = $csv_rows($gsc->report_csv($page_report['report_id'], 'queries'));
+    $check(count($query_rows) === 3 && $query_rows[1][0] === 'example query' && $query_rows[2][0] === "'=SUM(1,2)"
+        && array_slice($query_rows[1], 1) === array('17', '110', '7.1', $page_report['start'], $page_report['end'], 'mobile', 'gbr', $exact_gain)
+        && $gsc->report_csv($report['report_id'], 'queries') === null
+        && $gsc->report_csv($page_report['report_id'], 'page-changes') === null && count($requests) === 17,
+        'Query CSV escapes spreadsheet formulas, preserves page filters, and rejects stale reports and unavailable tables.');
+    wp_set_current_user(0);
+    $check($gsc->report_csv($page_report['report_id'], 'queries') === null, 'An unauthenticated request cannot read a cached export.');
+    wp_set_current_user($admin);
     $fail_previous = true;
     $incomplete = $gsc->detailed_report(array('days' => 28));
     $check($incomplete['page_changes'] === null && $incomplete['clicks'] === 17, 'Previous sample failure leaves current totals usable.');

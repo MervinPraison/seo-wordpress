@@ -33,6 +33,7 @@ class AISEO_Search_Console {
         add_action('admin_post_aiseo_gsc_disconnect', array($this, 'handle_disconnect'));
         add_action('admin_post_aiseo_gsc_refresh', array($this, 'handle_refresh'));
         add_action('admin_post_aiseo_gsc_report', array($this, 'handle_report'));
+        add_action('admin_post_aiseo_gsc_export', array($this, 'handle_report_export'));
         add_action('admin_post_aiseo_gsc_inspect', array($this, 'handle_inspection'));
         add_action('admin_post_aiseo_gsc_watch', array($this, 'handle_watch'));
     }
@@ -357,8 +358,8 @@ class AISEO_Search_Console {
             if (!$this->generation_is_current($generation) || !$this->matches_connection($report)) {
                 return $this->changed_connection_error();
             }
+            $report['report_id'] = wp_generate_uuid4();
             if ($filters['page'] === '') {
-                $report['report_id'] = wp_generate_uuid4();
                 set_transient($key . '_site', $report, 6 * HOUR_IN_SECONDS);
             }
             set_transient($key, $report, 6 * HOUR_IN_SECONDS);
@@ -393,6 +394,82 @@ class AISEO_Search_Console {
             $notice = 'report_expired';
         }
         $this->return_to_monitoring($notice, true);
+    }
+
+    /** Link a download to the exact cached report shown on screen. */
+    public static function report_export_url($report_id, $section, $site, $sort = '') {
+        return wp_nonce_url(add_query_arg(array(
+            'action' => 'aiseo_gsc_export',
+            'report_id' => $report_id,
+            'section' => $section,
+            'scope' => $site ? 'site' : 'latest',
+            'sort' => $sort,
+        ), admin_url('admin-post.php')), 'aiseo_gsc_export');
+    }
+
+    /** Download the administrator's saved report without requesting more data from Google. */
+    public function handle_report_export() {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('Permission denied.', 'seo-wordpress'), '', array('response' => 403));
+        }
+        check_admin_referer('aiseo_gsc_export');
+        $report_id = isset($_GET['report_id']) ? sanitize_key(wp_unslash($_GET['report_id'])) : '';
+        $section = isset($_GET['section']) ? sanitize_key(wp_unslash($_GET['section'])) : '';
+        $site = isset($_GET['scope']) && sanitize_key(wp_unslash($_GET['scope'])) === 'site';
+        $sort = isset($_GET['sort']) ? sanitize_key(wp_unslash($_GET['sort'])) : '';
+        $csv = $this->report_csv($report_id, $section, $site, $sort);
+        if ($csv === null) {
+            wp_die(esc_html__('This report is no longer available for download. Run the detailed report again.', 'seo-wordpress'), '', array('response' => 404));
+        }
+        nocache_headers();
+        header('Content-Type: text/csv; charset=utf-8');
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Disposition: attachment; filename="aiseo-search-console-' . $section . '.csv"');
+        echo $csv; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The CSV fields are escaped when serialized.
+        exit;
+    }
+
+    /** Format the saved comparison or query table as CSV, retaining its dates and filters. */
+    public function report_csv($report_id, $section, $site = false, $sort = '') {
+        $report = $this->detailed_report(null, $site);
+        if ($report_id === '' || ($report['report_id'] ?? '') !== $report_id) {
+            return null;
+        }
+
+        $filters = $report['filters'];
+        $context = array($report['start'], $report['end'], $filters['device'], $filters['country']);
+        $context_columns = array('Period start', 'Period end', 'Device filter', 'Country filter');
+        if ($section === 'page-changes' && !empty($report['page_changes'])) {
+            $columns = array('Page URL', 'Current clicks', 'Previous clicks', 'Click change', 'Current impressions', 'Previous impressions', 'Impression change');
+            $days = (int) $filters['days'];
+            $period_end = new DateTimeImmutable($report['end'], new DateTimeZone('America/Los_Angeles'));
+            $context_columns = array_merge($context_columns, array('Previous period start', 'Previous period end'));
+            $context[] = $period_end->modify('-' . (2 * $days - 1) . ' days')->format('Y-m-d');
+            $context[] = $period_end->modify('-' . $days . ' days')->format('Y-m-d');
+            $rows = array_map(static function ($row) {
+                return array($row['url'], $row['clicks'], $row['previous_clicks'], $row['click_change'],
+                    $row['impressions'], $row['previous_impressions'], $row['impression_change']);
+            }, self::sort_page_changes($report['page_changes'], $sort));
+        } elseif ($section === 'queries' && !empty($report['queries'])) {
+            $columns = array('Query', 'Clicks', 'Impressions', 'Average position');
+            $context_columns[] = 'Page URL filter';
+            $context[] = $filters['page'];
+            $rows = array_map(static function ($row) {
+                return array($row['label'], $row['clicks'], $row['impressions'], $row['position']);
+            }, $report['queries']);
+        } else {
+            return null;
+        }
+
+        $csv = implode(',', array_map(array('AISEO_Helpers', 'escape_csv_cell'), array_merge($columns, $context_columns))) . "\r\n";
+        foreach ($rows as $row) {
+            $cells = array_map(static function ($cell) {
+                // Counts and differences are already numbers. Keep negative deltas numeric.
+                return is_int($cell) || is_float($cell) ? (string) $cell : AISEO_Helpers::escape_csv_cell($cell ?? '');
+            }, array_merge($row, $context));
+            $csv .= implode(',', $cells) . "\r\n";
+        }
+        return $csv;
     }
 
     /** Read or request the index status of a public page editable by this administrator. */
