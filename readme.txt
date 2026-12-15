@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.2.0
+Stable tag: 5.3.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -106,6 +106,13 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 10. Choose individual crawl cleanup settings, shown here with shortlink removal enabled.
 
 == Changelog ==
+
+= 5.3.0 =
+* Compare 28- and 90-day Search Console reports, sort page gains and losses, and review queries for an individual page. Check submitted sitemaps and schedule URL Inspection for priority pages.
+* Preview migrations from seven SEO plugins and preserve existing values. Import compatible Redirection JSON and vendor CSV rules with a report of skipped entries.
+* Follow recommended dashboard actions directly to the SEO editor. Edit search titles and descriptions in Elementor and use approved custom fields in metadata formats.
+* Added optional, explicitly confirmed DataForSEO rank checks through WP-CLI and REST.
+* Improved Search Console authorization and restored robots meta output on WordPress 5.4 through 5.6. Pages marked `nosnippet` are omitted from generated Markdown and AI discovery listings.
 
 = 5.2.0 =
 * Added optional crawl cleanup, shorter taxonomy archive URLs with collision checks, and controls for external link attributes.
