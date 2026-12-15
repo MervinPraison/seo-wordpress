@@ -2,6 +2,22 @@
 
 Internal checklist for later verification. Do not invent search ranks, volumes, or competitor positions. This file is excluded from the WordPress.org zip.
 
+## 5.3.0 revalidation, 15 December 2026
+
+| Workstream | Verified coverage | Remaining gap |
+| --- | --- | --- |
+| Setup and first fix | The released dashboard prioritizes indexing, setup, metadata and repeated 404s. The earlier browser run saved SEO metadata and confirmed it in public HTML. | Comparable task times and measured ranking outcomes across plugins are still open. |
+| Search Console | 5.3.0 has 28- and 90-day comparisons, sortable page gains and losses, a filtered top-query drill-down and scheduled inspection for up to 25 URLs. The follow-up branch exports the saved page and query tables. | Each query table covers up to ten queries for the current period. Query-level gains and losses, longer per-post history and broader index coverage remain open. Live end-to-end OAuth and reporting also need a verified property. [AIOSEO Search Statistics](https://aioseo.com/docs/using-the-search-statistics-in-all-in-one-seo/) · [Rank Math URL inspection](https://rankmath.com/kb/url-inspection-api-integration/) |
+| Migration and redirects | Preview and apply cover seven post metadata sources. Yoast, Rank Math and SEOPress also have selected term and template mappings. Redirection JSON and compatible vendor CSV rules preserve supported matching options. | Broader source mappings are still open. All in One SEO taxonomy data, global settings, redirects and custom schema are the most immediate coverage gaps. Advanced conditional and regex redirect imports also remain limited. [SEOPress migration sources](https://www.seopress.org/solutions/migrate-from/) |
+| Builders and formats | The earlier Elementor browser run verified saved titles and descriptions in public HTML. Local checks covered Bricks metadata and approved custom-field formats. | Bricks needs a licensed editor run. Divi uses the shared WordPress editor workflow. [AIOSEO builder coverage](https://aioseo.com/docs/page-builder-integrations/) |
+| Keyword rank checks | The released DataForSEO workflow has on-demand WP-CLI and REST calls, cost confirmation and rank history. Local tests covered provider responses and error handling. | A live billed lookup is still needed. A WordPress rank dashboard and keyword groups remain open. [AIOSEO keyword tracker](https://aioseo.com/docs/using-the-keyword-rank-tracker-feature-in-search-statistics/) |
+
+Regression tests used the public 5.3.0 package on WordPress 5.4.26 with PHP 7.4.33 and WordPress 7.2 with PHP 8.5.1. The standalone suite passed 72 checks on each. Both WordPress installations passed the migration, editor, feature integration, rank provider and Search Console suites. The HTTP contract suite passed 54 checks on both. One `nosnippet` assertion initially failed on WordPress 7.2 and passed all subsequent runs without a code change. The CSV follow-up passed 37 Search Console checks on both installations.
+
+The strict docs build produced 146 pages. The published Search Console, migration and builder guides were reachable. The CSV guide remains on the follow-up branch.
+
+WordPress.org and GitHub have matching release ZIPs. The release used the authenticated SVN checkout because the GitHub deployment environment still lacks its SVN credentials. [Deployment run](https://github.com/MervinPraison/seo-wordpress/actions/runs/49428022513)
+
 ## Comparison with the 5.0.11 working copy
 
 The comparison used the uncommitted changes in `~/aiseo` at `6f35ddb` and the 5.1.0 plugin at `fcaf4b2`. The older checkout also contains implementations of the breadcrumb block, Markdown/llms.txt, redirects, HTML sitemap, IndexNow, SEO scoring, and schema. The integration uses the 5.1.0 entry points for those features.
@@ -26,7 +42,7 @@ The 5.2.0 release checks covered an in-place upgrade from 5.1.0, WordPress 5.4 w
 ## Search data
 
 - Google Search Console OAuth has not been live-tested with a real Google Cloud client.
-- The workspace adds 28- and 90-day reports, sortable page changes, filtered query drill-down, and an opt-in inspection watchlist for up to 25 pages.
+- The 5.3.0 release includes 28- and 90-day reports, sortable page changes, filtered query drill-down, and an opt-in inspection watchlist for up to 25 pages.
 - The CLI and REST rank commands support explicit, paid DataForSEO lookups for English desktop Google results in four countries. Live provider billing and API responses still need verification.
 
 ## Migrations and redirects
@@ -37,7 +53,7 @@ The 5.2.0 release checks covered an in-place upgrade from 5.1.0, WordPress 5.4 w
 
 ## WordPress SEO competitor benchmark
 
-On 14 December 2026, the WordPress.org 5.2.0 ZIP matched the Git tag for the Search Console, import and redirect classes. The published release shows top pages and queries, while the working copy adds filtered reports, period comparisons, sitemap status, URL Inspection, three metadata sources, and Redirection JSON. The live Search Console and migration guides still describe the published feature set.
+The 14 December 2026 baseline used the WordPress.org 5.2.0 ZIP, which matched its Git tag for the Search Console, import and redirect classes. That release showed top pages and queries. The working copy at the time added filtered reports, period comparisons, sitemap status, URL Inspection, three metadata sources, and Redirection JSON. Those changes shipped in 5.3.0.
 
 Praison combines bulk editing, redirects, WooCommerce structured data, AI discovery, and WP-CLI, REST and MCP workflows in one free plugin. It also already has in-editor internal-link suggestions and a dashboard orphan-page queue. The review found specific workflow leads among competitors. It did not measure ranking outcomes, frontend performance, or task completion time across the group.
 
@@ -87,7 +103,7 @@ A Chromium run followed setup at a mobile viewport, resolved WordPress search vi
 
 The vendor workflow comparison still shows room to improve in three areas.
 
-- **Search reporting.** Praison has page and query period comparisons, page-level drill-down and a scheduled inspection watchlist. Rank Math documents scheduled index status across its content list. AIOSEO documents keyword groups, CSV exports and post-level history in paid tiers. Praison's separate DataForSEO workflow checks an actual results page for a location and keyword. [Rank Math URL inspection](https://rankmath.com/kb/url-inspection-api-integration/) · [AIOSEO Search Statistics](https://aioseo.com/docs/using-the-search-statistics-in-all-in-one-seo/) · [AIOSEO keyword tracker](https://aioseo.com/docs/using-the-keyword-rank-tracker-feature-in-search-statistics/)
+- **Search reporting.** Praison compares page metrics across periods, shows the selected period's top queries and supports a scheduled inspection watchlist. Rank Math documents index status across its content list. AIOSEO documents keyword groups and post-level history in its paid tier. Praison's separate DataForSEO workflow checks an actual results page for a location and keyword. [Rank Math URL inspection](https://rankmath.com/kb/url-inspection-api-integration/) · [AIOSEO Search Statistics](https://aioseo.com/docs/using-the-search-statistics-in-all-in-one-seo/) · [AIOSEO keyword tracker](https://aioseo.com/docs/using-the-keyword-rank-tracker-feature-in-search-statistics/)
 - **Migration.** Praison previews supported fields from seven SEO plugins and imports redirects through a dedicated workflow. SEOPress advertises more source plugins, with global metadata and redirects mapped for supported sources. [SEOPress migration sources](https://www.seopress.org/solutions/migrate-from/)
 - **Builder editing.** Praison provides title and description editing in Elementor and Bricks. Yoast documents a broader panel in Elementor. AIOSEO documents SEO controls in Bricks, Divi and other builders. [Yoast Elementor panel](https://yoast.com/help/how-to-use-yoast-seo-in-elementor/) · [AIOSEO page builders](https://aioseo.com/docs/page-builder-integrations/)
 
