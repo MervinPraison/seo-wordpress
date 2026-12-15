@@ -327,7 +327,8 @@ class AISEO_Import_Export {
             'sitedesc' => '%tagline%', 'site_tagline' => '%tagline%',
         );
         $known += $term
-            ? array('term_title' => '%term%', 'term' => '%term%', 'term_description' => '%term_description%')
+            ? array('term_title' => '%term%', 'term' => '%term%', 'term_description' => '%term_description%',
+                'taxonomy_title' => '%term%', 'taxonomy_description' => '%term_description%')
             : array('title' => '%title%', 'post_title' => '%title%', 'excerpt' => '%excerpt%', 'post_excerpt' => '%excerpt%');
         $patterns = array(
             'yoast' => '/%%([^%]+)%%/',
@@ -367,6 +368,12 @@ class AISEO_Import_Export {
         if ($source === 'seopress') {
             $options = (array) get_option('seopress_titles_option_name', array());
             return sanitize_text_field($options['seopress_titles_sep'] ?? '-');
+        }
+        if ($source === 'aioseo') {
+            $options = get_option('aioseo_options', '');
+            $options = is_string($options) ? json_decode($options, true) : $options;
+            $separator = $options['searchAppearance']['global']['separator'] ?? '»';
+            return is_string($separator) ? html_entity_decode($separator, ENT_QUOTES, 'UTF-8') : '»';
         }
         return '-';
     }
@@ -881,6 +888,12 @@ class AISEO_Import_Export {
                 'nofollow' => '_seopress_robots_follow', 'noarchive' => '_seopress_robots_archive',
                 'nosnippet' => '_seopress_robots_snippet', 'noimageindex' => '_seopress_robots_imageindex',
             ),
+            'aioseo' => array(
+                'title' => 'title', 'description' => 'description', 'canonical' => 'canonical_url',
+                'og_title' => 'og_title', 'og_description' => 'og_description',
+                'noindex' => 'robots_noindex', 'nofollow' => 'robots_nofollow', 'noarchive' => 'robots_noarchive',
+                'nosnippet' => 'robots_nosnippet', 'noimageindex' => 'robots_noimageindex',
+            ),
         );
     }
 
@@ -888,6 +901,9 @@ class AISEO_Import_Export {
         $taxonomies = get_taxonomies(array('public' => true), 'names');
         if (!$taxonomies) {
             return;
+        }
+        if ($source === 'aioseo') {
+            return yield from $this->collect_aioseo_terms($taxonomies, $mapping);
         }
         if ($source === 'yoast') {
             $source_terms = (array) get_option('wpseo_taxonomy_meta', array());
@@ -926,7 +942,45 @@ class AISEO_Import_Export {
         } while (count($terms) === 100);
     }
 
-    private function normalize_term_source_field($source, $field, $value, $term) {
+    /** Read Pro term metadata without requiring All in One SEO to be active. */
+    private function collect_aioseo_terms($taxonomies, $mapping) {
+        global $wpdb;
+        $table = esc_sql($wpdb->prefix . 'aioseo_terms');
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Read-only access to a fixed migration table and allowlisted columns on WordPress 5.4+.
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) !== $table) {
+            return;
+        }
+        $available = $wpdb->get_col("SHOW COLUMNS FROM `{$table}`");
+        $fields = array_intersect(array_merge(array('robots_default'), array_values($mapping)), $available);
+        if (!in_array('term_id', $available, true) || !$fields) {
+            return new WP_Error('aiseo_aioseo_terms_read', __('Could not read the All in One SEO term table.', 'seo-wordpress'));
+        }
+        $columns = esc_sql('term_id, ' . implode(', ', $fields));
+        $last_id = 0;
+        do {
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT {$columns} FROM `{$table}` WHERE term_id > %d ORDER BY term_id LIMIT 100",
+                $last_id
+            ), ARRAY_A);
+            if ($wpdb->last_error) {
+                return new WP_Error('aiseo_aioseo_terms_read', __('Could not read the All in One SEO term table.', 'seo-wordpress'));
+            }
+            foreach ($rows as $row) {
+                $last_id = (int) $row['term_id'];
+                $term = get_term($last_id);
+                if (!$term instanceof WP_Term || !isset($taxonomies[$term->taxonomy])) {
+                    continue;
+                }
+                if ((string) ($row['robots_default'] ?? '1') !== '0') {
+                    $row = array_diff_key($row, array_flip(array('robots_noindex', 'robots_nofollow', 'robots_noarchive', 'robots_nosnippet', 'robots_noimageindex')));
+                }
+                yield array($term, $row);
+            }
+        } while (count($rows) === 100);
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+    }
+
+    private function normalize_term_source_field($source, $field, $value, $term, $separator) {
         if (strpos($field, 'no') === 0) {
             if ($source === 'rankmath') {
                 if ($field === 'noindex' && is_array($value) && in_array('index', $value, true)) {
@@ -936,6 +990,9 @@ class AISEO_Import_Export {
             }
             if ($source === 'yoast') {
                 return $value === 'noindex' ? true : ($value === 'index' ? false : '');
+            }
+            if ($source === 'aioseo') {
+                return (string) $value === '1' ? true : ((string) $value === '0' ? false : '');
             }
             return $value === 'yes' ? true : '';
         }
@@ -957,7 +1014,7 @@ class AISEO_Import_Export {
             '%term_description%' => wp_strip_all_tags($term->description),
             '%sitename%' => get_bloginfo('name'),
             '%tagline%' => get_bloginfo('description'),
-            '%sep%' => $this->migration_separator($source),
+            '%sep%' => $separator,
         ));
         return strpos($field, 'description') !== false ? sanitize_textarea_field($value) : sanitize_text_field($value);
     }
@@ -966,6 +1023,7 @@ class AISEO_Import_Export {
         $taxonomy_seo = new AISEO_Taxonomy_SEO();
         $terms = $this->collect_source_terms($source, $mapping);
         $stored = (array) get_option(AISEO_Taxonomy_SEO::OPTION_KEY, array());
+        $separator = $this->migration_separator($source);
         foreach ($terms as list($term, $source_fields)) {
             $id = $term->term_id;
             if (!current_user_can('edit_term', $id)) {
@@ -975,7 +1033,7 @@ class AISEO_Import_Export {
             $existing = (array) ($stored[$term->taxonomy][$id] ?? array());
             $changed = array();
             foreach ($mapping as $field => $key) {
-                $value = $this->normalize_term_source_field($source, $field, $source_fields[$key] ?? '', $term);
+                $value = $this->normalize_term_source_field($source, $field, $source_fields[$key] ?? '', $term, $separator);
                 if ($value === '') {
                     continue;
                 }
@@ -1000,19 +1058,29 @@ class AISEO_Import_Export {
     }
 
     private function migrate_templates($source, $options, &$results) {
-        $source_options = array('yoast' => 'wpseo_titles', 'rankmath' => 'rank-math-options-titles', 'seopress' => 'seopress_titles_option_name');
-        $saved_source = (array) get_option($source_options[$source], array());
+        $source_options = array('yoast' => 'wpseo_titles', 'rankmath' => 'rank-math-options-titles', 'seopress' => 'seopress_titles_option_name', 'aioseo' => 'aioseo_options_dynamic');
+        $saved_source = get_option($source_options[$source], array());
+        $saved_source = is_string($saved_source) && $source === 'aioseo' ? json_decode($saved_source, true) : $saved_source;
+        $saved_source = is_array($saved_source) ? $saved_source : array();
         $destination = AISEO_Title_Templates::OPTION_KEY;
         $existing = (array) get_option($destination, array());
+        $separator = $this->migration_separator($source);
         $changed = array();
         foreach (array('post' => 'post', 'page' => 'page', 'category' => 'category', 'post_tag' => 'tag') as $slug => $target) {
             $term = $slug === 'category' || $slug === 'post_tag';
+            $aioseo_scope = $saved_source['searchAppearance'][$term ? 'taxonomies' : 'postTypes'][$slug] ?? array();
+            if ($source === 'aioseo' && (in_array($aioseo_scope['show'] ?? true, array(false, 0, '0'), true)
+                || !empty($aioseo_scope['advanced']['robotsMeta']['noindex']))) {
+                $this->record_import_outcome($results, 'template', 0, $target . '_indexing', 'review');
+            }
             foreach (array('title' => 'title', 'description' => 'metadesc') as $field => $yoast_key) {
                 $key = $target . '_' . $field;
                 if ($source === 'yoast') {
                     $value = $saved_source[$yoast_key . '-' . ($term ? 'tax-' : '') . $slug] ?? '';
                 } elseif ($source === 'rankmath') {
                     $value = $saved_source[($term ? 'tax_' : 'pt_') . $slug . '_' . $field] ?? '';
+                } elseif ($source === 'aioseo') {
+                    $value = $aioseo_scope[$field === 'description' ? 'metaDescription' : 'title'] ?? '';
                 } else {
                     $group = $term ? 'seopress_titles_tax_titles' : 'seopress_titles_single_titles';
                     $value = $saved_source[$group][$slug][$field] ?? '';
@@ -1022,7 +1090,7 @@ class AISEO_Import_Export {
                 }
                 $value = $this->convert_migration_template($source, $value, $term);
                 if ($value !== null) {
-                    $value = sanitize_text_field(str_replace('%sep%', $this->migration_separator($source), $value));
+                    $value = sanitize_text_field(str_replace('%sep%', $separator, $value));
                     $value = $value === '' ? null : $value;
                 }
                 $outcome = self::import_field_outcome($value, $existing[$key] ?? null, array_key_exists($key, $existing), $options['overwrite']);
@@ -1217,9 +1285,6 @@ class AISEO_Import_Export {
         if ($post && $post->post_password === '' && preg_match('/#post_(?:content|excerpt)\b/', $text)) {
             $content = AISEO_Helpers::truncate_text(wp_strip_all_tags(strip_shortcodes($post->post_content)), 160);
         }
-        $source_options = get_option('aioseo_options', '');
-        $source_options = is_string($source_options) ? json_decode($source_options, true) : $source_options;
-        $separator = $source_options['searchAppearance']['global']['separator'] ?? '»';
         $tags = array(
             'post_title' => $post ? $post->post_title : '',
             'site_title' => get_bloginfo('name'),
@@ -1227,7 +1292,7 @@ class AISEO_Import_Export {
             'tagline' => get_bloginfo('description'),
             'site_description' => get_bloginfo('description'),
             'blog_description' => get_bloginfo('description'),
-            'separator_sa' => is_string($separator) ? html_entity_decode($separator, ENT_QUOTES, 'UTF-8') : '»',
+            'separator_sa' => $this->migration_separator('aioseo'),
             'post_content' => $content,
             'post_excerpt' => $excerpt !== '' ? $excerpt : $content,
             'post_excerpt_only' => $excerpt,

@@ -203,7 +203,7 @@ try {
         'An invalid page or country filter never runs an unfiltered request.');
     $filters = array('days' => 90, 'device' => 'mobile', 'country' => 'GBR', 'page' => $page_url);
     $report = $gsc->detailed_report($filters);
-    $check(!is_wp_error($report) && count($requests) === 8, 'The detailed report completes with bounded Search Console requests.');
+    $check(!is_wp_error($report) && count($requests) === 9, 'The detailed report completes with bounded Search Console requests.');
     $range = static function ($start, $end) { return (new DateTimeImmutable($start))->diff(new DateTimeImmutable($end))->days + 1; };
     $check($range($report['start'], $report['end']) === 90 && $range($report['previous']['start'], $report['previous']['end']) === 90
         && (new DateTimeImmutable($report['previous']['end']))->modify('+1 day')->format('Y-m-d') === $report['start'], 'The previous and current comparisons use equal, adjacent periods.');
@@ -214,7 +214,7 @@ try {
     $check($report['country'][0]['label'] === 'gbr' && $report['device'][0]['label'] === 'MOBILE'
         && $report['sitemaps'][0]['warnings'] === 2 && $report['date'][0]['label'] === $report['start'],
         'Daily, device, country and sitemap results retain their original values.');
-    $check($gsc->detailed_report()['filters']['page'] === $page_url && count($requests) === 8, 'Reading a detailed report uses the cache.');
+    $check($gsc->detailed_report()['filters']['page'] === $page_url && count($requests) === 9, 'Reading a detailed report uses the cache.');
     $fail_country = true;
     $partial = $gsc->detailed_report($filters);
     $check($partial['country'] === null && $partial['impressions'] === 200, 'An unavailable breakdown leaves the core report usable.');

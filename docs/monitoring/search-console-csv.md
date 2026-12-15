@@ -27,7 +27,8 @@ steps:
 <Tab title="Queries">
 
 1. Run a detailed report with your filters, or select **View queries** on a page in the comparison.
-2. In **Top Queries**, select **Download queries CSV** to save the queries in that table.
+2. Open **Query gains and losses** and select **Download query changes CSV** to compare both periods. The file keeps the page filter when you started from a single page.
+3. Use **Download queries CSV** in **Top Queries** for the current period's visible rows.
 
 </Tab>
 </Tabs>

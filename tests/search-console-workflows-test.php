@@ -50,6 +50,7 @@ $nonce = substr(wp_generate_uuid4(), 0, 8);
 $editor = 0;
 $failure = '';
 $fail_previous = false;
+$fail_previous_queries = false;
 $saved_cookie = $_COOKIE[LOGGED_IN_COOKIE] ?? null;
 $session_a = wp_generate_password(43, false, false);
 $session_b = wp_generate_password(43, false, false);
@@ -122,7 +123,7 @@ try {
     add_filter('pre_option_aiseo_gsc_client_secret', static function () use ($encrypted_secret) { return $encrypted_secret; });
     add_filter('pre_option_aiseo_gsc_refresh_token', static function () use (&$encrypted_refresh) { return $encrypted_refresh; });
     add_filter('pre_http_request', static function ($response, $args, $url) use (
-        &$requests, &$inspections, &$auth, &$failure, &$fail_previous, $current, $prior, $row, $generation_option, $nonce
+        &$requests, &$inspections, &$auth, &$failure, &$fail_previous, &$fail_previous_queries, $current, $prior, $row, $generation_option, $nonce
     ) {
         $data = array();
         $status = 200;
@@ -157,7 +158,12 @@ try {
             }
             $rows = $dimension === 'page' ? ($age > 20 ? $prior : $current) : array($row('example query', 17, 110));
             if ($dimension === 'query') {
-                $rows[] = $row('=SUM(1,2)', 1, 10);
+                if ($age > 20 && $fail_previous_queries) {
+                    return new WP_Error('mock_previous_query_error');
+                }
+                $rows = $age > 20
+                    ? array($row('example query', 30, 140), $row('prior only', 1, 30), $row('123', 0, 30))
+                    : array($row('example query', 17, 110), $row('=SUM(1,2)', 1, 10), $row('123', 6, 40));
             }
             $data = isset($body['endDate']) ? array('rows' => $rows) : array('sitemap' => array());
         } else {
@@ -168,8 +174,8 @@ try {
 
     $report = $gsc->detailed_report(array('days' => 90, 'device' => 'mobile', 'country' => 'GBR'));
     $changes = array_column($report['page_changes'], null, 'url');
-    $check(count($requests) === 9 && count($auth) === 1 && $auth[0]['redirection'] === 0,
-        'Site comparisons use nine Google data requests and one separately bounded OAuth refresh.');
+    $check(count($requests) === 10 && count($auth) === 1 && $auth[0]['redirection'] === 0,
+        'Site comparisons use ten Google data requests and one separately bounded OAuth refresh.');
     $check($changes[$exact_gain]['click_change'] === 10 && $changes[$exact_gain]['impression_change'] === 50
         && $changes[get_permalink($loss)]['clicks'] === 0 && $changes[get_permalink($loss)]['click_change'] === -15,
         'The exact page URL is preserved and explicit zero metrics produce a measured loss.');
@@ -190,7 +196,17 @@ try {
         && $page_rows[1][1] === '0' && $page_rows[1][3] === '-15'
         && end($page_rows)[3] === '' && array_slice($page_rows[1], 7, 4) === array($report['start'], $report['end'], 'mobile', 'gbr')
         && array_slice($page_rows[1], 11, 2) === array($report['previous']['start'], $report['previous']['end'])
-        && count($requests) === 9, 'Page CSV includes every sorted page, keeps negative changes numeric, preserves blanks and dates, and skips Google requests.');
+        && count($requests) === 10, 'Page CSV includes every sorted page, keeps negative changes numeric, preserves blanks and dates, and skips Google requests.');
+    $query_changes = array_column($report['query_changes'], null, 'query');
+    $prior_query_body = $requests[9]['body'];
+    $sorted_queries = AISEO_Search_Console::sort_changes($report['query_changes'], 'query', 'movement');
+    $check($prior_query_body['rowLimit'] === 25 && $prior_query_body['dimensions'] === array('query')
+        && $prior_query_body['startDate'] === $report['previous']['start'] && $prior_query_body['endDate'] === $report['previous']['end']
+        && $prior_query_body['dimensionFilterGroups'] === $requests[1]['body']['dimensionFilterGroups']
+        && $sorted_queries[0]['click_change'] === -13 && $sorted_queries[1]['query'] === '123'
+        && $query_changes[123]['previous_clicks'] === 0 && $query_changes['prior only']['click_change'] === null
+        && $query_changes['=SUM(1,2)']['previous_clicks'] === null,
+        'Query comparison preserves exact dates, filters, zeroes and absent samples, and orders measured changes first.');
     $_GET['gsc_report'] = 'site-detailed';
     ob_start();
     require_once dirname(__DIR__) . '/admin/views/monitoring.php';
@@ -200,9 +216,10 @@ try {
     aiseo_render_monitoring_view();
     $second_page = ob_get_clean();
     unset($_GET['gsc_report'], $_GET['gsc_paged']);
-    $check(count($requests) === 9 && strpos($first_page, 'Page 1 of 2') !== false && strpos($second_page, 'Page 2 of 2') !== false
+    $check(count($requests) === 10 && strpos($first_page, 'Page 1 of 2') !== false && strpos($second_page, 'Page 2 of 2') !== false
         && strpos($first_page, 'name="site_query"') !== false && strpos($first_page, 'View queries') !== false
-        && strpos($first_page, 'Download page changes CSV') !== false && strpos($first_page, 'Download queries CSV') !== false,
+        && strpos($first_page, 'Download page changes CSV') !== false && strpos($first_page, 'Download queries CSV') !== false
+        && strpos($first_page, 'Query gains and losses') !== false && strpos($first_page, 'Download query changes CSV') !== false,
         'Page sorting, pagination, and downloads appear with the drill-down without new Google requests.');
 
     // Simulate opening a comparison cached before the Pacific date rolled over.
@@ -210,22 +227,32 @@ try {
     $cached['end'] = (new DateTimeImmutable($cached['end']))->modify('-1 day')->format('Y-m-d');
     set_transient($detail . '_site', $cached, HOUR_IN_SECONDS);
     $page_report = $gsc->detailed_report(array('page' => $exact_gain, 'days' => 28, 'device' => 'tablet'), false, $report['report_id']);
-    $applied = array_column($requests[9]['body']['dimensionFilterGroups'][0]['filters'], 'expression', 'dimension');
-    $check(count($requests) === 17 && $page_report['end'] === $cached['end'] && $page_report['filters']['days'] === 90
+    $applied = array_column($requests[10]['body']['dimensionFilterGroups'][0]['filters'], 'expression', 'dimension');
+    $prior_query_page = array_column($requests[18]['body']['dimensionFilterGroups'][0]['filters'], 'expression', 'dimension');
+    $check(count($requests) === 19 && $page_report['end'] === $cached['end'] && $page_report['filters']['days'] === 90
         && $applied === array('device' => 'MOBILE', 'country' => 'gbr', 'page' => $exact_gain)
-        && $gsc->detailed_report(null, true) === $cached, 'Query drill-down keeps the exact saved dates and filters with eight data requests.');
+        && $prior_query_page === $applied && $gsc->detailed_report(null, true) === $cached,
+        'Query drill-down keeps the exact saved dates and applies the page filter to both samples in nine data requests.');
     $query_rows = $csv_rows($gsc->report_csv($page_report['report_id'], 'queries'));
-    $check(count($query_rows) === 3 && $query_rows[1][0] === 'example query' && $query_rows[2][0] === "'=SUM(1,2)"
+    $check(count($query_rows) === 4 && $query_rows[1][0] === 'example query' && $query_rows[2][0] === "'=SUM(1,2)"
         && array_slice($query_rows[1], 1) === array('17', '110', '7.1', $page_report['start'], $page_report['end'], 'mobile', 'gbr', $exact_gain)
         && $gsc->report_csv($report['report_id'], 'queries') === null
-        && $gsc->report_csv($page_report['report_id'], 'page-changes') === null && count($requests) === 17,
+        && $gsc->report_csv($page_report['report_id'], 'page-changes') === null && count($requests) === 19,
         'Query CSV escapes spreadsheet formulas, preserves page filters, and rejects stale reports and unavailable tables.');
+    $movement = $csv_rows($gsc->report_csv($page_report['report_id'], 'query-changes', false, 'movement'));
+    $check(count($movement) === 5 && $movement[1][0] === 'example query' && $movement[1][3] === '-13'
+        && $movement[3][0] === "'=SUM(1,2)" && $movement[3][2] === '' && end($movement[1]) === $exact_gain
+        && $movement[1][11] === $page_report['previous']['start'] && count($requests) === 19,
+        'Query movement export preserves spreadsheet safety, page scope, both dates and negative or absent values.');
     wp_set_current_user(0);
     $check($gsc->report_csv($page_report['report_id'], 'queries') === null, 'An unauthenticated request cannot read a cached export.');
     wp_set_current_user($admin);
     $fail_previous = true;
+    $fail_previous_queries = true;
     $incomplete = $gsc->detailed_report(array('days' => 28));
-    $check($incomplete['page_changes'] === null && $incomplete['clicks'] === 17, 'Previous sample failure leaves current totals usable.');
+    $check($incomplete['page_changes'] === null && $incomplete['query_changes'] === null && $incomplete['clicks'] === 17
+        && $gsc->report_csv($incomplete['report_id'], 'query-changes') === null,
+        'Previous sample failures leave current totals usable and disable unavailable comparisons.');
     $before_expired_tab = count($requests);
     $expired = $gsc->detailed_report(array('page' => $exact_gain), false, $report['report_id']);
     $check(is_wp_error($expired) && $expired->get_error_code() === 'aiseo_gsc_report_expired' && count($requests) === $before_expired_tab,

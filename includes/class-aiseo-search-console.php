@@ -16,6 +16,7 @@ class AISEO_Search_Console {
     const TRANSIENT = 'aiseo_gsc_summary';
     const SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
     const PAGE_LIMIT = 500;
+    const QUERY_COMPARISON_LIMIT = 25;
     const WATCH_HOOK = 'aiseo_gsc_inspect_watched';
     const WATCH_OPTION = 'aiseo_gsc_inspection_watch';
     const GENERATION_OPTION = 'aiseo_gsc_connection_generation';
@@ -439,17 +440,24 @@ class AISEO_Search_Console {
         $filters = $report['filters'];
         $context = array($report['start'], $report['end'], $filters['device'], $filters['country']);
         $context_columns = array('Period start', 'Period end', 'Device filter', 'Country filter');
-        if ($section === 'page-changes' && !empty($report['page_changes'])) {
-            $columns = array('Page URL', 'Current clicks', 'Previous clicks', 'Click change', 'Current impressions', 'Previous impressions', 'Impression change');
+        $comparison_sections = array('page-changes' => 'page_changes', 'query-changes' => 'query_changes');
+        $comparison = $comparison_sections[$section] ?? '';
+        if ($comparison !== '' && !empty($report[$comparison])) {
+            $label = $section === 'page-changes' ? 'url' : 'query';
+            $columns = array($label === 'url' ? 'Page URL' : 'Query', 'Current clicks', 'Previous clicks', 'Click change', 'Current impressions', 'Previous impressions', 'Impression change');
             $days = (int) $filters['days'];
             $period_end = new DateTimeImmutable($report['end'], new DateTimeZone('America/Los_Angeles'));
             $context_columns = array_merge($context_columns, array('Previous period start', 'Previous period end'));
             $context[] = $period_end->modify('-' . (2 * $days - 1) . ' days')->format('Y-m-d');
             $context[] = $period_end->modify('-' . $days . ' days')->format('Y-m-d');
-            $rows = array_map(static function ($row) {
-                return array($row['url'], $row['clicks'], $row['previous_clicks'], $row['click_change'],
+            if ($label === 'query') {
+                $context_columns[] = 'Page URL filter';
+                $context[] = $filters['page'];
+            }
+            $rows = array_map(static function ($row) use ($label) {
+                return array($row[$label], $row['clicks'], $row['previous_clicks'], $row['click_change'],
                     $row['impressions'], $row['previous_impressions'], $row['impression_change']);
-            }, self::sort_page_changes($report['page_changes'], $sort));
+            }, self::sort_changes($report[$comparison], $label, $sort));
         } elseif ($section === 'queries' && !empty($report['queries'])) {
             $columns = array('Query', 'Clicks', 'Impressions', 'Average position');
             $context_columns[] = 'Page URL filter';
@@ -875,7 +883,7 @@ class AISEO_Search_Console {
         if (is_wp_error($totals)) {
             return $totals;
         }
-        $queries = $this->query_search_analytics($access, $property, $start, $end, array('query'), 10, $filters);
+        $queries = $this->query_search_analytics($access, $property, $start, $end, array('query'), $filters ? self::QUERY_COMPARISON_LIMIT : 10, $filters);
         if (is_wp_error($queries)) {
             return $queries;
         }
@@ -884,22 +892,23 @@ class AISEO_Search_Console {
             return $pages;
         }
         $pages = $this->map_analytics_rows($pages, 'page');
+        $queries = $this->map_analytics_rows($queries, 'query');
         $report = $this->analytics_metrics($totals[0] ?? array()) + array(
             'start' => $start,
             'end' => $end,
             'property' => $property,
-            'queries' => $this->map_analytics_rows($queries, 'query'),
+            'queries' => array_slice($queries, 0, 10),
             'pages' => array_slice($pages, 0, 10),
             'snippet_opportunities' => $this->snippet_opportunities($pages),
         );
         if ($filters) {
             $report['filters'] = $filters;
-            $report += $this->report_breakdowns($access, $property, $start, $end, $end_date, $filters, $pages);
+            $report += $this->report_breakdowns($access, $property, $start, $end, $end_date, $filters, $pages, $queries);
         }
         return $report;
     }
 
-    private function report_breakdowns($access, $property, $start, $end, $end_date, $filters, $pages) {
+    private function report_breakdowns($access, $property, $start, $end, $end_date, $filters, $pages, $queries) {
         $days = $filters['days'];
         $previous_end = $end_date->modify('-' . $days . ' days')->format('Y-m-d');
         $previous_start = $end_date->modify('-' . (2 * $days - 1) . ' days')->format('Y-m-d');
@@ -919,22 +928,24 @@ class AISEO_Search_Console {
         $sections['sitemaps'] = $this->sitemap_status($access, $property);
         if ($filters['page'] === '') {
             $previous_pages = $this->query_search_analytics($access, $property, $previous_start, $previous_end, array('page'), self::PAGE_LIMIT, $filters);
-            $sections['page_changes'] = is_wp_error($previous_pages) ? null : $this->compare_pages($pages, $this->map_analytics_rows($previous_pages, 'page'));
+            $sections['page_changes'] = is_wp_error($previous_pages) ? null : $this->compare_rows($pages, $this->map_analytics_rows($previous_pages, 'page'), 'url');
         }
+        $previous_queries = $this->query_search_analytics($access, $property, $previous_start, $previous_end, array('query'), self::QUERY_COMPARISON_LIMIT, $filters);
+        $sections['query_changes'] = is_wp_error($previous_queries) ? null : $this->compare_rows($queries, $this->map_analytics_rows($previous_queries, 'query'), 'query');
         return $sections;
     }
 
-    private function compare_pages($pages, $previous) {
-        $new = array_column($pages, null, 'label');
+    private function compare_rows($current, $previous, $label) {
+        $new = array_column($current, null, 'label');
         $old = array_column($previous, null, 'label');
         $changes = array();
-        foreach (array_keys($new + $old) as $url) {
-            $clicks = $new[$url]['clicks'] ?? null;
-            $prior_clicks = $old[$url]['clicks'] ?? null;
-            $impressions = $new[$url]['impressions'] ?? null;
-            $prior_impressions = $old[$url]['impressions'] ?? null;
+        foreach (array_keys($new + $old) as $key) {
+            $clicks = $new[$key]['clicks'] ?? null;
+            $prior_clicks = $old[$key]['clicks'] ?? null;
+            $impressions = $new[$key]['impressions'] ?? null;
+            $prior_impressions = $old[$key]['impressions'] ?? null;
             $changes[] = array(
-                'url' => $url,
+                $label => (string) $key,
                 'clicks' => $clicks,
                 'previous_clicks' => $prior_clicks,
                 'click_change' => $clicks !== null && $prior_clicks !== null ? $clicks - $prior_clicks : null,
@@ -948,21 +959,29 @@ class AISEO_Search_Console {
 
     /** Keep comparison sorting and pagination bounded and independent of Google. */
     public static function sort_page_changes($rows, $sort) {
+        return self::sort_changes($rows, 'url', $sort);
+    }
+
+    public static function sort_changes($rows, $label, $sort) {
         $options = array(
             'gains' => array('click_change', -1),
             'losses' => array('click_change', 1),
             'impression-gains' => array('impression_change', -1),
             'impression-losses' => array('impression_change', 1),
             'clicks' => array('clicks', -1),
+            'movement' => array('click_change', -1),
         );
         list($metric, $direction) = $options[$sort] ?? $options['gains'];
-        usort($rows, static function ($first, $second) use ($metric, $direction) {
+        usort($rows, static function ($first, $second) use ($metric, $direction, $label, $sort) {
             $a = $first[$metric];
             $b = $second[$metric];
             if ($a === null || $b === null) {
-                return (($a === null) <=> ($b === null)) ?: strcmp($first['url'], $second['url']);
+                return (($a === null) <=> ($b === null)) ?: strcmp($first[$label], $second[$label]);
             }
-            return ($a <=> $b) * $direction ?: strcmp($first['url'], $second['url']);
+            if ($sort === 'movement') {
+                return (abs($b) <=> abs($a)) ?: strcmp($first[$label], $second[$label]);
+            }
+            return ($a <=> $b) * $direction ?: strcmp($first[$label], $second[$label]);
         });
         return $rows;
     }
@@ -1083,6 +1102,8 @@ class AISEO_Search_Console {
             }
             if ($key === 'page') {
                 $label = $this->report_url($value);
+            } elseif ($key === 'query') {
+                $label = preg_replace('/[\x00-\x1f\x7f]/', ' ', wp_check_invalid_utf8($value));
             } else {
                 $label = sanitize_text_field($value);
             }

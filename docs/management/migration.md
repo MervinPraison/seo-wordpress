@@ -25,7 +25,7 @@ Go to **AISEO → Bulk Editor → Import / Export**. Each source card shows a de
 </Step>
 <Step title="Choose what to transfer">
 
-Keep **Overwrite existing AISEO data** off to protect saved destination fields. For Yoast SEO, Rank Math, or SEOPress, you can also select **Taxonomy metadata** and **Default title and description templates**.
+Keep **Overwrite existing AISEO data** off to protect saved destination fields. Yoast SEO, Rank Math, All in One SEO, and SEOPress also offer **Taxonomy metadata** and **Default title and description templates**.
 
 </Step>
 <Step title="Review the report">
@@ -60,7 +60,8 @@ Each source can transfer its saved titles and descriptions. Public custom post t
 
 - **Taxonomy metadata** includes supported search titles, descriptions, canonicals, robots directives, social text and locally attached social images. Check important category, tag and public custom taxonomy pages.
 - **Default templates** cover posts, pages, categories and tags. The preview reports template variables that need manual review.
-- The taxonomy and template choices require a WordPress administrator. Available mappings are for Yoast SEO, Rank Math and SEOPress.
+- The taxonomy and template choices require a WordPress administrator. Yoast SEO, Rank Math, All in One SEO, and SEOPress have supported mappings.
+- All in One SEO term titles, descriptions, canonicals, Open Graph text and explicit robots flags require saved Pro term records. Its templates can come from Lite or Pro. Check any category, tag, post or page visibility restrictions flagged in the report before switching.
 
 </Tab>
 <Tab title="Redirects and other settings">

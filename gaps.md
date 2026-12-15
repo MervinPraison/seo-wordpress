@@ -18,6 +18,11 @@ The strict docs build produced 146 pages. The published Search Console, migratio
 
 WordPress.org and GitHub have matching release ZIPs. The release used the authenticated SVN checkout because the GitHub deployment environment still lacks its SVN credentials. [Deployment run](https://github.com/MervinPraison/seo-wordpress/actions/runs/49428022513)
 
+## Follow-up implementation
+
+- Search Console compares up to 25 queries per period for the site or selected page. The comparison and CSV retain device, country and page filters. Unknown values stay blank in the export. The workflow passed on WordPress 5.4 and 7.2, including the download through an authenticated WordPress session. Live OAuth and longer-term reporting remain open.
+- The All in One SEO import preview covers supported term metadata and default title and description templates. A local cutover from All in One SEO Lite 5.0.6.2 verified matching public titles and descriptions for a page and category. Pro term imports passed database fixture tests. Pro redirects, custom schema and broader global settings remain open.
+
 ## Comparison with the 5.0.11 working copy
 
 The comparison used the uncommitted changes in `~/aiseo` at `6f35ddb` and the 5.1.0 plugin at `fcaf4b2`. The older checkout also contains implementations of the breadcrumb block, Markdown/llms.txt, redirects, HTML sitemap, IndexNow, SEO scoring, and schema. The integration uses the 5.1.0 entry points for those features.

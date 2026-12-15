@@ -101,6 +101,12 @@ In **Page gains and losses**, sort by click or impression gains and losses. Each
 
 Select **View queries** on a published page you can edit. The query report uses the same dates, device, and country. Choose **Back to page changes** to return to the saved comparison.
 
+<Accordion title="Which search terms changed?">
+
+Open **Query gains and losses** on the site or page report. Start with the largest click changes, then check impressions to see whether visibility moved as well. The comparison includes up to 25 queries returned by Google for each period. A dash marks a missing sample.
+
+</Accordion>
+
 </Step>
 </Steps>
 

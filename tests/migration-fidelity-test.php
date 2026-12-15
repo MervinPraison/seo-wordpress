@@ -24,8 +24,12 @@ if (is_wp_error($post) || is_wp_error($term)) {
     WP_CLI::error('Could not set up fixtures.');
 }
 $term_id = $term['term_id'];
+$aioseo_terms = array();
+$aioseo_table_created = false;
+global $wpdb;
+$aioseo_table = $wpdb->prefix . 'aioseo_terms';
 $saved_options = array();
-foreach (array('wpseo_titles', 'wpseo_taxonomy_meta', 'rank-math-options-titles', 'seopress_titles_option_name', AISEO_Taxonomy_SEO::OPTION_KEY, AISEO_Title_Templates::OPTION_KEY) as $option) {
+foreach (array('wpseo_titles', 'wpseo_taxonomy_meta', 'rank-math-options-titles', 'seopress_titles_option_name', 'aioseo_options', 'aioseo_options_dynamic', AISEO_Taxonomy_SEO::OPTION_KEY, AISEO_Title_Templates::OPTION_KEY) as $option) {
     $saved_options[$option] = get_option($option, null);
 }
 $checks = 0;
@@ -94,10 +98,60 @@ try {
     update_option('seopress_titles_option_name', array('seopress_titles_tax_titles' => array('post_tag' => array('title' => '%%term_title%% %%sep%% %%sitetitle%%'))));
     $seo = $importer->import_from('seopress', $scope);
     $assert($seo['terms'] === 1 && $seo['templates'] === 1 && $taxonomy->get_term_meta($term_id, 'category')['og_title'] === $prefix . ' social', 'SEOPress term social titles and tag templates transfer from saved settings.');
-    $additional = $importer->import_from('aioseo', $scope + array('dry_run' => true));
+    $additional = $importer->import_from('slim-seo', $scope + array('dry_run' => true));
     $assert($additional['unsupported'] === array('terms', 'templates'), 'Sources with no verified extra mapping explain the skipped scopes.');
 
-    global $wpdb;
+    $assert($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($aioseo_table))) !== $aioseo_table,
+        'The disposable site has no existing All in One SEO Pro term table.');
+    $aioseo_table_created = $wpdb->query("CREATE TABLE `{$aioseo_table}` (term_id bigint unsigned NOT NULL PRIMARY KEY,
+        title text, description text, canonical_url text, og_title text, robots_default tinyint, robots_noindex tinyint, robots_nofollow tinyint)") !== false;
+    $assert($aioseo_table_created, 'A fixture can model saved term data with a partial source schema.');
+    foreach (array('explicit', 'inherited') as $kind) {
+        $new_term = wp_insert_term($prefix . '-' . $kind, 'category', array('description' => 'Trail notes'));
+        $assert(!is_wp_error($new_term), 'WordPress creates a category for the ' . $kind . ' robots fixture.');
+        $aioseo_terms[$kind] = $new_term['term_id'];
+        $wpdb->insert($aioseo_table, array(
+            'term_id' => $new_term['term_id'], 'title' => '#taxonomy_title #separator_sa #site_title',
+            'description' => '#taxonomy_description', 'canonical_url' => 'https://example.org/archive/',
+            'og_title' => '#custom_field-unsafe', 'robots_default' => $kind === 'inherited' ? 1 : 0,
+            'robots_noindex' => 1, 'robots_nofollow' => 1,
+        ));
+    }
+    update_option('aioseo_options', wp_json_encode(array('searchAppearance' => array('global' => array('separator' => '&mdash;')))));
+    update_option('aioseo_options_dynamic', wp_json_encode(array('searchAppearance' => array(
+        'postTypes' => array('page' => array('title' => 'Leave the destination title', 'metaDescription' => '#post_excerpt'), 'post' => array('show' => false)),
+        'taxonomies' => array('category' => array('title' => '#taxonomy_title #separator_sa #site_title')),
+    ))));
+    $before_aio_terms = get_option(AISEO_Taxonomy_SEO::OPTION_KEY);
+    $before_aio_templates = get_option(AISEO_Title_Templates::OPTION_KEY);
+    $aio_preview = $importer->import_from('aioseo', $scope + array('dry_run' => true));
+    $assert($aio_preview['terms'] === 2 && $aio_preview['templates'] === 2 && !$aio_preview['unsupported']
+        && $aio_preview['fields']['term.og_title']['review'] === 2
+        && $aio_preview['fields']['template.post_indexing']['review'] === 1
+        && $aio_preview['fields']['template.page_title']['preserved'] === 1
+        && get_option(AISEO_Taxonomy_SEO::OPTION_KEY) === $before_aio_terms
+        && get_option(AISEO_Title_Templates::OPTION_KEY) === $before_aio_templates,
+        'All in One SEO preview preserves destination data and reports unsupported source tags and global indexing rules.');
+    $aio_import = $importer->import_from('aioseo', $scope);
+    $aio_term = $taxonomy->get_term_meta($aioseo_terms['explicit'], 'category');
+    $aio_inherited = $taxonomy->get_term_meta($aioseo_terms['inherited'], 'category');
+    $aio_templates = get_option(AISEO_Title_Templates::OPTION_KEY);
+    $assert($aio_import['fields'] === $aio_preview['fields'] && $aio_term['title'] === $prefix . '-explicit — ' . get_bloginfo('name')
+        && $aio_term['description'] === 'Trail notes' && $aio_term['canonical'] === 'https://example.org/archive/'
+        && $aio_term['noindex'] && $aio_term['nofollow'] && !$aio_inherited['noindex'] && !$aio_inherited['nofollow']
+        && $aio_templates['category_title'] === '%term% — %sitename%' && $aio_templates['page_description'] === '%excerpt%',
+        'Apply matches the preview, translates templates, and preserves only explicit term robots directives.');
+    $aio_repeat = $importer->import_from('aioseo', $scope);
+    $assert($aio_repeat['terms'] === 0 && $aio_repeat['templates'] === 0, 'Reapplying All in One SEO term and template imports is idempotent.');
+    $wpdb->update($aioseo_table, array('robots_noindex' => 0), array('term_id' => $aioseo_terms['explicit']));
+    $aio_preserved = $importer->import_from('aioseo', $scope);
+    $assert($aio_preserved['fields']['term.noindex']['preserved'] === 1
+        && $taxonomy->get_term_meta($aioseo_terms['explicit'], 'category')['noindex'],
+        'An explicit All in One SEO indexing preference preserves a saved Praison directive by default.');
+    $aio_overwrite = $importer->import_from('aioseo', $scope + array('overwrite' => true));
+    $assert($aio_overwrite['terms'] === 1 && !$taxonomy->get_term_meta($aioseo_terms['explicit'], 'category')['noindex'],
+        'An intentional overwrite copies a cleared All in One SEO robots flag.');
+
     $redirects = new AISEO_Redirects();
     $path = '/' . $prefix;
     $native = array('enabled' => true, 'match_type' => 'url', 'action_type' => 'url', 'action_code' => 307, 'action_data' => array('url' => $path . '-destination?keep=1'));
@@ -148,6 +202,12 @@ try {
     $failure = $error->getMessage();
 } finally {
     wp_set_current_user($original_user);
+    foreach ($aioseo_terms as $aioseo_term_id) {
+        wp_delete_term($aioseo_term_id, 'category');
+    }
+    if ($aioseo_table_created) {
+        $wpdb->query("DROP TABLE `{$aioseo_table}`");
+    }
     wp_delete_post($post, true);
     wp_delete_term($term_id, 'category');
     foreach ($saved_options as $option => $value) {

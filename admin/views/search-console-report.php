@@ -15,6 +15,9 @@ $aiseo_breakdowns = array(
     'country' => array(__('Top 30 countries by clicks', 'seo-wordpress'), __('Country code', 'seo-wordpress')),
 );
 $aiseo_previous_period = $detailed_report['previous'];
+$aiseo_change_number = static function ($value, $signed = false) {
+    return $value === null ? '—' : (($signed && $value > 0 ? '+' : '') . number_format_i18n($value));
+};
 ?>
 <section aria-labelledby="aiseo-gsc-comparison-heading" class="aiseo-card aiseo-card-body aiseo-mb-15">
     <h4 class="aiseo-card-title" id="aiseo-gsc-comparison-heading"><?php esc_html_e('Compare with the previous period', 'seo-wordpress'); ?></h4>
@@ -87,9 +90,6 @@ $aiseo_previous_period = $detailed_report['previous'];
             $aiseo_change_page = min($aiseo_change_page, $aiseo_change_page_count);
             $aiseo_page_rows = array_slice($aiseo_sorted_pages, ($aiseo_change_page - 1) * 15, 15);
             $aiseo_change_url = add_query_arg(array('page' => 'aiseo', 'tab' => 'monitoring', 'gsc_report' => 'site-detailed', 'gsc_sort' => $aiseo_change_sort), admin_url('admin.php'));
-            $aiseo_change_number = static function ($value, $signed = false) {
-                return $value === null ? '—' : (($signed && $value > 0 ? '+' : '') . number_format_i18n($value));
-            };
             ?>
             <p><?php esc_html_e('Compares up to 500 pages returned by Google for each period. A dash means Google did not return that page for one or both periods.', 'seo-wordpress'); ?></p>
             <form class="aiseo-inline-actions aiseo-mb-15" method="get" action="<?php echo esc_url(admin_url('admin.php') . '#aiseo-gsc-page-changes'); ?>">
@@ -156,6 +156,40 @@ $aiseo_previous_period = $detailed_report['previous'];
             <p><?php echo esc_html($detailed_report['page_changes'] === null ? __('Google did not return the previous page sample.', 'seo-wordpress') : __('Google did not return pages for these filters.', 'seo-wordpress')); ?></p>
         <?php endif; ?>
     </section>
+<?php endif; ?>
+
+<?php if (array_key_exists('query_changes', $detailed_report)) : ?>
+    <details class="aiseo-card aiseo-card-body aiseo-mb-15">
+        <summary id="aiseo-gsc-query-changes"><?php esc_html_e('Query gains and losses', 'seo-wordpress'); ?></summary>
+        <?php if ($detailed_report['query_changes']) : ?>
+            <p><?php esc_html_e('Compare up to 25 queries returned by Google for each period, ordered by the size of the click change. A dash means Google omitted the query from that period’s sample.', 'seo-wordpress'); ?></p>
+            <p><a class="button" href="<?php echo esc_url(AISEO_Search_Console::report_export_url($detailed_report['report_id'], 'query-changes', $gsc_report_mode === 'site-detailed', 'movement')); ?>"><?php esc_html_e('Download query changes CSV', 'seo-wordpress'); ?></a></p>
+            <div class="aiseo-table-wrap">
+                <table class="widefat striped" aria-labelledby="aiseo-gsc-query-changes">
+                    <thead><tr>
+                        <th scope="col"><?php esc_html_e('Query', 'seo-wordpress'); ?></th>
+                        <th scope="col"><?php esc_html_e('Current clicks', 'seo-wordpress'); ?></th>
+                        <th scope="col"><?php esc_html_e('Previous clicks', 'seo-wordpress'); ?></th>
+                        <th scope="col"><?php esc_html_e('Click change', 'seo-wordpress'); ?></th>
+                        <th scope="col"><?php esc_html_e('Impression change', 'seo-wordpress'); ?></th>
+                    </tr></thead>
+                    <tbody>
+                        <?php foreach (AISEO_Search_Console::sort_changes($detailed_report['query_changes'], 'query', 'movement') as $aiseo_query_row) : ?>
+                            <tr>
+                                <th scope="row"><?php echo esc_html($aiseo_query_row['query']); ?></th>
+                                <td><?php echo esc_html($aiseo_change_number($aiseo_query_row['clicks'])); ?></td>
+                                <td><?php echo esc_html($aiseo_change_number($aiseo_query_row['previous_clicks'])); ?></td>
+                                <td><?php echo esc_html($aiseo_change_number($aiseo_query_row['click_change'], true)); ?></td>
+                                <td><?php echo esc_html($aiseo_change_number($aiseo_query_row['impression_change'], true)); ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php else : ?>
+            <p><?php echo esc_html($detailed_report['query_changes'] === null ? __('Google did not return the previous query sample.', 'seo-wordpress') : __('Google did not return queries for these filters.', 'seo-wordpress')); ?></p>
+        <?php endif; ?>
+    </details>
 <?php endif; ?>
 
 <?php foreach ($aiseo_breakdowns as $aiseo_dimension => $aiseo_labels) : ?>
