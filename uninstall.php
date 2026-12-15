@@ -53,6 +53,7 @@ function aiseo_uninstall_site() {
     wp_clear_scheduled_hook('aiseo_process_queue');
     wp_clear_scheduled_hook('aiseo_cleanup_logs');
     wp_clear_scheduled_hook('aiseo_gsc_refresh_cache');
+    wp_clear_scheduled_hook('aiseo_gsc_inspect_watched');
     wp_unschedule_hook('aiseo_indexnow_submit');
 
     $aiseo_roles = wp_roles();

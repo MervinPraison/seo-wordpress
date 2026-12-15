@@ -17,12 +17,28 @@ function aiseo_render_monitoring_view() {
     $gsc_connected = $gsc && $gsc->is_connected();
     $gsc_summary = null;
     $gsc_error = '';
+    $snippet_review = array();
+    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only selection of an already cached report.
+    $gsc_report_mode = current_user_can('manage_options') && isset($_GET['gsc_report']) ? sanitize_key(wp_unslash($_GET['gsc_report'])) : '';
+    $show_detailed = in_array($gsc_report_mode, array('detailed', 'site-detailed'), true);
+    $detailed_report = null;
+    $inspection = null;
     if ($gsc_connected) {
-        $gsc_result = $gsc->summary(false);
+        $detailed_report = $gsc->detailed_report(null, $gsc_report_mode === 'site-detailed');
+        $inspection = $gsc->inspect_page();
+        $gsc_result = $show_detailed && $detailed_report ? $detailed_report : $gsc->summary(false);
         if (is_wp_error($gsc_result)) {
             $gsc_error = $gsc_result->get_error_message();
         } elseif (is_array($gsc_result)) {
             $gsc_summary = $gsc_result;
+            foreach ($gsc_summary['snippet_opportunities'] ?? array() as $opportunity) {
+                $post = get_post($opportunity['post_id']);
+                if ($post && $post->post_status === 'publish' && $post->post_password === ''
+                    && is_post_type_viewable($post->post_type) && !AISEO_Meta::post_is_noindex($post->ID)
+                    && AISEO_Meta::is_site_url($opportunity['label'])) {
+                    $snippet_review[] = $opportunity;
+                }
+            }
         }
     }
 
@@ -98,6 +114,44 @@ function aiseo_render_monitoring_view() {
     <?php if ($gsc_notice === 'refreshed') : ?>
         <div class="notice notice-success is-dismissible aiseo-mb-15">
             <p><?php esc_html_e('Search Console data refreshed.', 'seo-wordpress'); ?></p>
+        </div>
+    <?php elseif ($gsc_notice === 'refresh_failed') : ?>
+        <div class="notice notice-warning is-dismissible aiseo-mb-15">
+            <p><?php esc_html_e('Search Console could not refresh the report. Check the connection and property, then try again. Any available report shows the last successful refresh.', 'seo-wordpress'); ?></p>
+        </div>
+    <?php elseif (in_array($gsc_notice, array('report_failed', 'inspection_failed'), true)) : ?>
+        <div class="notice notice-warning is-dismissible aiseo-mb-15">
+            <p><?php esc_html_e('Google did not return the requested data. Verify the connected property and try again. Any previous result is labeled with its date.', 'seo-wordpress'); ?></p>
+        </div>
+    <?php elseif (in_array($gsc_notice, array('report_invalid', 'inspection_invalid', 'watch_invalid'), true)) : ?>
+        <div class="notice notice-error is-dismissible aiseo-mb-15">
+            <p><?php esc_html_e('Enter the permalink of a published page you can edit within the connected Search Console property.', 'seo-wordpress'); ?></p>
+        </div>
+    <?php elseif ($gsc_notice === 'report_country') : ?>
+        <div class="notice notice-error is-dismissible aiseo-mb-15">
+            <p><?php esc_html_e('Enter a three-letter country code.', 'seo-wordpress'); ?></p>
+        </div>
+    <?php elseif ($gsc_notice === 'report_expired') : ?>
+        <div class="notice notice-warning is-dismissible aiseo-mb-15">
+            <p><?php esc_html_e('Run the site report again to view queries for its comparison period.', 'seo-wordpress'); ?></p>
+        </div>
+    <?php elseif ($gsc_notice === 'watch_saved') : ?>
+        <div class="notice notice-success is-dismissible aiseo-mb-15">
+            <p><?php esc_html_e('Scheduled inspection list updated.', 'seo-wordpress'); ?></p>
+        </div>
+    <?php elseif (in_array($gsc_notice, array('watch_limit', 'watch_busy', 'watch_failed', 'inspection_quota'), true)) : ?>
+        <div class="notice notice-warning is-dismissible aiseo-mb-15">
+            <p>
+                <?php
+                $gsc_watch_notices = array(
+                    'watch_limit' => __('Remove a page before adding another scheduled inspection.', 'seo-wordpress'),
+                    'watch_busy' => __('Another URL Inspection operation is running. Try again shortly.', 'seo-wordpress'),
+                    'watch_failed' => __('WordPress could not schedule the URL check.', 'seo-wordpress'),
+                    'inspection_quota' => __('This property reached a URL Inspection limit. Try again later.', 'seo-wordpress'),
+                );
+                echo esc_html($gsc_watch_notices[$gsc_notice]);
+                ?>
+            </p>
         </div>
     <?php endif; ?>
 
@@ -187,7 +241,7 @@ function aiseo_render_monitoring_view() {
                         <?php endif; ?>
                     </div>
                     <div class="aiseo-inline-actions">
-                        <?php if (current_user_can('manage_options')) : ?>
+                        <?php if (current_user_can('manage_options') && !($show_detailed && $detailed_report)) : ?>
                             <a class="button button-secondary" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=aiseo_gsc_refresh'), 'aiseo_gsc_refresh')); ?>">
                                 <span class="dashicons dashicons-update" aria-hidden="true"></span>
                                 <?php esc_html_e('Refresh Data', 'seo-wordpress'); ?>
@@ -201,6 +255,9 @@ function aiseo_render_monitoring_view() {
                     </div>
                 </div>
                 <div class="aiseo-card-body">
+                    <?php if (current_user_can('manage_options')) : ?>
+                        <?php require __DIR__ . '/search-console-controls.php'; ?>
+                    <?php endif; ?>
                     <?php if (is_array($gsc_summary)) : ?>
                         <div class="aiseo-kpi-grid aiseo-kpi-grid-4 aiseo-mb-20">
                             <div class="aiseo-kpi-card">
@@ -220,6 +277,61 @@ function aiseo_render_monitoring_view() {
                                 <strong class="aiseo-kpi-value aiseo-num"><?php echo esc_html(number_format_i18n((float) $gsc_summary['position'], 1)); ?></strong>
                             </div>
                         </div>
+
+                        <?php if ($show_detailed && $detailed_report) : ?>
+                            <?php require __DIR__ . '/search-console-report.php'; ?>
+                        <?php endif; ?>
+
+                        <section class="aiseo-card aiseo-mb-20" aria-labelledby="aiseo-gsc-snippet-heading">
+                            <div class="aiseo-card-header">
+                                <h4 class="aiseo-card-title" id="aiseo-gsc-snippet-heading"><?php esc_html_e('Pages to review', 'seo-wordpress'); ?></h4>
+                            </div>
+                            <div class="aiseo-card-body">
+                                <?php if (!isset($gsc_summary['snippet_opportunities'])) : ?>
+                                    <p><?php esc_html_e('Refresh the report to find pages with room to improve their search snippets.', 'seo-wordpress'); ?></p>
+                                <?php else : ?>
+                                    <p><?php esc_html_e('Start with pages that appeared at least 50 times and earned clicks on fewer than 2% of those impressions. Review the SEO title and description against what people searched for.', 'seo-wordpress'); ?></p>
+                                    <?php if ($snippet_review) : ?>
+                                        <div class="aiseo-table-wrap">
+                                            <table class="wp-list-table widefat striped" aria-labelledby="aiseo-gsc-snippet-heading">
+                                                <thead>
+                                                    <tr>
+                                                        <th scope="col"><?php esc_html_e('Page', 'seo-wordpress'); ?></th>
+                                                        <th scope="col"><?php esc_html_e('Impressions', 'seo-wordpress'); ?></th>
+                                                        <th scope="col"><?php esc_html_e('CTR', 'seo-wordpress'); ?></th>
+                                                        <th scope="col"><?php esc_html_e('Avg. Pos', 'seo-wordpress'); ?></th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <?php foreach ($snippet_review as $opportunity) : ?>
+                                                        <?php
+                                                        $title = get_the_title($opportunity['post_id']);
+                                                        $edit_url = get_edit_post_link($opportunity['post_id'], 'raw');
+                                                        ?>
+                                                        <tr>
+                                                            <td>
+                                                                <?php if ($edit_url) : ?>
+                                                                    <a href="<?php echo esc_url($edit_url); ?>">
+                                                                        <span class="screen-reader-text"><?php esc_html_e('Edit', 'seo-wordpress'); ?> </span><?php echo esc_html($title !== '' ? $title : $opportunity['label']); ?>
+                                                                    </a>
+                                                                <?php else : ?>
+                                                                    <?php echo esc_html($title !== '' ? $title : $opportunity['label']); ?>
+                                                                <?php endif; ?>
+                                                            </td>
+                                                            <td class="aiseo-num"><?php echo esc_html(number_format_i18n($opportunity['impressions'])); ?></td>
+                                                            <td class="aiseo-num"><?php echo esc_html(number_format_i18n($opportunity['ctr'] * 100, 1)); ?>%</td>
+                                                            <td class="aiseo-num"><?php echo esc_html(number_format_i18n($opportunity['position'], 1)); ?></td>
+                                                        </tr>
+                                                    <?php endforeach; ?>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    <?php else : ?>
+                                        <p class="aiseo-muted"><?php esc_html_e('No published pages matched this review in the available Search Console rows.', 'seo-wordpress'); ?></p>
+                                    <?php endif; ?>
+                                <?php endif; ?>
+                            </div>
+                        </section>
 
                         <div class="aiseo-dashboard-split">
                             <!-- Top Queries -->
@@ -279,7 +391,7 @@ function aiseo_render_monitoring_view() {
                                                         <?php $page_url = isset($p_row['label']) ? (string) $p_row['label'] : ''; ?>
                                                         <tr>
                                                             <td>
-                                                                <?php if ($page_url !== '' && wp_http_validate_url($page_url)) : ?>
+                                                                <?php if (wp_parse_url($page_url, PHP_URL_HOST) && in_array(wp_parse_url($page_url, PHP_URL_SCHEME), array('http', 'https'), true)) : ?>
                                                                     <a href="<?php echo esc_url($page_url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($page_url); ?></a>
                                                                 <?php else : ?>
                                                                     <?php echo esc_html($page_url); ?>

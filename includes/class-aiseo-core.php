@@ -80,6 +80,7 @@ class AISEO_Core {
         
         // Initialize meta tags handler
         $this->meta->init();
+        (new AISEO_Builder_Editor())->init();
         
         $this->social->init_embeds();
         if (!in_array(get_option('aiseo_enable_social_tags', '1'), array(false, 0, '0', ''), true)) {
@@ -193,6 +194,12 @@ class AISEO_Core {
 
         // Background Search Console cache refresh cron handler.
         add_action('aiseo_gsc_refresh_cache', array($this, 'refresh_gsc_cache'));
+        add_action(AISEO_Search_Console::WATCH_HOOK, array($this, 'run_gsc_watch'));
+        foreach (array('aiseo_gsc_property', 'aiseo_gsc_client_id', 'aiseo_gsc_client_secret', 'aiseo_gsc_refresh_token') as $option) {
+            foreach (array('add', 'update', 'delete') as $event) {
+                add_action($event . '_option_' . $option, array('AISEO_Search_Console', 'invalidate_connection'), 10, 0);
+            }
+        }
 
         // Invalidate cached orphan post detection on content mutations.
         add_action('save_post', array($this, 'invalidate_orphan_cache'));
@@ -232,6 +239,10 @@ class AISEO_Core {
                 $gsc->refresh();
             }
         }
+    }
+
+    public function run_gsc_watch() {
+        (new AISEO_Search_Console())->run_watch();
     }
 
     /**
@@ -275,8 +286,7 @@ class AISEO_Core {
      * Delete cached discovery document transients.
      */
     private function clear_discovery_transients() {
-        delete_transient('aiseo_llms_doc');
-        delete_transient('aiseo_llms_full_doc');
+        AISEO_Llms::clear_cache();
         delete_transient('aiseo_schema_aggregation_doc');
     }
 
@@ -431,7 +441,7 @@ class AISEO_Core {
      * One-time upgrade pass on admin_init to update redirect indexes, migrate legacy options, and clean orphaned crons.
      */
     public function maybe_upgrade_db_and_crons() {
-        if (get_option('aiseo_db_version') !== '3' && function_exists('aiseo_create_tables')) {
+        if (get_option('aiseo_db_version') !== '4' && function_exists('aiseo_create_tables')) {
             aiseo_create_tables();
         }
         if (get_option('aiseo_cron_cleaned_v2') !== '1') {

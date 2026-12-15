@@ -808,6 +808,31 @@ class AISEO_REST {
             ),
         ));
         
+        $post_meta_sources = implode('|', array_keys(AISEO_Import_Export::additional_sources()));
+        $metadata_sources = implode('|', AISEO_Import_Export::metadata_sources());
+        register_rest_route(self::NAMESPACE, '/import/metadata/(?P<source>' . $metadata_sources . ')', array(
+            'methods' => WP_REST_Server::CREATABLE,
+            'callback' => array($this, 'import_mapped_metadata'),
+            'permission_callback' => array($this, 'check_admin_permission'),
+            'args' => array(
+                'post_type' => array('type' => 'string', 'default' => 'any', 'sanitize_callback' => 'sanitize_key'),
+                'overwrite' => array('type' => 'boolean', 'default' => false),
+                'dry_run' => array('type' => 'boolean', 'default' => true),
+                'include_terms' => array('type' => 'boolean', 'default' => false),
+                'include_templates' => array('type' => 'boolean', 'default' => false),
+                'limit' => array('type' => 'integer', 'minimum' => -1, 'default' => -1),
+            ),
+        ));
+        register_rest_route(self::NAMESPACE, '/import/(?P<source>' . $post_meta_sources . ')', array(
+            'methods' => 'POST',
+            'callback' => array($this, 'import_mapped_metadata'),
+            'permission_callback' => array($this, 'check_admin_permission'),
+            'args' => array(
+                'post_type' => array('type' => 'string', 'default' => 'any', 'sanitize_callback' => 'sanitize_key'),
+                'overwrite' => array('type' => 'boolean', 'default' => false),
+            ),
+        ));
+
         // Multilingual: Get active plugin
         register_rest_route(self::NAMESPACE, '/multilingual/plugin', array(
             'methods' => 'GET',
@@ -1272,6 +1297,10 @@ class AISEO_REST {
                     'type' => 'string',
                     'default' => 'US',
                 ),
+                'confirm_cost' => array(
+                    'type' => 'boolean',
+                    'default' => false,
+                ),
             ),
         ));
         
@@ -1286,6 +1315,7 @@ class AISEO_REST {
                     'type' => 'integer',
                     'default' => 30,
                 ),
+                'location' => array('type' => 'string', 'default' => ''),
             ),
         ));
         
@@ -1470,6 +1500,11 @@ class AISEO_REST {
             'methods' => 'POST',
             'callback' => array($this, 'import_redirects'),
             'permission_callback' => array($this, 'check_admin_permission'),
+            'args' => array(
+                'csv_data' => array('type' => 'string'),
+                'redirection_data' => array('type' => 'object', 'additionalProperties' => true),
+                'format' => array('type' => 'string', 'enum' => array('auto', 'seopress'), 'default' => 'auto'),
+            ),
         ));
         
         // Redirects: Export
@@ -2896,6 +2931,24 @@ class AISEO_REST {
             'data' => $result
         ], 200);
     }
+
+    /** Import saved metadata from a supported post meta source. */
+    public function import_mapped_metadata($request) {
+        $source = $request->get_url_params()['source'];
+        $result = (new AISEO_Import_Export())->import_from($source, array(
+            'post_type' => $request->get_param('post_type'),
+            'overwrite' => $request->get_param('overwrite'),
+            'dry_run' => $request->get_param('dry_run'),
+            'report' => $request->has_param('dry_run'),
+            'include_terms' => $request->get_param('include_terms'),
+            'include_templates' => $request->get_param('include_templates'),
+            'limit' => $request->get_param('limit') ?? -1,
+        ));
+        if (is_wp_error($result)) {
+            return new WP_REST_Response(array('success' => false, 'error' => $result->get_error_message()), $result->get_error_data()['status'] ?? 400);
+        }
+        return new WP_REST_Response(array('success' => true, 'data' => $result), 200);
+    }
     
     /**
      * Import from Yoast SEO
@@ -3689,13 +3742,13 @@ class AISEO_REST {
         $location = $request->get_param('location') ?: 'US';
         
         $tracker = new AISEO_Rank_Tracker();
-        $result = $tracker->track_keyword($keyword, $post_id, $location);
+        $result = $tracker->track_keyword($keyword, $post_id, $location, $request->get_param('confirm_cost') === true);
         
         if (is_wp_error($result)) {
             return new WP_REST_Response([
                 'success' => false,
                 'error' => $result->get_error_message()
-            ], 400);
+            ], (int) ($result->get_error_data()['status'] ?? 400));
         }
         
         return new WP_REST_Response([
@@ -3712,7 +3765,7 @@ class AISEO_REST {
         $days = $request->get_param('days') ?: 30;
         
         $tracker = new AISEO_Rank_Tracker();
-        $history = $tracker->get_position_history($keyword, $days);
+        $history = $tracker->get_position_history($keyword, $days, $request->get_param('location'));
         
         return new WP_REST_Response([
             'success' => true,
@@ -4247,23 +4300,25 @@ class AISEO_REST {
     }
     
     /**
-     * Import redirects from CSV
+     * Import redirects from Praison CSV or a Redirection export object.
      *
      * @param WP_REST_Request $request Request object
      * @return WP_REST_Response
      */
     public function import_redirects($request) {
         $csv_data = $request->get_param('csv_data');
-        
-        if (empty($csv_data)) {
+        $redirection_data = $request->get_param('redirection_data');
+        if ((empty($csv_data) && $redirection_data === null) || (!empty($csv_data) && $redirection_data !== null)) {
             return new WP_REST_Response([
                 'success' => false,
-                'error' => 'CSV data is required'
+                'error' => __('Provide either CSV data or a Redirection export.', 'seo-wordpress'),
             ], 400);
         }
         
         $redirects = new AISEO_Redirects();
-        $result = $redirects->bulk_import_redirects($csv_data);
+        $result = $redirection_data === null
+            ? $redirects->bulk_import_redirects($csv_data, $request->get_param('format') ?? 'auto')
+            : $redirects->import_redirect_file(wp_json_encode((object) $redirection_data));
         
         return new WP_REST_Response([
             'success' => true,

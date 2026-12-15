@@ -14,8 +14,8 @@ class AISEO_Llms {
     /**
      * Transient keys for cached llms documents.
      */
-    const CACHE_KEY_SHORT = 'aiseo_llms_doc';
-    const CACHE_KEY_FULL = 'aiseo_llms_full_doc';
+    const CACHE_KEY_SHORT = 'aiseo_llms_doc_v2';
+    const CACHE_KEY_FULL = 'aiseo_llms_full_doc_v2';
 
     /**
      * Register the front-end endpoints, robots.txt pointer, and cache invalidation hooks.
@@ -149,7 +149,8 @@ class AISEO_Llms {
         if (in_array(get_post_meta($post->ID, '_aiseo_noindex', true), array(true, 1, '1'), true)) {
             return false;
         }
-        if (in_array(get_post_meta($post->ID, '_aiseo_exclude_sitemap', true), array(true, 1, '1'), true)) {
+        if (in_array(get_post_meta($post->ID, '_aiseo_exclude_sitemap', true), array(true, 1, '1'), true)
+            || in_array(get_post_meta($post->ID, '_aiseo_nosnippet', true), array(true, 1, '1'), true)) {
             return false;
         }
         return true;
@@ -189,7 +190,7 @@ class AISEO_Llms {
 
     /**
      * Markdown document of the site's public posts and pages.
-     * Cached in transient `aiseo_llms_doc` for 1 hour.
+     * Cached for one hour.
      *
      * @return string
      */
@@ -209,7 +210,7 @@ class AISEO_Llms {
 
     /**
      * Longer Markdown file with clean Markdown excerpts (single query pass per CPT).
-     * Cached in transient `aiseo_llms_full_doc` for 1 hour.
+     * Cached for one hour.
      *
      * @return string
      */

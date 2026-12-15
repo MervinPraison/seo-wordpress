@@ -47,10 +47,12 @@ root:
 **Search snippets**
 
 - [SEO sidebar and metabox](editor/seo-sidebar.md)
+- [SEO metadata in page builders](editor/builder-seo.md)
 - [Search metadata](features/meta-optimization.md)
 - [SEO titles](features/title-optimization.md)
 - [Meta descriptions](features/meta-description.md)
 - [Title and description templates](editor/title-templates.md)
+- [Custom fields in metadata templates](editor/custom-field-formats.md)
 - [Meta description templates](editor/description-templates.md)
 - [Fill empty SEO metadata when saving a post](editor/metadata-on-save.md)
 - [Desktop and mobile search previews](editor/search-preview.md)

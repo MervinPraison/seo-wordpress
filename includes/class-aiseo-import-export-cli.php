@@ -18,6 +18,78 @@ if (!defined('WP_CLI') || !WP_CLI) {
  * Import/Export WP-CLI Commands
  */
 class AISEO_Import_Export_CLI {
+
+    /**
+     * Import saved SEO metadata from another plugin.
+     *
+     * ## OPTIONS
+     *
+     * <source>
+     * : Source slug: yoast, rankmath, aioseo, seopress, seo-framework, slim-seo, or smartcrawl.
+     *
+     * [--post-type=<type>]
+     * : Public post type to import. Defaults to all public types.
+     *
+     * [--limit=<number>]
+     * : Maximum number of source posts to process.
+     *
+     * [--overwrite]
+     * : Replace existing values when the source supplies a supported field.
+     *
+     * [--dry-run]
+     * : Report planned changes without writing.
+     *
+     * [--include-terms]
+     * : Include taxonomy metadata for Yoast, Rank Math, and SEOPress.
+     *
+     * [--include-templates]
+     * : Include default templates for Yoast, Rank Math, and SEOPress.
+     *
+     * [--format=<format>]
+     * : Format the migration report as table or json.
+     * ---
+     * default: table
+     * options:
+     *   - table
+     *   - json
+     * ---
+     */
+    public function metadata($args, $assoc_args) {
+        $source = sanitize_key($args[0]);
+        if (!in_array($source, AISEO_Import_Export::metadata_sources(), true)) {
+            WP_CLI::error('Choose yoast, rankmath, aioseo, seopress, seo-framework, slim-seo, or smartcrawl.');
+        }
+        $result = (new AISEO_Import_Export())->import_from($source, array(
+            'post_type' => sanitize_key($assoc_args['post-type'] ?? 'any'),
+            'limit' => isset($assoc_args['limit']) ? absint($assoc_args['limit']) : -1,
+            'overwrite' => isset($assoc_args['overwrite']),
+            'dry_run' => isset($assoc_args['dry-run']),
+            'report' => true,
+            'include_terms' => isset($assoc_args['include-terms']),
+            'include_templates' => isset($assoc_args['include-templates']),
+        ));
+        if (is_wp_error($result)) {
+            WP_CLI::error($result->get_error_message());
+        }
+        if (($assoc_args['format'] ?? 'table') === 'json') {
+            WP_CLI::line(wp_json_encode($result));
+            return;
+        }
+        $rows = array();
+        foreach ($result['fields'] as $field => $outcomes) {
+            foreach ($outcomes as $outcome => $count) {
+                $rows[] = array('field' => $field, 'outcome' => $outcome, 'count' => $count);
+            }
+        }
+        if ($rows) {
+            WP_CLI\Utils\format_items('table', $rows, array('field', 'outcome', 'count'));
+        }
+        if ($result['unsupported']) {
+            WP_CLI::warning('Unsupported data: ' . implode(', ', $result['unsupported']) . '.');
+        }
+        WP_CLI::log(sprintf('%s posts: %d, terms: %d, templates: %d. Posts skipped: %d, posts failed: %d.',
+            $result['dry_run'] ? 'Planned' : 'Imported', $result['success'], $result['terms'], $result['templates'], $result['skipped'], $result['failed']));
+    }
     
     /**
      * Export AISEO metadata to JSON
@@ -405,3 +477,4 @@ WP_CLI::add_command('aiseo import yoast', ['AISEO_Import_Export_CLI', 'yoast']);
 WP_CLI::add_command('aiseo import rankmath', ['AISEO_Import_Export_CLI', 'rankmath']);
 WP_CLI::add_command('aiseo import aioseo', ['AISEO_Import_Export_CLI', 'aioseo']);
 WP_CLI::add_command('aiseo import seopress', ['AISEO_Import_Export_CLI', 'seopress']);
+WP_CLI::add_command('aiseo import metadata', ['AISEO_Import_Export_CLI', 'metadata']);

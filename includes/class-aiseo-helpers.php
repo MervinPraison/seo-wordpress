@@ -15,19 +15,39 @@ if (!defined('ABSPATH')) {
 
 class AISEO_Helpers {
     
-    /** Validate public HTTP URLs, including on development sites hosted on a private address. */
+    /** Require a public address even when older WordPress versions accept the host. */
     public static function is_public_http_url($url) {
         if (!is_string($url) || !in_array(strtolower((string) wp_parse_url($url, PHP_URL_SCHEME)), array('http', 'https'), true)
             || !wp_http_validate_url($url)) {
             return false;
         }
-        $host = strtolower((string) wp_parse_url($url, PHP_URL_HOST));
-        // Core allows the site's own host without checking its IP.
-        if ($host === strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST))) {
-            $ip = gethostbyname($host);
-            return (bool) filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+        $host = trim((string) wp_parse_url($url, PHP_URL_HOST), '.');
+        return (bool) filter_var(
+            gethostbyname($host),
+            FILTER_VALIDATE_IP,
+            FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+        );
+    }
+
+    /** Fetch a public page and apply the same URL check to each redirect. */
+    public static function get_public_http_page($url, $args) {
+        $args['redirection'] = 0;
+        for ($remaining = 3; $remaining >= 0; --$remaining) {
+            if (!self::is_public_http_url($url)) {
+                return new WP_Error('invalid_url', __('The destination URL is invalid or unsafe.', 'seo-wordpress'));
+            }
+            $response = wp_safe_remote_get($url, $args);
+            if (is_wp_error($response)) {
+                return $response;
+            }
+            $location = wp_remote_retrieve_header($response, 'location');
+            if (!is_string($location) || $location === ''
+                || !in_array(wp_remote_retrieve_response_code($response), array(301, 302, 303, 307, 308), true)) {
+                return $response;
+            }
+            $url = WP_Http::make_absolute_url($location, $url);
         }
-        return true;
+        return new WP_Error('too_many_redirects', __('The destination returned too many redirects.', 'seo-wordpress'));
     }
 
     /**
@@ -101,20 +121,20 @@ class AISEO_Helpers {
         }
         
         $cipher = 'AES-256-CBC';
-        $decoded = base64_decode($encrypted_key);
-        
-        if (strpos($decoded, '::') === false) {
+        $decoded = base64_decode($encrypted_key, true);
+        $iv_length = openssl_cipher_iv_length($cipher);
+        $separator = $decoded === false ? 0 : strlen($decoded) - $iv_length - 2;
+        // Ciphertext can contain the separator. The IV always occupies the last bytes.
+        if ($separator < $iv_length || $separator % $iv_length !== 0 || substr($decoded, $separator, 2) !== '::') {
             return $encrypted_key; // Not encrypted, return as-is
         }
         
-        list($encrypted_data, $iv) = explode('::', $decoded, 2);
-        
         return openssl_decrypt(
-            $encrypted_data,
+            substr($decoded, 0, $separator),
             $cipher,
             $secret,
             OPENSSL_RAW_DATA,
-            $iv
+            substr($decoded, -$iv_length)
         );
     }
     

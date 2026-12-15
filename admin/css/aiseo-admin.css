@@ -475,8 +475,12 @@ button.is-confirming {
 .aiseo-check-chips li.is-pending { background: var(--aiseo-warn-bg); border-color: #ebd082; color: var(--aiseo-warn); }
 .aiseo-check-chips .dashicons { font-size: 14px; width: 14px; height: 14px; }
 
-.aiseo-overview-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .aiseo-overview-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.aiseo-next-actions { margin: 0 0 0 1.6em; }
+.aiseo-next-actions > li { padding: 6px 0; }
+.aiseo-next-actions > li > a { font-weight: 600; }
+.aiseo-next-actions > li > span { display: block; overflow-wrap: anywhere; }
+#aiseo-next-actions { scroll-margin-top: 48px; }
 
 .aiseo-kpi-tile {
     display: flex;

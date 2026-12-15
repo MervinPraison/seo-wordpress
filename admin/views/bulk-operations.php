@@ -91,7 +91,7 @@ function aiseo_render_bulk_operations_view() {
         ),
         'aioseo' => array(
             'label' => __('All in One SEO', 'seo-wordpress'),
-            'desc' => __('Titles, meta descriptions, and keywords.', 'seo-wordpress'),
+            'desc' => __('Saved search and social text, focus keywords, canonical URLs, and noindex or nofollow settings.', 'seo-wordpress'),
         ),
         'seopress' => array(
             'label' => __('SEOPress', 'seo-wordpress'),
@@ -102,6 +102,9 @@ function aiseo_render_bulk_operations_view() {
             'desc' => __('Migrate older _praison_seo_* post metadata.', 'seo-wordpress'),
         ),
     );
+    if (class_exists('AISEO_Import_Export')) {
+        $import_sources += AISEO_Import_Export::additional_sources();
+    }
 ?>
 
 <div class="aiseo-bulk-operations">
@@ -370,7 +373,7 @@ function aiseo_render_bulk_operations_view() {
                 <h3 class="aiseo-card-title"><?php esc_html_e('Import from Other SEO Plugins', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
-                <p class="aiseo-muted aiseo-mb-15"><?php esc_html_e('Detected SEO metadata across all public post types is shown below.', 'seo-wordpress'); ?></p>
+                <p class="aiseo-muted aiseo-mb-15"><?php esc_html_e('Preview a source to see which fields are ready to import, which are protected, and which need review.', 'seo-wordpress'); ?></p>
 
                 <div class="aiseo-form-group aiseo-mb-20">
                     <label class="aiseo-switch-row" for="aiseo-import-overwrite">
@@ -384,6 +387,26 @@ function aiseo_render_bulk_operations_view() {
                         </span>
                     </label>
                 </div>
+
+                <?php if (current_user_can('manage_options')) : ?>
+                    <fieldset class="aiseo-form-group aiseo-mb-20">
+                        <legend><?php esc_html_e('Also import from Yoast, Rank Math, or SEOPress', 'seo-wordpress'); ?></legend>
+                        <label class="aiseo-switch-row" for="aiseo-import-terms">
+                            <span><?php esc_html_e('Taxonomy metadata', 'seo-wordpress'); ?></span>
+                            <span class="aiseo-switch">
+                                <input type="checkbox" id="aiseo-import-terms" value="1" />
+                                <span class="aiseo-switch-track" aria-hidden="true"></span>
+                            </span>
+                        </label>
+                        <label class="aiseo-switch-row" for="aiseo-import-templates">
+                            <span><?php esc_html_e('Default title and description templates', 'seo-wordpress'); ?></span>
+                            <span class="aiseo-switch">
+                                <input type="checkbox" id="aiseo-import-templates" value="1" />
+                                <span class="aiseo-switch-track" aria-hidden="true"></span>
+                            </span>
+                        </label>
+                    </fieldset>
+                <?php endif; ?>
 
                 <div class="aiseo-import-grid">
                     <?php foreach ($import_sources as $source_key => $source_info) : ?>
@@ -407,7 +430,7 @@ function aiseo_render_bulk_operations_view() {
                                 <?php
                                 echo esc_html(sprintf(
                                     /* translators: %s: plugin name */
-                                    __('Import from %s', 'seo-wordpress'),
+                                    $source_key === 'praison' ? __('Import from %s', 'seo-wordpress') : __('Preview import from %s', 'seo-wordpress'),
                                     $source_info['label']
                                 ));
                                 ?>
@@ -416,14 +439,14 @@ function aiseo_render_bulk_operations_view() {
                     <?php endforeach; ?>
                 </div>
 
-                <div id="aiseo-import-result" class="aiseo-result-box aiseo-hidden-block aiseo-mt-20" aria-live="polite" hidden>
-                    <h4><?php esc_html_e('Import Results:', 'seo-wordpress'); ?></h4>
+                <div id="aiseo-import-result" class="aiseo-result-box aiseo-hidden-block aiseo-mt-20" aria-live="polite" tabindex="-1" hidden>
+                    <h4><?php esc_html_e('Migration report', 'seo-wordpress'); ?></h4>
                     <div class="aiseo-result-content"></div>
                 </div>
 
                 <details class="aiseo-cli-hint">
                     <summary><?php esc_html_e('WP-CLI command', 'seo-wordpress'); ?></summary>
-                    <code>wp aiseo import --from=yoast</code>
+                    <code>wp aiseo import metadata yoast --dry-run --user=&lt;administrator&gt;</code>
                 </details>
             </div>
         </div>

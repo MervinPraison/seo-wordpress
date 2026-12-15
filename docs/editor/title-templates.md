@@ -61,6 +61,7 @@ Save a test post with the corresponding field empty. Reopen it to see the stored
 For an exception on one post, edit its [SEO title](/docs/features/title-optimization) or [meta description](/docs/features/meta-description).
 
 - [Set description formats](description-templates.md) for excerpts and other description fallbacks.
+- [Use approved public custom fields](custom-field-formats.md) in post or page metadata.
 - [Fill metadata when saving](metadata-on-save.md) to store a formatted value on the post.
 
 <Accordion title="Why does the sample preview change while one article stays the same?">

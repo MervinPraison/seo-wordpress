@@ -54,6 +54,12 @@ class AISEO_Metabox {
         return array_values($post_types);
     }
 
+    /** Read the editor panel preference before Gutenberg resets the editor URL. */
+    public static function should_open_seo_panel() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- This selects a panel without saving data.
+        return isset($_GET['aiseo_panel']) && sanitize_text_field(wp_unslash($_GET['aiseo_panel'])) === 'seo';
+    }
+
     /**
      * Sanitize numeric robot directives (-1, 0, positive int, or empty).
      *
@@ -963,14 +969,14 @@ class AISEO_Metabox {
         if (class_exists('AISEO_Title_Templates') && $post instanceof WP_Post) {
             $templates = new AISEO_Title_Templates();
             $saved_title = get_post_meta($post_id, '_aiseo_meta_title', true);
-            if ((string) $saved_title === '' && get_option('aiseo_auto_generate_title') === '1') {
+            if ((string) $saved_title === '' && get_option('aiseo_auto_generate_title') === '1' && !$templates->post_format_uses_public_fields($post, 'title')) {
                 $generated_title = $templates->format_post_title($post);
                 if ($generated_title !== '') {
                     update_post_meta($post_id, '_aiseo_meta_title', $generated_title);
                 }
             }
             $saved_description = get_post_meta($post_id, '_aiseo_meta_description', true);
-            if ((string) $saved_description === '' && get_option('aiseo_auto_generate_description') === '1') {
+            if ((string) $saved_description === '' && get_option('aiseo_auto_generate_description') === '1' && !$templates->post_format_uses_public_fields($post, 'description')) {
                 $generated_description = $templates->format_post_description($post);
                 if ($generated_description !== '') {
                     update_post_meta($post_id, '_aiseo_meta_description', $generated_description);
@@ -1078,6 +1084,7 @@ class AISEO_Metabox {
             'siteName' => get_bloginfo('name'),
             'separator' => $this->get_title_separator(),
             'isBlockEditor' => (bool) $is_block_editor,
+            'openSeoPanel' => self::should_open_seo_panel(),
             'duplicateKeywordCount' => $dup_info['count'],
             'duplicatePostTitle' => $dup_info['first_post_title'],
             'duplicatePostId' => $dup_info['first_post_id'],

@@ -36,10 +36,16 @@ class AISEO_Blocks {
         if (function_exists('wp_set_script_translations')) {
             wp_set_script_translations('aiseo-faq-block', 'seo-wordpress');
         }
-        register_block_type(AISEO_PLUGIN_DIR . 'blocks/faq', array(
+        $args = array(
             'editor_script' => 'aiseo-faq-block',
             'render_callback' => array($this, 'render_faq'),
-        ));
+        );
+        if (function_exists('register_block_type_from_metadata')) {
+            register_block_type_from_metadata(AISEO_PLUGIN_DIR . 'blocks/faq', $args);
+        } else {
+            $args['attributes'] = array('questions' => array('type' => 'array', 'default' => array()));
+            register_block_type('aiseo/faq', $args);
+        }
     }
 
     /**

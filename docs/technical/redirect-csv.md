@@ -1,29 +1,26 @@
-# Redirect CSV import and export
+# Redirect file import and export
 
-Use CSV for a site move when you already know the old paths and their replacements. The redirect list export also gives you a record of existing paths, status codes and hits.
+Move redirect rules from a previous plugin or bring a small list of URLs into Redirects Manager.
 
 ```diagram
 type: flow
-label: Import a small batch of redirect rules
+label: Move and verify redirect rules
 numbered: true
 steps:
-  - title: Source rows
-    description: Prepare the source path, destination and HTTP status in the first three CSV columns.
-  - title: Import
-    description: Use the redirect manager's CSV importer and review its count against the source paths.
-  - title: Response test
-    description: Open the original addresses and compare their first status and destination with the intended mapping.
+  - title: Choose a file format
+    description: Use a supported plugin export or enter source paths, destinations and status codes in a Praison CSV.
+  - title: Import and review
+    description: Read the imported count and skipped records. Keep existing rules available while you resolve collisions or advanced conditions.
+  - title: Test each response
+    description: Request representative paths with and without their original case, trailing slash and query string.
 ```
 
-<Steps>
-<Step title="Export existing rules">
+## Choose your source
 
-In **AISEO → Technical SEO → Redirects Manager**, find **CSV import and export** and select **Export redirects** to review existing rules.
+<Tabs>
+<Tab title="Praison CSV">
 
-</Step>
-<Step title="Prepare the CSV">
-
-Prepare a CSV with the first three columns in the order shown. Start with a few representative rows.
+Export from **AISEO → Technical SEO → Redirects Manager** or prepare the first three columns in the order shown.
 
 ```csv
 Source URL,Target URL,Type
@@ -31,26 +28,64 @@ Source URL,Target URL,Type
 /past-event,,410
 ```
 
+An exported Praison file also carries stored source matching constraints and regex flags. Hits and creation dates describe the exporting site.
+
+</Tab>
+<Tab title="Redirection JSON">
+
+In Redirection, export **Redirections** and **Groups** as JSON. Import the file with **Automatic** format selected.
+
+Praison accepts active WordPress path rules and supported 410 Gone actions. For simple paths it preserves case and trailing-slash options, queryless exact matching, and ignore-query matching.
+
+</Tab>
+<Tab title="Yoast, Rank Math and SEOPress">
+
+| Export | Format choice | Rules supported |
+| --- | --- | --- |
+| Yoast redirect CSV | **Automatic** | Plain paths without a source query |
+| Rank Math redirect CSV | **Automatic** | Active exact paths with case settings and query forwarding |
+| SEOPress nine-column CSV | **SEOPress CSV** | Enabled plain paths for all login states, with queryless exact, ignore, or forward modes |
+
+See the vendor formats for [Yoast](https://yoast.com/help/import-redirects/), [Rank Math](https://rankmath.com/kb/how-to-manage-redirects-via-csv/) and [SEOPress](https://www.seopress.org/support/guides/import-redirects-from-a-csv-file/).
+
+</Tab>
+</Tabs>
+
+## Import and verify
+
+<Steps>
+<Step title="Back up the old rules">
+
+Keep the original export until the new rules pass your checks. When importing into a site with existing Praison rules, also download **Export redirects** to record their current destinations and match settings.
+
 </Step>
-<Step title="Import the file">
+<Step title="Import a sample">
 
-Choose the file and click **Import redirects**. Check the imported count and find each source in **Existing Redirects**.
+Under **Import and export redirects**, select the file and its format. Choose **Import redirects** and review both the total and any skipped records.
 
 </Step>
-<Step title="Test each response">
+<Step title="Test actual URL responses">
 
-Request each old URL. A 301 should lead to the new guide. A 410 should return Gone.
+Check the HTTP status and the **Location** header. For a queryless exact rule, test the original path with and without a query string. For a forwarding rule, check that a source query reaches the destination.
 
 </Step>
 </Steps>
 
+```bash
+wp aiseo redirects import redirection.json
+wp aiseo redirects import seopress.csv --format=seopress
+curl -I 'https://example.org/old-guide?source=sample'
+```
+
 <AccordionGroup>
-<Accordion title="Why did fewer rules import than expected?">
+<Accordion title="Why was a rule skipped?">
 
-An existing rule for the same source causes that row to be skipped.
+Praison stores one rule per indexed source path. Keep-or-replace decisions for duplicate paths must happen in the [Redirects Manager](redirects.md). Review vendor regex, login or other conditional rules manually. Source paths with stored query parameters, encoded source paths, and unusual URL patterns may need a new rule. Use the case option only with a case-insensitive WordPress database collation.
 
-- CSV import creates ordinary path rules. Use the [redirect manager](redirects.md) to create regular-expression rules.
-- Exported hit counts and creation dates are informational. Importing the CSV does not restore traffic history.
+</Accordion>
+<Accordion title="What should I check when a query is forwarded?">
+
+Check the destination when both URLs use the same parameter name. Rank Math and SEOPress forwarding formats append the incoming values after any existing destination query, so both values can reach the destination. Behavior then depends on how that destination uses repeated parameters.
 
 </Accordion>
 </AccordionGroup>

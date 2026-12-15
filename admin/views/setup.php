@@ -44,14 +44,7 @@ function aiseo_render_setup_view($step) {
     $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : false;
     $wp_connectors = class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready();
     $connectors_url = (class_exists('AISEO_WP_AI') && method_exists('AISEO_WP_AI', 'connectors_url')) ? AISEO_WP_AI::connectors_url() : '';
-    $detected_plugins = class_exists('AISEO_Setup') ? AISEO_Setup::detect_other_seo_plugins() : array();
-    $source_counts = array();
-    if ($step === 1 && class_exists('AISEO_Import_Export') && method_exists('AISEO_Import_Export', 'get_source_counts')) {
-        $fetched_counts = (new AISEO_Import_Export())->get_source_counts();
-        if (is_array($fetched_counts)) {
-            $source_counts = $fetched_counts;
-        }
-    }
+    $detected_plugins = $step === 1 && class_exists('AISEO_Setup') ? AISEO_Setup::detect_other_seo_plugins() : array();
     $progress_pct = (int) round(($step / count($steps)) * 100);
     $display_host = (string) wp_parse_url(home_url('/'), PHP_URL_HOST);
     ?>
@@ -137,9 +130,7 @@ function aiseo_render_setup_view($step) {
                                     <?php
                                     $plug_slug = isset($detected_plugin['slug']) ? (string) $detected_plugin['slug'] : '';
                                     $plug_label = isset($detected_plugin['label']) ? (string) $detected_plugin['label'] : $plug_slug;
-                                    $plug_count = isset($detected_plugin['count'])
-                                        ? (int) $detected_plugin['count']
-                                        : (isset($source_counts[$plug_slug]) ? (int) $source_counts[$plug_slug] : 0);
+                                    $plug_count = (int) $detected_plugin['count'];
                                     ?>
                                     <li class="aiseo-wizard-import-row">
                                         <div>
@@ -320,7 +311,7 @@ function aiseo_render_setup_view($step) {
                             <?php echo esc_html($home_title !== '' ? $home_title : $site_name); ?>
                         </div>
                         <div class="aiseo-snippet-description" id="aiseo-wizard-preview-desc" data-fallback="<?php echo esc_attr($site_tagline !== '' ? $site_tagline : __('Add a concise description of your site to improve click-through rates from search.', 'seo-wordpress')); ?>">
-                            <?php echo esc_html($home_desc !== '' ? $home_desc : ($site_tagline !== '' ? $site_tagline : __('Add a concise description of your site to improve click-through rates from search.', 'seo-wordpress'))); ?>
+                            <?php echo esc_html($home_desc !== '' ? $home_desc : ($site_tagline !== '' ? $site_tagline : __('Summarize your site for its search preview.', 'seo-wordpress'))); ?>
                         </div>
                     </div>
 
@@ -358,8 +349,8 @@ function aiseo_render_setup_view($step) {
                         }
                     }
                     ?>
-                    <h2><?php esc_html_e('Your site is ready for search', 'seo-wordpress'); ?></h2>
-                    <p class="aiseo-setup-lead"><?php esc_html_e('Everything essential is configured. You can fine-tune any setting later from the dashboard.', 'seo-wordpress'); ?></p>
+                    <h2><?php esc_html_e('Review your SEO setup', 'seo-wordpress'); ?></h2>
+                    <p class="aiseo-setup-lead"><?php esc_html_e('Check your indexing and feature settings, then open the dashboard to choose your next action.', 'seo-wordpress'); ?></p>
 
                     <?php if (!$site_is_public) : ?>
                         <div class="aiseo-inline-callout aiseo-callout-warn aiseo-mb-20">
@@ -443,7 +434,7 @@ function aiseo_render_setup_view($step) {
                                 <?php esc_html_e('Connect Search Console', 'seo-wordpress'); ?>
                             </a>
                             <button type="submit" name="aiseo_setup_action" value="finish" class="button button-primary button-hero">
-                                <?php esc_html_e('Open Dashboard', 'seo-wordpress'); ?>
+                                <?php esc_html_e('See next actions', 'seo-wordpress'); ?>
                             </button>
                         </div>
                     </div>

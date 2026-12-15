@@ -434,6 +434,31 @@ try {
 	}
 }
 
+$redirects_seen = array();
+$redirect_to = '/final';
+$mock_redirect_response = static function ($response, $args, $url) use (&$redirects_seen, &$redirect_to) {
+	$redirects_seen[$url] = $args['redirection'];
+	$is_redirect = $url === 'https://1.1.1.1/start';
+	return array(
+		'headers' => $is_redirect ? array('location' => $redirect_to) : array(),
+		'response' => array('code' => $is_redirect ? 302 : 200),
+	);
+};
+add_filter('pre_http_request', $mock_redirect_response, 10, 3);
+try {
+	$allowed_response = AISEO_Helpers::get_public_http_page('https://1.1.1.1/start', array());
+	$allowed_redirect = wp_remote_retrieve_response_code($allowed_response) === 200
+		&& $redirects_seen === array('https://1.1.1.1/start' => 0, 'https://1.1.1.1/final' => 0);
+	$redirects_seen = array();
+	$redirect_to = '//169.254.169.254/private';
+	$blocked_response = AISEO_Helpers::get_public_http_page('https://1.1.1.1/start', array());
+	$blocked_redirect = is_wp_error($blocked_response) && $blocked_response->get_error_code() === 'invalid_url'
+		&& $redirects_seen === array('https://1.1.1.1/start' => 0);
+	$record('2. Security (P0-02 SSRF)', 'Monitoring follows public redirects and rejects link-local destinations before transport', $allowed_redirect && $blocked_redirect);
+} finally {
+	remove_filter('pre_http_request', $mock_redirect_response, 10);
+}
+
 // --- 2b. Vision LFI / Path Traversal (P0-03) ---
 $api = new AISEO_API();
 $ref_prepare = new ReflectionMethod('AISEO_API', 'prepare_image_for_vision');
@@ -721,10 +746,11 @@ try {
 // =========================================================================
 
 $connectors_url = AISEO_WP_AI::connectors_url();
+$connectors_available = function_exists('wp_ai_client_prompt') || file_exists(ABSPATH . 'wp-admin/options-connectors.php');
 $record(
 	'4. WP 7.0 AI (P0-05)',
-	'AISEO_WP_AI::connectors_url() returns options-connectors.php URL on WP ' . get_bloginfo('version'),
-	is_string($connectors_url) && strpos($connectors_url, 'options-connectors.php') !== false,
+	'Connector settings URL follows WordPress availability on WP ' . get_bloginfo('version'),
+	$connectors_available ? strpos($connectors_url, 'options-connectors.php') !== false : $connectors_url === '',
 	'connectors_url=' . $connectors_url
 );
 
@@ -1482,17 +1508,21 @@ foreach ($block_specs_39 as $block_name => $json_path) {
 	$decoded = json_decode((string) file_get_contents($json_path), true);
 	if (!is_array($decoded) || !isset($decoded['apiVersion']) || (int) $decoded['apiVersion'] !== 3) {
 		$block_failures_39[] = $rel_path($json_path) . ' invalid JSON or apiVersion !== 3';
+		continue;
 	}
 	$reg_block = $registry_39->get_registered($block_name);
-	if (!$reg_block || (int) $reg_block->api_version !== 3) {
-		$block_failures_39[] = $block_name . ' not registered with api_version === 3 (got ' . ($reg_block ? var_export($reg_block->api_version, true) : 'null') . ')';
+	$attributes = $decoded['attributes'] ?? array();
+	if (!$reg_block || !is_callable($reg_block->render_callback) || array_intersect_key($reg_block->attributes, $attributes) !== $attributes) {
+		$block_failures_39[] = $block_name . ' missing its render callback or registered attributes';
+	} elseif (version_compare(get_bloginfo('version'), '5.6', '>=') && (int) $reg_block->api_version !== 3) {
+		$block_failures_39[] = $block_name . ' missing api_version 3';
 	}
 }
 $record(
 	'7. Regression (F1–F4)',
-	'Test 39: blocks/faq & blocks/breadcrumbs block.json valid and registered with apiVersion === 3',
+	'Test 39: FAQ and breadcrumbs register their render callbacks and attributes',
 	empty($block_failures_39),
-	empty($block_failures_39) ? 'Both block.json files valid and registered at apiVersion 3' : implode(' | ', $block_failures_39)
+	empty($block_failures_39) ? 'Both block.json files specify apiVersion 3 and both blocks are registered' : implode(' | ', $block_failures_39)
 );
 
 // --- Test 40: Protocol-Relative URL Rejection & Check #10 Keyword Uniqueness ---
@@ -2036,6 +2066,50 @@ try {
 			? 'All 6 gatekeeper checks blocked; live noindex .md=404, live password .md=404'
 			: implode(' | ', $gate_failures_45)
 	);
+
+	$settings_45['accept_markdown'] = '1';
+	update_option(AISEO_Agent_Discovery::OPTION_KEY, $settings_45);
+	$snippet_title = 'AISEO QA snippet preference ' . $suf_45;
+	$snippet_post = wp_insert_post(array(
+		'post_title' => $snippet_title,
+		'post_content' => 'Public text for the snippet preference regression test.',
+		'post_status' => 'publish',
+		'post_author' => $admin_f_id,
+	), true);
+	if (!is_wp_error($snippet_post)) {
+		$temp_posts_45[] = $snippet_post;
+		$llms = new AISEO_Llms();
+		$initially_listed = strpos($llms->document(), $snippet_title) !== false
+			&& strpos($llms->document_full(), $snippet_title) !== false;
+		update_post_meta($snippet_post, '_aiseo_nosnippet', '1');
+		$llms_purged = get_transient(AISEO_Llms::CACHE_KEY_SHORT) === false
+			&& get_transient(AISEO_Llms::CACHE_KEY_FULL) === false;
+		$url = get_permalink($snippet_post);
+		$twin = wp_remote_get(untrailingslashit($url) . '.md');
+		$query_twin = wp_remote_get(add_query_arg('aiseo_format', 'markdown', $url));
+		$html = wp_remote_get($url, array('headers' => array('Accept' => 'text/markdown')));
+		update_option('blog_public', '0');
+		$private_html = wp_remote_get($url);
+		update_option('blog_public', '1');
+		preg_match('/<meta name=["\']robots["\'] content=["\']([^"\']+)["\']/i', wp_remote_retrieve_body($html), $public_robots);
+		preg_match('/<meta name=["\']robots["\'] content=["\']([^"\']+)["\']/i', wp_remote_retrieve_body($private_html), $private_robots);
+		$record(
+			'8. Agent Readiness',
+			'Nosnippet immediately excludes a post from generated discovery output and retains the HTML page',
+			$initially_listed && $llms_purged
+				&& strpos($llms->document(), $snippet_title) === false
+				&& strpos($llms->document_full(), $snippet_title) === false
+				&& strpos((new AISEO_Markdown())->render_index(), $snippet_title) === false
+				&& wp_remote_retrieve_response_code($twin) === 404
+				&& wp_remote_retrieve_response_code($query_twin) === 404
+				&& wp_remote_retrieve_response_code($html) === 200
+				&& strpos(wp_remote_retrieve_header($html, 'content-type'), 'text/html') !== false
+				&& strpos($public_robots[1] ?? '', 'nosnippet') !== false
+				&& strpos($private_robots[1] ?? '', 'noindex') !== false
+		);
+	} else {
+		$record('8. Agent Readiness', 'Create a nosnippet post fixture', false, $snippet_post->get_error_message());
+	}
 } finally {
 	if ($block_filter_45 !== null) {
 		remove_filter('aiseo_markdown_can_expose_post', $block_filter_45, 10);

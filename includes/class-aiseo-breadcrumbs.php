@@ -121,10 +121,19 @@ class AISEO_Breadcrumbs {
         if (function_exists('wp_set_script_translations')) {
             wp_set_script_translations('aiseo-breadcrumbs-block', 'seo-wordpress');
         }
-        register_block_type(AISEO_PLUGIN_DIR . 'blocks/breadcrumbs', array(
+        $args = array(
             'editor_script' => 'aiseo-breadcrumbs-block',
             'render_callback' => array($this, 'render_block'),
-        ));
+        );
+        if (function_exists('register_block_type_from_metadata')) {
+            register_block_type_from_metadata(AISEO_PLUGIN_DIR . 'blocks/breadcrumbs', $args);
+        } else {
+            $args['attributes'] = array(
+                'separator' => array('type' => 'string', 'default' => ''),
+                'homeText' => array('type' => 'string', 'default' => ''),
+            );
+            register_block_type('aiseo/breadcrumbs', $args);
+        }
     }
 
     /**

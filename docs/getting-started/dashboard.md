@@ -37,6 +37,8 @@ edges:
 
 ## Find your next action
 
+Start with **Next actions**. The dashboard shows up to three links based on your permissions and the data available. It can point you to site visibility, repeated 404 errors, or a specific post whose search snippet is worth reviewing.
+
 <Tabs>
 <Tab title="Site setup">
 
@@ -46,8 +48,8 @@ edges:
 </Tab>
 <Tab title="Fix older posts">
 
-1. In the [Content Health Audit](content-health-audit.md), choose a post with a missing description or duplicate title.
-2. Edit the post and verify the update on its public page.
+1. Select a post from **Next actions** to open its SEO controls. Find more posts in the [Content Health Audit](content-health-audit.md).
+2. Edit the SEO title or description, save the post, and check the updated search preview.
 
 </Tab>
 <Tab title="Share progress">

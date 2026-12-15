@@ -47,6 +47,7 @@
         var metaboxNonceEl = typeof document !== 'undefined' ? document.getElementById('aiseo_metabox_nonce') : null;
         return {
             ajaxUrl: sidebarCfg.ajaxUrl || editorCfg.ajaxUrl || window.ajaxurl || '/wp-admin/admin-ajax.php',
+            openSeoPanel: Boolean(sidebarCfg.openSeoPanel),
             metaboxNonce: sidebarCfg.metaboxNonce || sidebarCfg.nonce || editorCfg.metaboxNonce || (metaboxNonceEl ? metaboxNonceEl.value : ''),
             aiReady: typeof sidebarCfg.aiReady !== 'undefined' ? Boolean(sidebarCfg.aiReady) : (typeof editorCfg.aiReady !== 'undefined' ? Boolean(editorCfg.aiReady) : true),
             canRedirect: typeof sidebarCfg.canRedirect !== 'undefined' ? Boolean(sidebarCfg.canRedirect) : Boolean(editorCfg.canRedirect),
@@ -250,6 +251,38 @@
         useEffect(function () {
             loadRelatedLinks();
         }, [editorState.postId]);
+
+        useEffect(function () {
+            if (!editorState.postId || !cfg.openSeoPanel) {
+                return;
+            }
+            function openSidebar() {
+                var sidebar = 'aiseo-seo-fields/aiseo-unified-sidebar';
+                var editorInterface = wp.data.dispatch('core/interface');
+                if (editorInterface && editorInterface.enableComplementaryArea) {
+                    editorInterface.enableComplementaryArea('core', sidebar);
+                    return;
+                }
+                var editPostStore = wp.data.dispatch('core/edit-post');
+                if (editPostStore && editPostStore.openGeneralSidebar) {
+                    editPostStore.openGeneralSidebar(sidebar);
+                }
+            }
+            var frame;
+            function openAfterLayout() {
+                frame = window.requestAnimationFrame(openSidebar);
+            }
+            // The editor can close complementary panels while it initializes the mobile layout.
+            if (document.readyState === 'complete') {
+                openAfterLayout();
+            } else {
+                window.addEventListener('load', openAfterLayout, { once: true });
+            }
+            return function () {
+                window.removeEventListener('load', openAfterLayout);
+                window.cancelAnimationFrame(frame);
+            };
+        }, [editorState.postId, cfg.openSeoPanel]);
 
         function updateMeta(key, value) {
             var next = {};

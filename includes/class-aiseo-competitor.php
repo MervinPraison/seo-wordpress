@@ -136,11 +136,9 @@ class AISEO_Competitor {
         }
 
         // Fetch competitor page safely (blocks private/loopback/metadata IPs)
-        $response = wp_safe_remote_get($competitor['url'], array(
+        $response = AISEO_Helpers::get_public_http_page($competitor['url'], array(
             'timeout' => 30,
             'user-agent' => 'AISEO Competitor Analyzer/1.0',
-            'reject_unsafe_urls' => true,
-            'redirection' => 3,
         ));
         
         if (is_wp_error($response)) {

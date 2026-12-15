@@ -204,12 +204,21 @@ function aiseo_activate_site() {
 /**
  * Plugin deactivation hook
  */
-function aiseo_deactivate() {
+function aiseo_deactivate($network_wide = false) {
     // Clear scheduled cron jobs
     wp_clear_scheduled_hook('aiseo_cache_warming');
     wp_clear_scheduled_hook('aiseo_process_queue');
     wp_clear_scheduled_hook('aiseo_cleanup_logs');
     wp_clear_scheduled_hook('aiseo_gsc_refresh_cache');
+    if ($network_wide && is_multisite()) {
+        foreach (get_sites(array('fields' => 'ids', 'number' => 0)) as $site_id) {
+            switch_to_blog((int) $site_id);
+            AISEO_Search_Console::invalidate_connection();
+            restore_current_blog();
+        }
+    } else {
+        AISEO_Search_Console::invalidate_connection();
+    }
     wp_unschedule_hook('aiseo_indexnow_submit');
     
     // Flush rewrite rules
@@ -250,6 +259,7 @@ function aiseo_create_tables() {
         redirect_type VARCHAR(10) DEFAULT '301',
         is_regex TINYINT(1) DEFAULT 0,
         managed_object VARCHAR(40) NOT NULL DEFAULT '',
+        source_match VARCHAR(650) NOT NULL DEFAULT '',
         hits INT DEFAULT 0,
         created_at DATETIME NOT NULL,
         PRIMARY KEY (id),
@@ -262,10 +272,11 @@ function aiseo_create_tables() {
 
     // dbDelta() can return after a failed ALTER. Retry on a later request in that case.
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Verify the required column after a schema migration.
-    if (!$wpdb->get_var("SHOW COLUMNS FROM {$wpdb->prefix}aiseo_redirects LIKE 'managed_object'")) {
+    if (!$wpdb->get_var("SHOW COLUMNS FROM {$wpdb->prefix}aiseo_redirects LIKE 'managed_object'") ||
+        !$wpdb->get_var("SHOW COLUMNS FROM {$wpdb->prefix}aiseo_redirects LIKE 'source_match'")) {
         return;
     }
-    update_option('aiseo_db_version', '3', true);
+    update_option('aiseo_db_version', '4', true);
 
     if (get_option('aiseo_redirects_count') === false) {
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time table creation/upgrade count sync.

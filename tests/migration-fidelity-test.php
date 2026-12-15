@@ -1,0 +1,180 @@
+<?php
+/**
+ * Regression checks for metadata previews and native redirect matching.
+ *
+ * Run on a disposable site: wp --user=admin eval-file tests/migration-fidelity-test.php
+ *
+ * @package AISEO
+ */
+
+if (!defined('ABSPATH') || !defined('WP_CLI') || !WP_CLI) {
+    exit;
+}
+
+if (!current_user_can('manage_options')) {
+    WP_CLI::error('Use a disposable WordPress site with an administrator.');
+}
+
+$prefix = 'aiseo-fidelity-' . wp_generate_password(8, false, false);
+$prefix = strtolower($prefix);
+$original_user = get_current_user_id();
+$post = wp_insert_post(array('post_title' => 'Field guide', 'post_status' => 'publish'), true);
+$term = wp_insert_term($prefix, 'category', array('description' => 'Category introduction'));
+if (is_wp_error($post) || is_wp_error($term)) {
+    WP_CLI::error('Could not set up fixtures.');
+}
+$term_id = $term['term_id'];
+$saved_options = array();
+foreach (array('wpseo_titles', 'wpseo_taxonomy_meta', 'rank-math-options-titles', 'seopress_titles_option_name', AISEO_Taxonomy_SEO::OPTION_KEY, AISEO_Title_Templates::OPTION_KEY) as $option) {
+    $saved_options[$option] = get_option($option, null);
+}
+$checks = 0;
+$assert = static function ($ok, $message) use (&$checks) {
+    if (!$ok) {
+        throw new RuntimeException($message);
+    }
+    $checks++;
+    WP_CLI::log('PASS ' . $message);
+};
+
+$failure = null;
+try {
+    update_post_meta($post, '_yoast_wpseo_title', '%%title%% %%sep%% custom');
+    update_post_meta($post, '_yoast_wpseo_metadesc', '%%cf_private_token%%');
+    update_post_meta($post, '_yoast_wpseo_canonical', 'https://example.org/field-guide');
+    update_post_meta($post, '_yoast_wpseo_meta-robots-noindex', '1');
+    update_post_meta($post, '_aiseo_meta_title', 'Existing Praison title');
+    update_post_meta($post, '_aiseo_noindex', '0');
+    update_option('wpseo_titles', array(
+        'separator' => 'sc-pipe', 'title-post' => '%%title%% %%sep%% %%sitename%%',
+        'title-page' => '%%cf_private_token%%', 'metadesc-tax-category' => '%%term_description%%',
+    ));
+    update_option('wpseo_taxonomy_meta', array('category' => array($term_id => array(
+        'wpseo_title' => '%%term_title%% recipes', 'wpseo_noindex' => 'index',
+    ))));
+    update_option(AISEO_Taxonomy_SEO::OPTION_KEY, array());
+    update_option(AISEO_Title_Templates::OPTION_KEY, array('category_description' => 'Protected template'));
+    $importer = new AISEO_Import_Export();
+    $scope = array('report' => true, 'include_terms' => true, 'include_templates' => true);
+
+    $preview = $importer->import_from('yoast', $scope + array('dry_run' => true));
+    $assert(is_array($preview) && $preview['dry_run'] && $preview['count'] === 1 && $preview['terms'] === 1 && $preview['templates'] === 1, 'Preview counts transferable records in all selected scopes.');
+    $assert($preview['fields']['post.meta_description']['review'] === 1 && $preview['fields']['template.page_title']['review'] === 1, 'Unsupported variables appear as manual review.');
+    $assert($preview['fields']['post.meta_title']['preserved'] === 1 && $preview['fields']['post.robots_index']['preserved'] === 1 && $preview['fields']['template.category_description']['preserved'] === 1, 'Preview protects the saved title, index override, and global template.');
+    $assert(strpos(wp_json_encode($preview), 'private_token') === false && !metadata_exists('post', $post, '_aiseo_canonical_url'), 'Preview omits source values and does not write post metadata.');
+    $assert(get_option(AISEO_Taxonomy_SEO::OPTION_KEY) === array() && get_option(AISEO_Title_Templates::OPTION_KEY) === array('category_description' => 'Protected template'), 'Preview does not write taxonomy metadata or global options.');
+
+    $route = new WP_REST_Request('POST', '/aiseo/v1/import/metadata/yoast');
+    $rest = rest_do_request($route);
+    $assert($rest->get_status() === 200 && $rest->get_data()['data']['dry_run'], 'REST metadata endpoint defaults to preview.');
+    wp_set_current_user(0);
+    $assert(rest_do_request($route)->get_status() === 401 && is_wp_error($importer->import_from('yoast', $scope)), 'REST and global migration scope check permissions.');
+    wp_set_current_user($original_user);
+
+    $applied = $importer->import_from('yoast', $scope);
+    $assert($applied['fields'] === $preview['fields'] && $applied['terms'] === 1 && $applied['templates'] === 1, 'Apply agrees with preview when data and permissions stay the same.');
+    $taxonomy = new AISEO_Taxonomy_SEO();
+    $saved_term = $taxonomy->get_term_meta($term_id, 'category');
+    $assert($saved_term['title'] === $prefix . ' recipes' && $saved_term['noindex'] === false, 'Taxonomy title and explicit index setting transfer.');
+    $assert(get_option(AISEO_Title_Templates::OPTION_KEY)['post_title'] === '%title% | %sitename%' && count(get_option(AISEO_Title_Templates::OPTION_KEY)) === 2, 'Only selected compatible fields are saved and the source separator is preserved.');
+    $assert(get_post_meta($post, '_aiseo_canonical_url', true) === 'https://example.org/field-guide' && get_post_meta($post, '_aiseo_noindex', true) === '0', 'Existing explicit index remains protected on apply.');
+
+    $repeat = $importer->import_from('yoast', $scope);
+    $assert($repeat['count'] === 0 && $repeat['terms'] === 0 && $repeat['templates'] === 0, 'Reapplying the same import is idempotent.');
+    $overwritten = $importer->import_from('yoast', $scope + array('overwrite' => true));
+    $assert($overwritten['count'] === 1 && get_post_meta($post, '_aiseo_meta_title', true) === 'Field guide | custom' && get_post_meta($post, '_aiseo_noindex', true) === '1', 'An explicit overwrite reevaluates and updates supported fields.');
+
+    update_term_meta($term_id, 'rank_math_description', '%term% reference');
+    update_term_meta($term_id, 'rank_math_robots', array('nofollow', 'noarchive'));
+    update_option('rank-math-options-titles', array('pt_page_title' => '%title% %sep% %sitename%', 'title_separator' => '~'));
+    $rank = $importer->import_from('rankmath', $scope);
+    $saved_term = $taxonomy->get_term_meta($term_id, 'category');
+    $assert($rank['terms'] === 1 && $rank['templates'] === 1 && $saved_term['description'] === $prefix . ' reference' && $saved_term['nofollow'] && $saved_term['noarchive'], 'Rank Math term fields and page template use verified source storage.');
+    update_term_meta($term_id, '_seopress_social_fb_title', '%%term_title%% social');
+    update_option('seopress_titles_option_name', array('seopress_titles_tax_titles' => array('post_tag' => array('title' => '%%term_title%% %%sep%% %%sitetitle%%'))));
+    $seo = $importer->import_from('seopress', $scope);
+    $assert($seo['terms'] === 1 && $seo['templates'] === 1 && $taxonomy->get_term_meta($term_id, 'category')['og_title'] === $prefix . ' social', 'SEOPress term social titles and tag templates transfer from saved settings.');
+    $additional = $importer->import_from('aioseo', $scope + array('dry_run' => true));
+    $assert($additional['unsupported'] === array('terms', 'templates'), 'Sources with no verified extra mapping explain the skipped scopes.');
+
+    global $wpdb;
+    $redirects = new AISEO_Redirects();
+    $path = '/' . $prefix;
+    $native = array('enabled' => true, 'match_type' => 'url', 'action_type' => 'url', 'action_code' => 307, 'action_data' => array('url' => $path . '-destination?keep=1'));
+    $red_data = array('groups' => array(
+        array('id' => 1, 'status' => 'enabled', 'module_id' => 1),
+        array('id' => 2, 'status' => 'disabled', 'module_id' => 1),
+    ), 'redirects' => array(
+        $native + array('url' => $path . '-Exact/', 'group_id' => 1, 'match_data' => array('source' => array('flag_query' => 'exact', 'flag_case' => false, 'flag_trailing' => false))),
+        $native + array('url' => $path . '-Ignore/', 'match_data' => array('source' => array('flag_query' => 'ignore', 'flag_case' => true, 'flag_trailing' => true))),
+        $native + array('url' => $path . '-Needs-Review?role=member'),
+        $native + array('url' => $path . '-Missing-Group', 'group_id' => 901),
+        $native + array('url' => $path . '-Disabled-Group', 'group_id' => 2),
+    ));
+    $red = $redirects->import_redirect_file(wp_json_encode($red_data));
+    $assert($red['imported'] === 2 && count($red['errors']) === 3, 'Redirection imports unconditional rules and reports source queries and missing or disabled native groups.');
+    $rank_csv = "id,source,matching,destination,type,category,status,ignore\r\n1,{$path}-rank,exact,{$path}-destination?keep=1,302,,active,case\r\n2,{$path}-disabled,exact,{$path}-destination,302,,inactive,\r\n3,{$path}-regex,regex,{$path}-destination,302,,active,\r\n";
+    $rank_red = $redirects->import_redirect_file($rank_csv);
+    $assert($rank_red['imported'] === 1 && count($rank_red['errors']) === 2, 'Rank Math CSV handles active exact rules and skips disabled or regex rows.');
+    $ambiguous = $redirects->import_redirect_file("source,matching,destination,status,condition\n{$path}-unknown,exact,{$path}-destination,active,mobile\n");
+    $assert($ambiguous['imported'] === 0 && count($ambiguous['errors']) === 1, 'An unknown vendor condition column blocks reinterpretation.');
+    $duplicate = $redirects->import_redirect_file("source,matching,destination,status,status\n{$path}-unknown,exact,{$path}-destination,active,inactive\n");
+    $assert($duplicate['imported'] === 0 && count($duplicate['errors']) === 1, 'Duplicate header columns cannot turn a disabled redirect into an active one.');
+    $yoast_red = $redirects->import_redirect_file("Origin,Target,Type,Format\n{$path}-yoast,{$path}-destination,301,plain\n");
+    $seo_red = $redirects->import_redirect_file("{$path}-seo;{$path}-destination?keep=1;301;yes;with_ignored_param;0;;;both\n", 'seopress');
+    $assert($yoast_red['imported'] === 1 && $seo_red['imported'] === 1, 'Native Yoast and explicitly selected SEOPress exports import supported rows.');
+    $assert(!is_wp_error($redirects->create_redirect($path . '-legacy', $path . '-destination')), 'An existing manual redirect uses legacy semantics.');
+
+    $read_rule = static function ($source) use ($wpdb) {
+        return $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}aiseo_redirects WHERE source_url = %s", $source), ARRAY_A);
+    };
+    $match = new ReflectionMethod(AISEO_Redirects::class, 'match_imported_request');
+    if (PHP_VERSION_ID < 80100) {
+        $match->setAccessible(true);
+    }
+    $exact = $read_rule($path . '-Exact');
+    $ignore = $read_rule($path . '-Ignore');
+    $assert($match->invoke(null, $exact, $path . '-Exact/') && !$match->invoke(null, $exact, $path . '-Exact') && !$match->invoke(null, $exact, $path . '-exact/') && !$match->invoke(null, $exact, $path . '-Exact/?extra=1'), 'Exact matching respects the source case, slash and query constraints.');
+    $assert($match->invoke(null, $ignore, $path . '-ignore?extra=1')['target_url'] === $path . '-destination?keep=1' && !$match->invoke(null, $ignore, $path . '-ignore//') && $match->invoke(null, $ignore, $path . '-%69gnore/'), 'Redirection ignores case, one trailing slash and query when configured and decodes the request path.');
+    $rank_rule = $read_rule($path . '-rank');
+    $assert($match->invoke(null, $rank_rule, $path . '-RANK//?keep=2&q=a+b')['target_url'] === $path . '-destination?keep=1&keep=2&q=a%20b', 'Rank Math preserves query ordering, repeated keys and URL decoding.');
+    $assert($read_rule($path . '-legacy')['source_match'] === '', 'Legacy manual rules carry no imported conditions.');
+    $assert($redirects->import_redirect_file(wp_json_encode($red_data))['imported'] === 0, 'An existing source blocks importing the same rule again.');
+    $csv = $redirects->export_redirects();
+    $redirects->delete_redirect((int) $exact['id']);
+    $roundtrip = $redirects->import_redirect_file($csv);
+    $assert($roundtrip['imported'] === 1 && $read_rule($path . '-Exact')['source_match'] === $exact['source_match'], 'A Praison CSV round trip preserves imported conditions exactly.');
+} catch (Throwable $error) {
+    $failure = $error->getMessage();
+} finally {
+    wp_set_current_user($original_user);
+    wp_delete_post($post, true);
+    wp_delete_term($term_id, 'category');
+    foreach ($saved_options as $option => $value) {
+        if ($value === null) {
+            delete_option($option);
+        } else {
+            update_option($option, $value);
+        }
+    }
+    if (isset($redirects, $path)) {
+        $owned_ids = $wpdb->get_col($wpdb->prepare(
+            "SELECT id FROM {$wpdb->prefix}aiseo_redirects WHERE managed_object IN (%s, %s)",
+            'post-' . $post,
+            'term-' . $term_id
+        ));
+        foreach ($owned_ids as $id) {
+            $redirects->delete_redirect((int) $id);
+        }
+        foreach (array('-Exact', '-Ignore', '-rank', '-yoast', '-seo', '-legacy', '-unknown', '-Missing-Group', '-Disabled-Group') as $suffix) {
+            $id = $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}aiseo_redirects WHERE source_url = %s", $path . $suffix));
+            if ($id) {
+                $redirects->delete_redirect((int) $id);
+            }
+        }
+    }
+}
+if ($failure) {
+    WP_CLI::error($failure);
+}
+WP_CLI::success(sprintf('%d migration fidelity checks passed.', $checks));

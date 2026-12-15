@@ -129,45 +129,23 @@ class AISEO_Setup {
                 return $cached;
             }
         }
-        $sources = array(
-            array('slug' => 'yoast', 'label' => 'Yoast SEO', 'field' => '_yoast_wpseo_title'),
-            array('slug' => 'rankmath', 'label' => 'Rank Math', 'field' => 'rank_math_title'),
-            array('slug' => 'aioseo', 'label' => 'All in One SEO', 'field' => '_aioseo_title'),
-            array('slug' => 'seopress', 'label' => 'SEOPress', 'field' => '_seopress_titles_title'),
-        );
-        $counts = null;
-        if (class_exists('AISEO_Import_Export') && method_exists('AISEO_Import_Export', 'get_source_counts')) {
-            $counts = (new AISEO_Import_Export())->get_source_counts();
+        if (!class_exists('AISEO_Import_Export')) {
+            return array();
         }
+        $sources = array(
+            'yoast' => __('Yoast SEO', 'seo-wordpress'),
+            'rankmath' => __('Rank Math', 'seo-wordpress'),
+            'aioseo' => __('All in One SEO', 'seo-wordpress'),
+            'seopress' => __('SEOPress', 'seo-wordpress'),
+        );
+        foreach (AISEO_Import_Export::additional_sources() as $slug => $source) {
+            $sources[$slug] = $source['label'];
+        }
+        $counts = (new AISEO_Import_Export())->get_source_counts();
         $found = array();
-        if (is_array($counts)) {
-            foreach ($sources as $src) {
-                $count = isset($counts[$src['slug']]) ? (int) $counts[$src['slug']] : 0;
-                if ($count > 0) {
-                    $found[] = array(
-                        'slug' => $src['slug'],
-                        'label' => $src['label'],
-                        'count' => $count,
-                    );
-                }
-            }
-        } else {
-            global $wpdb;
-            foreach ($sources as $src) {
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in 10-minute transient below.
-                $count = (int) $wpdb->get_var(
-                    $wpdb->prepare(
-                        "SELECT COUNT(DISTINCT post_id) FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value <> ''",
-                        $src['field']
-                    )
-                );
-                if ($count > 0) {
-                    $found[] = array(
-                        'slug' => $src['slug'],
-                        'label' => $src['label'],
-                        'count' => $count,
-                    );
-                }
+        foreach ($sources as $slug => $label) {
+            if (!empty($counts[$slug])) {
+                $found[] = array('slug' => $slug, 'label' => $label, 'count' => $counts[$slug]);
             }
         }
         set_transient('aiseo_detected_seo_plugins', $found, 10 * MINUTE_IN_SECONDS);
@@ -255,7 +233,7 @@ class AISEO_Setup {
             $step = 5;
         } elseif ($action === 'finish') {
             update_option('aiseo_setup_complete', '1');
-            wp_safe_redirect(admin_url('admin.php?page=aiseo'));
+            wp_safe_redirect(admin_url('admin.php?page=aiseo#aiseo-next-actions'));
             exit;
         } elseif ($action === 'next') {
             $step = min(5, $step + 1);

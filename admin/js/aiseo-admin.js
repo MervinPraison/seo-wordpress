@@ -476,7 +476,7 @@
     /**
      * Render title/description format template preview string with realistic sample tokens.
      */
-    function renderTemplatePreview(template, sep) {
+    function renderTemplatePreview(template, sep, inputId) {
         var $titlesSection = $('#aiseo-settings-titles');
         var domSiteName = $titlesSection.length ? String($titlesSection.data('sitename') || '') : '';
         var domTagline = $titlesSection.length ? String($titlesSection.data('tagline') || '') : '';
@@ -499,9 +499,17 @@
             '%term_description%': 'In-depth tutorials and best practices for search optimization.',
             '%author_bio%': 'WordPress engineer and technical SEO specialist.'
         };
-        var out = String(template || '');
-        $.each(replacements, function (token, sample) {
-            out = out.split(token).join(sample);
+        var fields = /^aiseo_template_(post|page)_(title|description)$/.test(inputId)
+            ? ($titlesSection.data('field-samples') || {})
+            : {};
+        var out = String(template || '').replace(/%(?:field_[^%\s]*|[a-z_]+)%/g, function (token) {
+            if (Object.prototype.hasOwnProperty.call(replacements, token)) {
+                return replacements[token];
+            }
+            if (token.indexOf('%field_') === 0) {
+                return Object.prototype.hasOwnProperty.call(fields, token) ? fields[token] : '';
+            }
+            return token;
         });
         return out.replace(/\s{2,}/g, ' ').trim();
     }
@@ -925,6 +933,10 @@
             handleTablistKeydown($tabs, e, false);
         });
 
+        if (window.location.hash === '#aiseo-mon-tab-404') {
+            $('#aiseo-mon-tab-404').trigger('click');
+        }
+
         // Settings: Character counters ([data-target])
         function updateCharCounter($counter) {
             var targetId = String($counter.data('target') || '');
@@ -1004,7 +1016,7 @@
                 if (!inputEl) {
                     return;
                 }
-                var rendered = renderTemplatePreview(inputEl.value, sep);
+                var rendered = renderTemplatePreview(inputEl.value, sep, inputEl.id);
                 $preview.text(rendered || '—');
             });
         }

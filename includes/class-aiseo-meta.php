@@ -35,9 +35,12 @@ class AISEO_Meta {
         add_filter('pre_get_document_title', array($this, 'filter_document_title'), 10, 1);
         add_filter('wp_title', array($this, 'filter_wp_title'), 10, 3);
         
-        // Replace the canonical and the default robots tag. Leave the theme title tag in place.
+        // Replace the core canonical. WordPress handles robots output starting with 5.7.
         remove_action('wp_head', 'rel_canonical');
-        remove_action('wp_head', 'noindex', 1);
+        if (!function_exists('wp_robots')) {
+            remove_action('wp_head', 'noindex', 1);
+            add_action('wp_head', array($this, 'output_legacy_robots'), 1);
+        }
     }
 
     /**
@@ -559,11 +562,24 @@ class AISEO_Meta {
         return $raw !== '' ? esc_url($raw) : '';
     }
     
-    /**
-     * Output robots meta tag
-     *
-     * @param WP_Post $post Post object
-     */
+    /** Render the filtered directives on WordPress versions before 5.7. */
+    public function output_legacy_robots() {
+        $robots = get_option('blog_public') ? array() : array('noindex' => true, 'nofollow' => true);
+        $directives = array();
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Run the core hook on legacy WordPress where core does not render it.
+        foreach (apply_filters('wp_robots', $robots) as $directive => $value) {
+            if (is_string($value)) {
+                $directives[] = "$directive:$value";
+            } elseif ($value) {
+                $directives[] = $directive;
+            }
+        }
+        if ($directives) {
+            echo '<meta name="robots" content="' . esc_attr(implode(', ', $directives)) . '">' . "\n";
+        }
+    }
+
+    /** Filter robots directives on singular content. */
     public function filter_post_robots($robots) {
         if (!is_singular() || is_attachment()) {
             return $robots;
@@ -726,7 +742,7 @@ class AISEO_Meta {
 
         $custom = get_post_meta($post->ID, '_aiseo_meta_title', true);
         if (is_string($custom) && $custom !== '') {
-            return $custom;
+            return esc_html($custom);
         }
 
         return $title;
@@ -753,7 +769,7 @@ class AISEO_Meta {
         
         $custom = get_post_meta($post->ID, '_aiseo_meta_title', true);
         if (is_string($custom) && $custom !== '') {
-            return $custom;
+            return esc_html($custom);
         }
 
         return $title;

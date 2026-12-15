@@ -578,6 +578,22 @@ class AISEO_Admin {
                     'confirmImport' => __('Click again to import', 'seo-wordpress'),
                     'import' => __('Import', 'seo-wordpress'),
                     'importing' => __('Importing...', 'seo-wordpress'),
+                    'importPreview' => __('Previewing import...', 'seo-wordpress'),
+                    'importPreviewReady' => __('Preview ready. No data was written.', 'seo-wordpress'),
+                    'importApply' => __('Apply this import', 'seo-wordpress'),
+                    'importComplete' => __('Import finished.', 'seo-wordpress'),
+                    'importPostCount' => __('Posts', 'seo-wordpress'),
+                    'importTermCount' => __('Taxonomy terms', 'seo-wordpress'),
+                    'importTemplateCount' => __('Default templates', 'seo-wordpress'),
+                    'importFieldReport' => __('Field report', 'seo-wordpress'),
+                    'importExamples' => __('Example records', 'seo-wordpress'),
+                    'importChanged' => __('Changed', 'seo-wordpress'),
+                    'importPlanned' => __('Will change', 'seo-wordpress'),
+                    'importPreserved' => __('Preserved', 'seo-wordpress'),
+                    'importUnchanged' => __('Already matches', 'seo-wordpress'),
+                    'importReview' => __('Needs manual review', 'seo-wordpress'),
+                    'importFailedFields' => __('Failed', 'seo-wordpress'),
+                    'importUnsupported' => __('This source does not support the following selected data:', 'seo-wordpress'),
                     'selectJsonFile' => __('Please choose a JSON backup file to import.', 'seo-wordpress'),
                     'success' => __('Success!', 'seo-wordpress'),
                     'imported' => __('Imported', 'seo-wordpress'),
@@ -956,6 +972,7 @@ class AISEO_Admin {
 
         wp_localize_script('aiseo-gutenberg-sidebar', 'aiseoSidebar', array(
             'ajaxUrl' => admin_url('admin-ajax.php'),
+            'openSeoPanel' => AISEO_Metabox::should_open_seo_panel(),
             'metaboxNonce' => wp_create_nonce('aiseo_metabox_nonce'),
             'nonce' => wp_create_nonce('aiseo_admin_nonce'),
             'aiReady' => class_exists('AISEO_Helpers') && method_exists('AISEO_Helpers', 'is_ai_ready') ? AISEO_Helpers::is_ai_ready() : self::ai_is_ready(),
@@ -1861,7 +1878,7 @@ class AISEO_Admin {
     }
 
     /**
-     * Import redirects from an uploaded CSV file.
+     * Import redirects from an uploaded CSV or Redirection JSON file.
      */
     public function handle_import_redirects() {
         check_admin_referer('aiseo_import_redirects');
@@ -1885,9 +1902,18 @@ class AISEO_Admin {
             wp_safe_redirect(add_query_arg('aiseo_redirects', 'missing', $redirect));
             exit;
         }
-        $result = (new AISEO_Redirects())->bulk_import_redirects($raw);
+        $format = isset($_POST['aiseo_redirect_format']) ? sanitize_key(wp_unslash($_POST['aiseo_redirect_format'])) : 'auto';
+        $result = (new AISEO_Redirects())->import_redirect_file($raw, $format);
         $imported = isset($result['imported']) ? (int) $result['imported'] : 0;
-        wp_safe_redirect(add_query_arg('aiseo_redirects', 'imported', add_query_arg('aiseo_imported', (string) $imported, $redirect)));
+        $notice = 'imported';
+        $notice_key = 'aiseo_redirect_import_' . get_current_user_id();
+        if (!empty($result['errors'])) {
+            $notice = 'partial';
+            set_transient($notice_key, array('count' => count($result['errors']), 'sample' => array_slice($result['errors'], 0, 20)), 5 * MINUTE_IN_SECONDS);
+        } else {
+            delete_transient($notice_key);
+        }
+        wp_safe_redirect(add_query_arg(array('aiseo_redirects' => $notice, 'aiseo_imported' => (string) $imported), $redirect));
         exit;
     }
     
@@ -2491,14 +2517,23 @@ class AISEO_Admin {
         }
         
         $importer = new AISEO_Import_Export();
-        $result = $importer->import_from($source, array('overwrite' => $overwrite));
+        $dry_run = isset($_POST['dry_run']) && sanitize_key(wp_unslash($_POST['dry_run'])) === '1';
+        $result = $importer->import_from($source, array(
+            'overwrite' => $overwrite,
+            'dry_run' => $dry_run,
+            'report' => isset($_POST['report']) && sanitize_key(wp_unslash($_POST['report'])) === '1',
+            'include_terms' => isset($_POST['include_terms']) && sanitize_key(wp_unslash($_POST['include_terms'])) === '1',
+            'include_templates' => isset($_POST['include_templates']) && sanitize_key(wp_unslash($_POST['include_templates'])) === '1',
+        ));
         
         if (is_wp_error($result)) {
             wp_send_json_error($result->get_error_message());
         }
 
-        delete_transient('aiseo_dashboard_counts');
-        delete_transient('aiseo_dashboard_audit');
+        if (!$dry_run) {
+            delete_transient('aiseo_dashboard_counts');
+            delete_transient('aiseo_dashboard_audit');
+        }
         
         wp_send_json_success($result);
     }

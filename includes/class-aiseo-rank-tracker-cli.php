@@ -36,11 +36,14 @@ class AISEO_Rank_Tracker_CLI {
      * default: US
      * ---
      *
+     * [--confirm-cost]
+     * : Approve the DataForSEO charge for this lookup. Run as an administrator with --user.
+     *
      * ## EXAMPLES
      *
-     *     wp aiseo rank track "seo tips"
-     *     wp aiseo rank track "wordpress seo" --post-id=123
-     *     wp aiseo rank track "local seo" --location=UK
+     *     wp aiseo rank track "seo tips" --confirm-cost --user=admin
+     *     wp aiseo rank track "wordpress seo" --post-id=123 --confirm-cost --user=admin
+     *     wp aiseo rank track "local seo" --location=UK --confirm-cost --user=admin
      *
      * @param array $args Positional arguments
      * @param array $assoc_args Associative arguments
@@ -58,7 +61,7 @@ class AISEO_Rank_Tracker_CLI {
         WP_CLI::log('');
         
         $tracker = new AISEO_Rank_Tracker();
-        $result = $tracker->track_keyword($keyword, $post_id, $location);
+        $result = $tracker->track_keyword($keyword, $post_id, $location, !empty($assoc_args['confirm-cost']));
         
         if (is_wp_error($result)) {
             WP_CLI::error($result->get_error_message());
@@ -93,6 +96,9 @@ class AISEO_Rank_Tracker_CLI {
      * default: 30
      * ---
      *
+     * [--location=<location>]
+     * : Filter historical records by country.
+     *
      * [--format=<format>]
      * : Output format
      * ---
@@ -123,7 +129,7 @@ class AISEO_Rank_Tracker_CLI {
         WP_CLI::log('');
         
         $tracker = new AISEO_Rank_Tracker();
-        $history = $tracker->get_position_history($keyword, $days);
+        $history = $tracker->get_position_history($keyword, $days, $assoc_args['location'] ?? '');
         
         if (empty($history)) {
             WP_CLI::warning('No history found for this keyword');

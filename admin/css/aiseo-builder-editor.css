@@ -1,0 +1,30 @@
+.aiseo-builder-control {
+    display: grid;
+    gap: 0.8em;
+}
+.aiseo-builder-control form {
+    display: grid;
+    gap: 0.8em;
+}
+.aiseo-builder-control .aiseo-builder-field {
+    display: grid;
+    gap: 0.35em;
+}
+.aiseo-builder-control .aiseo-builder-input {
+    box-sizing: border-box;
+    width: 100%;
+    font-family: inherit;
+}
+.aiseo-builder-control .aiseo-builder-save {
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    padding: 0.5em 0.7em;
+    justify-self: start;
+    cursor: pointer;
+}
+.aiseo-builder-control .aiseo-builder-save:disabled {
+    cursor: wait;
+}
+.aiseo-builder-control a { text-decoration: underline; }
+.aiseo-builder-control [role="status"] { margin: 0; }
+.aiseo-builder-control [role="status"]:empty { margin-top: -0.8em; }

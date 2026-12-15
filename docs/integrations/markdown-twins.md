@@ -55,7 +55,7 @@ Turn on **Per-post Markdown twins** and save. Test a public post that you can al
 - **Format.** Look for `Content-Type: text/markdown`.
 - **Indexing.** Look for `X-Robots-Tag: noindex`.
 - **Canonical.** Check that the link points to the original article.
-- **Access.** While signed out, request a password-protected or noindexed post’s twin. Its Markdown body should be unavailable.
+- **Access.** While signed out, request the twin of a password-protected or noindexed post, or one marked `nosnippet`. Its Markdown body should be unavailable.
 
 <Accordion title="How can I restrict custom member content?">
 

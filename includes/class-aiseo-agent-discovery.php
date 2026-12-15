@@ -145,8 +145,8 @@ class AISEO_Agent_Discovery {
             return false;
         }
 
-        // 5. Not noindexed.
-        if (self::is_post_noindex($post->ID)) {
+        // 5. Honor indexing and excerpt preferences.
+        if (self::is_post_noindex($post->ID) || in_array(get_post_meta($post->ID, '_aiseo_nosnippet', true), array(true, 1, '1'), true)) {
             return false;
         }
 

@@ -21,6 +21,11 @@
         var $metaboxInner = $metabox.hasClass('aiseo-metabox') ? $metabox : $metabox.find('.aiseo-metabox').first();
 
         var cfg = window.aiseoMetaboxConfig || {};
+        if (cfg.openSeoPanel && !cfg.isBlockEditor && $metabox.is(':visible')) {
+            $metabox.removeClass('closed').find('.handlediv').first().attr('aria-expanded', 'true');
+            $metabox[0].scrollIntoView();
+        }
+
         var isSyncingFromStore = false;
         var dupState = {
             keyword: ($metabox.find('#aiseo_focus_keyword').val() || '').trim().toLowerCase(),

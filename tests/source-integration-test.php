@@ -231,10 +231,10 @@ try {
         $check((string) $offers[0]['shippingDetails']['shippingRate']['value'] === '0', 'Explicit free shipping is represented in the variation offer');
     }
 
-    set_transient('aiseo_llms_doc', 'stale');
+    set_transient(AISEO_Llms::CACHE_KEY_SHORT, 'stale');
     set_transient('aiseo_schema_aggregation_doc', array('@graph' => array()));
     update_post_meta($first, '_aiseo_noindex', '1');
-    $check(get_transient('aiseo_llms_doc') === false && get_transient('aiseo_schema_aggregation_doc') === false, 'Direct visibility changes expire both discovery caches');
+    $check(get_transient(AISEO_Llms::CACHE_KEY_SHORT) === false && get_transient('aiseo_schema_aggregation_doc') === false, 'Direct visibility changes expire both discovery caches');
 } finally {
     unset($_REQUEST['_wpnonce'], $_GET['aiseo_map_page']);
     wp_set_current_user($previous_user);

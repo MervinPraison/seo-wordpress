@@ -15,6 +15,7 @@
 /.idea
 /.claude
 /.cursor
+/.playwright-cli
 .DS_Store
 Thumbs.db
 

@@ -10,8 +10,8 @@ steps:
     description: A URL-prefix property and a domain property have different identifiers. Copy the exact one from the account with access.
   - title: Authorize WordPress
     description: Register the displayed Redirect URI with the OAuth client and connect using the Google account for the property.
-  - title: Review the two tables
-    description: Top pages and top queries are ranked independently over the report period. Open Search Console to filter a query by page.
+  - title: Choose a page to review
+    description: Find pages with impressions and few clicks. Open the page in WordPress to review its SEO title and description.
 ```
 
 ## Connect a property
@@ -54,13 +54,133 @@ Open **AISEO → Monitoring → Search Performance (GSC)** and refresh the data.
 
 | Dashboard detail | How to compare it with Google |
 | --- | --- |
-| Reporting period | Use the same property and 28-day window, ending two days before today. |
+| Reporting period | The site overview uses 28 days, ending two days before today in Google's Pacific time zone. |
 | Freshness | A successful response is cached for six hours. |
-| Top results | The top ten queries and top ten pages are ranked independently. To filter queries for one page, open Search Console. |
+| Top results | The top ten queries and top ten pages are ranked independently. Search Console can omit some rows. |
+
+## Compare periods and filter traffic
+
+<Steps>
+<Step title="Choose a date range">
+
+Open **Detailed performance report** and select **28 days** or **90 days**. Each compares with the immediately preceding period of the same length.
+
+</Step>
+<Step title="Filter the report">
+
+Pick a device, enter a three-letter country code, or paste a published page's permalink. You can combine all three filters. Choose **Run report** to see totals and the queries for that selection.
+
+</Step>
+<Step title="Find what changed">
+
+Compare clicks, impressions, CTR, and average position with the previous period. Open the daily, device, or country breakdown for more context. Submitted sitemaps show the whole property's last read dates, errors, and warnings.
+
+</Step>
+</Steps>
+
+<Accordion title="Why is part of the report unavailable?">
+
+Google may return a partial report or omit rows for a small audience. The detailed report runs on demand and is stored for six hours for the administrator who requested it. The main dashboard keeps its own unfiltered overview.
+
+</Accordion>
+
+## Find pages that gained or lost traffic
+
+<Steps>
+<Step title="Run a site comparison">
+
+Open **Detailed performance report**. Leave **Page URL** empty, choose a date range and any device or country filters, then select **Run report**.
+
+</Step>
+<Step title="Sort by the change you want to investigate">
+
+In **Page gains and losses**, sort by click or impression gains and losses. Each period compares up to 500 page rows returned by Google. A dash means the page was missing from one or both samples. A reported zero is shown as `0`.
+
+</Step>
+<Step title="See a page's queries">
+
+Select **View queries** on a published page you can edit. The query report uses the same dates, device, and country. Choose **Back to page changes** to return to the saved comparison.
+
+</Step>
+</Steps>
+
+<Accordion title="What can I learn from a page losing clicks?">
+
+- **Impressions also fell.** Check whether demand changed, whether the page moved, or whether Google still has the intended URL indexed.
+- **Impressions stayed steady.** Review the queries for that page and see whether its title and description still match them.
+
+</Accordion>
+
+## Inspect a published URL
+
+1. Open **URL Inspection**, paste a published page's permalink, and select **Inspect URL**.
+2. Check Google's recorded index status, last crawl, and selected canonical where available.
+3. Follow the Google Search Console link for the full inspection. Use Google Search Console for live testing or an indexing request.
+
+## Schedule checks for priority pages
+
+```diagram
+type: flow
+label: Check important URLs over time
+steps:
+  - title: Add a published permalink
+    description: Choose a page inside the connected property that you have permission to edit.
+  - title: Let WordPress run the check
+    description: WordPress checks up to three eligible URLs per run. Each URL is checked at most daily.
+  - title: Review the latest result
+    description: Open Scheduled URL inspections in Monitoring for the most recent successful status and check time.
+```
+
+<Steps>
+<Step title="Select the pages to watch">
+
+In **Monitoring → Search Performance (GSC)**, open **Scheduled URL checks**. Paste a published permalink and select **Schedule check**. You can add up to 25 pages.
+
+</Step>
+<Step title="Check the result or remove a URL">
+
+Return to the same panel after WordPress Cron runs. A failed check preserves the last successful result while it is available. Select **Remove** to stop checks for a page.
+
+</Step>
+</Steps>
+
+<Accordion title="Why is a scheduled check pending or paused?">
+
+WordPress Cron depends on site traffic unless your host runs it on a timer. Manual and scheduled checks share a limit of 16 requests per property per hour. Google can apply additional limits and AISEO pauses requests when Google signals a quota error. A page must stay published and editable by the administrator who added it. Changing the property or connection clears the list.
+
+</Accordion>
+
+## Review search snippets
+
+<Steps>
+<Step title="Choose a page">
+
+Open **Pages to review**. The report checks up to 500 available Search Console page rows for at least 50 impressions and a click-through rate below 2%. It prioritizes pages with the most impressions and shows up to ten published WordPress pages.
+
+</Step>
+
+<Step title="Check what people searched for">
+
+Run a detailed report with the page permalink. Compare the queries with the page's purpose and the title and description people may see.
+
+</Step>
+
+<Step title="Edit and track">
+
+Select the page title to open its WordPress editor. Preview any wording changes and check the same page's performance in a later reporting window.
+
+</Step>
+</Steps>
 
 <Accordion title="Why is the table empty after connecting?">
 
 - **Authorization failed.** Compare the callback URLs character for character and check which Google account granted access.
 - **Connected with no rows.** A property with little search activity can return an empty table.
+
+</Accordion>
+
+<Accordion title="Why didn't the report change after a refresh?">
+
+If Google cannot return a complete report, AISEO keeps the last successful one until its cache expires. Verify the property identifier and the connected account, then select **Refresh Data** again.
 
 </Accordion>

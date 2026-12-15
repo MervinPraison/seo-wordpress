@@ -73,24 +73,37 @@ function aiseo_render_technical_seo_view() {
         if (isset($_GET['aiseo_redirects'])) {
             // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only redirect notice parameter.
             $redirect_notice = sanitize_key(wp_unslash($_GET['aiseo_redirects']));
-            if ($redirect_notice === 'imported') {
+            if (in_array($redirect_notice, array('imported', 'partial'), true)) {
                 // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only imported row count for status notice.
                 $imported_count = isset($_GET['aiseo_imported']) ? absint($_GET['aiseo_imported']) : 0;
-                echo '<div class="notice notice-success is-dismissible"><p>' . esc_html(sprintf(
+                $import_issues = $redirect_notice === 'partial' ? get_transient('aiseo_redirect_import_' . get_current_user_id()) : false;
+                echo '<div class="notice ' . esc_attr($redirect_notice === 'partial' ? 'notice-warning' : 'notice-success') . ' is-dismissible"><p>' . esc_html(sprintf(
                     /* translators: %d: number of redirects imported */
                     _n('%d redirect imported.', '%d redirects imported.', $imported_count, 'seo-wordpress'),
                     $imported_count
-                )) . '</p></div>';
+                )) . '</p>';
+                if ($import_issues) {
+                    echo '<details><summary>' . esc_html(sprintf(
+                        /* translators: %d: number of redirect rules that were skipped. */
+                        _n('%d rule skipped', '%d rules skipped', $import_issues['count'], 'seo-wordpress'),
+                        $import_issues['count']
+                    )) . '</summary><ul>';
+                    foreach ($import_issues['sample'] as $issue) {
+                        echo '<li>' . esc_html($issue) . '</li>';
+                    }
+                    echo '</ul></details>';
+                }
+                echo '</div>';
             } elseif ($redirect_notice === 'missing') {
-                echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__('Choose a CSV file to import.', 'seo-wordpress') . '</p></div>';
+                echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__('Choose a CSV or Redirection JSON file to import.', 'seo-wordpress') . '</p></div>';
             } elseif ($redirect_notice === 'too_large') {
-                echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__('The CSV file is larger than 512 KB.', 'seo-wordpress') . '</p></div>';
+                echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__('The import file is larger than 512 KB.', 'seo-wordpress') . '</p></div>';
             }
         }
         ?>
         <div class="aiseo-card">
             <div class="aiseo-card-header">
-                <h3 class="aiseo-card-title"><?php esc_html_e('CSV import and export', 'seo-wordpress'); ?></h3>
+                <h3 class="aiseo-card-title"><?php esc_html_e('Import and export redirects', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
                 <p class="description"><?php esc_html_e('Columns: Source URL, Target URL, Type. Type may be 301, 302, 307, 308, or 410.', 'seo-wordpress'); ?></p>
@@ -103,8 +116,15 @@ function aiseo_render_technical_seo_view() {
                     <?php wp_nonce_field('aiseo_import_redirects'); ?>
                     <input type="hidden" name="action" value="aiseo_import_redirects" />
                     <div class="aiseo-form-group">
-                        <label class="aiseo-form-label" for="aiseo_redirects_csv"><?php esc_html_e('Import CSV', 'seo-wordpress'); ?></label>
-                        <input type="file" name="aiseo_redirects_csv" id="aiseo_redirects_csv" accept=".csv,text/csv" />
+                        <label class="aiseo-form-label" for="aiseo_redirects_csv"><?php esc_html_e('CSV or Redirection JSON', 'seo-wordpress'); ?></label>
+                        <input type="file" name="aiseo_redirects_csv" id="aiseo_redirects_csv" accept=".csv,.json,text/csv,application/json" required />
+                    </div>
+                    <div class="aiseo-form-group">
+                        <label class="aiseo-form-label" for="aiseo_redirect_format"><?php esc_html_e('File format', 'seo-wordpress'); ?></label>
+                        <select name="aiseo_redirect_format" id="aiseo_redirect_format">
+                            <option value="auto"><?php esc_html_e('Detect automatically', 'seo-wordpress'); ?></option>
+                            <option value="seopress"><?php esc_html_e('SEOPress CSV', 'seo-wordpress'); ?></option>
+                        </select>
                     </div>
                     <button type="submit" class="button"><?php esc_html_e('Import redirects', 'seo-wordpress'); ?></button>
                 </form>

@@ -19,6 +19,8 @@ class AISEO_Title_Templates {
      * Option key for title templates
      */
     const OPTION_KEY = 'aiseo_title_templates';
+    const PUBLIC_FIELDS_OPTION = 'aiseo_title_template_fields';
+    const FIELD_TOKEN = '/%field_([^%\s]*)%/';
     
     /**
      * Default templates
@@ -86,11 +88,12 @@ class AISEO_Title_Templates {
     /**
      * Update templates
      *
-     * @param array $templates Templates to update
+     * @param array $templates Templates to update.
+     * @param bool  $include_defaults Whether to persist defaults for unsaved keys.
      * @return bool Success
      */
-    public function update_templates($templates) {
-        $current = $this->get_templates();
+    public function update_templates($templates, $include_defaults = true) {
+        $current = $include_defaults ? $this->get_templates() : (array) get_option(self::OPTION_KEY, array());
         
         // Sanitize and merge
         foreach ($templates as $key => $value) {
@@ -99,7 +102,11 @@ class AISEO_Title_Templates {
             }
         }
         
-        return update_option(self::OPTION_KEY, $current);
+        $updated = update_option(self::OPTION_KEY, $current);
+        if ($updated) {
+            delete_transient('aiseo_dashboard_audit');
+        }
+        return $updated;
     }
     
     /**
@@ -109,6 +116,46 @@ class AISEO_Title_Templates {
      */
     public function get_placeholders() {
         return $this->placeholders;
+    }
+
+    /** The exact post metadata keys an administrator has chosen to publish in formats. */
+    public function get_public_fields() {
+        return $this->normalize_public_fields((array) get_option(self::PUBLIC_FIELDS_OPTION, array()));
+    }
+
+    /** Save keys only. Values stay on the post and can be revoked at any time. */
+    public function update_public_fields($input) {
+        if (!current_user_can('manage_options') || !is_string($input)) {
+            return false;
+        }
+        $keys = preg_split('/[\s,]+/', $input, -1, PREG_SPLIT_NO_EMPTY);
+        $fields = $this->normalize_public_fields($keys);
+        // Keep the allow-list out of the autoloaded options. Only custom formats need it.
+        $updated = update_option(self::PUBLIC_FIELDS_OPTION, $fields, false);
+        if ($updated) {
+            delete_transient('aiseo_dashboard_audit');
+        }
+        return $updated;
+    }
+
+    private function normalize_public_fields($keys) {
+        $fields = array();
+        foreach ($keys as $key) {
+            if (is_string($key) && preg_match('/\A[A-Za-z][A-Za-z0-9_-]{0,63}\z/', $key) && !is_protected_meta($key, 'post')) {
+                $fields[$key] = $key;
+                if (count($fields) >= 30) {
+                    break;
+                }
+            }
+        }
+        return array_values($fields);
+    }
+
+    /** Whether saving a generated snapshot would pin a dynamic field value. */
+    public function post_format_uses_public_fields($post, $field) {
+        $context = $post->post_type === 'page' ? 'page' : 'post';
+        $templates = $this->get_templates();
+        return (bool) preg_match(self::FIELD_TOKEN, $templates[$context . '_' . $field]);
     }
     
     /**
@@ -134,7 +181,7 @@ class AISEO_Title_Templates {
         }
         $templates = $this->get_templates();
         $key = ($post->post_type === 'page') ? 'page_title' : 'post_title';
-        return $this->parse_template($templates[$key], array('title' => $post->post_title), $templates);
+        return $this->parse_template($templates[$key], array('title' => $post->post_title), $templates, array(), $post);
     }
 
     /**
@@ -160,7 +207,8 @@ class AISEO_Title_Templates {
             array(
                 '%excerpt%' => AISEO_Helpers::truncate_text($excerpt, 160),
                 '%content%' => AISEO_Helpers::truncate_text(wp_strip_all_tags((string) $post->post_content), 160),
-            )
+            ),
+            $post
         );
         return AISEO_Helpers::truncate_text($parsed, 160);
     }
@@ -255,11 +303,12 @@ class AISEO_Title_Templates {
         }
         
         // Parse template and build title
-        $parsed_title = $this->parse_template($template, $title_parts, $templates);
+        $post = is_singular() ? get_queried_object() : null;
+        $parsed_title = $this->parse_template($template, $title_parts, $templates, array(), $post);
         
         if (!empty($parsed_title)) {
             // Return as single title to override default behavior
-            return array('title' => $parsed_title);
+            return array('title' => esc_html($parsed_title));
         }
         
         return $title_parts;
@@ -322,9 +371,10 @@ class AISEO_Title_Templates {
      * @param array $title_parts Original title parts
      * @param array $templates All templates
      * @param array $extra Extra placeholder replacements.
+     * @param WP_Post|null $post Explicit post context for user-approved custom fields.
      * @return string Parsed title
      */
-    private function parse_template($template, $title_parts, $templates, $extra = array()) {
+    private function parse_template($template, $title_parts, $templates, $extra = array(), $post = null) {
         $replacements = array(
             '%sitename%' => get_bloginfo('name'),
             '%tagline%' => get_bloginfo('description'),
@@ -389,11 +439,28 @@ class AISEO_Title_Templates {
         }
         
         // Replace placeholders
-        $title = str_replace(
-            array_keys($replacements),
-            array_values($replacements),
-            $template
-        );
+        if (preg_match_all(self::FIELD_TOKEN, $template, $matches)) {
+            $fields = $post instanceof WP_Post && $post->post_status === 'publish' && $post->post_password === ''
+                && is_post_type_viewable($post->post_type) ? $this->get_public_fields() : array();
+            foreach ($matches[1] as $index => $key) {
+                $token = $matches[0][$index];
+                if (array_key_exists($token, $replacements)) {
+                    continue;
+                }
+                $value = '';
+                if (in_array($key, $fields, true)) {
+                    $values = get_post_meta($post->ID, $key, false);
+                    if (count($values) === 1 && (is_string($values[0]) || is_int($values[0]) || is_float($values[0]))) {
+                        $value = sanitize_text_field((string) $values[0]);
+                    }
+                }
+                $replacements[$token] = $value;
+            }
+            // Expand only tokens in the format, never tokens contained in field values.
+            $title = strtr($template, $replacements);
+        } else {
+            $title = str_replace(array_keys($replacements), array_values($replacements), $template);
+        }
         if ($page > 1 && strpos($template, '%page%') === false && $replacements['%page%'] !== '') {
             $title .= ' ' . $templates['separator'] . ' ' . $replacements['%page%'];
         }

@@ -963,39 +963,122 @@
             saveNext(0);
         });
 
-        // Import from other SEO plugins (two-step inline confirm + overwrite flag + button restore)
+        var $importControls = $('.aiseo-import-btn, #aiseo-import-overwrite, #aiseo-import-terms, #aiseo-import-templates');
+        var $importResult = $('#aiseo-import-result');
+
+        $importControls.filter('input').on('change', function () {
+            $importResult.find('.aiseo-apply-import').remove();
+        });
+
+        function migrationReport(data, label, apply) {
+            var counts = {
+                posts: text('importPostCount', 'Posts'),
+                terms: text('importTermCount', 'Taxonomy terms'),
+                templates: text('importTemplateCount', 'Default templates')
+            };
+            var outcomes = {
+                changed: data.dry_run ? text('importPlanned', 'Will change') : text('importChanged', 'Changed'),
+                preserved: text('importPreserved', 'Preserved'),
+                unchanged: text('importUnchanged', 'Already matches'),
+                review: text('importReview', 'Needs manual review'),
+                failed: text('importFailedFields', 'Failed')
+            };
+            var fieldLabel = function (field) {
+                return String(field).replace(/[._]/g, ' ');
+            };
+            var $report = $('<div></div>');
+            $report.append($('<p></p>').text(label + ' — ' + (data.dry_run
+                ? text('importPreviewReady', 'Preview ready. No data was written.')
+                : text('importComplete', 'Import finished.'))));
+            var $counts = $('<ul></ul>');
+            $counts.append($('<li></li>').text(counts.posts + ': ' + data.count));
+            $counts.append($('<li></li>').text(counts.terms + ': ' + data.terms));
+            $counts.append($('<li></li>').text(counts.templates + ': ' + data.templates));
+            $report.append($counts);
+            if (data.unsupported && data.unsupported.length) {
+                $report.append($('<p></p>').text(text('importUnsupported', 'This source does not support the following selected data:') + ' ' +
+                    data.unsupported.map(function (kind) { return counts[kind]; }).join(', ')));
+            }
+            var fields = data.fields || {};
+            if (Object.keys(fields).length) {
+                var $details = $('<details></details>').append($('<summary></summary>').text(text('importFieldReport', 'Field report')));
+                var $fields = $('<ul></ul>');
+                var totals = {};
+                Object.keys(fields).forEach(function (field) {
+                    var fieldCounts = [];
+                    Object.keys(outcomes).forEach(function (outcome) {
+                        if (fields[field][outcome]) {
+                            fieldCounts.push(outcomes[outcome] + ' ' + fields[field][outcome]);
+                            totals[outcome] = (totals[outcome] || 0) + fields[field][outcome];
+                        }
+                    });
+                    $fields.append($('<li></li>').text(fieldLabel(field) + ' — ' + fieldCounts.join(', ')));
+                });
+                var summary = Object.keys(outcomes).filter(function (outcome) {
+                    return totals[outcome];
+                }).map(function (outcome) {
+                    return outcomes[outcome] + ': ' + totals[outcome];
+                });
+                $report.append($('<p></p>').text(summary.join(' · ')));
+                $details.append($fields);
+                var examples = data.examples || {};
+                if (Object.keys(examples).length) {
+                    var $examples = $('<ul></ul>');
+                    Object.keys(examples).forEach(function (outcome) {
+                        examples[outcome].forEach(function (example) {
+                            var kind = example.kind === 'post' ? counts.posts : example.kind === 'term' ? counts.terms : counts.templates;
+                            var name = kind + (example.id ? ' #' + example.id : '') + ' — ' + fieldLabel(example.field);
+                            $examples.append($('<li></li>').text(outcomes[outcome] + ': ' + name));
+                        });
+                    });
+                    $details.append($('<p></p>').text(text('importExamples', 'Example records')), $examples);
+                }
+                $report.append($details);
+            }
+            if (apply && (data.count || data.terms || data.templates)) {
+                $report.append($('<button type="button" class="button button-primary aiseo-apply-import"></button>')
+                    .text(text('importApply', 'Apply this import')).on('click', apply));
+            }
+            $importResult.removeAttr('hidden').show().find('.aiseo-result-content').empty().append($report);
+            $importResult.trigger('focus');
+        }
+
         $('.aiseo-import-btn').on('click', function () {
             var $btn = $(this);
             var source = String($btn.data('source') || '');
-            var origLabel = $btn.data('orig-label');
-            if (!origLabel && !$btn.data('aiseo-confirming')) {
-                origLabel = $btn.text().trim();
-                $btn.data('orig-label', origLabel);
-            }
+            var legacy = source === 'praison';
+            var origLabel = $btn.data('orig-label') || $btn.text().trim();
+            var label = $btn.closest('.aiseo-import-card').find('.aiseo-import-card-head strong').text();
+            $btn.data('orig-label', origLabel);
+            $importResult.find('.aiseo-apply-import').remove();
+            var options = {
+                action: 'aiseo_import_seo',
+                source: source,
+                overwrite: $('#aiseo-import-overwrite').is(':checked') ? 1 : 0,
+                include_terms: !legacy && $('#aiseo-import-terms').is(':checked') ? 1 : 0,
+                include_templates: !legacy && $('#aiseo-import-templates').is(':checked') ? 1 : 0,
+                report: legacy ? 0 : 1,
+                nonce: bulkNonce
+            };
 
-            var confirmLabel = text('confirmImport', 'Click again to import');
-            var runImport = function () {
-                var overwrite = $('#aiseo-import-overwrite').is(':checked') ? 1 : 0;
-                setBtn($btn, 'dashicons-update dashicons-spin', text('importing', 'Importing...'), true);
+            function runImport(preview) {
+                $importResult.find('.aiseo-apply-import').remove();
+                $importControls.prop('disabled', true);
+                setBtn($btn, 'dashicons-update dashicons-spin', preview ? text('importPreview', 'Previewing import...') : text('importing', 'Importing...'), true);
                 $.ajax({
                     url: aiseoAdmin.ajaxUrl,
                     type: 'POST',
-                    data: {
-                        action: 'aiseo_import_seo',
-                        source: source,
-                        overwrite: overwrite,
-                        nonce: bulkNonce
-                    },
+                    data: $.extend({}, options, {dry_run: preview ? 1 : 0}),
                     success: function (response) {
                         if (response && response.success && response.data) {
-                            var count = typeof response.data.imported !== 'undefined'
-                                ? response.data.imported
-                                : (typeof response.data.count !== 'undefined' ? response.data.count : 0);
-                            var $p = $('<p></p>');
-                            $p.append($('<strong></strong>').text(text('success', 'Success!')));
-                            $p.append(document.createTextNode(' ' + text('imported', 'Imported') + ' ' + count + ' ' + text('itemsFrom', 'items from') + ' ' + source.toUpperCase()));
-                            $('#aiseo-import-result').removeAttr('hidden').show().find('.aiseo-result-content').empty().append($p);
-                            if ($('#aiseo-bulk-table-body').length) {
+                            if (legacy) {
+                                var imported = response.data.imported || 0;
+                                var $message = $('<p></p>').text(text('imported', 'Imported') + ' ' + imported + ' ' + text('itemsFrom', 'items from') + ' ' + label);
+                                $importResult.removeAttr('hidden').show().find('.aiseo-result-content').empty().append($message);
+                            } else {
+                                migrationReport(response.data, label, preview ? function () { runImport(false); } : null);
+                            }
+                            if (!preview && $('#aiseo-bulk-table-body').length) {
                                 loadBulkSheet(1);
                             }
                         } else if (typeof window.aiseoNotify === 'function') {
@@ -1008,15 +1091,16 @@
                         }
                     },
                     complete: function () {
-                        setBtn($btn, 'dashicons-download', origLabel || text('import', 'Import'), false);
+                        $importControls.prop('disabled', false);
+                        setBtn($btn, 'dashicons-download', origLabel, false);
                     }
                 });
-            };
+            }
 
-            if (typeof window.aiseoConfirmButton === 'function') {
-                window.aiseoConfirmButton($btn, confirmLabel, runImport);
+            if (legacy && typeof window.aiseoConfirmButton === 'function') {
+                window.aiseoConfirmButton($btn, text('confirmImport', 'Click again to import'), function () { runImport(false); });
             } else {
-                runImport();
+                runImport(!legacy);
             }
         });
 

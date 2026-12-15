@@ -58,10 +58,12 @@ navigation:
       icon: panels-top-left
       pages:
       - editor/seo-sidebar
+      - editor/builder-seo
       - features/meta-optimization
       - features/title-optimization
       - features/meta-description
       - editor/title-templates
+      - editor/custom-field-formats
       - editor/description-templates
       - editor/metadata-on-save
       - editor/search-preview

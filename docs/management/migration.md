@@ -1,55 +1,95 @@
 # Import from another SEO plugin
 
-Import supported post metadata from Yoast SEO, Rank Math, All in One SEO, or SEOPress into Praison AI SEO.
-
-The importer also supports legacy Praison metadata. It can copy the fields each source actually saved.
+Move saved search titles, descriptions and other SEO fields into Praison AI SEO. Review the preview first, then apply the same selections.
 
 ```diagram
 type: flow
-label: Move existing SEO fields
+label: Preview and verify an SEO migration
+numbered: true
 steps:
-  - title: Capture examples
-    description: Back up the database and record a title, description, canonical and indexing settings for representative pages.
-  - title: Import the source
-    description: Choose the detected source in the import screen or wizard. Keep existing destination values unless you intend to overwrite them.
-  - title: Check public HTML
-    description: Compare the imported fields and live tags on posts, pages and any migrated custom types before retiring the old output.
+  - title: Back up and sample
+    description: Save the database and capture the search snippet and indexing settings for a few representative URLs.
+  - title: Preview a source
+    description: Select what to include and see the fields that will change, stay protected or need manual review.
+  - title: Apply and check
+    description: Apply the migration, inspect representative public URLs and resolve any fields marked for review.
 ```
 
-## Transfer and verify metadata
+## Preview and apply
 
 <Steps>
-<Step title="Record a baseline">
+<Step title="Open Bulk Editor">
 
-Back up your WordPress database while the old plugin's data is still available. Record a few important pages' titles, descriptions, canonicals, and indexing settings.
-
-</Step>
-
-<Step title="Locate detected metadata">
-
-Open **AISEO → Bulk Editor → Import / Export**, or use the detected-source import in the setup wizard. The import screen shows the public post types with detectable source metadata.
+Go to **AISEO → Bulk Editor → Import / Export**. Each source card shows a detected post count. A site that relies on default templates may have few saved post fields to detect.
 
 </Step>
+<Step title="Choose what to transfer">
 
-<Step title="Choose overwrite behavior">
-
-Pick the source. Leave **Overwrite existing AISEO data** off to preserve existing destination values. Use overwrite only when the source should replace the relevant fields.
+Keep **Overwrite existing AISEO data** off to protect saved destination fields. For Yoast SEO, Rank Math, or SEOPress, you can also select **Taxonomy metadata** and **Default title and description templates**.
 
 </Step>
+<Step title="Review the report">
 
-<Step title="Check representative pages">
+Choose **Preview import** for the source. Expand **Field report** to see which fields will change, which already match, and which need manual review. Example records show field names and IDs. Preview leaves stored data intact.
 
-Review the import results and compare representative posts, pages, and custom post types. Check the saved fields in the editor and the tags in the public HTML after switching which plugin supplies them.
+</Step>
+<Step title="Apply and check the output">
+
+Choose **Apply this import**. Compare the finished report with the preview, then check key search snippets, canonicals, indexing directives, and social previews after switching which plugin serves them.
 
 </Step>
 </Steps>
 
-<Accordion title="Why does my source have zero matching posts?">
+## Check what transfers
 
-If a source count is zero, confirm the old plugin saved metadata on the relevant posts. A title calculated from its global template might never have existed as a post-level field.
+<Tabs>
+<Tab title="Posts and pages">
+
+Each source can transfer its saved titles and descriptions. Public custom post types are included when the source has saved fields on them.
+
+| Source | Other post fields to verify |
+| --- | --- |
+| Yoast SEO, Rank Math, SEOPress | Canonical, primary focus keyword, supported indexing controls, and saved Facebook and X titles and descriptions |
+| All in One SEO | Canonical, primary focus keyword, explicit indexing restrictions, and Facebook and X titles and descriptions |
+| The SEO Framework | Canonical, indexing restrictions, and Facebook and X titles and descriptions |
+| Slim SEO | Canonical and noindex |
+| SmartCrawl | Canonical, primary focus keyword, indexing restrictions, and Facebook and X titles and descriptions |
+
+</Tab>
+<Tab title="Terms and templates">
+
+- **Taxonomy metadata** includes supported search titles, descriptions, canonicals, robots directives, social text and locally attached social images. Check important category, tag and public custom taxonomy pages.
+- **Default templates** cover posts, pages, categories and tags. The preview reports template variables that need manual review.
+- The taxonomy and template choices require a WordPress administrator. Available mappings are for Yoast SEO, Rank Math and SEOPress.
+
+</Tab>
+<Tab title="Redirects and other settings">
+
+Use the [Redirects Manager file import](/docs/technical/redirect-csv) for Praison CSV, Redirection JSON, and supported Yoast, Rank Math and SEOPress CSV files. Verify paths before retiring your old redirect manager.
+
+Recreate custom schema, unsupported variables, post social images, scripts and service connections where needed. Keep copies of credentials in their original services and connect them again from AISEO Settings.
+
+</Tab>
+</Tabs>
+
+## Preview from the command line
+
+```bash
+wp aiseo import metadata yoast --dry-run --include-terms --include-templates --user=admin
+wp aiseo import metadata rankmath --post-type=page --dry-run --format=json --user=admin
+```
+
+Remove `--dry-run` to apply with the same options. Use `--overwrite` when you intend to replace a saved destination field.
+
+<AccordionGroup>
+<Accordion title="Why does a field need manual review?">
+
+A source may use a template variable that has no equivalent, an external image without a local attachment, or a canonical that cannot be imported safely. Open the report and use its post or term ID to find the record. If another plugin changed the source or destination after the preview, apply evaluates the latest values.
 
 </Accordion>
+<Accordion title="How do I use the setup wizard or import a Praison backup?">
 
-For a file already exported by Praison AI SEO, use [JSON restore](/docs/management/backup-restore).
+Setup offers post-level import from detected plugins. Use Bulk Editor for the preview and the taxonomy or template choices. To restore an existing Praison AI SEO backup, use [JSON restore](/docs/management/backup-restore). Earlier Praison plugin data has a separate [legacy import workflow](legacy-praison-import.md).
 
-[Inspect and import legacy Praison SEO data](legacy-praison-import.md).
+</Accordion>
+</AccordionGroup>

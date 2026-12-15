@@ -40,7 +40,7 @@ Save and open `/llms.txt` relative to your site's home URL. Look for a published
 
 <Accordion title="Why are some published posts missing?">
 
-- **Post visibility.** Drafts, password-protected pages, and noindexed posts are filtered out.
+- **Post visibility.** Drafts, password-protected pages, noindexed posts, and posts marked `nosnippet` are filtered out.
 - **Site exclusions.** Sitemap exclusions and WooCommerce transactional pages are also filtered out.
 - **Item limits.** The query applies its per-type limit before filtering, so a section can contain fewer entries than the configured maximum.
 

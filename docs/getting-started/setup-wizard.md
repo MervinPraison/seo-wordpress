@@ -49,7 +49,7 @@ Choose which switches to enable for schema, sitemaps, AI discovery, IndexNow, an
 <Step title="Save and verify the homepage">
 
 - **Preview.** Enter the homepage SEO title and description and check the live preview.
-- **Finish setup.** Review search visibility on the summary screen and open the dashboard.
+- **Finish setup.** Review search visibility on the summary screen and select **See next actions** to open your dashboard recommendations.
 - **Verify the homepage.** Open it signed out and inspect the title and description.
 - **Check sitemaps if enabled.** Open [the sitemap index](../features/sitemap.md).
 

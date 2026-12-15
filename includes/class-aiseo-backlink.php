@@ -149,12 +149,10 @@ class AISEO_Backlink {
         }
         
         // Fetch source page safely (blocks private/loopback/metadata IPs)
-        $response = wp_safe_remote_get($backlink['source_url'], array(
+        $response = AISEO_Helpers::get_public_http_page($backlink['source_url'], array(
             'timeout' => 15,
             'sslverify' => true,
             'user-agent' => 'AISEO Backlink Checker/1.0',
-            'reject_unsafe_urls' => true,
-            'redirection' => 3,
         ));
         
         if (is_wp_error($response)) {

@@ -513,10 +513,19 @@ test.describe.serial('AISEO Admin Pages - Full Test Suite', () => {
       createdPostId = await page.evaluate(() => window.wp.data.select('core/editor').getCurrentPostId());
       expect(createdPostId, 'Created post ID must be positive').toBeGreaterThan(0);
 
-      // Reload the edit screen to verify persistence after first save.
-      await page.goto(`${WP_URL}/wp-admin/post.php?post=${createdPostId}&action=edit`, { waitUntil: 'networkidle' });
+      // Open the editor via the dashboard's SEO link with the sidebar closed.
+      await page.evaluate(() => {
+        const editorInterface = window.wp.data.dispatch('core/interface');
+        if (editorInterface && editorInterface.disableComplementaryArea) {
+          editorInterface.disableComplementaryArea('core');
+        } else {
+          window.wp.data.dispatch('core/edit-post').closeGeneralSidebar();
+        }
+      });
+      await expect(page.locator('.aiseo-sidebar-tabs')).toBeHidden();
+      await page.goto(`${WP_URL}/wp-admin/post.php?post=${createdPostId}&action=edit&aiseo_panel=seo`, { waitUntil: 'networkidle' });
       await waitForEditorReady();
-      await openAiseoSidebar();
+      await expect(page.locator('.aiseo-sidebar-tabs')).toBeVisible({ timeout: 15000 });
 
       const assertPersistedMeta = async (phaseLabel) => {
         // 1) Verify Gutenberg editor REST meta store.

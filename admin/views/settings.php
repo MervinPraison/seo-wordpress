@@ -13,8 +13,18 @@ if (!defined('ABSPATH')) {
 
 function aiseo_render_settings_view() {
 
+$aiseo_rank_save_failed = false;
 // Handle form submission
 if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_settings') && check_admin_referer('aiseo_settings_nonce', 'aiseo_settings_nonce')) {
+    if (current_user_can('manage_options') && isset($_POST['aiseo_serp_login'], $_POST['aiseo_serp_password'])
+        && is_string($_POST['aiseo_serp_login']) && is_string($_POST['aiseo_serp_password'])) {
+        $aiseo_rank_login = sanitize_email(wp_unslash($_POST['aiseo_serp_login']));
+        $aiseo_rank_password = sanitize_text_field(wp_unslash($_POST['aiseo_serp_password']));
+        $aiseo_rank_remove = !empty($_POST['aiseo_serp_disconnect']);
+        if ($aiseo_rank_remove || $aiseo_rank_login !== '' || $aiseo_rank_password !== '') {
+            $aiseo_rank_save_failed = !AISEO_Rank_Tracker::save_provider($aiseo_rank_login, $aiseo_rank_password, $aiseo_rank_remove);
+        }
+    }
     // API Settings
     if (isset($_POST['aiseo_api_key']) && !empty($_POST['aiseo_api_key'])) {
         $api_key_input = sanitize_text_field(wp_unslash($_POST['aiseo_api_key']));
@@ -332,6 +342,9 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
             }
         }
         $title_templates->update_templates($title_update);
+        if (current_user_can('manage_options') && isset($_POST['aiseo_title_template_fields']) && is_string($_POST['aiseo_title_template_fields'])) {
+            $title_templates->update_public_fields(sanitize_textarea_field(wp_unslash($_POST['aiseo_title_template_fields'])));
+        }
     }
 
     if (isset($_POST['aiseo_rss_form'])) {
@@ -393,7 +406,11 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         }
     }
 
-    echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__('Settings saved successfully!', 'seo-wordpress') . '</p></div>';
+    if ($aiseo_rank_save_failed) {
+        echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__('Other settings were saved. Check the rank provider credentials in Connections.', 'seo-wordpress') . '</p></div>';
+    } else {
+        echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__('Settings saved successfully!', 'seo-wordpress') . '</p></div>';
+    }
 }
 
 // Get current settings (canonical keys with legacy fallback)
@@ -1198,7 +1215,14 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
 
         <!-- Title formats -->
         <?php
-        $title_templates = (new AISEO_Title_Templates())->get_templates();
+        $template_manager = new AISEO_Title_Templates();
+        $title_templates = $template_manager->get_templates();
+        $public_fields = $template_manager->get_public_fields();
+        $public_field_samples = array();
+        foreach ($public_fields as $public_field) {
+            // translators: %s: Custom field name.
+            $public_field_samples['%field_' . $public_field . '%'] = sprintf(__('Example value for %s', 'seo-wordpress'), $public_field);
+        }
         $sep_presets = array('|', '-', '–', '—', '•', '»', '/', '·');
         $current_sep = isset($title_templates['separator']) ? (string) $title_templates['separator'] : '|';
 
@@ -1218,7 +1242,11 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
             '%term_description%' => __('Guides and best practices in this category.', 'seo-wordpress'),
             '%author_bio%' => __('Technical SEO writer and WordPress developer.', 'seo-wordpress'),
         );
-        $render_preview = static function ($template) use ($sample_tokens) {
+        $render_preview = static function ($template, $allow_fields) use ($sample_tokens, $public_field_samples) {
+            $field_samples = $allow_fields ? $public_field_samples : array();
+            $template = preg_replace_callback(AISEO_Title_Templates::FIELD_TOKEN, static function ($match) use ($field_samples) {
+                return $field_samples[$match[0]] ?? '';
+            }, (string) $template);
             return trim(preg_replace('/\s+/', ' ', strtr((string) $template, $sample_tokens)));
         };
 
@@ -1292,7 +1320,7 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
             ),
         );
         ?>
-        <div class="aiseo-form-section" id="aiseo-settings-titles" data-section-group="appearance" role="tabpanel" aria-labelledby="aiseo-settings-tab-appearance" data-sitename="<?php echo esc_attr($sample_tokens['%sitename%']); ?>" data-tagline="<?php echo esc_attr($sample_tokens['%tagline%']); ?>">
+        <div class="aiseo-form-section" id="aiseo-settings-titles" data-section-group="appearance" role="tabpanel" aria-labelledby="aiseo-settings-tab-appearance" data-sitename="<?php echo esc_attr($sample_tokens['%sitename%']); ?>" data-tagline="<?php echo esc_attr($sample_tokens['%tagline%']); ?>" data-field-samples="<?php echo esc_attr(wp_json_encode((object) $public_field_samples)); ?>">
             <h2 class="aiseo-section-title"><?php esc_html_e('Title formats', 'seo-wordpress'); ?></h2>
             <input type="hidden" name="aiseo_title_templates_form" value="1" />
             <p class="description"><?php esc_html_e('Click any variable chip to insert it into the format. A SEO title saved on a post or category replaces that format.', 'seo-wordpress'); ?></p>
@@ -1308,21 +1336,36 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 </div>
                 <input type="text" name="aiseo_title_separator" id="aiseo_title_separator" value="<?php echo esc_attr($current_sep); ?>" class="small-text aiseo-mt-10" />
             </div>
+            <?php if (current_user_can('manage_options')) : ?>
+                <div class="aiseo-form-group">
+                    <label class="aiseo-form-label" for="aiseo_title_template_fields"><?php esc_html_e('Custom fields approved for public metadata', 'seo-wordpress'); ?></label>
+                    <textarea class="large-text" id="aiseo_title_template_fields" name="aiseo_title_template_fields" rows="3" aria-describedby="aiseo-title-fields-help"><?php echo esc_textarea(implode("\n", $public_fields)); ?></textarea>
+                    <p class="description" id="aiseo-title-fields-help">
+                        <?php esc_html_e('Enter up to 30 exact field names, separated by commas or new lines. Approve only public text or numbers. Save these settings to add field chips to the post and page formats.', 'seo-wordpress'); ?>
+                        <?php
+                        // translators: 1: Example format variable, 2: Example custom field name.
+                        printf(esc_html__('%1$s reads the %2$s field.', 'seo-wordpress'), '<code>%field_book_title%</code>', '<code>book_title</code>');
+                        ?>
+                    </p>
+                </div>
+            <?php endif; ?>
             <?php foreach ($title_fields as $template_key => $field_meta) : ?>
                 <?php
                 $input_id = 'aiseo_template_' . $template_key;
                 $field_val = isset($title_templates[$template_key]) ? (string) $title_templates[$template_key] : '';
+                $allow_fields = in_array($template_key, array('post_title', 'page_title'), true);
+                $tokens = $allow_fields ? array_merge($field_meta['tokens'], array_keys($public_field_samples)) : $field_meta['tokens'];
                 ?>
                 <div class="aiseo-form-group">
                     <label class="aiseo-form-label" for="<?php echo esc_attr($input_id); ?>"><?php echo esc_html($field_meta['label']); ?></label>
                     <input type="text" class="large-text aiseo-template-input" name="<?php echo esc_attr($input_id); ?>" id="<?php echo esc_attr($input_id); ?>" value="<?php echo esc_attr($field_val); ?>" />
                     <div class="aiseo-var-chips">
-                        <?php foreach ($field_meta['tokens'] as $token) : ?>
+                        <?php foreach ($tokens as $token) : ?>
                             <button type="button" class="aiseo-var-chip" data-token="<?php echo esc_attr($token); ?>" data-target="<?php echo esc_attr($input_id); ?>"><?php echo esc_html($token); ?></button>
                         <?php endforeach; ?>
                     </div>
                     <div class="aiseo-template-preview" data-preview-for="<?php echo esc_attr($input_id); ?>" aria-live="polite">
-                        <?php echo esc_html($render_preview($field_val)); ?>
+                        <?php echo esc_html($render_preview($field_val, $allow_fields)); ?>
                     </div>
                 </div>
             <?php endforeach; ?>
@@ -1333,17 +1376,19 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 <?php
                 $input_id = 'aiseo_template_' . $template_key;
                 $field_val = isset($title_templates[$template_key]) ? (string) $title_templates[$template_key] : '';
+                $allow_fields = in_array($template_key, array('post_description', 'page_description'), true);
+                $tokens = $allow_fields ? array_merge($field_meta['tokens'], array_keys($public_field_samples)) : $field_meta['tokens'];
                 ?>
                 <div class="aiseo-form-group">
                     <label class="aiseo-form-label" for="<?php echo esc_attr($input_id); ?>"><?php echo esc_html($field_meta['label']); ?></label>
                     <input type="text" class="large-text aiseo-template-input" name="<?php echo esc_attr($input_id); ?>" id="<?php echo esc_attr($input_id); ?>" value="<?php echo esc_attr($field_val); ?>" />
                     <div class="aiseo-var-chips">
-                        <?php foreach ($field_meta['tokens'] as $token) : ?>
+                        <?php foreach ($tokens as $token) : ?>
                             <button type="button" class="aiseo-var-chip" data-token="<?php echo esc_attr($token); ?>" data-target="<?php echo esc_attr($input_id); ?>"><?php echo esc_html($token); ?></button>
                         <?php endforeach; ?>
                     </div>
                     <div class="aiseo-template-preview" data-preview-for="<?php echo esc_attr($input_id); ?>" aria-live="polite">
-                        <?php echo esc_html($render_preview($field_val)); ?>
+                        <?php echo esc_html($render_preview($field_val, $allow_fields)); ?>
                     </div>
                 </div>
             <?php endforeach; ?>
@@ -1569,6 +1614,10 @@ if (!in_array($product_condition, array('new', 'used', 'refurbished', 'omit'), t
                 echo '<div class="notice notice-success inline"><p>' . esc_html__('Search Console connected.', 'seo-wordpress') . '</p></div>';
             } elseif ($gsc_notice === 'disconnected') {
                 echo '<div class="notice notice-success inline"><p>' . esc_html__('Search Console disconnected.', 'seo-wordpress') . '</p></div>';
+            } elseif ($gsc_notice === 'bad_state') {
+                echo '<div class="notice notice-error inline"><p>' . esc_html__('This Search Console authorization is no longer valid. Start again from Connect Search Console in this browser.', 'seo-wordpress') . '</p></div>';
+            } elseif ($gsc_notice === 'denied') {
+                echo '<div class="notice notice-warning inline"><p>' . esc_html__('Google access was not granted. Connect again when you are ready to grant read-only access.', 'seo-wordpress') . '</p></div>';
             } elseif ($gsc_notice !== '') {
                 echo '<div class="notice notice-error inline"><p>' . esc_html__('Search Console connection failed. Check the client ID, secret, redirect URI, and that the property matches Search Console.', 'seo-wordpress') . '</p></div>';
             }
@@ -1604,6 +1653,28 @@ if (!in_array($product_condition, array('new', 'used', 'refurbished', 'omit'), t
                 </p>
             <?php endif; ?>
         </div>
+
+        <?php if (current_user_can('manage_options')) : ?>
+        <div class="aiseo-form-section" id="aiseo-settings-rank" data-section-group="connections" role="tabpanel" aria-labelledby="aiseo-settings-tab-connections">
+            <h2 class="aiseo-section-title"><?php esc_html_e('Keyword rank provider', 'seo-wordpress'); ?></h2>
+            <p class="description"><?php esc_html_e('Add DataForSEO credentials to check the first page of Google organic results from WP-CLI or REST. DataForSEO charges for each confirmed lookup.', 'seo-wordpress'); ?></p>
+            <?php if ($aiseo_rank_save_failed) : ?>
+                <div class="notice notice-error inline"><p><?php esc_html_e('Rank credentials were not saved. Enter both the DataForSEO login email and API password.', 'seo-wordpress'); ?></p></div>
+            <?php endif; ?>
+            <div class="aiseo-form-group">
+                <label class="aiseo-form-label" for="aiseo-serp-login"><?php esc_html_e('DataForSEO login email', 'seo-wordpress'); ?></label>
+                <input type="email" id="aiseo-serp-login" name="aiseo_serp_login" class="regular-text" maxlength="254" autocomplete="off">
+            </div>
+            <div class="aiseo-form-group">
+                <label class="aiseo-form-label" for="aiseo-serp-password"><?php esc_html_e('DataForSEO API password', 'seo-wordpress'); ?></label>
+                <input type="password" id="aiseo-serp-password" name="aiseo_serp_password" class="regular-text" maxlength="256" autocomplete="new-password">
+            </div>
+            <?php if (AISEO_Rank_Tracker::has_provider()) : ?>
+                <p class="description"><?php esc_html_e('Credentials saved. Leave both fields blank to keep the current connection.', 'seo-wordpress'); ?></p>
+                <label><input type="checkbox" name="aiseo_serp_disconnect" value="1"> <?php esc_html_e('Remove saved DataForSEO credentials', 'seo-wordpress'); ?></label>
+            <?php endif; ?>
+        </div>
+        <?php endif; ?>
 
         <!-- Webmaster Verification -->
         <div class="aiseo-form-section" id="aiseo-settings-webmaster" data-section-group="connections" role="tabpanel" aria-labelledby="aiseo-settings-tab-connections">

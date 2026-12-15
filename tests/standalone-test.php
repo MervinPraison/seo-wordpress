@@ -27,6 +27,14 @@ if (!function_exists('update_option')) {
         return true;
     }
 }
+if (!function_exists('delete_transient')) {
+    function delete_transient($key) {
+        global $mock_transients;
+        $exists = isset($mock_transients[$key]);
+        unset($mock_transients[$key]);
+        return $exists;
+    }
+}
 if (!function_exists('wp_parse_args')) {
     function wp_parse_args($args, $defaults) {
         return array_merge($defaults, (array)$args);

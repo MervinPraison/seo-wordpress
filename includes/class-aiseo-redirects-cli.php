@@ -307,16 +307,26 @@ class AISEO_Redirects_CLI {
     }
     
     /**
-     * Import redirects from CSV file
+     * Import redirects from CSV or Redirection JSON.
      *
      * ## OPTIONS
      *
      * <file>
-     * : Path to CSV file
+     * : Path to the import file.
+     *
+     * [--format=<format>]
+     * : Use auto for recognized headers or seopress for a headerless SEOPress export.
+     * ---
+     * default: auto
+     * options:
+     *   - auto
+     *   - seopress
+     * ---
      *
      * ## EXAMPLES
      *
      *     wp aiseo redirects import redirects.csv
+     *     wp aiseo redirects import redirection.json
      *
      * @param array $args Positional arguments
      * @param array $assoc_args Associative arguments
@@ -329,22 +339,29 @@ class AISEO_Redirects_CLI {
             return;
         }
         
-        $csv_data = file_get_contents($file);
+        $file_data = file_get_contents($file);
+        if ($file_data === false || trim($file_data) === '') {
+            WP_CLI::error('The import file is empty or unreadable.');
+        }
         
         WP_CLI::line('Importing redirects...');
         
         $redirects = new AISEO_Redirects();
-        $result = $redirects->bulk_import_redirects($csv_data);
+        $result = $redirects->import_redirect_file($file_data, $assoc_args['format'] ?? 'auto');
         
-        WP_CLI::success("Import complete!");
         WP_CLI::line("Imported: {$result['imported']}");
-        WP_CLI::line("Total lines: {$result['total_lines']}");
+        WP_CLI::line("Source records: {$result['total_lines']}");
         
         if (!empty($result['errors'])) {
             WP_CLI::warning("Errors encountered:");
             foreach ($result['errors'] as $error) {
                 WP_CLI::line("  - {$error}");
             }
+            if (!$result['imported']) {
+                WP_CLI::error('No redirects were imported.');
+            }
+        } else {
+            WP_CLI::success('Import complete.');
         }
     }
     

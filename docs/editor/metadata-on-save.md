@@ -56,6 +56,7 @@ Save a test post with those SEO fields empty, reopen it, and check its stored va
 Stored text can take precedence over a later template change. Choose the method that matches your task:
 
 - Change fallback wording centrally with the [title format](title-templates.md) or [description format](description-templates.md).
+- Use [custom field variables](custom-field-formats.md) for formats that should remain dynamic after a post is saved.
 - Populate existing posts in one batch with [bulk description filling](bulk-fill-descriptions.md).
 
 <Accordion title="Why did a later template change have no effect on this post?">

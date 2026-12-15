@@ -38,15 +38,14 @@ function aiseo_collect_dashboard_audit($post_types) {
     $titles = array();
     $missing_description = array();
     $missing_keyword = array();
+    $meta = new AISEO_Meta();
     foreach ($posts as $post_id) {
         $post_id = absint($post_id);
-        if (!$post_id) {
+        $post = $post_id ? get_post($post_id) : null;
+        if (!$post) {
             continue;
         }
-        $title = get_post_meta($post_id, '_aiseo_meta_title', true);
-        if (!is_string($title) || $title === '') {
-            $title = get_the_title($post_id);
-        }
+        $title = $meta->get_meta_title($post);
         $key = strtolower(trim(wp_strip_all_tags((string) $title)));
         if ($key !== '') {
             if (!isset($titles[$key])) {
@@ -80,6 +79,92 @@ function aiseo_collect_dashboard_audit($post_types) {
     );
     set_transient('aiseo_dashboard_audit', $audit, 5 * MINUTE_IN_SECONDS);
     return $audit;
+}
+
+/**
+ * Recommend up to three available actions using the existing dashboard data.
+ */
+function aiseo_dashboard_next_actions($site_is_public, $site_audit, $total, $wizard_done, $gsc_connected) {
+    $actions = array();
+    $can_manage = current_user_can('aiseo_manage_settings');
+    $can_configure_wordpress = current_user_can('manage_options');
+    if (!$site_is_public && $can_configure_wordpress) {
+        $actions[] = array(
+            'label' => __('Review search visibility', 'seo-wordpress'),
+            'reason' => __('WordPress discourages indexing. Allow it when your site is ready to appear in search.', 'seo-wordpress'),
+            'url' => admin_url('options-reading.php'),
+        );
+    }
+    if (!$wizard_done && $can_manage) {
+        $actions[] = array(
+            'label' => __('Finish site setup', 'seo-wordpress'),
+            'reason' => __('Review your site details and choose which SEO features to use.', 'seo-wordpress'),
+            'url' => admin_url('admin.php?page=aiseo-setup'),
+        );
+    }
+    if ($can_manage && $site_is_public) {
+        $redirects = get_transient('aiseo_redirect_stats');
+        $recent_hits = wp_date('Y-m-d H:i:s', time() - WEEK_IN_SECONDS);
+        foreach (($redirects['top_404s'] ?? array()) as $item) {
+            if (($item['hits'] ?? 0) >= 3 && ($item['last_hit'] ?? '') >= $recent_hits) {
+                $actions[] = array(
+                    'label' => __('Review repeated 404 errors', 'seo-wordpress'),
+                    'reason' => __('A missing URL has been requested repeatedly. Check for a broken link or a page that moved.', 'seo-wordpress'),
+                    'url' => admin_url('admin.php?page=aiseo&tab=monitoring#aiseo-mon-tab-404'),
+                );
+                break;
+            }
+        }
+    }
+    $duplicate_ids = array();
+    foreach (array_slice($site_audit['duplicates'], 0, 5) as $group) {
+        $duplicate_ids = array_merge($duplicate_ids, $group['ids']);
+    }
+    $meta_candidates = array(
+        array(
+            'ids' => $duplicate_ids,
+            'label' => __('Review a duplicate SEO title', 'seo-wordpress'),
+        ),
+        array(
+            'ids' => $site_audit['missing_description'],
+            'label' => __('Customize a search description', 'seo-wordpress'),
+        ),
+    );
+    $selected_post = 0;
+    foreach ($meta_candidates as $candidate) {
+        foreach (array_slice($candidate['ids'], 0, 10) as $post_id) {
+            $post = get_post($post_id);
+            if (!$post || $post->ID === $selected_post || $post->post_status !== 'publish' || $post->post_password !== ''
+                || AISEO_Meta::post_is_noindex($post_id)) {
+                continue;
+            }
+            $url = get_edit_post_link($post_id, 'raw');
+            if ($url) {
+                $actions[] = array(
+                    'label' => $candidate['label'],
+                    'reason' => get_the_title($post_id) ?: __('Untitled post', 'seo-wordpress'),
+                    'url' => add_query_arg('aiseo_panel', 'seo', $url),
+                );
+                $selected_post = $post->ID;
+                break;
+            }
+        }
+    }
+    if (!$total && current_user_can(get_post_type_object('post')->cap->create_posts)) {
+        $actions[] = array(
+            'label' => __('Write your first post', 'seo-wordpress'),
+            'reason' => __('Open the SEO controls as you draft to preview its title and description.', 'seo-wordpress'),
+            'url' => admin_url('post-new.php'),
+        );
+    }
+    if ($can_manage && $can_configure_wordpress && $site_is_public && !$gsc_connected) {
+        $actions[] = array(
+            'label' => __('Connect Google Search Console', 'seo-wordpress'),
+            'reason' => __('Use a verified property to measure clicks, impressions and search queries.', 'seo-wordpress'),
+            'url' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-gsc'),
+        );
+    }
+    return array_slice($actions, 0, 3);
 }
 
 function aiseo_render_dashboard_view() {
@@ -176,45 +261,38 @@ $feature_on = static function ($option) {
     return !in_array(get_option($option, '1'), array(false, 0, '0', ''), true);
 };
 
-$site_is_public = (get_option('blog_public') !== '0');
+$site_is_public = (string) get_option('blog_public') !== '0';
+$can_manage = current_user_can('aiseo_manage_settings');
+$gsc = $can_manage && class_exists('AISEO_Search_Console') ? new AISEO_Search_Console() : null;
+$gsc_connected = $gsc && $gsc->is_connected();
 $setup_checks = array(
     array(
         'label' => __('Search engines allowed', 'seo-wordpress'),
         'pass' => $site_is_public,
-        'href' => admin_url('options-reading.php'),
-        'cta' => __('Allow search engines in Reading settings', 'seo-wordpress'),
     ),
     array(
         'label' => __('Schema markup', 'seo-wordpress'),
         'pass' => $feature_on('aiseo_enable_schema'),
-        'href' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-features'),
-        'cta' => __('Turn on schema markup', 'seo-wordpress'),
     ),
     array(
         'label' => __('XML sitemap', 'seo-wordpress'),
         'pass' => $feature_on('aiseo_enable_sitemap'),
-        'href' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-features'),
-        'cta' => __('Turn on the XML sitemap', 'seo-wordpress'),
     ),
     array(
         'label' => __('llms.txt', 'seo-wordpress'),
         'pass' => $feature_on('aiseo_enable_llms'),
-        'href' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-features'),
-        'cta' => __('Turn on llms.txt', 'seo-wordpress'),
     ),
     array(
         'label' => __('IndexNow', 'seo-wordpress'),
         'pass' => $feature_on('aiseo_enable_indexnow'),
-        'href' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-features'),
-        'cta' => __('Turn on IndexNow', 'seo-wordpress'),
-    ),
-    array(
-        'label' => __('Search Console', 'seo-wordpress'),
-        'pass' => class_exists('AISEO_Search_Console') && (new AISEO_Search_Console())->is_connected(),
-        'href' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-gsc'),
-        'cta' => __('Connect Search Console', 'seo-wordpress'),
     ),
 );
+if ($can_manage) {
+    $setup_checks[] = array(
+        'label' => __('Search Console', 'seo-wordpress'),
+        'pass' => $gsc_connected,
+    );
+}
 $setup_pass = 0;
 foreach ($setup_checks as $setup_check) {
     if (!empty($setup_check['pass'])) {
@@ -229,10 +307,9 @@ foreach ($site_audit['duplicates'] as $duplicate_group) {
 }
 $missing_description_count = count($site_audit['missing_description']);
 $missing_keyword_count = count($site_audit['missing_keyword']);
-$gsc = class_exists('AISEO_Search_Console') ? new AISEO_Search_Console() : null;
 $gsc_summary = null;
 $gsc_error = '';
-if ($gsc && $gsc->is_connected()) {
+if ($gsc_connected) {
     $gsc_result = $gsc->summary(false);
     if (is_wp_error($gsc_result)) {
         $gsc_error = $gsc_result->get_error_message();
@@ -243,7 +320,8 @@ if ($gsc && $gsc->is_connected()) {
 $ai_ready = class_exists('AISEO_Admin') ? AISEO_Admin::ai_is_ready() : !empty($api_key);
 $wp_connectors_ready = class_exists('AISEO_WP_AI') && AISEO_WP_AI::is_ready();
 $connectors_url = (class_exists('AISEO_WP_AI') && method_exists('AISEO_WP_AI', 'connectors_url')) ? AISEO_WP_AI::connectors_url() : '';
-$can_manage = current_user_can('aiseo_manage_settings');
+$wizard_done = class_exists('AISEO_Setup') ? (new AISEO_Setup())->is_complete() : true;
+$next_actions = aiseo_dashboard_next_actions($site_is_public, $site_audit, $counts['total'], $wizard_done, $gsc_connected);
 $score_tone = $setup_score >= 80 ? 'good' : ($setup_score >= 50 ? 'warn' : 'poor');
 $stroke_dash = round(($setup_score / 100) * 213.6, 1);
 
@@ -302,14 +380,29 @@ $module_cards = array(
     <?php if (!$site_is_public) : ?>
         <div class="aiseo-inline-callout aiseo-callout-error aiseo-mb-20">
             <div class="aiseo-callout-copy">
-                <strong><?php esc_html_e('Search engines are currently blocked from indexing this site', 'seo-wordpress'); ?></strong>
-                <p><?php esc_html_e('WordPress Reading settings have "Discourage search engines" enabled. Turn it off when your site is ready to rank.', 'seo-wordpress'); ?></p>
-            </div>
-            <div class="aiseo-callout-actions">
-                <a class="button button-primary" href="<?php echo esc_url(admin_url('options-reading.php')); ?>"><?php esc_html_e('Open Reading Settings', 'seo-wordpress'); ?></a>
+                <strong><?php esc_html_e('WordPress is discouraging search engine indexing', 'seo-wordpress'); ?></strong>
             </div>
         </div>
     <?php endif; ?>
+
+    <section class="aiseo-card" id="aiseo-next-actions" aria-labelledby="aiseo-next-actions-title">
+        <div class="aiseo-card-header">
+            <h2 class="aiseo-card-title" id="aiseo-next-actions-title"><?php esc_html_e('Next actions', 'seo-wordpress'); ?></h2>
+        </div>
+        <?php if ($next_actions) : ?>
+            <ol class="aiseo-next-actions">
+                <?php foreach ($next_actions as $next_action) : ?>
+                    <li>
+                        <a href="<?php echo esc_url($next_action['url']); ?>"><?php echo esc_html($next_action['label']); ?></a>
+                        <span class="aiseo-muted"><?php echo esc_html($next_action['reason']); ?></span>
+                    </li>
+                <?php endforeach; ?>
+            </ol>
+        <?php else : ?>
+            <p class="aiseo-muted"><?php esc_html_e('You’re caught up with the available checks. Use SEO Tools to review your content any time.', 'seo-wordpress'); ?></p>
+            <a href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=seo-tools')); ?>"><?php esc_html_e('Open SEO Tools', 'seo-wordpress'); ?></a>
+        <?php endif; ?>
+    </section>
 
     <!-- Clean WordPress-Native Overview Banner -->
     <section class="aiseo-overview-card">
@@ -331,7 +424,7 @@ $module_cards = array(
                     <?php
                     echo esc_html(sprintf(
                         /* translators: 1: passing checks, 2: total checks */
-                        __('%1$d of %2$d essential site checks are configured.', 'seo-wordpress'),
+                        __('%1$d of %2$d readiness checks are enabled.', 'seo-wordpress'),
                         $setup_pass,
                         count($setup_checks)
                     ));
@@ -345,28 +438,6 @@ $module_cards = array(
                         </li>
                     <?php endforeach; ?>
                 </ul>
-                <?php
-                $setup_next = null;
-                foreach ($setup_checks as $setup_check) {
-                    if (empty($setup_check['pass'])) {
-                        $setup_next = $setup_check;
-                        break;
-                    }
-                }
-                $wizard_done = class_exists('AISEO_Setup') ? (new AISEO_Setup())->is_complete() : true;
-                ?>
-                <div class="aiseo-overview-actions">
-                    <?php if (!$wizard_done && $can_manage) : ?>
-                        <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo-setup')); ?>"><?php esc_html_e('Start 60-Second Setup Wizard', 'seo-wordpress'); ?></a>
-                    <?php elseif ($setup_next) : ?>
-                        <a class="button button-primary" href="<?php echo esc_url($setup_next['href']); ?>"><?php echo esc_html($setup_next['cta']); ?></a>
-                    <?php else : ?>
-                        <a class="button button-primary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=seo-tools')); ?>"><?php esc_html_e('Optimize Content', 'seo-wordpress'); ?></a>
-                    <?php endif; ?>
-                    <?php if (!empty($counts['missing_title']) || $missing_description_count > 0) : ?>
-                        <a class="button button-secondary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>"><?php esc_html_e('Fix Missing Metadata', 'seo-wordpress'); ?></a>
-                    <?php endif; ?>
-                </div>
             </div>
         </div>
 
@@ -605,7 +676,7 @@ $module_cards = array(
                     </ul>
                 <?php endif; ?>
                 <?php if ($site_audit['missing_description']) : ?>
-                    <h4 class="aiseo-subhead"><?php esc_html_e('Quick wins — add meta descriptions', 'seo-wordpress'); ?></h4>
+                    <h4 class="aiseo-subhead"><?php esc_html_e('Posts using default descriptions', 'seo-wordpress'); ?></h4>
                     <ul class="aiseo-list-compact">
                         <?php foreach (array_slice($site_audit['missing_description'], 0, 5) as $missing_id) : ?>
                             <li>
@@ -644,7 +715,7 @@ $module_cards = array(
                 <?php endif; ?>
             </div>
             <div class="aiseo-card-body">
-                <?php if ($gsc && $gsc->is_connected() && is_array($gsc_summary)) : ?>
+                <?php if ($gsc_connected && is_array($gsc_summary)) : ?>
                     <div class="aiseo-audit-summary">
                         <div class="aiseo-audit-chip">
                             <strong class="aiseo-num"><?php echo esc_html(number_format_i18n((int) $gsc_summary['clicks'])); ?></strong>
@@ -680,7 +751,7 @@ $module_cards = array(
                             <?php esc_html_e('View full Search Performance →', 'seo-wordpress'); ?>
                         </a>
                     </p>
-                <?php else : ?>
+                <?php elseif ($can_manage && current_user_can('manage_options')) : ?>
                     <div class="aiseo-compact-cta aiseo-mb-15">
                         <div>
                             <strong><?php esc_html_e('Google Search Console', 'seo-wordpress'); ?></strong>

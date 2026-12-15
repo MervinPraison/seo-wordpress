@@ -62,4 +62,6 @@ Edit the post and scroll to the **Praison AI SEO** metabox. Enter a focus keywor
 
 Update the post and reopen the panel to confirm the fields persisted. Use the [search preview](/docs/editor/search-preview) to review the visitor-facing text.
 
+[Edit the same search metadata from a page builder](builder-seo.md).
+
 ![The Gutenberg SEO sidebar open beside the article being edited.](https://ps.w.org/seo-wordpress/assets/screenshot-2.png)
