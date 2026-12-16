@@ -250,7 +250,7 @@ class AISEO_REST {
         register_rest_route(self::NAMESPACE, '/taxonomy-seo/(?P<taxonomy>[a-z0-9_-]+)/(?P<term_id>\d+)', array(
             'methods' => 'POST',
             'callback' => array($this, 'update_taxonomy_seo'),
-            'permission_callback' => array($this, 'check_admin_permission'),
+            'permission_callback' => array($this, 'check_edit_term_permission'),
             'args' => array(
                 'taxonomy' => array(
                     'required' => true,
@@ -480,7 +480,7 @@ class AISEO_REST {
         register_rest_route(self::NAMESPACE, '/image/generate-alt/(?P<id>\d+)', array(
             'methods' => 'POST',
             'callback' => array($this, 'generate_image_alt'),
-            'permission_callback' => array($this, 'check_edit_post_permission'),
+            'permission_callback' => array($this, 'check_edit_image_permission'),
             'args' => array(
                 'id' => array(
                     'required' => true,
@@ -514,7 +514,7 @@ class AISEO_REST {
         register_rest_route(self::NAMESPACE, '/image/seo-score/(?P<id>\d+)', array(
             'methods' => 'GET',
             'callback' => array($this, 'get_image_seo_score'),
-            'permission_callback' => array($this, 'check_edit_post_permission'),
+            'permission_callback' => array($this, 'check_edit_image_permission'),
             'args' => array(
                 'id' => array(
                     'required' => true,
@@ -1997,6 +1997,18 @@ class AISEO_REST {
         return true;
     }
 
+    /** Require access to both the media library and this image. */
+    public function check_edit_image_permission($request) {
+        $allowed = $this->check_edit_post_permission($request);
+        if (true !== $allowed) {
+            return $allowed;
+        }
+        if (!current_user_can('upload_files') || !wp_attachment_is_image($request->get_param('id'))) {
+            return new WP_Error('rest_forbidden', __('You are not allowed to access this image.', 'seo-wordpress'), array('status' => 403));
+        }
+        return true;
+    }
+
     /**
      * Check permission to access or modify a specific post.
      *
@@ -2009,7 +2021,22 @@ class AISEO_REST {
             return $base;
         }
 
-        $post_id = absint($request->get_param('id') ?: $request->get_param('post_id'));
+        // Different handlers use id or post_id. Reject conflicting aliases and
+        // overrides of a path ID so authorization and the handler always agree.
+        $path = $request->get_url_params();
+        $post_id = 0;
+        foreach (array('id', 'post_id') as $key) {
+            $value = $request->get_param($key);
+            if (null === $value && !isset($path[$key])) {
+                continue;
+            }
+            if ((!is_int($value) && !is_string($value)) || !preg_match('/^[0-9]+$/D', (string) $value)
+                || (int) $value < 1 || ($post_id && $post_id !== (int) $value)
+                || (isset($path[$key]) && (int) $path[$key] !== (int) $value)) {
+                return new WP_Error('rest_forbidden', __('A single valid post ID is required.', 'seo-wordpress'), array('status' => 403));
+            }
+            $post_id = (int) $value;
+        }
         if (!$post_id) {
             return new WP_Error(
                 'rest_forbidden',
@@ -2055,7 +2082,7 @@ class AISEO_REST {
      * @return bool|WP_Error
      */
     public function check_edit_term_permission($request) {
-        $base = $this->check_permission($request);
+        $base = 'POST' === $request->get_method() ? $this->check_admin_permission($request) : $this->check_permission($request);
         if (true !== $base) {
             return $base;
         }
@@ -2527,7 +2554,10 @@ class AISEO_REST {
         $importer = new AISEO_Importer();
         
         $results = $importer->cleanup_old_data();
-        
+        if (is_wp_error($results)) {
+            return $results;
+        }
+
         return new WP_REST_Response(array(
             'success' => true,
             'results' => $results,

@@ -32,7 +32,7 @@ For a business with an address, see [local business schema](../technical/local-b
 </Tab>
 <Tab title="Person">
 
-1. Choose **Person** and select the WordPress user who represents the site.
+1. Choose **Person** and select the WordPress user who represents the site. If the user is missing or deleted, the publisher falls back to the site name and URL. Private organization details stay hidden.
 2. Check their public display name, biography, and avatar in their WordPress profile.
 
 Article authors can still have individual [author archive settings](../technical/author-seo.md).

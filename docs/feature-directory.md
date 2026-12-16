@@ -261,6 +261,8 @@ root:
 
 - [WordPress abilities and MCP tools](integrations/abilities.md)
 - [MCP server discovery card](integrations/mcp-server-card.md)
+- [Public API and MCP tools](integrations/public-api.md)
+- [Agent Skills discovery](integrations/agent-skills.md)
 
 </Accordion>
 

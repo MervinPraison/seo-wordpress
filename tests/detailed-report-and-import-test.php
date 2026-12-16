@@ -231,7 +231,7 @@ try {
     add_filter('pre_option_aiseo_gsc_client_id', static function () { return 'qa-client'; });
     add_filter('pre_option_aiseo_gsc_client_secret', static function () { return AISEO_Helpers::encrypt_api_key('qa-secret'); });
     add_filter('pre_transient_aiseo_gsc_access_token', static function () use (&$token) {
-        return array('token' => 'test-access-token', 'connection' => hash('sha256', implode("\n", array(
+        return array('token' => AISEO_Helpers::encrypt_api_key('test-access-token'), 'connection' => hash('sha256', implode("\n", array(
             'qa-client', 'qa-secret', $token, get_option(AISEO_Search_Console::GENERATION_OPTION, ''),
         ))));
     });

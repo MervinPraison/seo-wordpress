@@ -138,6 +138,9 @@ class AISEO_CPT {
         $result = [];
         
         foreach ($posts as $post) {
+            if (!current_user_can('edit_post', $post->ID)) {
+                continue;
+            }
             $result[] = [
                 'ID' => $post->ID,
                 'title' => $post->post_title,

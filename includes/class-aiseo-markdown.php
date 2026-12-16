@@ -83,7 +83,7 @@ class AISEO_Markdown {
         $permalink = esc_url_raw((string) get_permalink($post));
         $canonical = $this->resolve_canonical($post, $permalink);
         $body = $this->post_body_to_markdown($post);
-        $description = $this->resolve_description($post, $body);
+        $description = $this->public_summary($post, $body);
 
         $published = $this->format_iso_date($post->post_date_gmt, $post->post_date);
         $modified = $this->format_iso_date($post->post_modified_gmt, $post->post_modified);
@@ -165,6 +165,10 @@ class AISEO_Markdown {
      * @return string
      */
     public function render_index($posts_page = null) {
+        if (class_exists('AISEO_Agent_Discovery') && (!AISEO_Agent_Discovery::is_site_public()
+            || ($posts_page && !AISEO_Agent_Discovery::is_post_publicly_exposable($posts_page)))) {
+            return '';
+        }
         if (!$posts_page && get_option('show_on_front') === 'page') {
             $front_id = absint(get_option('page_on_front', 0));
             if ($front_id > 0) {
@@ -175,11 +179,12 @@ class AISEO_Markdown {
                 ) {
                     return $this->render_post($front_post);
                 }
+                return '';
             }
         }
 
         $site_name = $this->clean_inline_text($posts_page ? $posts_page->post_title : (string) get_bloginfo('name'));
-        $tagline = $posts_page ? $this->resolve_description($posts_page, '') : $this->clean_inline_text((string) get_bloginfo('description'));
+        $tagline = $posts_page ? $this->public_summary($posts_page) : $this->clean_inline_text((string) get_bloginfo('description'));
         $home_url = esc_url_raw($posts_page ? get_permalink($posts_page) : home_url('/'));
         $language = $this->clean_inline_text((string) get_bloginfo('language'));
 
@@ -212,6 +217,7 @@ class AISEO_Markdown {
             'orderby'                => 'date',
             'order'                  => 'DESC',
             'has_password'           => false,
+            'suppress_filters'       => false,
             'no_found_rows'          => true,
             'update_post_term_cache' => false,
         ));
@@ -234,7 +240,7 @@ class AISEO_Markdown {
             if ($link === '') {
                 continue;
             }
-            $summary = $this->resolve_description($post, '');
+            $summary = $this->public_summary($post);
             $line = '- [' . $post_title . '](' . $link . ')';
             if ($summary !== '') {
                 $line .= ': ' . $summary;
@@ -266,7 +272,11 @@ class AISEO_Markdown {
      * @return string
      */
     public function post_body_to_markdown(WP_Post $post) {
-        $raw = is_string($post->post_content) ? $post->post_content : '';
+        return $this->content_to_markdown((string) $post->post_content);
+    }
+
+    /** Apply the same block allowlist to excerpts and post bodies. */
+    private function content_to_markdown($raw) {
         if (trim($raw) === '') {
             return '';
         }
@@ -293,7 +303,7 @@ class AISEO_Markdown {
             return '';
         }
 
-        if (!class_exists('DOMDocument')) {
+        if (!class_exists('DOMDocument') || !class_exists('DOMXPath')) {
             return $this->fallback_html_to_markdown($html);
         }
 
@@ -328,6 +338,15 @@ class AISEO_Markdown {
             return '';
         }
 
+        // Also remove excluded descendants before renderers that read textContent directly.
+        $xpath = new DOMXPath($dom);
+        $excluded = $xpath->query('//*[@hidden or @data-nosnippet]|//' . implode('|//', array_keys(self::$dropped_tags)));
+        foreach ($excluded as $node) {
+            if ($node->parentNode) {
+                $node->parentNode->removeChild($node);
+            }
+        }
+
         $markdown = $this->render_children($body, array(
             'list_depth' => 0,
             'in_pre'     => false,
@@ -335,6 +354,34 @@ class AISEO_Markdown {
         ));
 
         return $this->normalize_markdown($markdown);
+    }
+
+    /** Whether a raw-content extractor could read text omitted by the public renderer. */
+    public static function requires_filtered_summary($raw) {
+        if (!is_string($raw) || $raw === '') {
+            return false;
+        }
+        if (self::has_excluded_html($raw)) {
+            return true;
+        }
+        if (!has_blocks($raw)) {
+            return false;
+        }
+        $blocks = parse_blocks($raw);
+        while ($blocks) {
+            $block = array_pop($blocks);
+            if (!empty($block['blockName']) && !in_array($block['blockName'], self::$safe_blocks, true)) {
+                return true;
+            }
+            foreach ($block['innerBlocks'] ?? array() as $child) {
+                $blocks[] = $child;
+            }
+        }
+        return false;
+    }
+
+    private static function has_excluded_html($html) {
+        return (bool) preg_match('/<(?:' . implode('|', array_keys(self::$dropped_tags)) . ')\b|<[^>]*\s(?:hidden|data-nosnippet)\b/i', $html);
     }
 
     /**
@@ -1021,7 +1068,10 @@ class AISEO_Markdown {
      * @return string
      */
     private function fallback_html_to_markdown($html) {
-        $html = preg_replace('/<(script|style|noscript|svg|form|nav|iframe|template)\b[^>]*>.*?<\/\1>/is', '', $html);
+        // Without a DOM, nested excluded HTML cannot be removed reliably.
+        if (self::has_excluded_html($html)) {
+            return '';
+        }
         $html = preg_replace('/<h([1-6])\b[^>]*>(.*?)<\/h\1>/is', "\n\n# $2\n\n", (string) $html);
         $html = preg_replace('/<br\s*\/?>/i', "  \n", (string) $html);
         $html = preg_replace('/<\/p>/i', "\n\n", (string) $html);
@@ -1104,18 +1154,18 @@ class AISEO_Markdown {
      * Resolve clean description from _aiseo_meta_description, post_excerpt, or body fallback.
      *
      * @param WP_Post $post          Post object.
-     * @param string  $body_markdown Optional already-rendered Markdown body.
+     * @param string|null $body_markdown Already-rendered public body. Empty means no visible text.
      * @return string
      */
-    private function resolve_description(WP_Post $post, $body_markdown) {
+    public function public_summary(WP_Post $post, $body_markdown = null) {
         $meta_desc = get_post_meta($post->ID, '_aiseo_meta_description', true);
         if (is_string($meta_desc) && trim($meta_desc) !== '') {
-            return $this->clean_inline_text($meta_desc);
+            return $this->clean_inline_text(strpos($meta_desc, '<') === false ? strip_shortcodes($meta_desc) : $this->content_to_markdown($meta_desc));
         }
         if (is_string($post->post_excerpt) && trim($post->post_excerpt) !== '') {
-            return $this->clean_inline_text(strip_shortcodes($post->post_excerpt));
+            return $this->clean_inline_text($this->content_to_markdown($post->post_excerpt));
         }
-        $source = $body_markdown !== '' ? $body_markdown : wp_strip_all_tags(strip_shortcodes((string) $post->post_content));
+        $source = $body_markdown ?? $this->post_body_to_markdown($post);
         $plain = $this->clean_inline_text($source);
         if ($plain === '') {
             return '';

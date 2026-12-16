@@ -14,8 +14,8 @@ class AISEO_Llms {
     /**
      * Transient keys for cached llms documents.
      */
-    const CACHE_KEY_SHORT = 'aiseo_llms_doc_v3';
-    const CACHE_KEY_FULL = 'aiseo_llms_full_doc_v3';
+    const CACHE_KEY_SHORT = 'aiseo_llms_doc_v4';
+    const CACHE_KEY_FULL = 'aiseo_llms_full_doc_v4';
 
     /**
      * Register the front-end endpoints, robots.txt pointer, and cache invalidation hooks.
@@ -28,14 +28,15 @@ class AISEO_Llms {
         add_action('deleted_post', array(__CLASS__, 'clear_cache'));
         add_action('trashed_post', array(__CLASS__, 'clear_cache'));
         add_action('untrashed_post', array(__CLASS__, 'clear_cache'));
+        $options = array(
+            'aiseo_agent_settings', 'aiseo_llms_extra', 'aiseo_llms_types', 'aiseo_llms_limit',
+            'aiseo_enable_llms_full', 'aiseo_enable_schema_aggregation', 'wp_page_for_privacy_policy',
+        );
         foreach (array('add_option_', 'update_option_', 'delete_option_') as $hook) {
-            add_action($hook . 'aiseo_agent_settings', array(__CLASS__, 'clear_cache'));
-            add_action($hook . 'aiseo_llms_extra', array(__CLASS__, 'clear_cache'));
+            foreach ($options as $option) {
+                add_action($hook . $option, array(__CLASS__, 'clear_cache'));
+            }
         }
-        add_action('update_option_aiseo_llms_types', array(__CLASS__, 'clear_cache'));
-        add_action('update_option_aiseo_llms_limit', array(__CLASS__, 'clear_cache'));
-        add_action('update_option_aiseo_enable_llms_full', array(__CLASS__, 'clear_cache'));
-        add_action('update_option_aiseo_enable_schema_aggregation', array(__CLASS__, 'clear_cache'));
     }
 
     /**
@@ -107,11 +108,8 @@ class AISEO_Llms {
         header('Content-Type: text/markdown; charset=utf-8');
         header('X-Robots-Tag: noindex');
         header('x-markdown-tokens: ' . AISEO_Markdown::estimate_tokens($body));
-        if (is_user_logged_in()) {
-            header('Cache-Control: private, no-store');
-        } else {
-            header('Cache-Control: public, max-age=3600');
-        }
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
         echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Markdown document we assembled.
         exit;
     }
@@ -192,7 +190,7 @@ class AISEO_Llms {
 
     /**
      * Markdown document of the site's public posts and pages.
-     * Cached for one hour.
+     * Cached for one hour on sites with static visibility rules.
      *
      * @return string
      */
@@ -207,7 +205,24 @@ class AISEO_Llms {
             wp_set_current_user(0);
         }
         try {
-            return $full ? $this->full_document() : $this->short_document();
+            if ((string) get_option('blog_public', '1') === '0') {
+                return '';
+            }
+            // Membership and site-specific rules can change without a post save.
+            $cacheable = class_exists('AISEO_Agent_Discovery') && !AISEO_Agent_Discovery::has_dynamic_visibility()
+                && !has_filter('aiseo_public_skills_enabled') && !has_filter('privacy_policy_url');
+            $key = $full ? self::CACHE_KEY_FULL : self::CACHE_KEY_SHORT;
+            $cached = $cacheable ? get_transient($key) : false;
+            if (is_string($cached) && $cached !== '') {
+                return $cached;
+            }
+            $objects = get_post_types(array('public' => true), 'objects');
+            $posts = $this->query_exposable_posts($objects);
+            $doc = $full ? $this->full_document($posts, $objects) : $this->build_short_document($posts, $objects);
+            if ($cacheable) {
+                set_transient($key, $doc, HOUR_IN_SECONDS);
+            }
+            return $doc;
         } finally {
             if ($user_id) {
                 wp_set_current_user($user_id);
@@ -215,23 +230,9 @@ class AISEO_Llms {
         }
     }
 
-    private function short_document() {
-        $cached = get_transient(self::CACHE_KEY_SHORT);
-        if (is_string($cached) && $cached !== '') {
-            return $cached;
-        }
-
-        $objects = get_post_types(array('public' => true), 'objects');
-        $posts_by_type = $this->query_exposable_posts($objects);
-        $doc = $this->build_short_document($posts_by_type, $objects);
-
-        set_transient(self::CACHE_KEY_SHORT, $doc, HOUR_IN_SECONDS);
-        return $doc;
-    }
-
     /**
      * Longer Markdown file with clean Markdown excerpts (single query pass per CPT).
-     * Cached for one hour.
+     * Cached for one hour on sites with static visibility rules.
      *
      * @return string
      */
@@ -239,22 +240,15 @@ class AISEO_Llms {
         return $this->public_document(true);
     }
 
-    private function full_document() {
-        $cached = get_transient(self::CACHE_KEY_FULL);
-        if (is_string($cached) && $cached !== '') {
-            return $cached;
-        }
-
-        $objects = get_post_types(array('public' => true), 'objects');
-        $posts_by_type = $this->query_exposable_posts($objects);
-        $short_doc = $this->build_short_document($posts_by_type, $objects);
+    private function full_document(array $posts_by_type, array $objects) {
+        $summaries = array();
         $converter = new AISEO_Markdown();
         $agent_settings = class_exists('AISEO_Agent_Discovery')
             ? AISEO_Agent_Discovery::get_settings()
             : array('markdown_twins' => '0');
         $use_md_links = isset($agent_settings['markdown_twins']) && $agent_settings['markdown_twins'] === '1';
 
-        $lines = array($short_doc, '', '---', '', '# Full excerpts', '');
+        $lines = array('', '', '---', '', '# Full excerpts', '');
 
         foreach ($posts_by_type as $post_type => $posts) {
             if (!$posts || !isset($objects[$post_type])) {
@@ -271,6 +265,7 @@ class AISEO_Llms {
                     continue;
                 }
                 $body_md = $converter->post_body_to_markdown($post);
+                $summaries[$post->ID] = $converter->public_summary($post, $body_md);
                 $excerpt = $this->trim_markdown_excerpt($body_md, 120);
                 $block = '### [' . $title . '](' . $url . ')';
                 if ($excerpt !== '') {
@@ -286,9 +281,8 @@ class AISEO_Llms {
             }
         }
 
-        $full_doc = rtrim(implode("\n", $lines)) . "\n";
-        set_transient(self::CACHE_KEY_FULL, $full_doc, HOUR_IN_SECONDS);
-        return $full_doc;
+        $short_doc = $this->build_short_document($posts_by_type, $objects, $summaries);
+        return $short_doc . rtrim(implode("\n", $lines)) . "\n";
     }
 
     /**
@@ -312,6 +306,7 @@ class AISEO_Llms {
                 'orderby'                => 'modified',
                 'order'                  => 'DESC',
                 'has_password'           => false,
+                'suppress_filters'       => false,
                 'no_found_rows'          => true,
                 'update_post_term_cache' => false,
             ));
@@ -335,9 +330,11 @@ class AISEO_Llms {
      *
      * @param array<string, WP_Post[]>    $posts_by_type Exposable posts grouped by post type.
      * @param array<string, WP_Post_Type> $objects       Public post type objects.
+     * @param array<int, string>          $summaries     Already-rendered summaries for full indexes.
      * @return string
      */
-    private function build_short_document(array $posts_by_type, array $objects) {
+    private function build_short_document(array $posts_by_type, array $objects, array $summaries = array()) {
+        $converter = new AISEO_Markdown();
         $site_name = $this->clean_line((string) get_bloginfo('name'));
         $lines = array('# ' . $site_name);
         $tagline = $this->clean_line((string) get_bloginfo('description'));
@@ -390,14 +387,7 @@ class AISEO_Llms {
                 if ($url === '') {
                     continue;
                 }
-                $summary = get_post_meta($post->ID, '_aiseo_meta_description', true);
-                if (!is_string($summary) || trim($summary) === '') {
-                    $raw_summary = $post->post_excerpt !== ''
-                        ? $post->post_excerpt
-                        : wp_trim_words($this->clean_line($post->post_content), 30, '');
-                    $summary = $raw_summary;
-                }
-                $summary = $this->clean_line((string) $summary);
+                $summary = $this->clean_line($summaries[$post->ID] ?? $converter->public_summary($post));
                 $line = '- [' . $title . '](' . $url . ')';
                 if ($summary !== '') {
                     $line .= ': ' . $summary;
@@ -424,9 +414,24 @@ class AISEO_Llms {
     private function machine_readable_references(array $agent_settings) {
         $refs = array();
 
+        // Respect the owner's chosen page, its visibility rules and index exclusions.
+        $policy_id = absint(get_option('wp_page_for_privacy_policy', 0));
+        if ($policy_id && in_array('page', $this->included_post_types(), true)) {
+            $policy = get_post($policy_id);
+            if ($policy instanceof WP_Post && $policy->post_type === 'page' && $this->is_post_exposable($policy)) {
+                $url = get_privacy_policy_url();
+                if (is_string($url) && $url !== '' && $url === get_permalink($policy)) {
+                    $refs[] = '- [Privacy policy](' . esc_url_raw($url) . ')';
+                }
+            }
+        }
+
         if (($agent_settings['public_api'] ?? '0') === '1' && AISEO_Public_API::enabled()) {
             $refs[] = '- [Public API documentation](' . esc_url_raw(home_url(AISEO_Public_API::DOCS)) . '): Read site resources and recent posts without a key.';
             $refs[] = '- [OpenAPI specification](' . esc_url_raw(home_url(AISEO_Public_API::SPEC)) . '): Inspect operations, parameters and responses.';
+            if (class_exists('AISEO_Public_Skills') && AISEO_Public_Skills::enabled()) {
+                $refs[] = '- [Agent skills](' . esc_url_raw(home_url(AISEO_Public_Skills::INDEX_PATH)) . '): Find instructions for reading public posts.';
+            }
             $refs[] = '- [MCP server](' . esc_url_raw(home_url(AISEO_Public_API::MCP)) . '): Use Streamable HTTP to list public resources or recent posts.';
         }
 

@@ -253,6 +253,19 @@ class AISEO_Importer {
         }
     }
     
+    /** Post IDs in scope for legacy migration or cleanup. */
+    private function legacy_post_ids() {
+        global $wpdb;
+        // Get all posts with old meta
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time legacy _praison_seo_* postmeta migration query.
+        return $wpdb->get_col(
+            $wpdb->prepare(
+                "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
+                $wpdb->esc_like('_praison_seo_') . '%'
+            )
+        );
+    }
+
     /**
      * Import post meta from old plugin
      *
@@ -260,23 +273,16 @@ class AISEO_Importer {
      * @return array Results
      */
     public function import_post_meta($overwrite = false) {
-        global $wpdb;
-        
         $results = array(
             'imported' => 0,
             'errors' => array(),
         );
         
-        // Get all posts with old meta
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time legacy _praison_seo_* postmeta migration query.
-        $post_ids = $wpdb->get_col(
-            $wpdb->prepare(
-                "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
-                $wpdb->esc_like('_praison_seo_') . '%'
-            )
-        );
-        
-        foreach ($post_ids as $post_id) {
+        foreach ($this->legacy_post_ids() as $post_id) {
+            if (!current_user_can('edit_post', $post_id)) {
+                $results['errors'][] = __('Skipped a post you cannot edit.', 'seo-wordpress');
+                continue;
+            }
             $imported_for_post = false;
             
             foreach ($this->meta_mapping as $old_key => $new_key) {
@@ -337,6 +343,11 @@ class AISEO_Importer {
                     continue;
                 }
                 
+                if (!$this->can_edit_legacy_term($term_id, $taxonomy)) {
+                    $results['errors'][] = __('Skipped a term you cannot edit.', 'seo-wordpress');
+                    continue;
+                }
+
                 // Map old keys to new keys
                 $new_meta = array();
                 
@@ -369,14 +380,40 @@ class AISEO_Importer {
         return $results;
     }
     
+    /** Legacy term IDs must exist in the recorded taxonomy. */
+    private function can_edit_legacy_term($term_id, $taxonomy) {
+        if (!is_string($taxonomy) || !taxonomy_exists($taxonomy) || (string) absint($term_id) !== (string) $term_id) {
+            return false;
+        }
+        $term = get_term(absint($term_id), $taxonomy);
+        return $term instanceof WP_Term && current_user_can('edit_term', $term->term_id);
+    }
+
     /**
-     * Clean up old plugin data after import
+     * Clean up old plugin data after import.
      *
-     * @return array Cleanup results
+     * @return array|WP_Error Cleanup results or a permission error.
      */
     public function cleanup_old_data() {
-        global $wpdb;
-        
+        // Never partially delete the source after skipping inaccessible objects.
+        $denied = new WP_Error('rest_forbidden', __('You cannot remove all legacy SEO data.', 'seo-wordpress'), array('status' => 403));
+        if (!current_user_can('manage_options')) {
+            return $denied;
+        }
+        $post_ids = $this->legacy_post_ids();
+        foreach ($post_ids as $post_id) {
+            if (!current_user_can('edit_post', $post_id)) {
+                return $denied;
+            }
+        }
+        foreach ((array) get_option('praison_seo_taxonomy_meta', array()) as $taxonomy => $terms) {
+            foreach (array_keys((array) $terms) as $term_id) {
+                if (!$this->can_edit_legacy_term($term_id, $taxonomy)) {
+                    return $denied;
+                }
+            }
+        }
+
         $results = array(
             'options_deleted' => 0,
             'meta_deleted' => 0,
@@ -389,16 +426,15 @@ class AISEO_Importer {
             }
         }
         
-        // Delete old post meta
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-time legacy _praison_seo_* cleanup after migration.
-        $deleted = $wpdb->query(
-            $wpdb->prepare(
-                "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
-                $wpdb->esc_like('_praison_seo_') . '%'
-            )
-        );
-        $results['meta_deleted'] = $deleted;
-        
+        // Limit deletion to the checked objects and keys the importer recognizes.
+        foreach ($post_ids as $post_id) {
+            foreach (array_keys($this->meta_mapping) as $key) {
+                if (delete_post_meta($post_id, $key)) {
+                    $results['meta_deleted']++;
+                }
+            }
+        }
+
         // Delete old taxonomy meta option
         delete_option('praison_seo_taxonomy_meta');
         

@@ -32,6 +32,9 @@ class AISEO_Helpers {
     /** Fetch a public page and apply the same URL check to each redirect. */
     public static function get_public_http_page($url, $args) {
         $args['redirection'] = 0;
+        $args['timeout'] = min(15, max(1, (int) ($args['timeout'] ?? 10)));
+        $max_bytes = min(2097152, max(1, (int) ($args['limit_response_size'] ?? 2097152)));
+        $args['limit_response_size'] = $max_bytes + 1;
         for ($remaining = 3; $remaining >= 0; --$remaining) {
             if (!self::is_public_http_url($url)) {
                 return new WP_Error('invalid_url', __('The destination URL is invalid or unsafe.', 'seo-wordpress'));
@@ -39,6 +42,9 @@ class AISEO_Helpers {
             $response = wp_safe_remote_get($url, $args);
             if (is_wp_error($response)) {
                 return $response;
+            }
+            if (strlen(wp_remote_retrieve_body($response)) > $max_bytes) {
+                return new WP_Error('response_too_large', __('The page exceeds the analysis size limit.', 'seo-wordpress'));
             }
             $location = wp_remote_retrieve_header($response, 'location');
             if (!is_string($location) || $location === ''
@@ -57,9 +63,13 @@ class AISEO_Helpers {
         if (self::encryption_key() !== '') {
             return true;
         }
-        add_option('aiseo_encryption_key', bin2hex(random_bytes(32)), '', 'no');
-        add_option('aiseo_encryption_salt', bin2hex(random_bytes(32)), '', 'no');
-        return true;
+        try {
+            add_option('aiseo_encryption_key', bin2hex(random_bytes(32)), '', 'no');
+        } catch (Throwable $error) {
+            return false;
+        }
+        // Read the winning key back in case two requests initialized it at once.
+        return self::encryption_key() !== '';
     }
 
     /**
@@ -73,71 +83,67 @@ class AISEO_Helpers {
         return is_string($key) ? $key : '';
     }
     
-    /**
-     * Encrypt API key
-     *
-     * @param string $key API key to encrypt
-     * @return string Encrypted key
-     */
+    private const CREDENTIAL_PREFIX = 'aiseo:v2:';
+
+    /** Never fall back to saving a plaintext credential. */
     public static function encrypt_api_key($key) {
-        if (empty($key)) {
+        if (!is_string($key) || $key === '' || !function_exists('openssl_encrypt')
+            || !function_exists('openssl_decrypt') || !function_exists('openssl_get_cipher_methods')
+            || !in_array('aes-256-gcm', openssl_get_cipher_methods(), true)
+            || !self::generate_encryption_keys()) {
             return '';
         }
-        
-        $secret = self::encryption_key();
-        if ($secret === '') {
-            return $key; // Return unencrypted if no key available
+        try {
+            $nonce = random_bytes(12);
+            $secret = hash_hkdf('sha256', self::encryption_key(), 32, self::CREDENTIAL_PREFIX);
+            $ciphertext = openssl_encrypt($key, 'aes-256-gcm', $secret, OPENSSL_RAW_DATA, $nonce, $tag, self::CREDENTIAL_PREFIX, 16);
+            if ($ciphertext === false || strlen($tag) !== 16) {
+                return '';
+            }
+            $stored = self::CREDENTIAL_PREFIX . base64_encode($nonce . $tag . $ciphertext);
+            return self::decrypt_api_key($stored) === $key ? $stored : '';
+        } catch (Throwable $error) {
+            return '';
         }
-        
-        $cipher = 'AES-256-CBC';
-        $iv_length = openssl_cipher_iv_length($cipher);
-        $iv = openssl_random_pseudo_bytes($iv_length);
-        
-        $encrypted = openssl_encrypt(
-            $key,
-            $cipher,
-            $secret,
-            OPENSSL_RAW_DATA,
-            $iv
-        );
-        
-        return base64_encode($encrypted . '::' . $iv);
     }
-    
-    /**
-     * Decrypt API key
-     *
-     * @param string $encrypted_key Encrypted API key
-     * @return string Decrypted key
-     */
-    public static function decrypt_api_key($encrypted_key) {
-        if (empty($encrypted_key)) {
+
+    /** Read old credentials in place. Only an explicit save upgrades the format. */
+    public static function decrypt_api_key($encrypted_key, $allow_legacy = true) {
+        if (!is_string($encrypted_key) || $encrypted_key === '') {
             return '';
         }
-        
         $secret = self::encryption_key();
-        if ($secret === '') {
-            return $encrypted_key; // Return as-is if no key available
+        if (strpos($encrypted_key, 'aiseo:') === 0) {
+            if (strpos($encrypted_key, self::CREDENTIAL_PREFIX) !== 0 || $secret === ''
+                || !function_exists('openssl_decrypt') || !function_exists('openssl_get_cipher_methods')
+                || !in_array('aes-256-gcm', openssl_get_cipher_methods(), true)) {
+                return '';
+            }
+            $encoded = substr($encrypted_key, strlen(self::CREDENTIAL_PREFIX));
+            $payload = base64_decode($encoded, true);
+            if ($payload === false || strlen($payload) <= 28 || base64_encode($payload) !== $encoded) {
+                return '';
+            }
+            $key = hash_hkdf('sha256', $secret, 32, self::CREDENTIAL_PREFIX);
+            return (string) openssl_decrypt(substr($payload, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA,
+                substr($payload, 0, 12), substr($payload, 12, 16), self::CREDENTIAL_PREFIX);
         }
-        
-        $cipher = 'AES-256-CBC';
+
+        if (!$allow_legacy) {
+            return '';
+        }
+        // Legacy AES-CBC used a fixed 16-byte IV and a binary separator.
         $decoded = base64_decode($encrypted_key, true);
-        $iv_length = openssl_cipher_iv_length($cipher);
-        $separator = $decoded === false ? 0 : strlen($decoded) - $iv_length - 2;
-        // Ciphertext can contain the separator. The IV always occupies the last bytes.
-        if ($separator < $iv_length || $separator % $iv_length !== 0 || substr($decoded, $separator, 2) !== '::') {
-            return $encrypted_key; // Not encrypted, return as-is
+        $separator = $decoded === false ? 0 : strlen($decoded) - 18;
+        if ($separator < 16 || $separator % 16 !== 0 || substr($decoded, $separator, 2) !== '::') {
+            return $encrypted_key;
         }
-        
-        return openssl_decrypt(
-            substr($decoded, 0, $separator),
-            $cipher,
-            $secret,
-            OPENSSL_RAW_DATA,
-            substr($decoded, -$iv_length)
-        );
+        if ($secret === '' || !function_exists('openssl_decrypt')) {
+            return '';
+        }
+        return (string) openssl_decrypt(substr($decoded, 0, $separator), 'aes-256-cbc', $secret, OPENSSL_RAW_DATA, substr($decoded, -16));
     }
-    
+
     /**
      * Sanitize API key
      *
@@ -491,6 +497,9 @@ class AISEO_Helpers {
      * @return bool Success
      */
     public static function save_api_key($key) {
+        if (!is_string($key)) {
+            return false;
+        }
         $key = self::sanitize_api_key($key);
         
         if (empty($key)) {
@@ -498,7 +507,7 @@ class AISEO_Helpers {
         }
         
         $encrypted = self::encrypt_api_key($key);
-        return update_option('aiseo_openai_api_key', $encrypted);
+        return $encrypted !== '' && update_option('aiseo_openai_api_key', $encrypted, false);
     }
     
     /**

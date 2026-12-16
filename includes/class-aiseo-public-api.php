@@ -212,7 +212,18 @@ final class AISEO_Public_API {
                 if (!is_string($limit) || !preg_match('/^(?:[1-9]|10)$/D', $limit)) {
                     return array(400, self::error_body('invalid_limit', 'Invalid post limit.', 'Use an integer from 1 to 10, e.g. ?limit=3.'));
                 }
-                return array(200, self::recent_posts((int) $limit));
+                // PHP callers of get() and rpc() can bypass the HTTP visitor setup.
+                $user_id = get_current_user_id();
+                if ($user_id) {
+                    wp_set_current_user(0);
+                }
+                try {
+                    return array(200, self::recent_posts((int) $limit));
+                } finally {
+                    if ($user_id) {
+                        wp_set_current_user($user_id);
+                    }
+                }
             }
         }
         return array(404, self::error_body('not_found', 'No such public operation.', 'Check the path in ' . home_url(self::SPEC)));

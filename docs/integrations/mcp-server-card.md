@@ -27,7 +27,7 @@ In **Advanced** mode, open **AISEO → Settings → General & AI → Features �
 
 <Step title="Set the endpoint">
 
-Turn on **MCP Server Card**. A custom HTTPS URL takes priority, followed by the WordPress adapter. When neither is configured, the card can advertise the enabled [public API and MCP tools](/docs/integrations/public-api).
+As a site administrator, turn on **MCP Server Card**. The URL is public. Never include credentials in the path. Only the WordPress `rest_route` query is supported. A custom HTTPS URL takes priority, followed by the WordPress adapter. When neither is configured, the card can advertise the enabled [public API and MCP tools](/docs/integrations/public-api).
 
 </Step>
 

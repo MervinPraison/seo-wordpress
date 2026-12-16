@@ -226,7 +226,8 @@ class AISEO_Search_Console {
             wp_safe_redirect(admin_url('admin.php?page=aiseo&tab=settings&aiseo_gsc=no_refresh'));
             exit;
         }
-        if (!update_option('aiseo_gsc_refresh_token', AISEO_Helpers::encrypt_api_key($refresh), false)) {
+        $encrypted = AISEO_Helpers::encrypt_api_key($refresh);
+        if ($encrypted === '' || !update_option('aiseo_gsc_refresh_token', $encrypted, false)) {
             if ($this->refresh_token() !== $refresh) {
                 wp_safe_redirect(admin_url('admin.php?page=aiseo&tab=settings&aiseo_gsc=token_error'));
                 exit;
@@ -1336,7 +1337,10 @@ class AISEO_Search_Console {
         $connection = $this->connection_id();
         $cached = get_transient('aiseo_gsc_access_token');
         if (is_array($cached) && ($cached['connection'] ?? '') === $connection && !empty($cached['token'])) {
-            return $cached['token'];
+            $token = AISEO_Helpers::decrypt_api_key($cached['token'], false);
+            if ($token !== '') {
+                return $token;
+            }
         }
         $refresh = $this->refresh_token();
         if ($refresh === '') {
@@ -1370,7 +1374,10 @@ class AISEO_Search_Console {
 
     private function cache_access_token($token, $expires, $connection, $generation) {
         if ($token !== '' && $this->generation_is_current($generation) && $connection === $this->connection_id()) {
-            set_transient('aiseo_gsc_access_token', array('token' => $token, 'connection' => $connection), max(1, $expires - 60));
+            $encrypted = AISEO_Helpers::encrypt_api_key($token);
+            if ($encrypted !== '') {
+                set_transient('aiseo_gsc_access_token', array('token' => $encrypted, 'connection' => $connection), max(1, $expires - 60));
+            }
         }
     }
 }

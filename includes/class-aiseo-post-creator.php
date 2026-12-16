@@ -84,6 +84,17 @@ class AISEO_Post_Creator {
         $args['post_status'] = $post_status;
         $args['post_author'] = $requested_author;
         
+        // Reject unauthorized terms before making a paid AI request or saving a post.
+        $terms = array();
+        foreach (array('category' => 'category', 'post_tag' => 'tags') as $taxonomy => $key) {
+            if (!empty($args[$key])) {
+                $terms[$taxonomy] = $this->prepare_terms($args[$key], $taxonomy, $post_type);
+                if (is_wp_error($terms[$taxonomy])) {
+                    return $terms[$taxonomy];
+                }
+            }
+        }
+
         // Use structured output to generate both title and content together
         $structured_result = $this->generate_post_with_structured_output(
             $args['topic'],
@@ -125,20 +136,12 @@ class AISEO_Post_Creator {
             update_post_meta($post_id, '_aiseo_focus_keyword', sanitize_text_field($content_result['keyword']));
         }
         
-        // Add categories
-        if (!empty($args['category'])) {
-            $category_ids = $this->process_categories($args['category'], $args['post_type']);
-            if (!empty($category_ids)) {
-                wp_set_post_terms($post_id, $category_ids, $args['post_type'] === 'post' ? 'category' : 'category');
+        foreach ($terms as $taxonomy => $values) {
+            if ($values) {
+                wp_set_object_terms($post_id, $values, $taxonomy);
             }
         }
-        
-        // Add tags
-        if (!empty($args['tags'])) {
-            $tags = is_array($args['tags']) ? $args['tags'] : explode(',', $args['tags']);
-            wp_set_post_terms($post_id, array_map('trim', $tags), 'post_tag');
-        }
-        
+
         // Generate SEO metadata
         if ($args['generate_seo']) {
             $seo_result = $this->generate_seo_metadata($post_id, $content_result['content'], $args['keyword']);
@@ -445,47 +448,48 @@ class AISEO_Post_Creator {
     }
     
     /**
-     * Process categories
+     * Resolve existing terms to IDs. WordPress permits new tags with assign_terms
+     * but requires edit_terms for new hierarchical terms such as categories.
      *
-     * @param string|array $categories Category names or IDs
-     * @param string $post_type Post type
-     * @return array Category IDs
+     * @return array|WP_Error Existing IDs and authorized new names.
      */
-    private function process_categories($categories, $post_type) {
-        $category_ids = array();
-        
-        if (!is_array($categories)) {
-            $categories = explode(',', $categories);
+    private function prepare_terms($input, $taxonomy, $post_type) {
+        $tax = get_taxonomy($taxonomy);
+        if (!$tax || !is_object_in_taxonomy($post_type, $taxonomy) || !current_user_can($tax->cap->assign_terms)) {
+            return new WP_Error('rest_cannot_assign_term', __('You cannot assign these terms to this post type.', 'seo-wordpress'), array('status' => 403));
         }
-        
-        $taxonomy = $post_type === 'post' ? 'category' : 'category';
-        
-        foreach ($categories as $category) {
-            $category = trim($category);
-            
-            // Check if it's an ID
-            if (is_numeric($category)) {
-                $term = get_term($category, $taxonomy);
-                if ($term && !is_wp_error($term)) {
-                    $category_ids[] = (int) $category;
+
+        if (is_string($input)) {
+            $input = explode(',', $input);
+        }
+        $terms = array();
+        foreach (is_array($input) ? $input : array($input) as $value) {
+            if (!is_string($value) && !is_int($value)) {
+                return new WP_Error('rest_invalid_term', __('Invalid term.', 'seo-wordpress'), array('status' => 400));
+            }
+            $name = trim(sanitize_text_field($value));
+            if ($name === '') {
+                continue;
+            }
+            $by_id = 'category' === $taxonomy && ctype_digit($name);
+            $term = term_exists($by_id ? (int) $name : $name, $taxonomy);
+            if ($term) {
+                $term_id = (int) $term['term_id'];
+                if (!current_user_can('assign_term', $term_id)) {
+                    return new WP_Error('rest_cannot_assign_term', __('You cannot assign this term.', 'seo-wordpress'), array('status' => 403));
                 }
+                $terms[] = $term_id;
+            } elseif ($by_id) {
+                return new WP_Error('rest_invalid_term', __('Unknown category ID.', 'seo-wordpress'), array('status' => 400));
+            } elseif ($tax->hierarchical && !current_user_can($tax->cap->edit_terms)) {
+                return new WP_Error('rest_cannot_create_term', __('You cannot create this term.', 'seo-wordpress'), array('status' => 403));
             } else {
-                // Try to find by name, create if doesn't exist
-                $term = get_term_by('name', $category, $taxonomy);
-                if (!$term) {
-                    $term = wp_insert_term($category, $taxonomy);
-                    if (!is_wp_error($term)) {
-                        $category_ids[] = $term['term_id'];
-                    }
-                } else {
-                    $category_ids[] = $term->term_id;
-                }
+                $terms[] = $name;
             }
         }
-        
-        return $category_ids;
+        return $terms;
     }
-    
+
     /**
      * Bulk create posts
      *

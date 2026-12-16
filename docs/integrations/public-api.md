@@ -59,6 +59,10 @@ Add `https://example.com/.well-known/mcp` as a Streamable HTTP server with no cr
 </Tab>
 </Tabs>
 
+## Help assistants find the API
+
+The public API includes a [read-only Agent Skills guide](/docs/integrations/agent-skills). Open its index while signed out to check what an assistant can discover.
+
 ## Requests and compatibility
 
 <Accordion title="Should I enable the /api shortcut?">

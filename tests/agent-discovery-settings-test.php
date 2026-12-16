@@ -15,6 +15,12 @@ $assert = static function ($ok, $label) use (&$checks) {
     ++$checks;
 };
 try {
+    foreach (array('?key=example', '?access_token=example', '#example', '?rest_route=/mcp&key=test') as $suffix) {
+        $custom = array('mcp_endpoint_url' => 'https://1.1.1.1/mcp' . $suffix);
+        $assert(AISEO_Agent_Discovery::active_mcp_endpoint($custom) === '', 'Do not publish a credential-bearing endpoint.');
+    }
+    $plain = 'https://1.1.1.1/?rest_route=/mcp/v1';
+    $assert(AISEO_Agent_Discovery::active_mcp_endpoint(array('mcp_endpoint_url' => $plain)) === $plain, 'Plain permalink support.');
     update_option('blog_public', '1');
     delete_option('aiseo_agent_settings');
     delete_option('aiseo_llms_extra');

@@ -234,7 +234,7 @@ class AISEO_Image_SEO {
             return new WP_Error('invalid_image', __('Invalid image ID', 'seo-wordpress'));
         }
 
-        if (!current_user_can('edit_post', $image_id)) {
+        if (!current_user_can('upload_files') || !current_user_can('edit_post', $image_id)) {
             return new WP_Error('rest_forbidden', __('You are not allowed to edit this image.', 'seo-wordpress'));
         }
         
@@ -295,7 +295,8 @@ class AISEO_Image_SEO {
             'surrounding_text' => ''
         ];
         
-        if ($post_id > 0) {
+        // Permission to edit the attachment does not grant access to its parent.
+        if ($post_id > 0 && current_user_can('edit_post', $post_id)) {
             $context['focus_keyword'] = get_post_meta($post_id, '_aiseo_focus_keyword', true);
             $context['post_title'] = get_the_title($post_id);
             
@@ -559,7 +560,8 @@ class AISEO_Image_SEO {
         
         // Check 3: Keyword in alt text (20 points)
         $post_id = wp_get_post_parent_id($image_id);
-        $focus_keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
+        $focus_keyword = $post_id && current_user_can('edit_post', $post_id)
+            ? get_post_meta($post_id, '_aiseo_focus_keyword', true) : '';
         
         if (!empty($focus_keyword) && !empty($alt_text) && stripos($alt_text, $focus_keyword) !== false) {
             $score += 20;

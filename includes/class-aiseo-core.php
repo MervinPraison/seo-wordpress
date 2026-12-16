@@ -130,6 +130,7 @@ class AISEO_Core {
             $this->agent_discovery->init();
             if (AISEO_Public_API::enabled()) {
                 (new AISEO_Public_API())->init();
+                AISEO_Public_Skills::init();
             }
         }
 
@@ -220,10 +221,13 @@ class AISEO_Core {
         foreach (array('added', 'updated', 'deleted') as $event) {
             add_action($event . '_post_meta', array($this, 'invalidate_discovery_meta'), 10, 3);
         }
-        add_action('update_option_aiseo_organization_details', array($this, 'invalidate_discovery_caches_on_option'));
-        add_action('update_option_aiseo_robots_settings', array($this, 'invalidate_discovery_caches_on_option'));
+        foreach (array('aiseo_organization_details', 'aiseo_robots_settings', 'woocommerce_cart_page_id',
+            'woocommerce_checkout_page_id', 'woocommerce_myaccount_page_id', 'blog_public') as $option) {
+            foreach (array('add_option_', 'update_option_', 'delete_option_') as $hook) {
+                add_action($hook . $option, array($this, 'invalidate_discovery_caches_on_option'));
+            }
+        }
         add_action('set_object_terms', array($this, 'invalidate_discovery_caches'));
-        add_action('update_option_blog_public', array($this, 'invalidate_discovery_caches_on_option'));
 
         add_action('admin_bar_menu', array($this, 'admin_bar_menu'), 95);
     }

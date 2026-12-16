@@ -14,6 +14,8 @@ if (!defined('ABSPATH')) {
 function aiseo_render_settings_view() {
 
 $aiseo_rank_save_failed = false;
+$aiseo_key_save_failed = false;
+$aiseo_gsc_save_failed = false;
 // Handle form submission
 if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_settings') && check_admin_referer('aiseo_settings_nonce', 'aiseo_settings_nonce')) {
     if (current_user_can('manage_options') && isset($_POST['aiseo_serp_login'], $_POST['aiseo_serp_password'])
@@ -26,11 +28,11 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         }
     }
     // API Settings
-    if (isset($_POST['aiseo_api_key']) && !empty($_POST['aiseo_api_key'])) {
+    if (current_user_can('manage_options') && isset($_POST['aiseo_api_key']) && is_string($_POST['aiseo_api_key'])) {
         $api_key_input = sanitize_text_field(wp_unslash($_POST['aiseo_api_key']));
         // Only save if it's not the masked value
         if (strpos($api_key_input, '*') === false && !empty($api_key_input)) {
-            AISEO_Helpers::save_api_key($api_key_input);
+            $aiseo_key_save_failed = !AISEO_Helpers::save_api_key($api_key_input);
         }
     }
     if (isset($_POST['aiseo_model'])) {
@@ -125,6 +127,12 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
                 'signal_ai_train' => $valid_signal($raw_agent_settings['signal_ai_train']),
             );
         }
+        if (!current_user_can('manage_options')) {
+            $current_agent_settings = AISEO_Agent_Discovery::get_settings();
+            foreach (array('mcp_server_card', 'mcp_endpoint_url') as $admin_field) {
+                $sanitized_agent_settings[$admin_field] = $current_agent_settings[$admin_field];
+            }
+        }
         update_option('aiseo_agent_settings', $sanitized_agent_settings, true);
     }
 
@@ -205,25 +213,28 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
     if (isset($_POST['aiseo_verification_baidu'])) {
         $verification['baidu'] = sanitize_text_field(wp_unslash($_POST['aiseo_verification_baidu']));
     }
-    if (isset($_POST['aiseo_gsc_client_id'])) {
-        update_option('aiseo_gsc_client_id', sanitize_text_field(wp_unslash($_POST['aiseo_gsc_client_id'])));
-    }
-    if (isset($_POST['aiseo_gsc_client_secret']) && sanitize_text_field(wp_unslash($_POST['aiseo_gsc_client_secret'])) !== '') {
-        $gsc_secret = sanitize_text_field(wp_unslash($_POST['aiseo_gsc_client_secret']));
-        if (strpos($gsc_secret, '*') === false) {
-            update_option('aiseo_gsc_client_secret', AISEO_Helpers::encrypt_api_key($gsc_secret), false);
+    if (current_user_can('manage_options')) {
+        if (isset($_POST['aiseo_gsc_client_secret']) && is_string($_POST['aiseo_gsc_client_secret'])) {
+            $gsc_secret = sanitize_text_field(wp_unslash($_POST['aiseo_gsc_client_secret']));
+            if ($gsc_secret !== '' && strpos($gsc_secret, '*') === false) {
+                $encrypted_secret = AISEO_Helpers::encrypt_api_key($gsc_secret);
+                $aiseo_gsc_save_failed = $encrypted_secret === '' || !update_option('aiseo_gsc_client_secret', $encrypted_secret, false);
+            }
         }
-    }
-    if (isset($_POST['aiseo_gsc_property'])) {
-        $raw_property = sanitize_text_field(wp_unslash($_POST['aiseo_gsc_property']));
-        if ($raw_property === '') {
-            delete_option('aiseo_gsc_property');
-        } elseif (strpos($raw_property, 'sc-domain:') === 0) {
-            update_option('aiseo_gsc_property', $raw_property);
-        } else {
-            update_option('aiseo_gsc_property', esc_url_raw($raw_property));
+        if (!$aiseo_gsc_save_failed && isset($_POST['aiseo_gsc_client_id']) && is_string($_POST['aiseo_gsc_client_id'])) {
+            update_option('aiseo_gsc_client_id', sanitize_text_field(wp_unslash($_POST['aiseo_gsc_client_id'])));
         }
-        delete_transient('aiseo_gsc_summary');
+        if (!$aiseo_gsc_save_failed && isset($_POST['aiseo_gsc_property']) && is_string($_POST['aiseo_gsc_property'])) {
+            $raw_property = sanitize_text_field(wp_unslash($_POST['aiseo_gsc_property']));
+            if ($raw_property === '') {
+                delete_option('aiseo_gsc_property');
+            } elseif (strpos($raw_property, 'sc-domain:') === 0) {
+                update_option('aiseo_gsc_property', $raw_property);
+            } else {
+                update_option('aiseo_gsc_property', esc_url_raw($raw_property));
+            }
+            delete_transient('aiseo_gsc_summary');
+        }
     }
     $webmaster->update_verification_codes($verification);
 
@@ -413,15 +424,18 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         }
     }
 
+    if ($aiseo_key_save_failed || $aiseo_gsc_save_failed) {
+        echo '<div class="notice notice-error"><p>' . esc_html__('A credential could not be saved securely. Check OpenSSL and database access, then re-enter the affected credential.', 'seo-wordpress') . '</p></div>';
+    }
     if ($aiseo_rank_save_failed) {
         echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__('Other settings were saved. Check the rank provider credentials in Connections.', 'seo-wordpress') . '</p></div>';
-    } else {
+    } elseif (!$aiseo_key_save_failed && !$aiseo_gsc_save_failed) {
         echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__('Settings saved successfully!', 'seo-wordpress') . '</p></div>';
     }
 }
 
 // Get current settings (canonical keys with legacy fallback)
-$api_key = AISEO_Helpers::get_api_key();
+$api_key = current_user_can('manage_options') ? AISEO_Helpers::get_api_key() : '';
 $model = get_option('aiseo_api_model', get_option('aiseo_model', 'gpt-4o-mini'));
 
 $max_tokens = get_option('aiseo_api_max_tokens', null);
@@ -625,6 +639,7 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 </div>
             <?php endif; ?>
 
+            <?php if (current_user_can('manage_options')) : ?>
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo_api_key">
                     <?php esc_html_e('OpenAI API Key', 'seo-wordpress'); ?>
@@ -648,6 +663,10 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                     <?php endif; ?>
                 </span>
             </div>
+
+            <?php else : ?>
+                <p class="description"><?php esc_html_e('A site administrator can manage the provider key.', 'seo-wordpress'); ?></p>
+            <?php endif; ?>
 
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo_model"><?php esc_html_e('AI Model', 'seo-wordpress'); ?></label>
@@ -871,51 +890,54 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                     'aiseo_agent_markdown_twins',
                     __('Per-post Markdown twins (/*.md, /index.md)', 'seo-wordpress'),
                     $agent_markdown_twins,
-                    __('Serves clean YAML-frontmatter Markdown on separate .md URLs (0% page-cache poisoning risk, X-Robots-Tag: noindex, Link: <canonical>; rel="canonical", respects noindex, WooCommerce, and paywalls).', 'seo-wordpress')
+                    __('Serves clean YAML-frontmatter Markdown on separate .md URLs (X-Robots-Tag: noindex, Link: <canonical>; rel="canonical", respects noindex, WooCommerce, and paywalls).', 'seo-wordpress')
                 );
                 if (current_user_can('manage_options')) {
                     $render_switch(
                         'aiseo_agent_public_api',
                         __('Public read-only API and MCP tools', 'seo-wordpress'),
                         $agent_settings['public_api'] === '1',
-                        __('Allow anonymous clients to list public site resources and recent eligible posts. Publishes /openapi.json, /api/praison-seo/ and /.well-known/mcp independently of WordPress REST authentication. Leave off for restricted sites.', 'seo-wordpress')
+                        __('Allow anonymous clients to list public site resources and recent eligible posts. Publishes /openapi.json, /api/praison-seo/, /.well-known/agent-skills/ and /.well-known/mcp independently of WordPress REST authentication. Leave off for restricted sites.', 'seo-wordpress')
                     );
+                    if (!function_exists('get_privacy_policy_url') || !get_privacy_policy_url()) {
+                        echo '<p class="description"><a href="' . esc_url(admin_url('options-privacy.php')) . '">' . esc_html__('Review your public privacy policy in WordPress before enabling anonymous discovery.', 'seo-wordpress') . '</a></p>';
+                    }
                     $render_switch(
                         'aiseo_agent_api_fallback',
                         __('Use unclaimed /api paths', 'seo-wordpress'),
                         $agent_settings['api_fallback'] === '1',
                         __('Requires the public API. Send /api visitors to the guide and return JSON errors for missing paths under /api/. Leave off if another service owns that namespace.', 'seo-wordpress')
                     );
-                }
-                $render_switch(
-                    'aiseo_agent_mcp_server_card',
-                    __('MCP Server Card (/.well-known/mcp/server-card.json)', 'seo-wordpress'),
-                    $agent_mcp_server_card,
-                    __('Publishes a discovery card for MCP clients. Auto-detects wordpress/mcp-adapter when active.', 'seo-wordpress')
-                );
-                $mcp_adapter_active = class_exists('AISEO_Abilities') && AISEO_Abilities::adapter_is_active();
-                $mcp_detected_endpoint = $mcp_adapter_active ? AISEO_Abilities::adapter_endpoint() : '';
-                ?>
-                <div class="aiseo-conditional-group" data-depends-on="aiseo_agent_mcp_server_card"<?php echo !$agent_mcp_server_card ? ' hidden' : ''; ?>>
-                    <div class="aiseo-form-group">
-                        <label class="aiseo-form-label" for="aiseo_agent_mcp_endpoint_url"><?php esc_html_e('Custom MCP HTTPS endpoint URL', 'seo-wordpress'); ?></label>
-                        <input type="url"
-                               id="aiseo_agent_mcp_endpoint_url"
-                               name="aiseo_agent_mcp_endpoint_url"
-                               class="large-text"
-                               value="<?php echo esc_attr($agent_mcp_endpoint_url); ?>"
-                               placeholder="<?php echo esc_attr($mcp_detected_endpoint !== '' ? $mcp_detected_endpoint : 'https://example.com/wp-json/mcp/mcp-adapter-default-server'); ?>" />
-                        <p class="description">
-                            <?php if ($mcp_adapter_active) : ?>
-                                <?php esc_html_e('Leave empty to use the auto-detected WordPress MCP Adapter endpoint:', 'seo-wordpress'); ?>
-                                <code><?php echo esc_html($mcp_detected_endpoint); ?></code>
-                            <?php else : ?>
-                                <?php esc_html_e('Leave empty to use the public read-only tools when enabled, or enter the HTTPS address of your own MCP server.', 'seo-wordpress'); ?>
-                            <?php endif; ?>
-                        </p>
+                    $render_switch(
+                        'aiseo_agent_mcp_server_card',
+                        __('MCP Server Card (/.well-known/mcp/server-card.json)', 'seo-wordpress'),
+                        $agent_mcp_server_card,
+                        __('Publishes a discovery card for MCP clients. Auto-detects wordpress/mcp-adapter when active.', 'seo-wordpress')
+                    );
+                    $mcp_adapter_active = class_exists('AISEO_Abilities') && AISEO_Abilities::adapter_is_active();
+                    $mcp_detected_endpoint = $mcp_adapter_active ? AISEO_Abilities::adapter_endpoint() : '';
+                    ?>
+                    <div class="aiseo-conditional-group" data-depends-on="aiseo_agent_mcp_server_card"<?php echo !$agent_mcp_server_card ? ' hidden' : ''; ?>>
+                        <div class="aiseo-form-group">
+                            <label class="aiseo-form-label" for="aiseo_agent_mcp_endpoint_url"><?php esc_html_e('Custom MCP HTTPS endpoint URL', 'seo-wordpress'); ?></label>
+                            <input type="url"
+                                   id="aiseo_agent_mcp_endpoint_url"
+                                   name="aiseo_agent_mcp_endpoint_url"
+                                   class="large-text"
+                                   value="<?php echo esc_attr($agent_mcp_endpoint_url); ?>"
+                                   placeholder="<?php echo esc_attr($mcp_detected_endpoint !== '' ? $mcp_detected_endpoint : 'https://example.com/wp-json/mcp/mcp-adapter-default-server'); ?>" />
+                            <p class="description">
+                                <?php if ($mcp_adapter_active) : ?>
+                                    <?php esc_html_e('Leave empty to use the auto-detected WordPress MCP Adapter endpoint:', 'seo-wordpress'); ?>
+                                    <code><?php echo esc_html($mcp_detected_endpoint); ?></code>
+                                <?php else : ?>
+                                    <?php esc_html_e('Leave empty to use the public read-only tools when enabled, or enter a public HTTPS address without credentials, fragments or query parameters other than rest_route.', 'seo-wordpress'); ?>
+                                <?php endif; ?>
+                            </p>
+                        </div>
                     </div>
-                </div>
-                <?php
+                    <?php
+                }
                 $render_switch(
                     'aiseo_agent_accept_markdown',
                     __('Same-URL Accept: text/markdown negotiation (Experimental)', 'seo-wordpress'),
@@ -1560,12 +1582,12 @@ if (!in_array($product_condition, array('new', 'used', 'refurbished', 'omit'), t
                             <option value="<?php echo esc_attr((string) $schema_person->ID); ?>" <?php selected($schema_person_id, (int) $schema_person->ID); ?>><?php echo esc_html($schema_person->display_name); ?></option>
                         <?php endforeach; ?>
                     </select>
-                    <p class="description"><?php esc_html_e('Used when the site represents a person. Organisation details are used until you pick someone.', 'seo-wordpress'); ?></p>
+                    <p class="description"><?php esc_html_e('Used when the site represents a person. Select a public profile. Without one, only the site name and URL identify the publisher.', 'seo-wordpress'); ?></p>
                 </div>
             </div>
 
             <div class="aiseo-conditional-group" data-depends-on="aiseo_site_represents" data-depends-value="organization"<?php echo $site_represents !== 'organization' ? ' hidden' : ''; ?>>
-                <p class="description"><?php esc_html_e('These addresses are added to the organisation schema. Only normal web addresses are saved.', 'seo-wordpress'); ?></p>
+                <p class="description"><?php esc_html_e('Contact details, street address and coordinates entered here can appear in public structured data. Use only approved business details. Leave private fields blank.', 'seo-wordpress'); ?></p>
                 <?php
                 foreach ($org_fields as $org_key => $org_field) :
                     $org_id = $org_field[0];
@@ -1630,6 +1652,9 @@ if (!in_array($product_condition, array('new', 'used', 'refurbished', 'omit'), t
             <h2 class="aiseo-section-title"><?php esc_html_e('Google Search Console', 'seo-wordpress'); ?></h2>
             <p class="description"><?php esc_html_e('Connect your own Google Cloud OAuth client to show clicks and impressions from Search Analytics. This plugin does not invent ranking numbers.', 'seo-wordpress'); ?></p>
             <?php
+            if (!current_user_can('manage_options')) :
+                echo '<p class="description">' . esc_html__('A site administrator can manage the Search Console connection.', 'seo-wordpress') . '</p>';
+            else :
             $gsc = class_exists('AISEO_Search_Console') ? new AISEO_Search_Console() : null;
             // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only OAuth status notice displayed after nonce/state-verified callback redirect.
             $gsc_notice = isset($_GET['aiseo_gsc']) ? sanitize_key(wp_unslash($_GET['aiseo_gsc'])) : '';
@@ -1674,6 +1699,7 @@ if (!in_array($product_condition, array('new', 'used', 'refurbished', 'omit'), t
                         <a class="button button-secondary" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=aiseo_gsc_connect'), 'aiseo_gsc_connect')); ?>"><?php esc_html_e('Connect Search Console', 'seo-wordpress'); ?></a>
                     <?php endif; ?>
                 </p>
+            <?php endif; ?>
             <?php endif; ?>
         </div>
 

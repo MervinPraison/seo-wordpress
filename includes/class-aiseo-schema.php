@@ -89,7 +89,7 @@ class AISEO_Schema {
         if (untrailingslashit((string) $current) !== untrailingslashit((string) $expected)) {
             return;
         }
-        if (!$this->aggregation_is_enabled() || get_option('blog_public') === '0') {
+        if (!$this->aggregation_is_enabled() || !AISEO_Agent_Discovery::is_site_public()) {
             return;
         }
         $json = wp_json_encode($this->aggregation_document(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -98,6 +98,8 @@ class AISEO_Schema {
         }
         status_header(200);
         header('Content-Type: application/ld+json; charset=utf-8');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
         header('X-Robots-Tag: noindex');
         echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON from wp_json_encode.
         exit;
@@ -120,21 +122,23 @@ class AISEO_Schema {
      * @return bool
      */
     public function rest_aggregation_permission() {
-        return $this->aggregation_is_enabled() && get_option('blog_public') !== '0';
+        return $this->aggregation_is_enabled() && AISEO_Agent_Discovery::is_site_public();
     }
 
     /**
      * @return WP_REST_Response|WP_Error
      */
     public function rest_aggregation() {
-        if (!$this->aggregation_is_enabled() || get_option('blog_public') === '0') {
+        if (!$this->aggregation_is_enabled() || !AISEO_Agent_Discovery::is_site_public()) {
             return new WP_Error(
                 'aiseo_schema_aggregation_off',
                 __('Schema aggregation is off.', 'seo-wordpress'),
                 array('status' => 404)
             );
         }
-        return rest_ensure_response($this->aggregation_document());
+        $response = rest_ensure_response($this->aggregation_document());
+        $response->header('Cache-Control', 'private, no-store');
+        return $response;
     }
 
     /**
@@ -146,19 +150,42 @@ class AISEO_Schema {
     public function aggregation_document($force_refresh = false) {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only cache bypass parameter restricted to authorized managers.
         $bypass = (bool) $force_refresh || (isset($_GET['refresh']) && (current_user_can('aiseo_manage_settings') || current_user_can('manage_options')));
-        if (!$bypass) {
-            $cached = get_transient('aiseo_schema_aggregation_doc');
-            if (is_array($cached) && isset($cached['@context'], $cached['@graph'])) {
-                return $cached;
+        $user_id = get_current_user_id();
+        if ($user_id) {
+            wp_set_current_user(0);
+        }
+        try {
+            if (!AISEO_Agent_Discovery::is_site_public()) {
+                return array('@context' => 'https://schema.org', '@graph' => array());
+            }
+            $cacheable = !AISEO_Agent_Discovery::has_dynamic_visibility();
+            $graph = $this->site_graph_nodes();
+            if ($cacheable && !$bypass) {
+                $cached = get_transient('aiseo_schema_aggregation_doc');
+                // Reject older projections and stale publisher details after an identity change.
+                if (is_array($cached) && !empty($cached['_visitor_projection']) && isset($cached['@context'], $cached['@graph'][1])
+                    && $cached['@graph'][1] === $graph[1]) {
+                    unset($cached['_visitor_projection']);
+                    return $cached;
+                }
+            }
+            $types = get_post_types(array('public' => true), 'names');
+            unset($types['attachment']);
+            $types = array_filter($types, 'is_post_type_viewable');
+            $document = $this->build_aggregation($graph, $types);
+            if ($cacheable) {
+                set_transient('aiseo_schema_aggregation_doc', $document + array('_visitor_projection' => true), HOUR_IN_SECONDS);
+            }
+            return $document;
+        } finally {
+            if ($user_id) {
+                wp_set_current_user($user_id);
             }
         }
+    }
 
-        $graph = $this->site_graph_nodes();
-        $types = get_post_types(array('public' => true), 'names');
-        unset($types['attachment']);
-        if (function_exists('is_post_type_viewable')) {
-            $types = array_filter($types, 'is_post_type_viewable');
-        }
+    /** Build the public graph without invoking callbacks for excluded content. */
+    private function build_aggregation(array $graph, array $types) {
         if ($types) {
             $posts = get_posts(array(
                 'post_type' => array_values($types),
@@ -167,10 +194,24 @@ class AISEO_Schema {
                 'orderby' => 'modified',
                 'order' => 'DESC',
                 'has_password' => false,
+                'suppress_filters' => false,
                 'no_found_rows' => true,
             ));
             foreach ($posts as $post) {
                 if (!AISEO_Agent_Discovery::is_post_publicly_exposable($post)) {
+                    continue;
+                }
+                if (AISEO_Markdown::requires_filtered_summary($post->post_content) || AISEO_Markdown::requires_filtered_summary($post->post_excerpt)) {
+                    // Raw recipe, video, FAQ and image extractors cannot distinguish hidden descendants.
+                    $url = AISEO_Meta::canonical_url_raw($post);
+                    if ($url !== '') {
+                        $graph[] = array_filter(array(
+                            '@type' => 'WebPage', '@id' => $url, 'url' => $url,
+                            'name' => wp_strip_all_tags($post->post_title),
+                            'description' => (new AISEO_Markdown())->public_summary($post),
+                            'isPartOf' => array('@id' => home_url('/') . '#website'),
+                        ));
+                    }
                     continue;
                 }
                 $generated = $this->generate_schema($post->ID, 'auto');
@@ -197,7 +238,6 @@ class AISEO_Schema {
             '@context' => 'https://schema.org',
             '@graph' => array_merge(array_values($by_id), $plain),
         );
-        set_transient('aiseo_schema_aggregation_doc', $document, HOUR_IN_SECONDS);
         return $document;
     }
 
@@ -1791,11 +1831,15 @@ class AISEO_Schema {
      * @return array Schema data
      */
     private function generate_organization_schema() {
+        $person = $this->site_person_user();
+        if (!$person && get_option('aiseo_site_represents', 'organization') === 'person') {
+            // A missing or deleted Person must not republish hidden organization details.
+            return array('@type' => 'Organization', 'name' => get_bloginfo('name'), 'url' => home_url('/'));
+        }
         if ($this->organization_schema_cache !== null) {
             return $this->organization_schema_cache;
         }
 
-        $person = $this->site_person_user();
         $same_as = array();
         if ($person) {
             $schema = array(

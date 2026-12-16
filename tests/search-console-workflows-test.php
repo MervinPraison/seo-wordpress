@@ -271,6 +271,9 @@ try {
     $check($gsc->detailed_report() === null && $gsc->detailed_report(null, true) === null, 'A different OAuth account cannot read previous reports.');
     $check($gsc->refresh()['clicks'] === 17 && count($auth) === 2 && $auth[1]['body']['refresh_token'] === $refresh,
         'Rotating the refresh token forces a fresh OAuth access token.');
+    $cached_token = get_transient($access);
+    $check(isset($cached_token['token']) && AISEO_Helpers::decrypt_api_key($cached_token['token'], false) === 'bearer-' . $refresh,
+        'Only authenticated ciphertext is stored in the access token cache.');
 
     $check(is_wp_error($gsc->change_watch(get_permalink($protected))) && $gsc->change_watch(get_permalink($gain))
         && $gsc->change_watch(get_permalink($loss)) && $gsc->change_watch(get_permalink($only_current))

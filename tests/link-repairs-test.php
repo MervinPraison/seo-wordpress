@@ -108,9 +108,13 @@ $state = get_option(AISEO_Link_Crawl::STATE);
 AISEO_Link_Crawl::tick();
 $assert(get_option(AISEO_Link_Crawl::STATE) === $state && $state['paused'], 'Pause retains cursor');
 AISEO_Link_Crawl::control('resume');
-for ($n = 0; $n < 25 && get_option(AISEO_Link_Crawl::STATE)['phase'] !== 'done'; ++$n) {
+// The disposable site can contain fixtures from previous suites. A fixed 25
+// batches could leave the newest broken link unvisited on a larger test site.
+$deadline = microtime(true) + 60;
+while (get_option(AISEO_Link_Crawl::STATE)['phase'] !== 'done' && microtime(true) < $deadline) {
     AISEO_Link_Crawl::tick();
 }
+$assert(get_option(AISEO_Link_Crawl::STATE)['phase'] === 'done', 'Finish the entire fixture crawl before checking issues');
 $entry = AISEO_Link_Crawl::result($target);
 $assert($entry && $entry['title'] === 'Harbour' && $entry['description'] === 'Arrival' && $entry['schema_valid'] && !$entry['issues'], 'Sitemap reconciliation and actual rendered tags');
 $site_name = get_option('blogname');

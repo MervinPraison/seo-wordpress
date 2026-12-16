@@ -30,7 +30,7 @@ edges:
 
 ## Inspect before changing anything
 
-Run commands from the WordPress directory or specify it with `--path`. On multisite, select the target site with `--url`.
+Run commands from the WordPress directory or specify it with `--path`. On multisite, select the target site with `--url`. For custom post type listings, exports and legacy imports, supply `--user` with a WordPress account allowed to edit the affected content. Legacy cleanup also requires an administrator.
 
 ```sh
 wp plugin get seo-wordpress --field=version

@@ -93,8 +93,9 @@ try {
 
     wp_set_current_user($users['contributor']);
     $assert(rest_do_request(new WP_REST_Request('GET', '/aiseo/v1/meta-tags/' . $other))->get_status() === 403, 'Private REST metadata available to another writer');
-    $head->set_param('id', $own);
-    $assert($rest->check_edit_post_permission($head) === true, 'Contributor cannot edit their draft');
+    $draft = new WP_REST_Request('GET', '/aiseo/v1/meta-tags/' . $own);
+    $draft->set_url_params(array('id' => $own));
+    $assert($rest->check_edit_post_permission($draft) === true, 'Contributor cannot edit their draft');
     $creator = new AISEO_Post_Creator();
     $created = $creator->create_post(array('title' => 'QA', 'post_type' => 'page'));
     $assert(is_wp_error($created) && $created->get_error_code() === 'rest_cannot_create', 'Wrong create_posts capability');

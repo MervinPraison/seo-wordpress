@@ -94,7 +94,18 @@ try {
     list($html, $site, $org) = $head();
     $check(strpos($html, 'property="og:image" content="https://cdn.example.org/981001.jpg"') !== false && $org['logo']['url'] === 'https://cdn.example.org/981001.jpg', 'Deleted attachments fall through to theme logo');
     $check(!isset($org['email']) && $org['contactPoint']['telephone'] === $org['telephone'] && in_array('LocalBusiness', $org['@type'], true), 'Phone and local business preserved');
+    $schema = new AISEO_Schema();
+    $warm = $schema->aggregation_document(true);
+    $check(isset($warm['@graph'][1]['address']), 'Organization address cached before changing identity');
     $options['aiseo_site_represents'] = 'person';
+    foreach (array(0, PHP_INT_MAX) as $missing_id) {
+        $options['aiseo_schema_person_id'] = $missing_id;
+        list($html, $site, $missing) = $head();
+        $check(array_diff(array_keys($missing), array('@id', '@type', 'name', 'url')) === array()
+            && $missing['name'] === 'Example', 'Missing Person uses only the public site identity');
+        $check($schema->aggregation_document()['@graph'][1] === $missing, 'Missing Person cannot reuse cached organization details');
+    }
+    delete_transient('aiseo_schema_aggregation_doc');
     $options['aiseo_schema_person_id'] = (int) get_users(array('fields' => 'ID', 'number' => 1))[0];
     list($html, $site, $person) = $head();
     $check($person['@type'] === 'Person' && !isset($person['address']) && !isset($person['telephone']) && !isset($person['logo']), 'Hidden organization details do not describe a Person');

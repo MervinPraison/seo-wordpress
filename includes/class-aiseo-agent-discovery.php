@@ -202,6 +202,15 @@ class AISEO_Agent_Discovery {
         return (bool) apply_filters('aiseo_markdown_can_expose_post', true, $post);
     }
 
+    /** Rules that can change independently of post metadata and site settings. */
+    public static function has_dynamic_visibility() {
+        return has_filter('aiseo_markdown_can_expose_post')
+            || class_exists('MeprRule')
+            || function_exists('wc_memberships_is_post_content_restricted')
+            || function_exists('pmpro_has_membership_access')
+            || function_exists('rcp_is_restricted_content');
+    }
+
     /**
      * Build the Markdown twin URL for a given post.
      *
@@ -454,6 +463,9 @@ class AISEO_Agent_Discovery {
             $path = $this->current_request_path();
         }
 
+        if (strpos($path, '/.well-known/') !== false && !$this->is_mcp_card_path($path)) {
+            return $redirect_url;
+        }
         if ($this->is_markdown_path($path) || $this->is_mcp_card_path($path)) {
             return false;
         }
@@ -491,6 +503,11 @@ class AISEO_Agent_Discovery {
         // 1. MCP Server Card (/.well-known/mcp/server-card.json & /.well-known/mcp.json).
         if ($maybe_mcp && $this->is_mcp_card_path($path)) {
             $this->serve_mcp_server_card();
+            return;
+        }
+
+        // Reserved discovery endpoints (including SKILL.md) belong to their own handlers.
+        if (strpos($path, '/.well-known/') !== false) {
             return;
         }
 
@@ -589,14 +606,16 @@ class AISEO_Agent_Discovery {
             return;
         }
 
-        $markdown = '';
-        $canonical = '';
+        $home_path = rtrim((string) wp_parse_url(home_url('/'), PHP_URL_PATH), '/');
+        if ($is_md_path && $home_path !== '' && strpos($path, $home_path . '/') !== 0) {
+            return;
+        }
+        // From here every branch terminates the request. Evaluate access as a visitor.
+        if (is_user_logged_in()) {
+            wp_set_current_user(0);
+        }
 
         if ($is_md_path) {
-            $home_path = rtrim((string) wp_parse_url(home_url('/'), PHP_URL_PATH), '/');
-            if ($home_path !== '' && strpos($path, $home_path . '/') !== 0) {
-                return;
-            }
             $rel = substr($path, strlen($home_path));
             if ($rel === '' || $rel[0] !== '/') {
                 $rel = '/' . ltrim($rel, '/');
@@ -623,7 +642,9 @@ class AISEO_Agent_Discovery {
                     return;
                 }
                 $converter = new AISEO_Markdown();
-                $markdown = $converter->render_post($post);
+                $markdown = (int) $post->ID === (int) get_option('page_for_posts') && get_option('show_on_front') === 'page'
+                    ? $converter->render_index($post)
+                    : $converter->render_post($post);
                 $canonical = self::canonical_url_for_post($post);
             }
         } else {
@@ -642,16 +663,24 @@ class AISEO_Agent_Discovery {
                 $markdown = $converter->render_post($post);
                 $canonical = self::canonical_url_for_post($post);
             } elseif (is_front_page() || is_home()) {
+                $posts_page = is_front_page() ? null : get_queried_object();
+                if (!is_front_page() && !$posts_page instanceof WP_Post) {
+                    $this->send_not_found();
+                }
                 $converter = new AISEO_Markdown();
-                $markdown = $converter->render_index();
-                $canonical = esc_url_raw(home_url('/'));
+                $markdown = $converter->render_index($posts_page);
+                $canonical = $posts_page ? self::canonical_url_for_post($posts_page) : esc_url_raw(home_url('/'));
             } else {
                 $this->send_not_found();
                 return;
             }
         }
 
+        if (trim($markdown) === '') {
+            $this->send_not_found();
+        }
         status_header(200);
+        header('X-Content-Type-Options: nosniff');
         header('Content-Type: text/markdown; charset=utf-8');
         header('x-markdown-tokens: ' . AISEO_Markdown::estimate_tokens($markdown));
         header('X-Robots-Tag: noindex');
@@ -659,11 +688,7 @@ class AISEO_Agent_Discovery {
         if ($canonical_link !== '') {
             header('Link: ' . $canonical_link, false);
         }
-        if (is_user_logged_in()) {
-            header('Cache-Control: private, no-store');
-        } else {
-            header('Cache-Control: public, max-age=3600');
-        }
+        header('Cache-Control: private, no-store');
         echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Markdown document we assembled.
         exit;
     }
@@ -929,6 +954,12 @@ class AISEO_Agent_Discovery {
         }
         $clean = esc_url_raw($url, array('https'));
         if ($clean === '' || stripos($clean, 'https://') !== 0) {
+            return '';
+        }
+        // This URL is published verbatim. Only permit WordPress's plain permalink query.
+        $parts = wp_parse_url($clean);
+        if (!is_array($parts) || isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])
+            || (isset($parts['query']) && !preg_match('~^rest_route=/[a-z0-9_./-]+$~iD', rawurldecode($parts['query'])))) {
             return '';
         }
         if (!AISEO_Helpers::is_public_http_url($clean)) {
