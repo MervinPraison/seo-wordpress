@@ -858,13 +858,9 @@ class AISEO_Meta {
             }
         }
         
-        // Fallback to excerpt
-        if (!empty($post->post_excerpt)) {
-            return AISEO_Helpers::truncate_text($post->post_excerpt, 160);
-        }
-        
-        // Fallback to content
-        return AISEO_Helpers::truncate_text($post->post_content, 160);
+        $excerpt = AISEO_Helpers::strip_shortcodes_and_tags((string) $post->post_excerpt);
+        $text = $excerpt !== '' ? $excerpt : AISEO_Helpers::strip_shortcodes_and_tags((string) $post->post_content);
+        return AISEO_Helpers::truncate_text($text, 160);
     }
     
     /**

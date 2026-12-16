@@ -198,9 +198,27 @@ class AISEO_Helpers {
      * @return string Cleaned content
      */
     public static function strip_shortcodes_and_tags($content) {
-        // Remove shortcodes
         $content = strip_shortcodes($content);
-        
+
+        // WordPress only recognises active shortcodes. Remove abandoned builder
+        // tags too, keeping their readable contents and ordinary text like [SEO].
+        if (strpos($content, '[') !== false) {
+            preg_match_all('~\[/([a-zA-Z][\w-]*)\]~', $content, $closed);
+            $pairs = array_fill_keys($closed[1], true);
+            $content = preg_replace_callback(
+                '~\[(/?)([a-zA-Z][\w-]*)(\s+[^\[\]]*|/?)\]~',
+                static function ($match) use ($pairs) {
+                    $name = $match[2];
+                    if (isset($pairs[$name]) || strpos($match[3], '=') !== false
+                        || substr(rtrim($match[3]), -1) === '/' || strpos($name, '_') !== false) {
+                        return ' ';
+                    }
+                    return $match[0];
+                },
+                $content
+            );
+        }
+
         // Remove HTML tags
         $content = wp_strip_all_tags($content);
         

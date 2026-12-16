@@ -33,7 +33,7 @@ Select the post types to include. Set **Maximum items per type** and optionally 
 
 <Step title="Verify a listing">
 
-Save and open `/llms.txt` relative to your site's home URL. Look for a published article and follow its link.
+Save and open `/llms.txt` relative to your site's home URL. Check the **When to use** guidance and links to any enabled [public API tools](/docs/integrations/public-api). To write your own guidance, start the extra text with `## When to use this site`. Look for a published article and follow its link.
 
 </Step>
 </Steps>

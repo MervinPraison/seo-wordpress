@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.4.2
+Stable tag: 5.5.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -34,6 +34,7 @@ Every plugin feature is free, including WooCommerce product schema, redirects, a
 * **Edit SEO metadata in Elementor.** Open Praison AI SEO in Page Settings to update the title, description, focus keyword, canonical URL and social title from the builder.
 * **AI Content Studio and in-editor rewriting.** Turn a topic into a full post draft, brief, outline, or FAQ. When editing an existing article, select one block and compare a rewrite with your original. Use Meta Variations to compare alternative SEO titles and descriptions.
 * **Bulk SEO editor and image alt text.** Edit titles, descriptions, and keywords in a spreadsheet-style view. Fill empty descriptions from page text, find images missing alt text, and describe them in the Media Library or generate alt text for a batch of images with AI.
+* **Read-only tools for agents.** Opt in to publish a documented public API, an OpenAPI specification and two MCP tools for finding public resources and recent articles. No API key or AI provider required.
 * **AI search and agent discovery.** Give AI tools a readable index of your eligible public content at `/llms.txt`, longer excerpts at `/llms-full.txt`, and Markdown versions of individual pages. Set robots.txt rules for individual AI crawlers and publish your preferences for search, AI input, and training.
 * **WooCommerce product SEO.** Sell a shirt in several sizes? Product schema can describe its variants, prices, availability, and GTINs using your WooCommerce data. Add shipping details when you have them. Choose how out-of-stock products are indexed.
 * **XML sitemaps, redirects, and 404 monitoring.** Help crawlers find articles, images, videos, and news. See which old URLs still get traffic and send visitors to the right replacement.
@@ -115,6 +116,11 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 10. Choose individual crawl cleanup settings, shown here with shortlink removal enabled.
 
 == Changelog ==
+
+= 5.5.0 =
+* Added an optional read-only public API, OpenAPI specification, MCP tools and on-site developer documentation.
+* Added usage guidance to llms.txt, improved Markdown negotiation and preserved HTTP 404 status for missing Markdown pages.
+* Improved social image fallbacks and structured descriptions using existing site settings.
 
 = 5.4.2 =
 * Import assigned Yoast primary topics for custom content. Preview changes in WP-CLI and use the topic in breadcrumbs and structured data.

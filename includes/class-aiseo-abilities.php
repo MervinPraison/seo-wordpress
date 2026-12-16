@@ -475,6 +475,7 @@ class AISEO_Abilities {
                         'link_headers' => $bool,
                         'markdown_twins' => $bool,
                         'accept_markdown' => $bool,
+                        'public_api' => $bool,
                         'mcp_server_card' => $bool,
                         'content_signal' => $bool,
                     ),
@@ -538,6 +539,7 @@ class AISEO_Abilities {
             'link_headers' => '1',
             'markdown_twins' => '0',
             'accept_markdown' => '0',
+            'public_api' => '0',
             'mcp_server_card' => '0',
             'content_signal' => '0',
         );
@@ -574,6 +576,7 @@ class AISEO_Abilities {
                 'link_headers' => $agent_on('link_headers'),
                 'markdown_twins' => $agent_on('markdown_twins'),
                 'accept_markdown' => $agent_on('accept_markdown'),
+                'public_api' => AISEO_Public_API::enabled(),
                 'mcp_server_card' => $agent_on('mcp_server_card'),
                 'content_signal' => $agent_on('content_signal'),
             ),

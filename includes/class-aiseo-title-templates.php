@@ -196,7 +196,11 @@ class AISEO_Title_Templates {
         }
         $templates = $this->get_templates();
         $key = ($post->post_type === 'page') ? 'page_description' : 'post_description';
-        $excerpt = (is_string($post->post_excerpt) && $post->post_excerpt !== '') ? $post->post_excerpt : wp_strip_all_tags((string) $post->post_content);
+        $content = AISEO_Helpers::strip_shortcodes_and_tags((string) $post->post_content);
+        $excerpt = AISEO_Helpers::strip_shortcodes_and_tags((string) $post->post_excerpt);
+        if ($excerpt === '') {
+            $excerpt = $content;
+        }
         if (trim($excerpt) === '' && strpos($templates[$key], '%excerpt%') !== false) {
             $excerpt = $this->bricks_text($post->ID);
         }
@@ -206,7 +210,7 @@ class AISEO_Title_Templates {
             $templates,
             array(
                 '%excerpt%' => AISEO_Helpers::truncate_text($excerpt, 160),
-                '%content%' => AISEO_Helpers::truncate_text(wp_strip_all_tags((string) $post->post_content), 160),
+                '%content%' => AISEO_Helpers::truncate_text($content, 160),
             ),
             $post
         );

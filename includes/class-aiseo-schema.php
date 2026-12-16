@@ -820,7 +820,7 @@ class AISEO_Schema {
                 'query-input' => 'required name=search_term_string',
             ),
         );
-        $description = wp_strip_all_tags(get_bloginfo('description'));
+        $description = $this->site_description();
         if ($description !== '') {
             $website['description'] = $description;
         }
@@ -828,6 +828,13 @@ class AISEO_Schema {
         $organization['@id'] = $this->site_entity_id();
         $website['publisher'] = array('@id' => $organization['@id']);
         return array($website, $organization);
+    }
+
+    /** Use the same public summary as the homepage, including the tagline fallback. */
+    private function site_description() {
+        $raw = get_option('aiseo_home_description', '');
+        $description = is_string($raw) ? trim(wp_strip_all_tags($raw, true)) : '';
+        return $description !== '' ? $description : trim(wp_strip_all_tags(get_bloginfo('description'), true));
     }
 
     /**
@@ -1804,46 +1811,46 @@ class AISEO_Schema {
             $schema = array(
                 '@type' => 'Organization',
                 'name' => get_bloginfo('name'),
-                'url' => get_site_url(),
+                'url' => home_url('/'),
             );
         }
 
         $details = get_option('aiseo_organization_details', array());
-        if (!is_array($details)) {
-            $details = array();
-        }
-        if (!$person && !empty($details['name'])) {
+        // Never publish hidden organisation fields on the selected Person.
+        $details = !$person && is_array($details) ? array_filter($details, 'is_scalar') : array();
+        if (!empty($details['name'])) {
             $schema['name'] = $details['name'];
         }
-        if (!$person && !empty($details['legal_name'])) {
+        if (!empty($details['legal_name'])) {
             $schema['legalName'] = $details['legal_name'];
         }
         if (!$person) {
-            $logo_id = !empty($details['logo_id']) ? absint($details['logo_id']) : (int) get_theme_mod('custom_logo');
-            if ($logo_id) {
-                $logo = wp_get_attachment_image_src($logo_id, 'full');
-                if ($logo) {
-                    $schema['logo'] = array(
-                        '@type' => 'ImageObject',
-                        'url' => $logo[0],
-                        'width' => $logo[1],
-                        'height' => $logo[2],
-                    );
-                    $schema['image'] = $schema['logo'];
+            $description = $this->site_description();
+            if ($description !== '') {
+                $schema['description'] = $description;
+            }
+            $logo = AISEO_Social::get_brand_image();
+            if ($logo) {
+                $schema['logo'] = array('@type' => 'ImageObject', 'url' => $logo['url']);
+                foreach (array('width', 'height') as $dimension) {
+                    if (!empty($logo[$dimension])) {
+                        $schema['logo'][$dimension] = (int) $logo[$dimension];
+                    }
                 }
+                $schema['image'] = $schema['logo'];
             }
         }
+        $contact = array();
         if (!empty($details['phone'])) {
             $schema['telephone'] = $details['phone'];
-            if (!$person) {
-                $schema['contactPoint'] = array('@type' => 'ContactPoint', 'telephone' => $details['phone'], 'contactType' => 'customer support');
-            }
+            $contact['telephone'] = $details['phone'];
         }
         if (!empty($details['email']) && is_email($details['email'])) {
             $schema['email'] = $details['email'];
-            if (isset($schema['contactPoint'])) {
-                $schema['contactPoint']['email'] = $details['email'];
-            }
+            $contact['email'] = $details['email'];
+        }
+        if ($contact) {
+            $schema['contactPoint'] = array('@type' => 'ContactPoint', 'contactType' => 'general inquiries') + $contact;
         }
         $address = array();
         foreach (array(
@@ -2479,19 +2486,7 @@ class AISEO_Schema {
      * @return string SEO description
      */
     private function get_seo_description($post) {
-        // Check for custom SEO description
-        $seo_description = get_post_meta($post->ID, '_aiseo_meta_description', true);
-        
-        if (!empty($seo_description)) {
-            return $seo_description;
-        }
-        
-        // Fallback to excerpt or content
-        if (!empty($post->post_excerpt)) {
-            return $post->post_excerpt;
-        }
-        
-        return AISEO_Helpers::truncate_text($post->post_content, 160);
+        return (new AISEO_Meta())->get_meta_description($post);
     }
     
     /**

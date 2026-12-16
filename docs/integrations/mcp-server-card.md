@@ -11,7 +11,7 @@ steps:
   - title: Read the card
     description: Check the endpoint address advertised by /.well-known/mcp/server-card.json on your public site.
   - title: Connect the client
-    description: Authenticate at the advertised service to list and invoke the abilities available to your account.
+    description: Use the advertised authentication method to list the tools available at that server.
 ```
 
 ## Publish and verify the card
@@ -27,7 +27,7 @@ In **Advanced** mode, open **AISEO → Settings → General & AI → Features �
 
 <Step title="Set the endpoint">
 
-Turn on **MCP Server Card**. Leave the custom endpoint empty to use the auto-detected adapter, or enter the HTTPS URL of your own endpoint.
+Turn on **MCP Server Card**. A custom HTTPS URL takes priority, followed by the WordPress adapter. When neither is configured, the card can advertise the enabled [public API and MCP tools](/docs/integrations/public-api).
 
 </Step>
 
@@ -42,7 +42,7 @@ Check that the JSON response supplies a JSON content type and a noindex header.
 
 <Accordion title="What does publishing the card expose?">
 
-The public card identifies the server endpoint. A client authenticates at that endpoint to discover and invoke the tools available to its WordPress account.
+The public card identifies the server endpoint. The built-in public tools require no key. The WordPress adapter requires authentication for account-specific abilities.
 
 </Accordion>
 

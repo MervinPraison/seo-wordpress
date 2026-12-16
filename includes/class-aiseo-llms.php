@@ -14,8 +14,8 @@ class AISEO_Llms {
     /**
      * Transient keys for cached llms documents.
      */
-    const CACHE_KEY_SHORT = 'aiseo_llms_doc_v2';
-    const CACHE_KEY_FULL = 'aiseo_llms_full_doc_v2';
+    const CACHE_KEY_SHORT = 'aiseo_llms_doc_v3';
+    const CACHE_KEY_FULL = 'aiseo_llms_full_doc_v3';
 
     /**
      * Register the front-end endpoints, robots.txt pointer, and cache invalidation hooks.
@@ -28,8 +28,10 @@ class AISEO_Llms {
         add_action('deleted_post', array(__CLASS__, 'clear_cache'));
         add_action('trashed_post', array(__CLASS__, 'clear_cache'));
         add_action('untrashed_post', array(__CLASS__, 'clear_cache'));
-        add_action('update_option_aiseo_agent_settings', array(__CLASS__, 'clear_cache'));
-        add_action('update_option_aiseo_llms_extra', array(__CLASS__, 'clear_cache'));
+        foreach (array('add_option_', 'update_option_', 'delete_option_') as $hook) {
+            add_action($hook . 'aiseo_agent_settings', array(__CLASS__, 'clear_cache'));
+            add_action($hook . 'aiseo_llms_extra', array(__CLASS__, 'clear_cache'));
+        }
         add_action('update_option_aiseo_llms_types', array(__CLASS__, 'clear_cache'));
         add_action('update_option_aiseo_llms_limit', array(__CLASS__, 'clear_cache'));
         add_action('update_option_aiseo_enable_llms_full', array(__CLASS__, 'clear_cache'));
@@ -195,6 +197,25 @@ class AISEO_Llms {
      * @return string
      */
     public function document() {
+        return $this->public_document(false);
+    }
+
+    /** Never populate a shared transient with the access rights of its first reader. */
+    private function public_document($full) {
+        $user_id = get_current_user_id();
+        if ($user_id) {
+            wp_set_current_user(0);
+        }
+        try {
+            return $full ? $this->full_document() : $this->short_document();
+        } finally {
+            if ($user_id) {
+                wp_set_current_user($user_id);
+            }
+        }
+    }
+
+    private function short_document() {
         $cached = get_transient(self::CACHE_KEY_SHORT);
         if (is_string($cached) && $cached !== '') {
             return $cached;
@@ -215,6 +236,10 @@ class AISEO_Llms {
      * @return string
      */
     public function document_full() {
+        return $this->public_document(true);
+    }
+
+    private function full_document() {
         $cached = get_transient(self::CACHE_KEY_FULL);
         if (is_string($cached) && $cached !== '') {
             return $cached;
@@ -332,6 +357,16 @@ class AISEO_Llms {
             : array('markdown_twins' => '0', 'mcp_server_card' => '0', 'mcp_endpoint_url' => '');
         $use_md_links = isset($agent_settings['markdown_twins']) && $agent_settings['markdown_twins'] === '1';
 
+        if (!is_string($extra) || !preg_match('/^#{1,6}\s+when to use\b/im', $extra)) {
+            $lines[] = '## When to use this site';
+            $lines[] = '';
+            $lines[] = '- [Public content](' . esc_url_raw(home_url('/')) . '): Use this index to find relevant articles, then open the linked page to verify details before citing it.';
+            if (($agent_settings['accept_markdown'] ?? '0') === '1') {
+                $lines[] = '- [Markdown homepage](' . esc_url_raw(home_url('/')) . '): Request Accept: text/markdown for a text version of the homepage or a listed article.';
+            }
+            $lines[] = '';
+        }
+
         $references = $this->machine_readable_references($agent_settings);
         if ($references) {
             $lines[] = '## Machine-Readable References';
@@ -388,6 +423,12 @@ class AISEO_Llms {
      */
     private function machine_readable_references(array $agent_settings) {
         $refs = array();
+
+        if (($agent_settings['public_api'] ?? '0') === '1' && AISEO_Public_API::enabled()) {
+            $refs[] = '- [Public API documentation](' . esc_url_raw(home_url(AISEO_Public_API::DOCS)) . '): Read site resources and recent posts without a key.';
+            $refs[] = '- [OpenAPI specification](' . esc_url_raw(home_url(AISEO_Public_API::SPEC)) . '): Inspect operations, parameters and responses.';
+            $refs[] = '- [MCP server](' . esc_url_raw(home_url(AISEO_Public_API::MCP)) . '): Use Streamable HTTP to list public resources or recent posts.';
+        }
 
         if ($this->full_is_enabled()) {
             $refs[] = '- [Full Site Excerpts](' . esc_url_raw(home_url('/llms-full.txt')) . '): Extended Markdown excerpts for public posts and pages';

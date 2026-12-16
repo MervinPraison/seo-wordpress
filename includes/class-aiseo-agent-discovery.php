@@ -38,6 +38,7 @@ class AISEO_Agent_Discovery {
             'link_headers'     => '1',
             'markdown_twins'   => '0',
             'accept_markdown'  => '0',
+            'public_api'       => '0',
             'mcp_server_card'  => '0',
             'mcp_endpoint_url' => '',
             'content_signal'   => '0',
@@ -78,6 +79,7 @@ class AISEO_Agent_Discovery {
             'link_headers',
             'markdown_twins',
             'accept_markdown',
+            'public_api',
             'mcp_server_card',
             'content_signal',
         );
@@ -98,7 +100,7 @@ class AISEO_Agent_Discovery {
             'signal_ai_train',
         );
         foreach ($signal_keys as $key) {
-            if (array_key_exists($key, $input)) {
+            if (isset($input[$key]) && is_string($input[$key])) {
                 $val = strtolower(trim((string) $input[$key]));
                 if (in_array($val, array('yes', 'no', ''), true)) {
                     $sanitized[$key] = $val;
@@ -256,59 +258,40 @@ class AISEO_Agent_Discovery {
             return false;
         }
 
-        $md_q = null;
-        $md_pos = null;
-        $html_q = null;
-        $html_pos = null;
-
-        $entries = explode(',', $accept_header);
-        foreach ($entries as $idx => $entry) {
-            $entry = trim($entry);
-            if ($entry === '') {
-                continue;
-            }
+        $weights = array();
+        $positions = array();
+        foreach (explode(',', $accept_header) as $idx => $entry) {
             $segments = explode(';', $entry);
-            $media_type = strtolower(trim($segments[0]));
-            if ($media_type !== 'text/markdown' && $media_type !== 'text/html') {
+            $media = strtolower(trim(array_shift($segments)));
+            if (!in_array($media, array('text/markdown', 'text/html', 'text/*', '*/*'), true)) {
                 continue;
             }
 
-            $q = 1.0;
-            $seg_count = count($segments);
-            for ($i = 1; $i < $seg_count; $i++) {
-                $param = trim($segments[$i]);
-                if (preg_match('/^q\s*=\s*([0-9]+(?:\.[0-9]+)?)$/i', $param, $m)) {
-                    $q = max(0.0, min(1.0, (float) $m[1]));
-                    break;
+            $weight = null;
+            foreach ($segments as $param) {
+                $param = trim($param);
+                if (!preg_match('/^q(?:\s*=|$)/i', $param)) {
+                    continue;
                 }
+                // Fail closed on ambiguous, malformed or out-of-range quality values.
+                if ($weight !== null || !preg_match('/^q\s*=\s*(0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)$/i', $param, $match)) {
+                    return false;
+                }
+                $weight = (float) $match[1];
             }
-
-            if ($media_type === 'text/markdown') {
-                if ($md_q === null || $q > $md_q) {
-                    $md_q = $q;
-                    $md_pos = $idx;
-                }
-            } elseif ($media_type === 'text/html') {
-                if ($html_q === null || $q > $html_q) {
-                    $html_q = $q;
-                    $html_pos = $idx;
-                }
+            $weight = $weight ?? 1.0;
+            if (!isset($weights[$media]) || $weight > $weights[$media]) {
+                $weights[$media] = $weight;
+                $positions[$media] = $idx;
             }
         }
 
-        if ($md_q === null || $md_q <= 0.0) {
-            return false;
-        }
-        if ($html_q === null) {
-            return true;
-        }
-        if ($md_q > $html_q) {
-            return true;
-        }
-        if ($md_q === $html_q && $md_pos !== null && $html_pos !== null && $md_pos < $html_pos) {
-            return true;
-        }
-        return false;
+        // Wildcards can express an HTML preference, but never opt a client into Markdown.
+        $md = $weights['text/markdown'] ?? 0.0;
+        $html = $weights['text/html'] ?? $weights['text/*'] ?? $weights['*/*'] ?? 0.0;
+        return $md > 0.0 && ($md > $html || ($md === $html && (
+            !isset($positions['text/html']) || $positions['text/markdown'] < $positions['text/html']
+        )));
     }
 
     /**
@@ -326,6 +309,9 @@ class AISEO_Agent_Discovery {
         }
         if (class_exists('AISEO_Abilities') && AISEO_Abilities::adapter_is_active()) {
             return esc_url_raw((string) AISEO_Abilities::adapter_endpoint());
+        }
+        if (($settings['public_api'] ?? '0') === '1' && self::is_site_public()) {
+            return esc_url_raw(home_url(AISEO_Public_API::MCP));
         }
         return '';
     }
@@ -449,7 +435,8 @@ class AISEO_Agent_Discovery {
     public function init() {
         add_filter('redirect_canonical', array($this, 'prevent_canonical_redirect'), 10, 2);
         add_action('template_redirect', array($this, 'maybe_serve_virtual_endpoints'), 0);
-        add_action('template_redirect', array($this, 'maybe_send_discovery_headers'), 5);
+        // Let sitemaps, redirects and other virtual routes claim their responses first.
+        add_action('template_redirect', array($this, 'maybe_send_discovery_headers'), 12);
     }
 
     /**
@@ -469,18 +456,20 @@ class AISEO_Agent_Discovery {
             return false;
         }
 
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public read-only format query parameter.
-        if (isset($_GET['aiseo_format']) && sanitize_key(wp_unslash($_GET['aiseo_format'])) === 'markdown') {
-            return false;
-        }
+        return $this->is_markdown_query() ? false : $redirect_url;
+    }
 
-        return $redirect_url;
+    /** Whether the visitor requested an explicit Markdown twin. */
+    private function is_markdown_query() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public read-only format query parameter.
+        $format = isset($_GET['aiseo_format']) && is_string($_GET['aiseo_format']) ? sanitize_key(wp_unslash($_GET['aiseo_format'])) : '';
+        return $format === 'markdown';
     }
 
     /**
-     * Serve virtual agent endpoints (.well-known/mcp*, *.md, ?aiseo_format=markdown, Accept: text/markdown).
+     * Serve explicit virtual agent endpoints (.well-known/mcp*, *.md, ?aiseo_format=markdown).
      *
-     * Checks request path, query var, and HTTP_ACCEPT FIRST before reading any plugin option,
+     * Checks request path and query var first before reading any plugin option,
      * guaranteeing 0 extra SQL queries and 0 converter autoloads on standard human HTML requests.
      */
     public function maybe_serve_virtual_endpoints() {
@@ -495,17 +484,7 @@ class AISEO_Agent_Discovery {
 
         // Fast-path check 2: Markdown twin URL or explicit format query var.
         $is_md_path = $this->is_markdown_path($path);
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public read-only format query parameter.
-        $is_md_query = isset($_GET['aiseo_format']) && sanitize_key(wp_unslash($_GET['aiseo_format'])) === 'markdown';
-
-        // Fast-path check 3: Same-URL Accept: text/markdown header.
-        $raw_accept = isset($_SERVER['HTTP_ACCEPT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_ACCEPT'])) : '';
-        $has_md_accept = $raw_accept !== '' && stripos($raw_accept, 'text/markdown') !== false;
-
-        // Standard human HTML request exits immediately with 0 DB calls and 0 autoloads.
-        if (!$maybe_mcp && !$is_md_path && !$is_md_query && !$has_md_accept) {
-            return;
-        }
+        $is_md_query = $this->is_markdown_query();
 
         // 1. MCP Server Card (/.well-known/mcp/server-card.json & /.well-known/mcp.json).
         if ($maybe_mcp && $this->is_mcp_card_path($path)) {
@@ -518,38 +497,38 @@ class AISEO_Agent_Discovery {
             $this->serve_markdown_twin($path, $is_md_path);
             return;
         }
-
-        // 3. Same-URL Accept: text/markdown negotiation (never User-Agent switching).
-        if ($has_md_accept && self::accepts_markdown($raw_accept)) {
-            $this->serve_negotiated_markdown();
-        }
     }
 
     /**
-     * Emit RFC 8288 discovery Link headers (and Vary: Accept when negotiation is enabled)
-     * on eligible public HTML responses.
+     * Negotiate only public HTML views. Vary both responses, including 404s, so a
+     * cached HTML page cannot satisfy a later Markdown request to the same URL.
      */
     public function maybe_send_discovery_headers() {
+        $method = isset($_SERVER['REQUEST_METHOD']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD'])) : '';
         if (
-            headers_sent()
-            || is_admin()
-            || is_404()
-            || is_feed()
-            || is_preview()
-            || wp_doing_ajax()
+            headers_sent() || !in_array($method, array('GET', 'HEAD'), true)
+            || is_admin() || is_feed() || is_preview() || is_embed() || is_trackback()
+            || is_robots() || (function_exists('is_favicon') && is_favicon())
+            || wp_doing_ajax() || (defined('REST_REQUEST') && REST_REQUEST)
             || !self::is_site_public()
+            || (function_exists('is_cart') && is_cart())
+            || (function_exists('is_checkout') && is_checkout())
+            || (function_exists('is_account_page') && is_account_page())
         ) {
             return;
         }
 
-        if (function_exists('is_cart') && (is_cart() || is_checkout() || is_account_page())) {
-            return;
-        }
-
         $settings = self::get_settings();
-
         if ($settings['accept_markdown'] === '1' && $this->is_current_request_negotiable_html()) {
             header('Vary: Accept', false);
+            $accept = isset($_SERVER['HTTP_ACCEPT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_ACCEPT'])) : '';
+            if (self::accepts_markdown($accept)) {
+                $this->serve_negotiated_markdown($method);
+            }
+        }
+
+        if (is_404()) {
+            return;
         }
 
         if ($settings['link_headers'] === '1') {
@@ -691,36 +670,24 @@ class AISEO_Agent_Discovery {
      * Serve same-URL negotiated Markdown when Accept: text/markdown is explicitly preferred.
      * Always defines cache-bypass constants and sends strict non-cacheable headers so
      * CDNs and page caches never serve Markdown to HTML browsers.
+     *
+     * @param string $method GET or HEAD.
      */
-    private function serve_negotiated_markdown() {
-        if (is_404() || is_feed() || is_preview() || !self::is_site_public()) {
-            return;
-        }
-        if (function_exists('is_cart') && (is_cart() || is_checkout() || is_account_page())) {
-            return;
-        }
-
-        $settings = self::get_settings();
-        if ($settings['accept_markdown'] !== '1') {
-            return;
-        }
-
-        $markdown = '';
+    private function serve_negotiated_markdown($method) {
+        $converter = new AISEO_Markdown();
         $canonical = '';
-
-        if (is_singular()) {
+        if (is_404()) {
+            $markdown = $converter->render_not_found();
+        } elseif (is_singular()) {
             $post = get_queried_object();
-            if (!$post instanceof WP_Post || !self::is_post_publicly_exposable($post)) {
-                return;
-            }
-            $converter = new AISEO_Markdown();
             $markdown = $converter->render_post($post);
             $canonical = self::canonical_url_for_post($post);
-        } elseif (is_front_page() || is_home()) {
-            $converter = new AISEO_Markdown();
-            $markdown = $converter->render_index();
-            $canonical = esc_url_raw(home_url('/'));
         } else {
+            $posts_page = is_front_page() ? null : get_queried_object();
+            $markdown = $converter->render_index($posts_page);
+            $canonical = $posts_page ? self::canonical_url_for_post($posts_page) : esc_url_raw(home_url('/'));
+        }
+        if (trim($markdown) === '') {
             return;
         }
 
@@ -738,8 +705,8 @@ class AISEO_Agent_Discovery {
             define('LSCACHE_NO_CACHE', true);
         }
 
-        status_header(200);
-        header('Vary: Accept', false);
+        status_header(is_404() ? 404 : 200);
+        header('X-Content-Type-Options: nosniff');
         header('Cache-Control: private, no-store, no-cache, must-revalidate');
         header('Pragma: no-cache');
         header('X-LiteSpeed-Cache-Control: no-cache');
@@ -750,7 +717,9 @@ class AISEO_Agent_Discovery {
         if ($canonical_link !== '') {
             header('Link: ' . $canonical_link, false);
         }
-        echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Markdown document we assembled.
+        if ($method !== 'HEAD') {
+            echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Markdown document we assembled.
+        }
         exit;
     }
 
@@ -772,10 +741,23 @@ class AISEO_Agent_Discovery {
      * @return bool
      */
     private function is_current_request_negotiable_html() {
-        if (is_front_page() || is_home()) {
+        if (is_user_logged_in() || is_paged()) {
+            return false;
+        }
+        // Never replace explicit twins, API responses or machine-readable files with a generic 404.
+        $path = $this->current_request_path();
+        if ($this->is_markdown_path($path) || $this->is_markdown_query()
+            || preg_match('~/(?:wp-admin|wp-json|\.well-known)(?:/|$)|\.(?:xml|json|txt|php|ico|css|js)/?$~i', $path)
+        ) {
+            return false;
+        }
+        if (is_404()) {
             return true;
         }
-        if (is_singular()) {
+        if (is_home() && is_front_page()) {
+            return true;
+        }
+        if (is_singular() || is_home()) {
             $post = get_queried_object();
             return $post instanceof WP_Post && self::is_post_publicly_exposable($post);
         }
@@ -935,7 +917,7 @@ class AISEO_Agent_Discovery {
      * @return string
      */
     private static function sanitize_https_url($raw) {
-        $url = trim((string) $raw);
+        $url = is_string($raw) ? trim($raw) : '';
         if ($url === '') {
             return '';
         }

@@ -137,12 +137,35 @@ class AISEO_Markdown {
     }
 
     /**
-     * Render the site homepage / index as Markdown.
+     * Offer navigation for a missing page without echoing untrusted request data.
      *
      * @return string
      */
-    public function render_index() {
-        if (get_option('show_on_front') === 'page') {
+    public function render_not_found() {
+        $lines = array(
+            '# ' . __('404 — Page not found', 'seo-wordpress'),
+            '',
+            __('The requested page could not be found. Check the URL or use one of these links.', 'seo-wordpress'),
+            '',
+            '- [' . __('Home', 'seo-wordpress') . '](' . esc_url_raw(home_url('/')) . ')',
+        );
+        if (!in_array(get_option('aiseo_enable_llms', '1'), array(false, 0, '0', ''), true)) {
+            $lines[] = '- [llms.txt](' . esc_url_raw(home_url('/llms.txt')) . ')';
+        }
+        if (!in_array(get_option('aiseo_enable_sitemap', '1'), array(false, 0, '0', ''), true)) {
+            $lines[] = '- [' . __('XML sitemap', 'seo-wordpress') . '](' . esc_url_raw(home_url('/sitemap.xml')) . ')';
+        }
+        return implode("\n", $lines) . "\n";
+    }
+
+    /**
+     * Render the site homepage / index as Markdown.
+     *
+     * @param WP_Post|null $posts_page Separate, publicly exposable WordPress posts page.
+     * @return string
+     */
+    public function render_index($posts_page = null) {
+        if (!$posts_page && get_option('show_on_front') === 'page') {
             $front_id = absint(get_option('page_on_front', 0));
             if ($front_id > 0) {
                 $front_post = get_post($front_id);
@@ -155,9 +178,9 @@ class AISEO_Markdown {
             }
         }
 
-        $site_name = $this->clean_inline_text((string) get_bloginfo('name'));
-        $tagline = $this->clean_inline_text((string) get_bloginfo('description'));
-        $home_url = esc_url_raw(home_url('/'));
+        $site_name = $this->clean_inline_text($posts_page ? $posts_page->post_title : (string) get_bloginfo('name'));
+        $tagline = $posts_page ? $this->resolve_description($posts_page, '') : $this->clean_inline_text((string) get_bloginfo('description'));
+        $home_url = esc_url_raw($posts_page ? get_permalink($posts_page) : home_url('/'));
         $language = $this->clean_inline_text((string) get_bloginfo('language'));
 
         $frontmatter = array(

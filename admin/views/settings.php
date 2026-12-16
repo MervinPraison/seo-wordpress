@@ -77,18 +77,20 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
     if ((string) $prev_sitemap !== (string) $next_sitemap) {
         delete_option('rewrite_rules');
     }
-    delete_transient('aiseo_llms_doc');
-    delete_transient('aiseo_llms_full_doc');
+    AISEO_Llms::clear_cache();
     delete_transient('aiseo_schema_aggregation_doc');
 
     if (isset($_POST['aiseo_agent_settings_form'])) {
-        $raw_mcp_endpoint = isset($_POST['aiseo_agent_mcp_endpoint_url'])
+        $raw_mcp_endpoint = isset($_POST['aiseo_agent_mcp_endpoint_url']) && is_string($_POST['aiseo_agent_mcp_endpoint_url'])
             ? trim(esc_url_raw(wp_unslash($_POST['aiseo_agent_mcp_endpoint_url'])))
             : '';
         $raw_agent_settings = array(
             'link_headers' => isset($_POST['aiseo_agent_link_headers']) ? '1' : '0',
             'markdown_twins' => isset($_POST['aiseo_agent_markdown_twins']) ? '1' : '0',
             'accept_markdown' => isset($_POST['aiseo_agent_accept_markdown']) ? '1' : '0',
+            'public_api' => current_user_can('manage_options')
+                ? (isset($_POST['aiseo_agent_public_api']) && is_string($_POST['aiseo_agent_public_api']) && '1' === sanitize_key(wp_unslash($_POST['aiseo_agent_public_api'])) ? '1' : '0')
+                : AISEO_Agent_Discovery::get_settings()['public_api'],
             'mcp_server_card' => isset($_POST['aiseo_agent_mcp_server_card']) ? '1' : '0',
             'mcp_endpoint_url' => $raw_mcp_endpoint,
             'content_signal' => isset($_POST['aiseo_agent_content_signal']) ? '1' : '0',
@@ -110,6 +112,7 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
                 'link_headers' => $raw_agent_settings['link_headers'] === '1' ? '1' : '0',
                 'markdown_twins' => $raw_agent_settings['markdown_twins'] === '1' ? '1' : '0',
                 'accept_markdown' => $raw_agent_settings['accept_markdown'] === '1' ? '1' : '0',
+                'public_api' => $raw_agent_settings['public_api'],
                 'mcp_server_card' => $raw_agent_settings['mcp_server_card'] === '1' ? '1' : '0',
                 'mcp_endpoint_url' => $mcp_url,
                 'content_signal' => $raw_agent_settings['content_signal'] === '1' ? '1' : '0',
@@ -453,6 +456,7 @@ $agent_defaults = array(
     'link_headers' => '1',
     'markdown_twins' => '0',
     'accept_markdown' => '0',
+    'public_api' => '0',
     'mcp_server_card' => '0',
     'mcp_endpoint_url' => '',
     'content_signal' => '0',
@@ -864,6 +868,14 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                     $agent_markdown_twins,
                     __('Serves clean YAML-frontmatter Markdown on separate .md URLs (0% page-cache poisoning risk, X-Robots-Tag: noindex, Link: <canonical>; rel="canonical", respects noindex, WooCommerce, and paywalls).', 'seo-wordpress')
                 );
+                if (current_user_can('manage_options')) {
+                    $render_switch(
+                        'aiseo_agent_public_api',
+                        __('Public read-only API and MCP tools', 'seo-wordpress'),
+                        $agent_settings['public_api'] === '1',
+                        __('Allow anonymous clients to list public site resources and recent eligible posts. Publishes /openapi.json, /api/praison-seo/ and /.well-known/mcp independently of WordPress REST authentication. Leave off for restricted sites.', 'seo-wordpress')
+                    );
+                }
                 $render_switch(
                     'aiseo_agent_mcp_server_card',
                     __('MCP Server Card (/.well-known/mcp/server-card.json)', 'seo-wordpress'),
@@ -887,7 +899,7 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                                 <?php esc_html_e('Leave empty to use the auto-detected WordPress MCP Adapter endpoint:', 'seo-wordpress'); ?>
                                 <code><?php echo esc_html($mcp_detected_endpoint); ?></code>
                             <?php else : ?>
-                                <?php esc_html_e('Optional. Enter a valid https:// MCP endpoint URL, or install the official wordpress/mcp-adapter plugin for automatic detection.', 'seo-wordpress'); ?>
+                                <?php esc_html_e('Leave empty to use the public read-only tools when enabled, or enter the HTTPS address of your own MCP server.', 'seo-wordpress'); ?>
                             <?php endif; ?>
                         </p>
                     </div>
@@ -897,7 +909,7 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                     'aiseo_agent_accept_markdown',
                     __('Same-URL Accept: text/markdown negotiation (Experimental)', 'seo-wordpress'),
                     $agent_accept_markdown,
-                    __('Serves Markdown at the original post URL when a client sends Accept: text/markdown.', 'seo-wordpress')
+                    __('Serves Markdown for the homepage, eligible articles and missing pages when a client requests text/markdown.', 'seo-wordpress')
                 );
                 ?>
                 <div class="aiseo-alert aiseo-alert-warning aiseo-notice-warn">

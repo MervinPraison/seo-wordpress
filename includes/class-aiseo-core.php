@@ -128,6 +128,9 @@ class AISEO_Core {
         if (class_exists('AISEO_Agent_Discovery')) {
             $this->agent_discovery = new AISEO_Agent_Discovery();
             $this->agent_discovery->init();
+            if (AISEO_Public_API::enabled()) {
+                (new AISEO_Public_API())->init();
+            }
         }
 
         $this->indexnow = new AISEO_IndexNow();

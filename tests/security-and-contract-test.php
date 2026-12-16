@@ -2372,6 +2372,7 @@ $expected_flags_50 = array(
 	'link_headers',
 	'markdown_twins',
 	'accept_markdown',
+	'public_api',
 	'mcp_server_card',
 	'content_signal',
 );
@@ -2387,10 +2388,10 @@ if (!is_array($site_seo_50) || !isset($site_seo_50['agent_readiness']) || !is_ar
 }
 $record(
 	'8. Agent Readiness',
-	'Test 50: AISEO_Abilities::get_site_seo() returns agent_readiness payload with all 7 boolean flags',
+	'Test 50: AISEO_Abilities::get_site_seo() returns agent_readiness payload with all 8 boolean flags',
 	empty($missing_or_nonbool_50),
 	empty($missing_or_nonbool_50)
-		? 'All 7 flags present as booleans: ' . wp_json_encode($site_seo_50['agent_readiness'])
+		? 'All 8 flags present as booleans: ' . wp_json_encode($site_seo_50['agent_readiness'])
 		: implode(' | ', $missing_or_nonbool_50)
 );
 

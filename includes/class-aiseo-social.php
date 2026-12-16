@@ -514,27 +514,7 @@ class AISEO_Social {
             return $custom_description;
         }
         
-        // Use SEO description if available
-        $seo_description = get_post_meta($post->ID, '_aiseo_meta_description', true);
-        
-        if (is_string($seo_description) && $seo_description !== '') {
-            return $seo_description;
-        }
-
-        $templates = $this->get_title_templates();
-        if ($templates !== null) {
-            $formatted = $templates->format_post_description($post);
-            if ($formatted !== '') {
-                return $formatted;
-            }
-        }
-        
-        // Fallback to excerpt or content
-        if (!empty($post->post_excerpt)) {
-            return AISEO_Helpers::truncate_text($post->post_excerpt, 200);
-        }
-        
-        return AISEO_Helpers::truncate_text($post->post_content, 200);
+        return (new AISEO_Meta())->get_meta_description($post);
     }
     
     /**
@@ -555,16 +535,16 @@ class AISEO_Social {
         // Check for custom OG image
         $custom_image_id = get_post_meta($post_id, '_aiseo_og_image', true);
         
-        if ($custom_image_id) {
-            $this->og_image_cache[$post_id] = $this->get_image_data($custom_image_id);
+        if ($custom_image_id && ($image = $this->get_image_data($custom_image_id))) {
+            $this->og_image_cache[$post_id] = $image;
             return $this->og_image_cache[$post_id];
         }
         
         // Use featured image
         $thumbnail_id = get_post_thumbnail_id($post_id);
         
-        if ($thumbnail_id) {
-            $this->og_image_cache[$post_id] = $this->get_image_data($thumbnail_id);
+        if ($thumbnail_id && ($image = $this->get_image_data($thumbnail_id))) {
+            $this->og_image_cache[$post_id] = $image;
             return $this->og_image_cache[$post_id];
         }
         
@@ -580,41 +560,56 @@ class AISEO_Social {
         }
 
         // Fallback to first image in content
-        $first_image = $this->get_first_content_image($post->post_content);
+        $first_image = $this->get_first_content_image($post);
         
         if ($first_image) {
             $this->og_image_cache[$post_id] = $first_image;
             return $this->og_image_cache[$post_id];
         }
         
-        // Fallback to default site image
-        $default_image_id = get_option('aiseo_default_og_image');
-        
-        if ($default_image_id) {
-            $this->og_image_cache[$post_id] = $this->get_image_data($default_image_id);
-            return $this->og_image_cache[$post_id];
-        }
-
         $this->og_image_cache[$post_id] = $this->get_site_logo_image();
         return $this->og_image_cache[$post_id];
     }
 
-    /**
-     * Site logo, or the default social image, for pages without their own image.
-     *
-     * @return array|false
-     */
+    /** Prefer a social image chosen for sharing, even on the posts homepage. */
     private function get_site_logo_image() {
-        $logo_id = (int) get_theme_mod('custom_logo');
-        if (!$logo_id) {
-            $logo_id = (int) get_option('aiseo_default_og_image');
-        }
-        if (!$logo_id) {
-            return false;
-        }
-        return $this->get_image_data($logo_id);
+        $default = get_option('aiseo_default_og_image');
+        $image = $default ? self::get_image_data($default) : false;
+        return $image ?: self::get_brand_image();
     }
-    
+
+    /** Shared public branding for publisher schema and social image fallback. */
+    public static function get_brand_image() {
+        $details = get_option('aiseo_organization_details', array());
+        $logo_id = is_array($details) ? ($details['logo_id'] ?? 0) : 0;
+        foreach (array($logo_id, get_theme_mod('custom_logo')) as $id) {
+            if ($id && ($image = self::get_image_data($id))) {
+                return $image;
+            }
+        }
+
+        // Themes may supply the icon by URL without a Media Library attachment.
+        $icon = get_site_icon_url(512);
+        $url = self::image_url($icon, home_url('/'));
+        return $url ? array('url' => $url) : false;
+    }
+
+    /** Resolve root-relative image URLs without making a network request. */
+    private static function image_url($url, $base) {
+        if (!is_string($url) || trim($url) === '' || !$base) {
+            return '';
+        }
+        $url = html_entity_decode(trim($url), ENT_QUOTES, 'UTF-8');
+        if (strpos($url, '/') === 0) {
+            $url = WP_Http::make_absolute_url($url, $base);
+        }
+        $parts = wp_parse_url($url);
+        if (empty($parts['host']) || isset($parts['user']) || !in_array(strtolower($parts['scheme'] ?? ''), array('https', 'http'), true)) {
+            return '';
+        }
+        return esc_url_raw($url, array('https', 'http'));
+    }
+
     /**
      * Get Twitter Card type
      *
@@ -685,11 +680,14 @@ class AISEO_Social {
      * @return array|false Image data or false
      */
     private function get_twitter_image($post) {
+        if (get_post_meta($post->ID, '_aiseo_noimageindex', true)) {
+            return false;
+        }
         // Check for custom Twitter image
         $custom_image_id = get_post_meta($post->ID, '_aiseo_twitter_image', true);
         
-        if ($custom_image_id) {
-            return $this->get_image_data($custom_image_id);
+        if ($custom_image_id && ($image = $this->get_image_data($custom_image_id))) {
+            return $image;
         }
         
         // Use OG image
@@ -702,17 +700,20 @@ class AISEO_Social {
      * @param int $attachment_id Attachment ID
      * @return array|false Image data or false
      */
-    private function get_image_data($attachment_id) {
-        $image = wp_get_attachment_image_src($attachment_id, 'full');
-        
-        if (!$image) {
+    private static function get_image_data($attachment_id) {
+        if (!is_numeric($attachment_id) || (int) $attachment_id < 1) {
             return false;
         }
+        $image = wp_get_attachment_image_src($attachment_id, 'full');
         
+        if (!$image || !($url = self::image_url($image[0], home_url('/')))) {
+            return false;
+        }
+
         $alt_text = get_post_meta($attachment_id, '_wp_attachment_image_alt', true);
         
         return array(
-            'url' => $image[0],
+            'url' => $url,
             'width' => $image[1],
             'height' => $image[2],
             'alt' => $alt_text ?: '',
@@ -722,14 +723,15 @@ class AISEO_Social {
     /**
      * Get first image from post content
      *
-     * @param string $content Post content
+     * @param WP_Post $post Post to inspect
      * @return array|false Image data or false
      */
-    private function get_first_content_image($content) {
+    private function get_first_content_image($post) {
+        $content = $post->post_content;
         // Match first img tag
         preg_match('/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', $content, $matches);
         
-        if (empty($matches[1])) {
+        if (empty($matches[1]) || !($url = self::image_url($matches[1], get_permalink($post)))) {
             return false;
         }
         
@@ -738,7 +740,7 @@ class AISEO_Social {
         $alt_text = !empty($alt_matches[1]) ? $alt_matches[1] : '';
         
         return array(
-            'url' => $matches[1],
+            'url' => $url,
             'alt' => $alt_text,
         );
     }

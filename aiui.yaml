@@ -225,6 +225,7 @@ navigation:
       - integrations/content-signal
       - integrations/discovery-headers
       - integrations/abilities
+      - integrations/public-api
       - integrations/mcp-server-card
     - group: Administration
       icon: shield-check

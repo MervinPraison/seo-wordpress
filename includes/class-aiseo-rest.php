@@ -2038,15 +2038,7 @@ class AISEO_REST {
     public function check_public_published_post($request) {
         $post_id = absint($request->get_param('id'));
         $post = $post_id ? get_post($post_id) : null;
-        if (!$post || $post->post_status !== 'publish' || !is_post_type_viewable($post->post_type) || post_password_required($post)) {
-            return new WP_Error(
-                'rest_forbidden',
-                __('This post is not publicly available.', 'seo-wordpress'),
-                array('status' => 404)
-            );
-        }
-        $noindex = get_post_meta($post_id, '_aiseo_noindex', true);
-        if (in_array($noindex, array(true, 1, '1'), true)) {
+        if (!AISEO_Agent_Discovery::is_post_publicly_exposable($post)) {
             return new WP_Error(
                 'rest_forbidden',
                 __('This post is not publicly available.', 'seo-wordpress'),

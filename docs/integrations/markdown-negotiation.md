@@ -57,7 +57,13 @@ curl -sS -D - -o /dev/null -H 'Accept: text/html' https://example.com/guides/flo
 | `Accept: text/markdown` | Markdown content type, `Vary: Accept`, and a private/no-store cache policy. |
 | `Accept: text/html` | HTML for the same article. |
 
-Repeat in reverse order using your normal public hostname to include the CDN.
+Repeat in reverse order using your normal public hostname to include the CDN. Check the homepage in both formats while signed out.
+
+<Accordion title="How do missing pages behave?">
+
+Request a nonexistent article with `Accept: text/markdown`. Check for HTTP 404, a Markdown explanation and a recovery link. A regular HTML request keeps your theme’s 404 page.
+
+</Accordion>
 
 <Accordion title="What if the CDN returns the wrong format?">
 
