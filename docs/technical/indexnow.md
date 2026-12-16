@@ -43,6 +43,17 @@ Look for the `aiseo_indexnow_submit` hook soon after an update.
 
 Each request identifies the site host, verification key, public key-file URL and changed URL. Participating search engines decide when to crawl or index the page.
 
+## Check delivery
+
+Open **AISEO → Monitoring → Search Performance (GSC) → IndexNow delivery history** after a submission. The panel retains the 50 most recent attempts and works without a Google account.
+
+| Result | What to do |
+| --- | --- |
+| Received | The service accepted the notification. Use [URL Inspection](../monitoring/search-console.md) separately for Google's index status. |
+| Awaiting key verification | Check that your key file is publicly accessible. |
+| HTTP 429, server error or connection failure | Check the retry time. A temporary failure can schedule up to two retries. |
+| Other HTTP errors | Review your site's key, public host and canonical URLs. |
+
 <AccordionGroup>
 <Accordion title="Why did the scheduled event disappear?">
 

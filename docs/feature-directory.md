@@ -55,6 +55,7 @@ root:
 - [Custom fields in metadata templates](editor/custom-field-formats.md)
 - [Meta description templates](editor/description-templates.md)
 - [Fill empty SEO metadata when saving a post](editor/metadata-on-save.md)
+- [Review and restore SEO changes](editor/seo-history.md)
 - [Desktop and mobile search previews](editor/search-preview.md)
 
 **Social sharing**
@@ -189,6 +190,7 @@ root:
 - [Page schema and JSON-LD](editor/schema.md)
 - [Articles, blog posts, and web pages](reference/article-schema.md)
 - [Local business schema](technical/local-business.md)
+- [Multiple business locations](technical/locations.md)
 - [Site-wide schema map](integrations/schema-map.md)
 
 **Schema for specific content types**
@@ -207,6 +209,7 @@ root:
 
 - [WooCommerce product schema](commerce/product-schema.md)
 - [Product variants and grouped offers](commerce/product-variants.md)
+- [Product search checks](commerce/product-checks.md)
 - [Shipping, returns and item condition](commerce/shipping-and-returns.md)
 - [WooCommerce catalog visibility and indexing](commerce/product-visibility.md)
 
@@ -215,7 +218,12 @@ root:
 <Accordion title="Search and analytics">
 
 - [Google Search Console](monitoring/search-console.md)
+- [Google AI search performance](monitoring/google-ai-search.md)
+- [Lost clicks and overlapping pages](monitoring/search-opportunities.md)
 - [Download Search Console reports](monitoring/search-console-csv.md)
+- [Site scan and broken links](monitoring/site-scan.md)
+- [AI visibility and referrals](monitoring/ai-visibility.md)
+- [Organic conversions and page experience](monitoring/organic-outcomes.md)
 - [Webmaster verification](features/webmaster-verification.md)
 - [Google Analytics (GA4)](features/analytics.md)
 - [Search positions and keyword rank history](monitoring/rank-data.md)

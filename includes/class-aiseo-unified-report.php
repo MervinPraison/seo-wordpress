@@ -40,14 +40,22 @@ class AISEO_Unified_Report {
     public static function generate_report($post_id, $options = []) {
         $post_id = absint($post_id);
         
-        // Check cache first
-        $cache_key = 'report_' . $post_id . '_' . md5(serialize($options));
+        // Options only control refresh. A forced refresh replaces the same cached report.
+        $cache_key = 'report_' . $post_id;
         $cached = wp_cache_get($cache_key, self::CACHE_GROUP);
-        
-        if (false !== $cached && empty($options['force_refresh'])) {
-            return $cached;
+        $signature = array(
+            get_option('aiseo_link_revision', ''),
+            get_option('aiseo_enable_schema', '1'),
+            get_option('aiseo_title_templates', array()),
+            get_option('blogname'), get_option('blog_public'),
+        );
+        $crawl = AISEO_Link_Crawl::result($post_id);
+        $signature[] = $crawl;
+        $version = md5(wp_json_encode($signature));
+        if (isset($cached['version'], $cached['report']) && $cached['version'] === $version && empty($options['force_refresh'])) {
+            return $cached['report'];
         }
-        
+
         $post = get_post($post_id);
         if (!$post) {
             return ['error' => 'Post not found'];
@@ -106,49 +114,38 @@ class AISEO_Unified_Report {
         $technical_score = 0;
         $technical_metrics = [];
         
-        // Meta tags check
-        $meta_title = get_post_meta($post_id, '_aiseo_meta_title', true);
-        $meta_desc = get_post_meta($post_id, '_aiseo_meta_description', true);
-        
-        if (!empty($meta_title)) {
-            $technical_score += 20;
-            $technical_metrics['meta_title'] = ['status' => 'good', 'value' => strlen($meta_title) . ' chars'];
-        } else {
-            $technical_metrics['meta_title'] = ['status' => 'poor', 'message' => 'Missing meta title'];
+        $meta = new AISEO_Meta();
+        $verified = $crawl && $crawl['status'] === 200;
+        $generated = !$verified && $post->post_status === 'publish' && $post->post_password === ''
+            && get_option('aiseo_enable_schema', '1') && !empty((new AISEO_Schema())->generate_schema($post_id)['main']);
+        $values = array(
+            'meta_title' => $verified ? $crawl['title'] : $meta->get_meta_title($post),
+            'meta_description' => $verified ? $crawl['description'] : $meta->get_meta_description($post),
+            'schema_markup' => $verified ? $crawl['schema'] && $crawl['schema_valid'] : $generated,
+            'canonical_url' => $verified ? $crawl['canonical'] : AISEO_Meta::canonical_url_raw($post),
+        );
+        foreach ($values as $field => $value) {
+            $available = trim((string) $value) !== '';
+            $technical_score += $available ? 20 : 0;
+            $technical_metrics[$field] = array(
+                'status' => $available ? 'good' : ($verified ? 'poor' : 'warning'),
+                'source' => $verified ? 'crawl' : (get_post_meta($post_id, '_aiseo_' . $field, true) !== '' ? 'custom' : 'generated'),
+                'value' => $available ? ($field === 'schema_markup' ? 'Present' : $value) : '',
+                'message' => $verified ? ($available ? 'Found on page' : 'Absent or invalid in response') : 'Public output unverified',
+            );
         }
-        
-        if (!empty($meta_desc)) {
-            $technical_score += 20;
-            $technical_metrics['meta_description'] = ['status' => 'good', 'value' => strlen($meta_desc) . ' chars'];
-        } else {
-            $technical_metrics['meta_description'] = ['status' => 'poor', 'message' => 'Missing meta description'];
+        $noindex = $verified ? $crawl['noindex'] : (!get_option('blog_public') || AISEO_Meta::post_is_noindex($post_id));
+        $technical_score += $noindex ? 0 : 20;
+        $technical_metrics['robots_meta'] = array(
+            'status' => $noindex ? 'warning' : 'good',
+            'value' => ($noindex ? 'noindex' : 'index') . ($verified ? '' : (AISEO_Meta::post_is_nofollow($post_id) ? ', nofollow' : ', follow')),
+            'source' => $verified ? 'crawl' : 'settings',
+        );
+        if ($crawl) {
+            $technical_metrics['public_response'] = array('status' => $verified && empty($crawl['issues']) ? 'good' : 'warning',
+                'value' => (string) $crawl['status'], 'issues' => $crawl['issues'], 'checked_at' => $crawl['checked_at']);
         }
-        
-        // Schema markup check
-        $schema = get_post_meta($post_id, '_aiseo_schema', true);
-        if (!empty($schema)) {
-            $technical_score += 20;
-            $technical_metrics['schema_markup'] = ['status' => 'good', 'value' => 'Present'];
-        } else {
-            $technical_metrics['schema_markup'] = ['status' => 'poor', 'message' => 'Missing schema markup'];
-        }
-        
-        // Canonical URL check
-        $canonical = get_post_meta($post_id, '_aiseo_canonical_url', true);
-        if (!empty($canonical)) {
-            $technical_score += 20;
-            $technical_metrics['canonical_url'] = ['status' => 'good', 'value' => 'Set'];
-        }
-        
-        // Robots meta check
-        $noindex = get_post_meta($post_id, '_aiseo_noindex', true);
-        if (empty($noindex)) {
-            $technical_score += 20;
-            $technical_metrics['robots_meta'] = ['status' => 'good', 'value' => 'index, follow'];
-        } else {
-            $technical_metrics['robots_meta'] = ['status' => 'warning', 'value' => 'noindex'];
-        }
-        
+
         $report['sections']['technical_seo'] = [
             'name' => 'Technical SEO',
             'score' => $technical_score,
@@ -175,14 +172,20 @@ class AISEO_Unified_Report {
                 $link_score = 30;
             }
             
+            $incoming = (new AISEO_Internal_Linking())->incoming_status($post_id);
+            if ($incoming['is_orphan'] === true) {
+                $link_score = min(50, $link_score);
+            }
             $report['sections']['internal_linking'] = [
                 'name' => 'Internal Linking',
                 'score' => $link_score,
                 'metrics' => [
                     'internal_links_count' => $internal_count,
                     'outbound_links_count' => $external_count,
-                    'is_orphan' => false,
-                    'suggestions_count' => 0
+                    'is_orphan' => $incoming['is_orphan'],
+                    'incoming_count' => $incoming['incoming_count'],
+                    'complete' => $incoming['complete'],
+                    'suggestions_count' => $incoming['is_orphan'] ? count(AISEO_Link_Repairs::suggestions($post_id)) : 0
                 ],
                 'weight' => 15 // 15% of total score
             ];
@@ -236,15 +239,16 @@ class AISEO_Unified_Report {
         if (class_exists('AISEO_Permalink')) {
             $permalink = new AISEO_Permalink();
             $post_slug = $post->post_name;
-            $permalink_data = [
+            $keyword = (string) get_post_meta($post_id, '_aiseo_focus_keyword', true);
+            $analysis = $permalink->optimize_permalink($post_slug, $keyword);
+            $permalink_data = array(
                 'current_slug' => $post_slug,
-                'score' => 50, // Default neutral score
-                'has_stop_words' => false,
-                'has_keyword' => false,
-                'length' => strlen($post_slug),
-                'status' => 'ok'
-            ];
-            
+                'score' => $analysis['score'],
+                'optimized_slug' => $analysis['optimized'],
+                'has_stop_words' => !empty($analysis['removed_words']),
+                'keyword_in_url' => $keyword !== '' && strpos($post_slug, sanitize_title($keyword)) !== false,
+            );
+
             $report['sections']['permalink'] = [
                 'name' => 'Permalink Optimization',
                 'score' => $permalink_data['score'] ?? 0,
@@ -262,15 +266,19 @@ class AISEO_Unified_Report {
         $total_weight = 0;
         $weighted_score = 0;
         
-        foreach ($report['sections'] as $section) {
+        foreach ($report['sections'] as $section_key => $section) {
             $weight = $section['weight'] ?? 0;
+            if (($section_key === 'image_seo' && empty($section['metrics']['total_images']))
+                || ($section_key === 'technical_seo' && strpos($section['metrics']['robots_meta']['value'], 'noindex') === 0)) {
+                continue;
+            }
             $score = $section['score'] ?? 0;
             
             $weighted_score += ($score * $weight / 100);
             $total_weight += $weight;
         }
         
-        $report['overall_score'] = round($weighted_score);
+        $report['overall_score'] = $total_weight ? round($weighted_score * 100 / $total_weight) : 0;
         
         // Determine status
         if ($report['overall_score'] >= 80) {
@@ -288,10 +296,12 @@ class AISEO_Unified_Report {
         $report['summary'] = self::generate_summary($report);
         
         // Cache the report
-        wp_cache_set($cache_key, $report, self::CACHE_GROUP, self::CACHE_TTL);
+        wp_cache_set($cache_key, array('version' => $version, 'report' => $report), self::CACHE_GROUP, self::CACHE_TTL);
         
         // Save to post meta for historical tracking
-        update_post_meta($post_id, '_aiseo_unified_report', $report);
+        $history = self::get_history($post_id, 9);
+        update_post_meta($post_id, '_aiseo_report_history', AISEO_Editorial_History::slash_values($history));
+        update_post_meta($post_id, '_aiseo_unified_report', AISEO_Editorial_History::slash_values($report));
         update_post_meta($post_id, '_aiseo_unified_score', $report['overall_score']);
         update_post_meta($post_id, '_aiseo_last_analyzed', current_time('mysql'));
         
@@ -308,6 +318,10 @@ class AISEO_Unified_Report {
         $recommendations = [];
         
         foreach ($report['sections'] as $section_key => $section) {
+            if (($section_key === 'image_seo' && empty($section['metrics']['total_images']))
+                || ($section_key === 'technical_seo' && strpos($section['metrics']['robots_meta']['value'], 'noindex') === 0)) {
+                continue;
+            }
             $score = $section['score'] ?? 0;
             
             if ($score < 50) {
@@ -346,10 +360,10 @@ class AISEO_Unified_Report {
         $actions = [
             'content_analysis' => 'Review keyword usage, content length, and structure',
             'readability' => 'Simplify sentences, add transition words, improve paragraph structure',
-            'technical_seo' => 'Add missing meta tags, schema markup, and canonical URLs',
+            'technical_seo' => 'Check the published tags and indexing settings for unintended omissions',
             'internal_linking' => 'Add more internal links to related content',
-            'image_seo' => 'Add alt text to all images',
-            'permalink' => 'Optimize URL structure and remove stop words'
+            'image_seo' => 'Review alternative text for informative images',
+            'permalink' => 'Check that the URL is understandable. Keep established URLs stable.'
         ];
         
         return $actions[$section_key] ?? 'Review and optimize this section';
@@ -371,28 +385,32 @@ class AISEO_Unified_Report {
         ];
         
         // Identify strengths (score >= 80)
-        foreach ($report['sections'] as $section) {
+        foreach ($report['sections'] as $section_key => $section) {
             if (($section['score'] ?? 0) >= 80) {
                 $summary['strengths'][] = $section['name'];
             }
         }
         
         // Identify weaknesses (score < 50)
-        foreach ($report['sections'] as $section) {
+        foreach ($report['sections'] as $section_key => $section) {
             if (($section['score'] ?? 0) < 50) {
                 $summary['weaknesses'][] = $section['name'];
             }
         }
         
         // Quick wins (easy improvements with high impact)
-        if (isset($report['sections']['technical_seo']) && $report['sections']['technical_seo']['score'] < 80) {
-            $summary['quick_wins'][] = 'Add meta description and title';
+        $technical = $report['sections']['technical_seo']['metrics'];
+        if (strpos($technical['robots_meta']['value'], 'noindex') !== 0) {
+            foreach (array('meta_title' => 'title', 'meta_description' => 'description') as $field => $label) {
+                if ($technical[$field]['status'] === 'poor') {
+                    $summary['quick_wins'][] = 'Review missing ' . $label . ' on the public page';
+                }
+            }
         }
-        
-        if (isset($report['sections']['image_seo']) && $report['sections']['image_seo']['score'] < 80) {
-            $summary['quick_wins'][] = 'Add alt text to images';
+        if (!empty($report['sections']['image_seo']['metrics']['total_images']) && $report['sections']['image_seo']['score'] < 80) {
+            $summary['quick_wins'][] = 'Review alt text for informative images';
         }
-        
+
         return $summary;
     }
     
@@ -403,7 +421,7 @@ class AISEO_Unified_Report {
      */
     public static function clear_cache($post_id) {
         $post_id = absint($post_id);
-        wp_cache_delete('report_' . $post_id . '_*', self::CACHE_GROUP);
+        wp_cache_delete('report_' . $post_id, self::CACHE_GROUP);
     }
     
     /**
@@ -414,28 +432,11 @@ class AISEO_Unified_Report {
      * @return array Historical reports
      */
     public static function get_history($post_id, $limit = 10) {
-        global $wpdb;
-        
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table, no WP equivalent
-        $results = $wpdb->get_results($wpdb->prepare(
-            "SELECT meta_value, meta_id 
-             FROM {$wpdb->postmeta} 
-             WHERE post_id = %d 
-             AND meta_key = '_aiseo_unified_report'
-             ORDER BY meta_id DESC 
-             LIMIT %d",
-            $post_id,
-            $limit
-        ));
-        
-        $history = [];
-        foreach ($results as $row) {
-            $report = maybe_unserialize($row->meta_value);
-            if (is_array($report)) {
-                $history[] = $report;
-            }
+        $latest = get_post_meta($post_id, '_aiseo_unified_report', true);
+        $history = (array) get_post_meta($post_id, '_aiseo_report_history', true);
+        if (is_array($latest) && $latest) {
+            array_unshift($history, $latest);
         }
-        
-        return $history;
+        return array_slice(array_values(array_filter($history, 'is_array')), 0, min(10, absint($limit)));
     }
 }

@@ -42,6 +42,9 @@ function aiseo_render_monitoring_view() {
         }
     }
 
+    $aiseo_segment = $gsc_summary['filters']['scope'] ?? 'web';
+    $aiseo_ai = $aiseo_segment === 'generativeAi';
+
     // 2. 404 & Redirects statistics.
     $monitoring = array(
         'redirects' => 0,
@@ -127,6 +130,8 @@ function aiseo_render_monitoring_view() {
         <div class="notice notice-error is-dismissible aiseo-mb-15">
             <p><?php esc_html_e('Enter the permalink of a published page you can edit within the connected Search Console property.', 'seo-wordpress'); ?></p>
         </div>
+    <?php elseif ($gsc_notice === 'scope_unavailable') : ?>
+        <div class="notice notice-warning"><p><?php esc_html_e('Google returned no usable rows for this segment or period. Try 28 days or another segment. Any report below is from a previous refresh.', 'seo-wordpress'); ?></p></div>
     <?php elseif ($gsc_notice === 'report_country') : ?>
         <div class="notice notice-error is-dismissible aiseo-mb-15">
             <p><?php esc_html_e('Enter a three-letter country code.', 'seo-wordpress'); ?></p>
@@ -219,6 +224,7 @@ function aiseo_render_monitoring_view() {
 
     <!-- Tab 1: Search Performance (Google Search Console) -->
     <div class="aiseo-tool-panel is-active" id="aiseo-mon-panel-gsc" role="tabpanel" aria-labelledby="aiseo-mon-tab-gsc" data-subtab-panel="gsc">
+        <?php if (current_user_can('manage_options')) { require __DIR__ . '/rank-monitor.php'; } ?>
         <?php if ($gsc_connected) : ?>
             <div class="aiseo-card aiseo-mb-20">
                 <div class="aiseo-card-header aiseo-card-header-flex">
@@ -259,6 +265,12 @@ function aiseo_render_monitoring_view() {
                         <?php require __DIR__ . '/search-console-controls.php'; ?>
                     <?php endif; ?>
                     <?php if (is_array($gsc_summary)) : ?>
+                        <?php if ($show_detailed && isset($aiseo_scopes[$aiseo_segment])) : ?>
+                            <p><strong><?php echo esc_html($aiseo_scopes[$aiseo_segment]); ?></strong>
+                            <?php if ($aiseo_ai) : ?>
+                                <?php esc_html_e('These clicks and impressions are already included in web totals. Google provides no individual search terms or rankings for this segment.', 'seo-wordpress'); ?>
+                            <?php endif; ?></p>
+                        <?php endif; ?>
                         <div class="aiseo-kpi-grid aiseo-kpi-grid-4 aiseo-mb-20">
                             <div class="aiseo-kpi-card">
                                 <span class="aiseo-kpi-label"><?php esc_html_e('Total Clicks', 'seo-wordpress'); ?></span>
@@ -272,16 +284,19 @@ function aiseo_render_monitoring_view() {
                                 <span class="aiseo-kpi-label"><?php esc_html_e('Average CTR', 'seo-wordpress'); ?></span>
                                 <strong class="aiseo-kpi-value aiseo-num"><?php echo esc_html(number_format_i18n((float) $gsc_summary['ctr'] * 100, 1)); ?>%</strong>
                             </div>
+                            <?php if (!$aiseo_ai) : ?>
                             <div class="aiseo-kpi-card">
                                 <span class="aiseo-kpi-label"><?php esc_html_e('Average Position', 'seo-wordpress'); ?></span>
-                                <strong class="aiseo-kpi-value aiseo-num"><?php echo esc_html(number_format_i18n((float) $gsc_summary['position'], 1)); ?></strong>
+                                <strong class="aiseo-kpi-value aiseo-num"><?php echo esc_html(isset($gsc_summary['position']) ? number_format_i18n((float) $gsc_summary['position'], 1) : '—'); ?></strong>
                             </div>
+                            <?php endif; ?>
                         </div>
 
                         <?php if ($show_detailed && $detailed_report) : ?>
                             <?php require __DIR__ . '/search-console-report.php'; ?>
                         <?php endif; ?>
 
+                        <?php if (!$aiseo_ai) : ?>
                         <section class="aiseo-card aiseo-mb-20" aria-labelledby="aiseo-gsc-snippet-heading">
                             <div class="aiseo-card-header">
                                 <h4 class="aiseo-card-title" id="aiseo-gsc-snippet-heading"><?php esc_html_e('Pages to review', 'seo-wordpress'); ?></h4>
@@ -290,7 +305,7 @@ function aiseo_render_monitoring_view() {
                                 <?php if (!isset($gsc_summary['snippet_opportunities'])) : ?>
                                     <p><?php esc_html_e('Refresh the report to find pages with room to improve their search snippets.', 'seo-wordpress'); ?></p>
                                 <?php else : ?>
-                                    <p><?php esc_html_e('Start with pages that appeared at least 50 times and earned clicks on fewer than 2% of those impressions. Review the SEO title and description against what people searched for.', 'seo-wordpress'); ?></p>
+                                    <p><?php esc_html_e('Review pages with at least 50 impressions and a CTR below three quarters of the rate for pages in a similar position. With too few comparable pages, the review uses a 2% CTR threshold.', 'seo-wordpress'); ?></p>
                                     <?php if ($snippet_review) : ?>
                                         <div class="aiseo-table-wrap">
                                             <table class="wp-list-table widefat striped" aria-labelledby="aiseo-gsc-snippet-heading">
@@ -319,8 +334,12 @@ function aiseo_render_monitoring_view() {
                                                                 <?php endif; ?>
                                                             </td>
                                                             <td class="aiseo-num"><?php echo esc_html(number_format_i18n($opportunity['impressions'])); ?></td>
-                                                            <td class="aiseo-num"><?php echo esc_html(number_format_i18n($opportunity['ctr'] * 100, 1)); ?>%</td>
-                                                            <td class="aiseo-num"><?php echo esc_html(number_format_i18n($opportunity['position'], 1)); ?></td>
+                                                            <td class="aiseo-num"><?php echo esc_html(number_format_i18n($opportunity['ctr'] * 100, 1)); ?>%
+                                                                <?php if (isset($opportunity['peer_ctr'])) : ?>
+                                                                    <br><small><?php echo esc_html(sprintf(/* translators: %s: click-through rate of comparable pages. */ __('Similar pages %s%%', 'seo-wordpress'), number_format_i18n(100 * $opportunity['peer_ctr'], 1))); ?></small>
+                                                                <?php endif; ?>
+                                                            </td>
+                                                            <td class="aiseo-num"><?php echo esc_html(isset($opportunity['position']) ? number_format_i18n($opportunity['position'], 1) : '—'); ?></td>
                                                         </tr>
                                                     <?php endforeach; ?>
                                                 </tbody>
@@ -333,7 +352,9 @@ function aiseo_render_monitoring_view() {
                             </div>
                         </section>
 
+                        <?php endif; ?>
                         <div class="aiseo-dashboard-split">
+                            <?php if ($aiseo_segment === 'web') : ?>
                             <!-- Top Queries -->
                             <div class="aiseo-card">
                                 <div class="aiseo-card-header">
@@ -360,7 +381,7 @@ function aiseo_render_monitoring_view() {
                                                             <td><?php echo esc_html(isset($q_row['label']) ? (string) $q_row['label'] : ''); ?></td>
                                                             <td class="aiseo-num"><?php echo esc_html(number_format_i18n(isset($q_row['clicks']) ? (int) $q_row['clicks'] : 0)); ?></td>
                                                             <td class="aiseo-num"><?php echo esc_html(number_format_i18n(isset($q_row['impressions']) ? (int) $q_row['impressions'] : 0)); ?></td>
-                                                            <td class="aiseo-num"><?php echo esc_html(number_format_i18n(isset($q_row['position']) ? (float) $q_row['position'] : 0, 1)); ?></td>
+                                                            <td class="aiseo-num"><?php echo esc_html(isset($q_row['position']) ? number_format_i18n((float) $q_row['position'], 1) : '—'); ?></td>
                                                         </tr>
                                                     <?php endforeach; ?>
                                                 </tbody>
@@ -372,6 +393,7 @@ function aiseo_render_monitoring_view() {
                                 </div>
                             </div>
 
+                            <?php endif; ?>
                             <!-- Top Pages -->
                             <div class="aiseo-card">
                                 <div class="aiseo-card-header">
@@ -386,7 +408,7 @@ function aiseo_render_monitoring_view() {
                                                         <th scope="col"><?php esc_html_e('Page', 'seo-wordpress'); ?></th>
                                                         <th scope="col"><?php esc_html_e('Clicks', 'seo-wordpress'); ?></th>
                                                         <th scope="col"><?php esc_html_e('Impressions', 'seo-wordpress'); ?></th>
-                                                        <th scope="col"><?php esc_html_e('Avg. Pos', 'seo-wordpress'); ?></th>
+                                                        <?php if (!$aiseo_ai) : ?><th scope="col"><?php esc_html_e('Avg. Pos', 'seo-wordpress'); ?></th><?php endif; ?>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
@@ -402,7 +424,7 @@ function aiseo_render_monitoring_view() {
                                                             </td>
                                                             <td class="aiseo-num"><?php echo esc_html(number_format_i18n(isset($p_row['clicks']) ? (int) $p_row['clicks'] : 0)); ?></td>
                                                             <td class="aiseo-num"><?php echo esc_html(number_format_i18n(isset($p_row['impressions']) ? (int) $p_row['impressions'] : 0)); ?></td>
-                                                            <td class="aiseo-num"><?php echo esc_html(number_format_i18n(isset($p_row['position']) ? (float) $p_row['position'] : 0, 1)); ?></td>
+                                                            <?php if (!$aiseo_ai) : ?><td class="aiseo-num"><?php echo esc_html(isset($p_row['position']) ? number_format_i18n((float) $p_row['position'], 1) : '—'); ?></td><?php endif; ?>
                                                         </tr>
                                                     <?php endforeach; ?>
                                                 </tbody>

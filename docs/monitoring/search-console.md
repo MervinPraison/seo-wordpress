@@ -73,10 +73,50 @@ Pick a device, enter a three-letter country code, or paste a published page's pe
 </Step>
 <Step title="Find what changed">
 
-Compare clicks, impressions, CTR, and average position with the previous period. Open the daily, device, or country breakdown for more context. Submitted sitemaps show the whole property's last read dates, errors, and warnings.
+Compare clicks, impressions, CTR, and average position with the previous period. Open the device or country breakdown to see where that change came from. Submitted sitemaps show the whole property's last read dates, errors, and warnings.
 
 </Step>
 </Steps>
+
+## Choose a search segment
+
+<Tabs>
+<Tab title="Web search">
+
+Use **Web search (all)** to compare queries and pages. [Find lost clicks, overlapping queries and draft a source-backed edit](search-opportunities.md).
+
+</Tab>
+<Tab title="Google AI">
+
+[Measure clicks and impressions from Google AI features](google-ai-search.md). These already contribute to web search totals.
+
+</Tab>
+<Tab title="Brand">
+
+Choose **Branded searches** or **Non-branded searches** to compare demand for your name with other discovery traffic. Google requires an eligible top-level property with enough activity. Switch back to **Web search (all)** for individual queries.
+
+</Tab>
+</Tabs>
+
+## See when traffic changed
+
+<Tabs>
+<Tab title="Clicks">
+
+Open **Daily search trends** to compare clicks by day for the selected site or page. A change after a URL move or metadata edit gives you a date range to investigate.
+
+</Tab>
+<Tab title="Impressions">
+
+Expand **Impressions** to see whether visibility changed over the same days. Both charts align Day 1 of each period and use the report's country and device filters. A gap marks a date Google omitted.
+
+</Tab>
+<Tab title="Exact values">
+
+Open **Daily figures for the current period** or **Daily figures for the previous period** to read the dates, clicks, impressions, CTR and average position.
+
+</Tab>
+</Tabs>
 
 <Accordion title="Why is part of the report unavailable?">
 
@@ -94,7 +134,7 @@ Open **Detailed performance report**. Leave **Page URL** empty, choose a date ra
 </Step>
 <Step title="Sort by the change you want to investigate">
 
-In **Page gains and losses**, sort by click or impression gains and losses. Each period compares up to 500 page rows returned by Google. A dash means the page was missing from one or both samples. A reported zero is shown as `0`.
+In **Page gains and losses**, sort by click or impression gains and losses. Each period compares up to 500 page rows by default and 1,000 with the expanded sample. A dash means the page was missing from one or both samples. A reported zero is shown as `0`.
 
 </Step>
 <Step title="See a page's queries">
@@ -103,7 +143,7 @@ Select **View queries** on a published page you can edit. The query report uses 
 
 <Accordion title="Which search terms changed?">
 
-Open **Query gains and losses** on the site or page report. Start with the largest click changes, then check impressions to see whether visibility moved as well. The comparison includes up to 25 queries returned by Google for each period. A dash marks a missing sample.
+Open **Query gains and losses** on the site or page report. Start with the largest click changes, then check impressions to see whether visibility moved as well. The comparison includes up to 25 queries by default and 200 with the expanded sample. A dash marks a missing sample.
 
 </Accordion>
 
@@ -142,12 +182,12 @@ steps:
 <Steps>
 <Step title="Select the pages to watch">
 
-In **Monitoring → Search Performance (GSC)**, open **Scheduled URL checks**. Paste a published permalink and select **Schedule check**. You can add up to 25 pages.
+In **Monitoring → Search Performance (GSC)**, open **Scheduled URL checks**. Paste a published permalink and select **Schedule check**. Watch up to 100 pages. Priority pages become eligible daily and other pages every two days. WordPress processes up to three due pages per hour, so long lists can take several days.
 
 </Step>
 <Step title="Check the result or remove a URL">
 
-Return to the same panel after WordPress Cron runs. A failed check preserves the last successful result while it is available. Select **Remove** to stop checks for a page.
+Open **Inspection details** or **Status changes and details** after WordPress Cron runs. Compare the declared and Google-selected canonical, crawl access and fetch status. A warning marks results older than three days. A failed check preserves the last successful result while it is available. Select **Remove** to stop checks for a page.
 
 </Step>
 </Steps>
@@ -163,7 +203,7 @@ WordPress Cron depends on site traffic unless your host runs it on a timer. Manu
 <Steps>
 <Step title="Choose a page">
 
-Open **Pages to review**. The report checks up to 500 available Search Console page rows for at least 50 impressions and a click-through rate below 2%. It prioritizes pages with the most impressions and shows up to ten published WordPress pages.
+Open **Pages to review**. The report checks pages with at least 50 impressions. Within the first 20 positions, it compares the page with at least five others in the same two-position range when they have 500 combined impressions. A page appears when its CTR is below 75% of the other pages’ combined rate. If there is too little comparable data, the report uses a 2% threshold.
 
 </Step>
 

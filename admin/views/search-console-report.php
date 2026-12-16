@@ -9,8 +9,10 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+$aiseo_ai = ($detailed_report['filters']['scope'] ?? '') === 'generativeAi';
 $aiseo_breakdowns = array(
-    'date' => array(__('Daily search performance', 'seo-wordpress'), __('Date', 'seo-wordpress')),
+    'date' => array(__('Daily figures for the current period', 'seo-wordpress'), __('Date', 'seo-wordpress')),
+    'previous_date' => array(__('Daily figures for the previous period', 'seo-wordpress'), __('Date', 'seo-wordpress')),
     'device' => array(__('Device breakdown', 'seo-wordpress'), __('Device', 'seo-wordpress')),
     'country' => array(__('Top 30 countries by clicks', 'seo-wordpress'), __('Country code', 'seo-wordpress')),
 );
@@ -55,11 +57,11 @@ $aiseo_change_number = static function ($value, $signed = false) {
                         <td><?php echo esc_html(number_format_i18n($detailed_report['ctr'] * 100, 1)); ?>%</td>
                         <td><?php echo esc_html(number_format_i18n($aiseo_previous_period['ctr'] * 100, 1)); ?>%</td>
                     </tr>
-                    <tr>
+                    <?php if (!$aiseo_ai) : ?><tr>
                         <th scope="row"><?php esc_html_e('Average position', 'seo-wordpress'); ?></th>
-                        <td><?php echo esc_html($detailed_report['impressions'] ? number_format_i18n($detailed_report['position'], 1) : '—'); ?></td>
-                        <td><?php echo esc_html($aiseo_previous_period['impressions'] ? number_format_i18n($aiseo_previous_period['position'], 1) : '—'); ?></td>
-                    </tr>
+                        <td><?php echo esc_html($detailed_report['impressions'] && isset($detailed_report['position']) ? number_format_i18n($detailed_report['position'], 1) : '—'); ?></td>
+                        <td><?php echo esc_html($aiseo_previous_period['impressions'] && isset($aiseo_previous_period['position']) ? number_format_i18n($aiseo_previous_period['position'], 1) : '—'); ?></td>
+                    </tr><?php endif; ?>
                 </tbody>
             </table>
         </div>
@@ -67,6 +69,15 @@ $aiseo_change_number = static function ($value, $signed = false) {
         <p><?php esc_html_e('Google did not return a comparison for this refresh.', 'seo-wordpress'); ?></p>
     <?php endif; ?>
 </section>
+
+<?php if (!empty($detailed_report['date']) || !empty($detailed_report['previous_date'])) : ?>
+    <?php require AISEO_PLUGIN_DIR . 'admin/views/search-console-trends.php'; ?>
+    <?php if (!empty($detailed_report['filters']['page']) && is_callable(array('AISEO_Editorial_History', 'trend_markers'))) {
+        AISEO_Editorial_History::trend_markers($detailed_report['filters']['page']);
+    } ?>
+<?php endif; ?>
+
+<?php require __DIR__ . '/search-console-actions.php'; ?>
 
 <?php if (array_key_exists('page_changes', $detailed_report)) : ?>
     <section id="aiseo-gsc-page-changes" aria-labelledby="aiseo-gsc-page-changes-heading" class="aiseo-card aiseo-card-body aiseo-mb-15">
@@ -91,7 +102,7 @@ $aiseo_change_number = static function ($value, $signed = false) {
             $aiseo_page_rows = array_slice($aiseo_sorted_pages, ($aiseo_change_page - 1) * 15, 15);
             $aiseo_change_url = add_query_arg(array('page' => 'aiseo', 'tab' => 'monitoring', 'gsc_report' => 'site-detailed', 'gsc_sort' => $aiseo_change_sort), admin_url('admin.php'));
             ?>
-            <p><?php esc_html_e('Compares up to 500 pages returned by Google for each period. A dash means Google did not return that page for one or both periods.', 'seo-wordpress'); ?></p>
+            <p><?php esc_html_e('A dash means Google did not return that page for one or both periods.', 'seo-wordpress'); ?></p>
             <form class="aiseo-inline-actions aiseo-mb-15" method="get" action="<?php echo esc_url(admin_url('admin.php') . '#aiseo-gsc-page-changes'); ?>">
                 <input type="hidden" name="page" value="aiseo">
                 <input type="hidden" name="tab" value="monitoring">
@@ -126,7 +137,7 @@ $aiseo_change_number = static function ($value, $signed = false) {
                             <td><?php echo esc_html($aiseo_change_number($aiseo_page_row['click_change'], true)); ?></td>
                             <td><?php echo esc_html($aiseo_change_number($aiseo_page_row['impression_change'], true)); ?></td>
                             <td>
-                                <?php if ($gsc->can_query_page($aiseo_page_row['url'])) : ?>
+                                <?php if (($detailed_report['filters']['scope'] ?? 'web') === 'web' && $gsc->can_query_page($aiseo_page_row['url'])) : ?>
                                     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
                                         <input type="hidden" name="action" value="aiseo_gsc_report">
                                         <input type="hidden" name="_wpnonce" value="<?php echo esc_attr(wp_create_nonce('aiseo_gsc_report')); ?>">
@@ -162,7 +173,7 @@ $aiseo_change_number = static function ($value, $signed = false) {
     <details class="aiseo-card aiseo-card-body aiseo-mb-15">
         <summary id="aiseo-gsc-query-changes"><?php esc_html_e('Query gains and losses', 'seo-wordpress'); ?></summary>
         <?php if ($detailed_report['query_changes']) : ?>
-            <p><?php esc_html_e('Compare up to 25 queries returned by Google for each period, ordered by the size of the click change. A dash means Google omitted the query from that period’s sample.', 'seo-wordpress'); ?></p>
+            <p><?php esc_html_e('Compare returned queries for each period, ordered by the size of the click change. A dash means Google omitted the query from that period’s sample.', 'seo-wordpress'); ?></p>
             <p><a class="button" href="<?php echo esc_url(AISEO_Search_Console::report_export_url($detailed_report['report_id'], 'query-changes', $gsc_report_mode === 'site-detailed', 'movement')); ?>"><?php esc_html_e('Download query changes CSV', 'seo-wordpress'); ?></a></p>
             <div class="aiseo-table-wrap">
                 <table class="widefat striped" aria-labelledby="aiseo-gsc-query-changes">
@@ -193,10 +204,14 @@ $aiseo_change_number = static function ($value, $signed = false) {
 <?php endif; ?>
 
 <?php foreach ($aiseo_breakdowns as $aiseo_dimension => $aiseo_labels) : ?>
+    <?php if (!array_key_exists($aiseo_dimension, $detailed_report)) { continue; } ?>
     <?php $aiseo_breakdown_rows = $detailed_report[$aiseo_dimension]; ?>
     <details class="aiseo-card aiseo-card-body aiseo-mb-15">
         <summary id="<?php echo esc_attr('aiseo-gsc-breakdown-' . $aiseo_dimension); ?>"><?php echo esc_html($aiseo_labels[0]); ?></summary>
         <?php if ($aiseo_breakdown_rows) : ?>
+            <?php if ($aiseo_dimension !== 'previous_date' && !empty($detailed_report['report_id'])) : ?>
+                <p><a class="button button-small" href="<?php echo esc_url(AISEO_Search_Console::report_export_url($detailed_report['report_id'], $aiseo_dimension, $gsc_report_mode === 'site-detailed')); ?>"><?php esc_html_e('Download CSV', 'seo-wordpress'); ?></a></p>
+            <?php endif; ?>
             <div class="aiseo-table-wrap aiseo-mt-15">
                 <table class="wp-list-table widefat striped" aria-labelledby="<?php echo esc_attr('aiseo-gsc-breakdown-' . $aiseo_dimension); ?>">
                     <thead><tr>
@@ -204,7 +219,7 @@ $aiseo_change_number = static function ($value, $signed = false) {
                         <th scope="col"><?php esc_html_e('Clicks', 'seo-wordpress'); ?></th>
                         <th scope="col"><?php esc_html_e('Impressions', 'seo-wordpress'); ?></th>
                         <th scope="col"><?php esc_html_e('CTR', 'seo-wordpress'); ?></th>
-                        <th scope="col"><?php esc_html_e('Avg. position', 'seo-wordpress'); ?></th>
+                        <?php if (!$aiseo_ai) : ?><th scope="col"><?php esc_html_e('Avg. position', 'seo-wordpress'); ?></th><?php endif; ?>
                     </tr></thead>
                     <tbody>
                         <?php foreach ($aiseo_breakdown_rows as $aiseo_metric_row) : ?>
@@ -213,7 +228,7 @@ $aiseo_change_number = static function ($value, $signed = false) {
                                 <td><?php echo esc_html(number_format_i18n($aiseo_metric_row['clicks'])); ?></td>
                                 <td><?php echo esc_html(number_format_i18n($aiseo_metric_row['impressions'])); ?></td>
                                 <td><?php echo esc_html(number_format_i18n($aiseo_metric_row['ctr'] * 100, 1)); ?>%</td>
-                                <td><?php echo esc_html(number_format_i18n($aiseo_metric_row['position'], 1)); ?></td>
+                                <?php if (!$aiseo_ai) : ?><td><?php echo esc_html(isset($aiseo_metric_row['position']) ? number_format_i18n($aiseo_metric_row['position'], 1) : '—'); ?></td><?php endif; ?>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

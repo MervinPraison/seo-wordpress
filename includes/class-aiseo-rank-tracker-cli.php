@@ -216,7 +216,7 @@ class AISEO_Rank_Tracker_CLI {
             WP_CLI::log(json_encode($keywords, JSON_PRETTY_PRINT));
         } else {
             WP_CLI\Utils\format_items($format, $keywords, 
-                ['keyword', 'current_position', 'last_checked']);
+                ['keyword', 'location', 'post_id', 'current_position', 'last_checked']);
         }
     }
     
@@ -271,6 +271,10 @@ class AISEO_Rank_Tracker_CLI {
             WP_CLI::log(json_encode($result, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::log('Ranking Comparison:');
+            if ($result['status'] === 'unavailable') {
+                WP_CLI::log('Both sites must appear in the same search result sample for a comparison.');
+                return;
+            }
             WP_CLI::log(sprintf('  Our Position: %s', $result['our_position'] ?: 'Not ranked'));
             WP_CLI::log(sprintf('  Competitor Position: %d', $result['competitor_position']));
             WP_CLI::log(sprintf('  Difference: %+d', $result['difference']));
@@ -420,7 +424,7 @@ class AISEO_Rank_Tracker_CLI {
             WP_CLI::log(json_encode($keywords, JSON_PRETTY_PRINT));
         } else {
             WP_CLI\Utils\format_items($format, $keywords, 
-                ['keyword', 'current_position', 'last_checked', 'tracking_count']);
+                ['keyword', 'location', 'post_id', 'current_position', 'last_checked', 'tracking_count']);
         }
     }
     

@@ -237,10 +237,14 @@ class AISEO_Schema {
                 return $product && $product->get_id() === $post_id ? array() : $markup;
             }, 99, 2);
         }
-        $this->echo_graph(array_merge(
-            $this->connected_post_graph($post, $generated),
-            $this->site_graph_nodes()
-        ));
+        $graph = array_merge($this->connected_post_graph($post, $generated), $this->site_graph_nodes());
+        if ($post->post_type === 'page') {
+            $branch = AISEO_Local_Stores::node($post_id);
+            if ($branch) {
+                $graph[] = $branch;
+            }
+        }
+        $this->echo_graph($graph);
     }
 
     /**

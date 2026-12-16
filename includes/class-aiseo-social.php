@@ -122,6 +122,9 @@ class AISEO_Social {
             return;
         }
         
+        // Jetpack uses priority 10. Defer only on responses where we actually emit share tags.
+        remove_action('wp_head', 'jetpack_og_tags');
+        add_filter('jetpack_disable_twitter_cards', '__return_true', 99);
         // Output Open Graph tags
         $this->output_open_graph_tags($post);
         
@@ -245,6 +248,8 @@ class AISEO_Social {
             return;
         }
 
+        remove_action('wp_head', 'jetpack_og_tags');
+        add_filter('jetpack_disable_twitter_cards', '__return_true', 99);
         echo "\n<!-- Archive social tags -->\n";
         echo '<meta property="og:type" content="website">' . "\n";
         echo '<meta property="og:title" content="' . esc_attr($title) . '">' . "\n";

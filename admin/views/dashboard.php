@@ -53,7 +53,7 @@ function aiseo_collect_dashboard_audit($post_types) {
             }
             $titles[$key][] = $post_id;
         }
-        $description = get_post_meta($post_id, '_aiseo_meta_description', true);
+        $description = $meta->get_meta_description($post);
         if (!is_string($description) || $description === '') {
             $missing_description[] = $post_id;
         }
@@ -94,6 +94,26 @@ function aiseo_dashboard_next_actions($site_is_public, $site_audit, $total, $wiz
             'reason' => __('WordPress discourages indexing. Allow it when your site is ready to appear in search.', 'seo-wordpress'),
             'url' => admin_url('options-reading.php'),
         );
+    }
+    if ($can_manage && $site_is_public && $total) {
+        foreach (AISEO_Link_Repairs::dashboard_issues() as $issue) {
+            $actions[] = array(
+                'post_id' => $issue['post_id'],
+                'label' => __('Review a crawl issue', 'seo-wordpress'),
+                'reason' => $issue['reason'] . ' · ' . $issue['url'],
+                'url' => $issue['action_url'],
+            );
+        }
+        if ($gsc_connected && $can_configure_wordpress) {
+            foreach ((new AISEO_Search_Console())->dashboard_opportunities() as $item) {
+                $actions[] = array(
+                    'post_id' => $item['post_id'],
+                    'label' => $item['action'],
+                    'reason' => get_the_title($item['post_id']) . ' · ' . $item['reason'],
+                    'url' => get_edit_post_link($item['post_id'], 'raw'),
+                );
+            }
+        }
     }
     if (!$wizard_done && $can_manage) {
         $actions[] = array(
@@ -141,6 +161,7 @@ function aiseo_dashboard_next_actions($site_is_public, $site_audit, $total, $wiz
             $url = get_edit_post_link($post_id, 'raw');
             if ($url) {
                 $actions[] = array(
+                    'post_id' => $post_id,
                     'label' => $candidate['label'],
                     'reason' => get_the_title($post_id) ?: __('Untitled post', 'seo-wordpress'),
                     'url' => add_query_arg('aiseo_panel', 'seo', $url),
@@ -164,7 +185,24 @@ function aiseo_dashboard_next_actions($site_is_public, $site_audit, $total, $wiz
             'url' => admin_url('admin.php?page=aiseo&tab=settings#aiseo-settings-gsc'),
         );
     }
-    return array_slice($actions, 0, 3);
+    $visible = array();
+    foreach ($actions as $action) {
+        $id = $action['post_id'] ?? 0;
+        if ($id && $can_manage && current_user_can('edit_post', $id)) {
+            $token = md5($action['label'] . $action['reason']);
+            $state = get_post_meta($id, '_aiseo_next_action', true)[$token] ?? array();
+            if (($state['until'] ?? 0) > time()) {
+                continue;
+            }
+            $action['issue'] = $token;
+            $action['owner'] = $state['owner'] ?? 0;
+        }
+        $visible[] = $action;
+        if (count($visible) === 3) {
+            break;
+        }
+    }
+    return $visible;
 }
 
 function aiseo_render_dashboard_view() {
@@ -395,6 +433,21 @@ $module_cards = array(
                     <li>
                         <a href="<?php echo esc_url($next_action['url']); ?>"><?php echo esc_html($next_action['label']); ?></a>
                         <span class="aiseo-muted"><?php echo esc_html($next_action['reason']); ?></span>
+                        <?php if (isset($next_action['issue'])) : ?>
+                            <details><summary><?php esc_html_e('Assign or remind me later', 'seo-wordpress'); ?></summary>
+                                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                                    <input type="hidden" name="action" value="aiseo_action_state">
+                                    <input type="hidden" name="post_id" value="<?php echo esc_attr($next_action['post_id']); ?>">
+                                    <input type="hidden" name="issue" value="<?php echo esc_attr($next_action['issue']); ?>">
+                                    <?php echo '<input type="hidden" name="_wpnonce" value="' . esc_attr(wp_create_nonce('aiseo_task_' . $next_action['post_id'] . '_' . $next_action['issue'])) . '">'; ?>
+                                    <label><?php esc_html_e('Owner', 'seo-wordpress'); ?>
+                                    <?php wp_dropdown_users(array('name' => 'owner', 'id' => 'owner-' . $next_action['issue'], 'role__in' => array('administrator', 'editor', 'author'), 'selected' => $next_action['owner'], 'show_option_all' => __('Unassigned', 'seo-wordpress'))); ?>
+                                    </label>
+                                    <button class="button"><?php esc_html_e('Save', 'seo-wordpress'); ?></button>
+                                    <button class="button" name="later" value="1"><?php esc_html_e('Hide for 7 days', 'seo-wordpress'); ?></button>
+                                </form>
+                            </details>
+                        <?php endif; ?>
                     </li>
                 <?php endforeach; ?>
             </ol>
@@ -448,15 +501,15 @@ $module_cards = array(
             </a>
             <a class="aiseo-kpi-tile" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=seo-tools')); ?>">
                 <strong class="aiseo-num"><?php echo esc_html(number_format_i18n($counts['metadata'])); ?></strong>
-                <span><?php esc_html_e('SEO Titles Set', 'seo-wordpress'); ?></span>
+                <span><?php esc_html_e('Custom SEO titles', 'seo-wordpress'); ?></span>
             </a>
             <a class="aiseo-kpi-tile<?php echo !empty($counts['missing_title']) ? ' is-warn' : ''; ?>" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>">
                 <strong class="aiseo-num"><?php echo esc_html(number_format_i18n(isset($counts['missing_title']) ? $counts['missing_title'] : 0)); ?></strong>
-                <span><?php esc_html_e('Missing Title', 'seo-wordpress'); ?></span>
+                <span><?php esc_html_e('Using default title', 'seo-wordpress'); ?></span>
             </a>
             <a class="aiseo-kpi-tile<?php echo $missing_description_count ? ' is-warn' : ''; ?>" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations')); ?>">
                 <strong class="aiseo-num"><?php echo esc_html(number_format_i18n($missing_description_count)); ?></strong>
-                <span><?php esc_html_e('Missing Description', 'seo-wordpress'); ?></span>
+                <span><?php esc_html_e('Missing description', 'seo-wordpress'); ?></span>
             </a>
         </div>
     </section>

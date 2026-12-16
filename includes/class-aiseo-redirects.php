@@ -736,12 +736,16 @@ class AISEO_Redirects {
         $defaults = [
             'limit' => 100,
             'offset' => 0,
+            'search' => '',
             'orderby' => 'created_at',
             'order' => 'DESC'
         ];
         
         $args = wp_parse_args($args, $defaults);
         
+        $search = is_string($args['search']) ? trim($args['search']) : '';
+        $contains = '%' . $wpdb->esc_like($search) . '%';
+
         // Whitelist allowed orderby columns and order direction
         $allowed_orderby = array( 'created_at', 'source_url', 'target_url', 'hits', 'redirect_type' );
         $orderby = in_array( $args['orderby'], $allowed_orderby, true ) ? $args['orderby'] : 'created_at';
@@ -751,8 +755,10 @@ class AISEO_Redirects {
         $results = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT * FROM {$wpdb->prefix}aiseo_redirects
-                 ORDER BY {$orderby} {$order}
+                 WHERE (%s = '' OR source_url LIKE %s OR target_url LIKE %s)
+                 ORDER BY {$orderby} {$order}, id {$order}
                  LIMIT %d OFFSET %d",
+                $search, $contains, $contains,
                 absint($args['limit']),
                 absint($args['offset'])
             ),

@@ -14,6 +14,9 @@ if (!defined('ABSPATH')) {
 class AISEO_Search_Console {
 
     const TRANSIENT = 'aiseo_gsc_summary';
+
+    /** Record partial sample requests separately from usable rows. */
+    private $sample_incomplete = false;
     const SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
     const PAGE_LIMIT = 500;
     const QUERY_COMPARISON_LIMIT = 25;
@@ -21,7 +24,7 @@ class AISEO_Search_Console {
     const WATCH_OPTION = 'aiseo_gsc_inspection_watch';
     const GENERATION_OPTION = 'aiseo_gsc_connection_generation';
     const INSPECTION_LOCK = 'aiseo_gsc_inspection_lock';
-    const WATCH_LIMIT = 25;
+    const WATCH_LIMIT = 100;
     const WATCH_BATCH = 3;
     const INSPECTION_HOURLY_LIMIT = 16;
 
@@ -36,6 +39,7 @@ class AISEO_Search_Console {
         add_action('admin_post_aiseo_gsc_report', array($this, 'handle_report'));
         add_action('admin_post_aiseo_gsc_export', array($this, 'handle_report_export'));
         add_action('admin_post_aiseo_gsc_inspect', array($this, 'handle_inspection'));
+        add_action('admin_post_aiseo_gsc_brief', array('AISEO_Search_Opportunities', 'handle_brief'));
         add_action('admin_post_aiseo_gsc_watch', array($this, 'handle_watch'));
     }
 
@@ -305,6 +309,8 @@ class AISEO_Search_Console {
         $country = $input['country'] ?? '';
         $country = is_string($country) ? strtolower(trim($country)) : '';
         return array(
+            'scope' => in_array($input['scope'] ?? '', array('generativeAi', 'BRANDED', 'NON_BRANDED'), true) ? $input['scope'] : 'web',
+            'expanded' => !empty($input['expanded']),
             'days' => in_array($input['days'] ?? '', array(90, '90'), true) ? 90 : 28,
             'device' => in_array($device, array('desktop', 'mobile', 'tablet'), true) ? $device : '',
             'country' => preg_match('/^[a-z]{3}$/D', $country) ? $country : '',
@@ -327,15 +333,16 @@ class AISEO_Search_Console {
             return null;
         }
         $key = 'aiseo_gsc_detailed_' . get_current_user_id();
+        $slot = $key . ($site ? '_site' : '');
         if ($input === null) {
-            $saved = $this->read_private_report($site ? $key . '_site' : $key);
+            $saved = $this->read_private_report($slot . (string) get_transient($slot . '_segment'));
             $page = $saved['filters']['page'] ?? '';
             return $page === '' || $this->inspectable_post($page, get_current_user_id()) ? $saved : null;
         }
 
         $end = '';
         if ($site_query !== '') {
-            $source = $this->read_private_report($key . '_site');
+            $source = $this->detailed_report(null, true);
             if (($source['report_id'] ?? '') !== $site_query || empty($input['page'])) {
                 return new WP_Error('aiseo_gsc_report_expired', __('Run the site report again to use its query filters.', 'seo-wordpress'));
             }
@@ -360,10 +367,15 @@ class AISEO_Search_Console {
                 return $this->changed_connection_error();
             }
             $report['report_id'] = wp_generate_uuid4();
-            if ($filters['page'] === '') {
-                set_transient($key . '_site', $report, 6 * HOUR_IN_SECONDS);
+            $segment = $filters['scope'] === 'web' ? '' : '_' . $filters['scope'];
+            foreach ($filters['page'] === '' ? array($key, $key . '_site') : array($key) as $slot) {
+                set_transient($slot . $segment, $report, 6 * HOUR_IN_SECONDS);
+                if ($segment === '') {
+                    delete_transient($slot . '_segment');
+                } else {
+                    set_transient($slot . '_segment', $segment, 7 * HOUR_IN_SECONDS);
+                }
             }
-            set_transient($key, $report, 6 * HOUR_IN_SECONDS);
         }
         return $report;
     }
@@ -375,6 +387,8 @@ class AISEO_Search_Console {
         }
         check_admin_referer('aiseo_gsc_report');
         $input = array(
+            'scope' => isset($_POST['scope']) ? sanitize_text_field(wp_unslash($_POST['scope'])) : '',
+            'expanded' => !empty($_POST['expanded']),
             'days' => isset($_POST['days']) ? sanitize_text_field(wp_unslash($_POST['days'])) : '',
             'device' => isset($_POST['device']) ? sanitize_key(wp_unslash($_POST['device'])) : '',
             'country' => isset($_POST['country']) ? sanitize_text_field(wp_unslash($_POST['country'])) : '',
@@ -387,6 +401,9 @@ class AISEO_Search_Console {
         $site_query = isset($_POST['site_query']) ? sanitize_key(wp_unslash($_POST['site_query'])) : '';
         $report = $this->detailed_report($input, false, $site_query);
         $notice = is_array($report) ? 'report_ready' : 'report_failed';
+        if (is_wp_error($report) && in_array($report->get_error_code(), array('aiseo_gsc_scope_empty', 'aiseo_gsc_scope_period'), true)) {
+            $notice = 'scope_unavailable';
+        }
         if (is_wp_error($report) && $report->get_error_code() === 'aiseo_gsc_inspection_url') {
             $notice = 'report_invalid';
         } elseif (is_wp_error($report) && $report->get_error_code() === 'aiseo_gsc_country') {
@@ -440,6 +457,10 @@ class AISEO_Search_Console {
         $filters = $report['filters'];
         $context = array($report['start'], $report['end'], $filters['device'], $filters['country']);
         $context_columns = array('Period start', 'Period end', 'Device filter', 'Country filter');
+        if (($filters['scope'] ?? 'web') !== 'web') {
+            $context_columns[] = 'Search scope';
+            $context[] = $filters['scope'];
+        }
         $comparison_sections = array('page-changes' => 'page_changes', 'query-changes' => 'query_changes');
         $comparison = $comparison_sections[$section] ?? '';
         if ($comparison !== '' && !empty($report[$comparison])) {
@@ -458,6 +479,13 @@ class AISEO_Search_Console {
                 return array($row[$label], $row['clicks'], $row['previous_clicks'], $row['click_change'],
                     $row['impressions'], $row['previous_impressions'], $row['impression_change']);
             }, self::sort_changes($report[$comparison], $label, $sort));
+        } elseif (in_array($section, array('date', 'country', 'device'), true) && !empty($report[$section])) {
+            $columns = array(ucfirst($section), 'Clicks', 'Impressions', 'CTR (fraction)');
+            $context_columns[] = 'Page URL filter';
+            $context[] = $filters['page'];
+            $rows = array_map(static function ($row) {
+                return array($row['label'], $row['clicks'], $row['impressions'], $row['ctr']);
+            }, $report[$section]);
         } elseif ($section === 'queries' && !empty($report['queries'])) {
             $columns = array('Query', 'Clicks', 'Impressions', 'Average position');
             $context_columns[] = 'Page URL filter';
@@ -559,6 +587,9 @@ class AISEO_Search_Console {
             'property' => $property,
             'connection' => $connection,
             'checked' => time(),
+            'fetch' => sanitize_text_field($data['pageFetchState'] ?? ''),
+            'robots' => sanitize_text_field($data['robotsTxtState'] ?? ''),
+            'indexing' => sanitize_text_field($data['indexingState'] ?? ''),
             'coverage' => sanitize_text_field($data['coverageState'] ?? ''),
             'verdict' => sanitize_key($data['verdict'] ?? ''),
             'last_crawl' => sanitize_text_field($data['lastCrawlTime'] ?? ''),
@@ -595,13 +626,13 @@ class AISEO_Search_Console {
         $url = isset($_POST['page_url']) && is_string($_POST['page_url'])
             ? esc_url_raw(wp_unslash($_POST['page_url']), array('http', 'https')) : '';
         $remove = isset($_POST['remove_id']) && is_string($_POST['remove_id']) ? absint(wp_unslash($_POST['remove_id'])) : 0;
-        $updated = $this->change_watch($url, $remove);
+        $updated = $this->change_watch($url, $remove, !empty($_POST['priority']));
         $notice = is_wp_error($updated) ? $updated->get_error_code() : 'watch_saved';
         $this->return_to_monitoring($notice, !empty($_POST['detailed']), '#aiseo-gsc-watch');
     }
 
     /** The watchlist stores IDs and authorizers, so cron never trusts a saved URL. */
-    public function change_watch($url, $remove = 0) {
+    public function change_watch($url, $remove = 0, $priority = true) {
         if (!current_user_can('manage_options') || !$this->is_connected()) {
             return new WP_Error('watch_failed', __('Connect Search Console as an administrator to schedule checks.', 'seo-wordpress'));
         }
@@ -610,7 +641,7 @@ class AISEO_Search_Console {
         if (!$post && !$remove) {
             return new WP_Error('watch_invalid', __('Enter a published page permalink within this property.', 'seo-wordpress'));
         }
-        return $this->with_inspection_lock(function () use ($post, $remove, $user) {
+        return $this->with_inspection_lock(function () use ($post, $remove, $user, $priority) {
             $generation = $this->connection_generation();
             $existing = $this->get_watch();
             $watch = $existing ?: array(
@@ -623,13 +654,14 @@ class AISEO_Search_Console {
                 if (isset($watch['posts'][$remove])) {
                     $permalink = get_permalink($remove);
                     $removed_key = $this->watch_result_key($watch, $remove, $permalink);
-                    unset($watch['posts'][$remove]);
+                    unset($watch['posts'][$remove], $watch['priority'][$remove]);
                 }
             } else {
                 if (!isset($watch['posts'][$post->ID]) && count($watch['posts']) >= self::WATCH_LIMIT) {
                     return new WP_Error('watch_limit', __('Remove a page before adding another scheduled check.', 'seo-wordpress'));
                 }
-                $watch['posts'][$post->ID] = $watch['posts'][$post->ID] ?? $user;
+                $watch['posts'][$post->ID] = $user;
+                $watch['priority'][$post->ID] = (bool) $priority;
             }
             if (!$this->generation_is_current($generation)) {
                 return new WP_Error('watch_failed', __('The Search Console connection changed. Try again.', 'seo-wordpress'));
@@ -679,7 +711,7 @@ class AISEO_Search_Console {
             $url = $post && user_can($owner, 'manage_options') && user_can($owner, 'edit_post', $post_id)
                 ? $this->inspectable_permalink($post, get_current_user_id()) : '';
             $saved = $url !== '' ? get_transient($this->watch_result_key($watch, $post_id, $url)) : false;
-            $rows[] = array('id' => $post_id, 'url' => $url, 'saved' => is_array($saved) ? $saved : array());
+            $rows[] = array('id' => $post_id, 'priority' => $watch['priority'][$post_id] ?? true, 'url' => $url, 'saved' => is_array($saved) ? $saved : array());
         }
         return $rows;
     }
@@ -707,8 +739,17 @@ class AISEO_Search_Console {
                 $key = $this->watch_result_key($watch, $post_id, $url);
                 $saved = (array) get_transient($key);
                 $attempted = (int) ($saved['attempted'] ?? 0);
-                if ($attempted <= time() - DAY_IN_SECONDS) {
-                    $due[] = array('key' => $key, 'url' => $url, 'saved' => $saved, 'attempted' => $attempted);
+                $interval = !empty($watch['priority'][$post_id]) ? DAY_IN_SECONDS : 2 * DAY_IN_SECONDS;
+                if (!empty($saved['failed'])) {
+                    $interval = min(3, 1 + (int) ($saved['failures'] ?? 0)) * DAY_IN_SECONDS;
+                }
+                // A legacy watch retains its original daily interval.
+                if (!isset($watch['priority'][$post_id]) && empty($saved['failed'])) {
+                    $interval = DAY_IN_SECONDS;
+                }
+                if (!$attempted || $attempted <= time() - $interval) {
+                    $due[] = array('key' => $key, 'url' => $url, 'saved' => $saved,
+                        'attempted' => $attempted + $interval);
                 }
             }
             usort($due, static function ($first, $second) { return $first['attempted'] <=> $second['attempted']; });
@@ -723,7 +764,9 @@ class AISEO_Search_Console {
                 if (is_wp_error($report)) {
                     if ($report->get_error_code() !== 'aiseo_gsc_inspection_quota') {
                         $previous = $item['saved']['report'] ?? null;
-                        set_transient($item['key'], array('attempted' => time(), 'report' => $previous, 'failed' => true), WEEK_IN_SECONDS);
+                        set_transient($item['key'], array('attempted' => time(), 'report' => $previous, 'failed' => true,
+                            'failures' => min(3, 1 + (int) ($item['saved']['failures'] ?? 0)),
+                            'changes' => $item['saved']['changes'] ?? array()), WEEK_IN_SECONDS);
                     }
                     $details = (array) $report->get_error_data();
                     if (in_array($report->get_error_code(), array('aiseo_gsc_inspection_quota', 'aiseo_gsc_refresh'), true)
@@ -731,7 +774,15 @@ class AISEO_Search_Console {
                         break;
                     }
                 } elseif ($this->matches_connection($report)) {
-                    set_transient($item['key'], array('attempted' => time(), 'report' => $report, 'failed' => false), WEEK_IN_SECONDS);
+                    $changes = $item['saved']['changes'] ?? array();
+                    $prior = $item['saved']['report'] ?? array();
+                    foreach (array('coverage', 'verdict', 'fetch', 'robots', 'indexing', 'google_canonical', 'user_canonical') as $field) {
+                        if (isset($prior[$field]) && $prior[$field] !== $report[$field]) {
+                            array_unshift($changes, array('time' => time(), 'field' => $field, 'from' => $prior[$field], 'to' => $report[$field]));
+                        }
+                    }
+                    set_transient($item['key'], array('attempted' => time(), 'report' => $report,
+                        'failed' => false, 'changes' => array_slice($changes, 0, 10)), WEEK_IN_SECONDS);
                 }
             }
         });
@@ -870,6 +921,7 @@ class AISEO_Search_Console {
         if (!$this->generation_is_current($generation)) {
             return $this->changed_connection_error();
         }
+        $this->sample_incomplete = false;
         $days = $filters['days'] ?? 28;
         $timezone = new DateTimeZone('America/Los_Angeles');
         $end_date = $end === '' ? new DateTimeImmutable('-2 days', $timezone) : DateTimeImmutable::createFromFormat('!Y-m-d', $end, $timezone);
@@ -879,11 +931,21 @@ class AISEO_Search_Console {
         $end = $end_date->format('Y-m-d');
         $start = $end_date->modify('-' . ($days - 1) . ' days')->format('Y-m-d');
         $property = $this->property_url();
+        $scope = $filters['scope'] ?? 'web';
+        if ($scope !== 'web') {
+            $first = $scope === 'generativeAi' ? '2026-05-18' : '2026-02-21';
+            if ($end_date->modify('-' . (2 * $days - 1) . ' days')->format('Y-m-d') < $first) {
+                return new WP_Error('aiseo_gsc_scope_period', __('Both periods must fall within the available search segment. Choose a shorter period.', 'seo-wordpress'));
+            }
+        }
         $totals = $this->query_search_analytics($access, $property, $start, $end, array(), 1, $filters);
         if (is_wp_error($totals)) {
             return $totals;
         }
-        $queries = $this->query_search_analytics($access, $property, $start, $end, array('query'), $filters ? self::QUERY_COMPARISON_LIMIT : 10, $filters);
+        if ($scope !== 'web' && empty($totals[0])) {
+            return new WP_Error('aiseo_gsc_scope_empty', __('Google returned no data for this search segment.', 'seo-wordpress'));
+        }
+        $queries = $scope === 'web' ? $this->query_search_analytics($access, $property, $start, $end, array('query'), $filters ? self::QUERY_COMPARISON_LIMIT : 10, $filters) : array();
         if (is_wp_error($queries)) {
             return $queries;
         }
@@ -899,11 +961,12 @@ class AISEO_Search_Console {
             'property' => $property,
             'queries' => array_slice($queries, 0, 10),
             'pages' => array_slice($pages, 0, 10),
-            'snippet_opportunities' => $this->snippet_opportunities($pages),
+            'snippet_opportunities' => $scope === 'generativeAi' ? array() : $this->snippet_opportunities($pages),
         );
         if ($filters) {
             $report['filters'] = $filters;
             $report += $this->report_breakdowns($access, $property, $start, $end, $end_date, $filters, $pages, $queries);
+            $report['sample_incomplete'] = $this->sample_incomplete;
         }
         return $report;
     }
@@ -914,21 +977,43 @@ class AISEO_Search_Console {
         $previous_start = $end_date->modify('-' . (2 * $days - 1) . ' days')->format('Y-m-d');
         $previous = $this->query_search_analytics($access, $property, $previous_start, $previous_end, array(), 1, $filters);
         $sections = array(
-            'previous' => is_wp_error($previous) ? null : $this->analytics_metrics($previous[0] ?? array()) + array(
+            'previous' => is_wp_error($previous) || empty($previous[0]) ? null : $this->analytics_metrics($previous[0] ?? array()) + array(
                 'start' => $previous_start, 'end' => $previous_end,
             ),
         );
-        foreach (array('date' => $days, 'device' => 3, 'country' => 30) as $dimension => $limit) {
+        // One date query covers both periods with the same page, country and device filters.
+        $daily = $this->query_search_analytics($access, $property, $previous_start, $end, array('date'), 2 * $days, $filters);
+        $sections['date'] = is_wp_error($daily) ? null : array();
+        $sections['previous_date'] = $sections['date'];
+        $sections['previous_date_start'] = $previous_start;
+        if (!is_wp_error($daily)) {
+            $by_date = array_column($this->map_analytics_rows($daily, 'date'), null, 'label');
+            for ($day = $end_date->modify('-' . (2 * $days - 1) . ' days'); $day <= $end_date; $day = $day->modify('+1 day')) {
+                $label = $day->format('Y-m-d');
+                if (isset($by_date[$label])) {
+                    $sections[$label < $start ? 'previous_date' : 'date'][] = $by_date[$label];
+                }
+            }
+        }
+        foreach (array('device' => 3, 'country' => 30) as $dimension => $limit) {
             $rows = $this->query_search_analytics($access, $property, $start, $end, array($dimension), $limit, $filters);
             $sections[$dimension] = is_wp_error($rows) ? null : $this->map_analytics_rows($rows, $dimension);
-        }
-        if (is_array($sections['date'])) {
-            usort($sections['date'], static function ($first, $second) { return strcmp($first['label'], $second['label']); });
         }
         $sections['sitemaps'] = $this->sitemap_status($access, $property);
         if ($filters['page'] === '') {
             $previous_pages = $this->query_search_analytics($access, $property, $previous_start, $previous_end, array('page'), self::PAGE_LIMIT, $filters);
             $sections['page_changes'] = is_wp_error($previous_pages) ? null : $this->compare_rows($pages, $this->map_analytics_rows($previous_pages, 'page'), 'url');
+        }
+        if ($filters['scope'] !== 'generativeAi' && !empty($sections['page_changes'])) {
+            $sections['opportunities'] = AISEO_Search_Opportunities::declines($sections['page_changes']);
+        }
+        if ($filters['scope'] !== 'web') {
+            return $sections;
+        }
+        if ($filters['expanded'] && !$filters['page']) {
+            $pairs = $this->query_search_analytics($access, $property, $start, $end, array('query', 'page'), 1000, $filters);
+            $prior_pairs = $this->query_search_analytics($access, $property, $previous_start, $previous_end, array('query', 'page'), 1000, $filters);
+            $sections['overlap'] = is_wp_error($pairs) || is_wp_error($prior_pairs) ? null : AISEO_Search_Opportunities::overlap($pairs, $prior_pairs);
         }
         $previous_queries = $this->query_search_analytics($access, $property, $previous_start, $previous_end, array('query'), self::QUERY_COMPARISON_LIMIT, $filters);
         $sections['query_changes'] = is_wp_error($previous_queries) ? null : $this->compare_rows($queries, $this->map_analytics_rows($previous_queries, 'query'), 'query');
@@ -946,6 +1031,8 @@ class AISEO_Search_Console {
             $prior_impressions = $old[$key]['impressions'] ?? null;
             $changes[] = array(
                 $label => (string) $key,
+                'position' => $new[$key]['position'] ?? null,
+                'previous_position' => $old[$key]['position'] ?? null,
                 'clicks' => $clicks,
                 'previous_clicks' => $prior_clicks,
                 'click_change' => $clicks !== null && $prior_clicks !== null ? $clicks - $prior_clicks : null,
@@ -984,6 +1071,22 @@ class AISEO_Search_Console {
             return ($a <=> $b) * $direction ?: strcmp($first[$label], $second[$label]);
         });
         return $rows;
+    }
+
+    /** Administrator-only cached actions. A dashboard read never makes an API call. */
+    public function dashboard_opportunities() {
+        $report = $this->detailed_report(null, true);
+        $actions = array();
+        foreach ($report['opportunities'] ?? array() as $action) {
+            $post = $this->inspectable_post($action['url'], get_current_user_id());
+            if ($post && !AISEO_Meta::post_is_noindex($post->ID)) {
+                $actions[] = array('post_id' => $post->ID) + $action;
+                if (count($actions) >= 5) {
+                    break;
+                }
+            }
+        }
+        return $actions;
     }
 
     public function can_query_page($url) {
@@ -1029,6 +1132,9 @@ class AISEO_Search_Console {
             'type' => 'web',
             'dataState' => 'final',
         );
+        if (($filters['scope'] ?? '') === 'generativeAi') {
+            $body['scope'] = 'generativeAi';
+        }
         if ($dimensions) {
             $body['dimensions'] = $dimensions;
         }
@@ -1039,11 +1145,37 @@ class AISEO_Search_Console {
                 $rules[] = array('dimension' => $dimension, 'operator' => 'equals', 'expression' => $value);
             }
         }
+        if (in_array($filters['scope'] ?? '', array('BRANDED', 'NON_BRANDED'), true)) {
+            $rules[] = array('dimension' => 'brandedClassification', 'operator' => 'equals', 'expression' => $filters['scope']);
+        }
         if ($rules) {
             $body['dimensionFilterGroups'] = array(array('groupType' => 'and', 'filters' => $rules));
         }
-        $decoded = $this->google_json($access, 'https://www.googleapis.com/webmasters/v3/sites/' . $site . '/searchAnalytics/query', $body);
-        return is_wp_error($decoded) ? $decoded : array_slice((array) ($decoded['rows'] ?? array()), 0, $row_limit);
+        $endpoint = 'https://www.googleapis.com/webmasters/v3/sites/' . $site . '/searchAnalytics/query';
+        $decoded = $this->google_json($access, $endpoint, $body);
+        if (is_wp_error($decoded)) {
+            return $decoded;
+        }
+        $rows = array_slice((array) ($decoded['rows'] ?? array()), 0, $row_limit);
+        // A second bounded request only when an administrator asks for more coverage.
+        if (!empty($filters['expanded']) && count($rows) === $row_limit && count($dimensions) === 1
+            && in_array($dimensions[0], array('page', 'query'), true)) {
+            $body['startRow'] = $row_limit;
+            $body['rowLimit'] = $dimensions[0] === 'page' ? 500 : 175;
+            $more = $this->google_json($access, $endpoint, $body);
+            if (!is_wp_error($more)) {
+                $rows = array_merge($rows, array_slice((array) ($more['rows'] ?? array()), 0, $body['rowLimit']));
+            } else {
+                $this->sample_incomplete = true;
+            }
+        }
+        if (isset($body['scope'])) {
+            foreach ($rows as &$row) {
+                unset($row['position']);
+            }
+            unset($row);
+        }
+        return $rows;
     }
 
     /** Read JSON from a fixed Google API endpoint. */
@@ -1084,7 +1216,7 @@ class AISEO_Search_Console {
             'clicks' => is_numeric($row['clicks'] ?? null) ? max(0, (int) round((float) $row['clicks'])) : 0,
             'impressions' => is_numeric($row['impressions'] ?? null) ? max(0, (int) round((float) $row['impressions'])) : 0,
             'ctr' => is_numeric($row['ctr'] ?? null) ? min(1, max(0, (float) $row['ctr'])) : 0,
-            'position' => is_numeric($row['position'] ?? null) ? max(0, (float) $row['position']) : 0,
+            'position' => is_numeric($row['position'] ?? null) ? max(0, (float) $row['position']) : null,
         );
     }
 
@@ -1127,10 +1259,29 @@ class AISEO_Search_Console {
 
     /** Find high-impression, low-CTR pages that can be reviewed in the WordPress editor. */
     private function snippet_opportunities($pages) {
-        $candidates = array_filter($pages, static function ($row) {
-            return $row['impressions'] >= 50 && $row['clicks'] / $row['impressions'] < 0.02
-                && AISEO_Meta::is_site_url($row['label']);
-        });
+        $groups = array();
+        $candidates = array();
+        foreach (array_column($pages, null, 'label') as $row) {
+            if ($row['impressions'] < 50 || !AISEO_Meta::is_site_url($row['label'])) {
+                continue;
+            }
+            $position = $row['position'] ?? 0;
+            $band = $position > 0 && $position <= 20 ? (int) ceil($position / 2) : 0;
+            $groups[$band][] = $row;
+        }
+        foreach ($groups as $band => $group) {
+            $clicks = array_sum(array_column($group, 'clicks'));
+            $impressions = array_sum(array_column($group, 'impressions'));
+            foreach ($group as $row) {
+                $others = $impressions - $row['impressions'];
+                // Exclude the page itself from its comparison set. Use the existing screen for sparse data.
+                $peer = $band && count($group) >= 6 && $others >= 500
+                    ? ($clicks - $row['clicks']) / $others : null;
+                if ($row['clicks'] / $row['impressions'] < ($peer === null ? 0.02 : $peer * 0.75)) {
+                    $candidates[] = array('peer_ctr' => $peer) + $row;
+                }
+            }
+        }
         usort($candidates, static function ($first, $second) {
             return ($second['impressions'] <=> $first['impressions']) ?: strcmp($first['label'], $second['label']);
         });

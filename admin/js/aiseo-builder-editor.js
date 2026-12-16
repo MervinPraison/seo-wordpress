@@ -53,6 +53,14 @@
         var title = addField(form, labels.title, 'input');
         var description = addField(form, labels.description, 'textarea');
         description.rows = 3;
+        var extra = {
+            _aiseo_canonical_url: addField(form, labels.canonical, 'input'),
+            _aiseo_focus_keyword: addField(form, labels.keyword, 'input'),
+            _aiseo_og_title: addField(form, labels.social, 'input')
+        };
+        extra._aiseo_canonical_url.type = 'url';
+        extra._aiseo_canonical_url.pattern = 'https?://.+';
+
         var help = document.createElement('p');
         help.textContent = labels.help;
         var save = document.createElement('button');
@@ -67,12 +75,14 @@
         var saved;
         function populate(meta) {
             saved = meta;
+            Object.keys(extra).forEach(function (key) { extra[key].value = meta[key] || ''; });
             title.value = meta[titleKey] || '';
             description.value = meta[descriptionKey] || '';
         }
         function setBusy(busy) {
             save.disabled = busy;
             title.readOnly = busy;
+            Object.keys(extra).forEach(function (key) { extra[key].readOnly = busy; });
             description.readOnly = busy;
         }
         function load() {
@@ -95,6 +105,11 @@
                 return;
             }
             var changes = {};
+            Object.keys(extra).forEach(function (key) {
+                if (extra[key].value !== (saved[key] || '')) {
+                    changes[key] = extra[key].value;
+                }
+            });
             if (title.value !== (saved[titleKey] || '')) {
                 changes[titleKey] = title.value;
             }

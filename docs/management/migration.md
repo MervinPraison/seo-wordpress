@@ -25,7 +25,7 @@ Go to **AISEO → Bulk Editor → Import / Export**. Each source card shows a de
 </Step>
 <Step title="Choose what to transfer">
 
-Keep **Overwrite existing AISEO data** off to protect saved destination fields. Yoast SEO, Rank Math, All in One SEO, and SEOPress also offer **Taxonomy metadata** and **Default title and description templates**.
+Keep **Overwrite existing AISEO data** off to protect saved destination fields. The optional taxonomy and default template controls show which sources support each.
 
 </Step>
 <Step title="Review the report">
@@ -54,14 +54,16 @@ Each source can transfer its saved titles and descriptions. Public custom post t
 | The SEO Framework | Canonical, indexing restrictions, and Facebook and X titles and descriptions |
 | Slim SEO | Canonical and noindex |
 | SmartCrawl | Canonical, primary focus keyword, indexing restrictions, and Facebook and X titles and descriptions |
+| SureRank | Canonical, explicit robots directives, and saved Facebook and X titles and descriptions |
 
 </Tab>
 <Tab title="Terms and templates">
 
 - **Taxonomy metadata** includes supported search titles, descriptions, canonicals, robots directives, social text and locally attached social images. Check important category, tag and public custom taxonomy pages.
 - **Default templates** cover posts, pages, categories and tags. The preview reports template variables that need manual review.
-- The taxonomy and template choices require a WordPress administrator. Yoast SEO, Rank Math, All in One SEO, and SEOPress have supported mappings.
+- Both choices require a WordPress administrator. Yoast SEO, Rank Math, All in One SEO, and SEOPress support both. SureRank supports saved taxonomy metadata.
 - All in One SEO term titles, descriptions, canonicals, Open Graph text and explicit robots flags require saved Pro term records. Its templates can come from Lite or Pro. Check any category, tag, post or page visibility restrictions flagged in the report before switching.
+- For SureRank, review inherited templates, global robots settings and custom schema separately. Variables that require rendered content, such as the post content and excerpt, are flagged for review. Check representative URLs before switching plugins.
 
 </Tab>
 <Tab title="Redirects and other settings">
@@ -77,7 +79,9 @@ Recreate custom schema, unsupported variables, post social images, scripts and s
 
 ```bash
 wp aiseo import metadata yoast --dry-run --include-terms --include-templates --user=admin
+wp aiseo import metadata yoast --only-fields=primary_category --dry-run --user=admin
 wp aiseo import metadata rankmath --post-type=page --dry-run --format=json --user=admin
+wp aiseo import metadata surerank --dry-run --include-terms --user=admin
 ```
 
 Remove `--dry-run` to apply with the same options. Use `--overwrite` when you intend to replace a saved destination field.
@@ -86,6 +90,11 @@ Remove `--dry-run` to apply with the same options. Use `--overwrite` when you in
 <Accordion title="Why does a field need manual review?">
 
 A source may use a template variable that has no equivalent, an external image without a local attachment, or a canonical that cannot be imported safely. Open the report and use its post or term ID to find the record. If another plugin changed the source or destination after the preview, apply evaluates the latest values.
+
+</Accordion>
+<Accordion title="Can I recover only Yoast primary categories?">
+
+Use the second example above and check the field counts. Remove **--dry-run** when ready. A category must still be assigned to the post. The command preserves existing primary choices and skips unrelated metadata. Run the preview again to confirm zero further changes. Use [SEO change history](/docs/editor/seo-history) to review individual changes.
 
 </Accordion>
 <Accordion title="How do I use the setup wizard or import a Praison backup?">

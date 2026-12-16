@@ -26,7 +26,7 @@ class AISEO_IndexNow {
         add_action('created_term', array($this, 'queue_term'), 99, 3);
         add_action('edited_term', array($this, 'queue_term'), 99, 3);
         add_action('aiseo_redirect_created', array($this, 'queue_redirect'));
-        add_action('aiseo_indexnow_submit', array($this, 'submit_url'));
+        add_action('aiseo_indexnow_submit', array($this, 'submit_url'), 10, 2);
     }
 
     /**
@@ -142,7 +142,7 @@ class AISEO_IndexNow {
      * @param string $url Public URL.
      * @return array|WP_Error
      */
-    public function submit_url($url) {
+    public function submit_url($url, $attempt = 0) {
         if (!$this->is_enabled()) {
             return new WP_Error('aiseo_indexnow_disabled', 'IndexNow is disabled.');
         }
@@ -163,7 +163,8 @@ class AISEO_IndexNow {
             return new WP_Error('aiseo_indexnow_invalid', 'IndexNow URL is invalid.');
         }
         $key = $this->key();
-        return wp_remote_post(self::ENDPOINT, array(
+        $response = wp_remote_post(self::ENDPOINT, array(
+            'redirection' => 0,
             'timeout' => 5,
             'headers' => array('Content-Type' => 'application/json; charset=utf-8'),
             'body' => wp_json_encode(array(
@@ -173,5 +174,24 @@ class AISEO_IndexNow {
                 'urlList' => array($url),
             )),
         ));
+        $code = (int) wp_remote_retrieve_response_code($response);
+        $attempt = absint($attempt);
+        $retry = 0;
+        if (($code === 429 || $code >= 500 || !$code) && $attempt < 2) {
+            $args = array($url, $attempt + 1);
+            $delay = wp_remote_retrieve_header($response, 'retry-after');
+            $seconds = is_numeric($delay) ? (int) $delay : (is_string($delay) && $delay ? (int) strtotime($delay) - time() : 0);
+            $retry = wp_next_scheduled('aiseo_indexnow_submit', $args);
+            if (!$retry) {
+                $retry = time() + max($attempt ? HOUR_IN_SECONDS : 15 * MINUTE_IN_SECONDS, min(DAY_IN_SECONDS, $seconds));
+                if (!wp_schedule_single_event($retry, 'aiseo_indexnow_submit', $args)) {
+                    $retry = 0;
+                }
+            }
+        }
+        $history = (array) get_option('aiseo_indexnow_history', array());
+        array_unshift($history, array('url' => $url, 'code' => $code, 'attempt' => $attempt + 1, 'time' => time(), 'retry' => $retry));
+        update_option('aiseo_indexnow_history', array_slice($history, 0, 50), false);
+        return $response;
     }
 }

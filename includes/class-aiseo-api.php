@@ -347,6 +347,7 @@ class AISEO_API {
         );
         
         $args = array(
+            'redirection' => 0,
             'headers' => array(
                 'Authorization' => 'Bearer ' . $api_key,
                 'Content-Type' => 'application/json',
@@ -554,6 +555,7 @@ class AISEO_API {
             );
             
             $args = array(
+                'redirection' => 0,
                 'headers' => array(
                     'Authorization' => 'Bearer ' . $api_key,
                     'Content-Type' => 'application/json',
@@ -947,6 +949,7 @@ class AISEO_API {
         );
         
         $args = array(
+            'redirection' => 0,
             'headers' => array(
                 'Authorization' => 'Bearer ' . $api_key,
                 'Content-Type' => 'application/json',

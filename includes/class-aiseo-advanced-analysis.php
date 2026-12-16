@@ -13,6 +13,10 @@ if (!defined('ABSPATH')) {
 }
 
 class AISEO_Advanced_Analysis {
+    private $rendered;
+    private $effective_description = '';
+    private $effective_title = '';
+
     
     /**
      * Analyze content with 40+ SEO factors
@@ -27,6 +31,10 @@ class AISEO_Advanced_Analysis {
             return new WP_Error('invalid_post', __('Invalid post ID', 'seo-wordpress'));
         }
         
+        $this->rendered = AISEO_Link_Crawl::result($post_id);
+        $meta = new AISEO_Meta();
+        $this->effective_description = $this->rendered['description'] ?? $meta->get_meta_description($post);
+        $this->effective_title = $this->rendered['title'] ?? $meta->get_meta_title($post);
         $content = $post->post_content;
         $title = $post->post_title;
         
@@ -128,7 +136,7 @@ class AISEO_Advanced_Analysis {
             return ['score' => 5, 'max_score' => 10, 'status' => 'ok', 'message' => __('No focus keyword set', 'seo-wordpress')];
         }
         
-        $meta_desc = get_post_meta($post_id, '_aiseo_meta_description', true);
+        $meta_desc = $this->effective_description;
         
         if (empty($meta_desc)) {
             return ['score' => 0, 'max_score' => 10, 'status' => 'poor', 'message' => __('No meta description set', 'seo-wordpress')];
@@ -641,11 +649,7 @@ class AISEO_Advanced_Analysis {
     }
 
     private function check_title_tag_length($post_id) {
-        $title = get_post_meta($post_id, '_aiseo_meta_title', true);
-        if (!is_string($title) || $title === '') {
-            $post = get_post($post_id);
-            $title = $post ? $post->post_title : '';
-        }
+        $title = $this->effective_title;
         $length = function_exists('mb_strlen') ? mb_strlen($title) : strlen($title);
         /* translators: %d: character count. */
         $message = sprintf(__('SEO title is %d characters', 'seo-wordpress'), $length);
@@ -659,7 +663,7 @@ class AISEO_Advanced_Analysis {
     }
 
     private function check_meta_description_length($post_id) {
-        $description = get_post_meta($post_id, '_aiseo_meta_description', true);
+        $description = $this->effective_description;
         if (!is_string($description) || $description === '') {
             return $this->analysis_result(0, 'poor', __('No meta description set', 'seo-wordpress'));
         }
@@ -754,7 +758,10 @@ class AISEO_Advanced_Analysis {
         if (!$post instanceof WP_Post) {
             return $this->analysis_result(0, 'poor', __('Post not found', 'seo-wordpress'));
         }
-        $canonical = class_exists('AISEO_Meta') ? AISEO_Meta::canonical_url($post) : get_permalink($post);
+        $canonical = $this->rendered['canonical'] ?? AISEO_Meta::canonical_url_raw($post);
+        if ($this->rendered && untrailingslashit($canonical) !== untrailingslashit(AISEO_Meta::canonical_url_raw($post))) {
+            return $this->analysis_result(0, 'poor', __('The public canonical differs from the configured URL.', 'seo-wordpress'));
+        }
         if (is_string($canonical) && $canonical !== '') {
             return $this->analysis_result(10, 'good', __('A canonical URL is set', 'seo-wordpress'));
         }
@@ -762,18 +769,22 @@ class AISEO_Advanced_Analysis {
     }
 
     private function check_schema_markup($post_id) {
-        if (in_array(get_option('aiseo_enable_schema', '1'), array(false, 0, '0', ''), true)) {
-            return $this->analysis_result(0, 'poor', __('Schema markup is turned off', 'seo-wordpress'));
+        if ($this->rendered) {
+            if ($this->rendered['schema']) {
+                return $this->rendered['schema_valid']
+                    ? $this->analysis_result(10, 'good', __('The public page contains readable JSON-LD.', 'seo-wordpress'))
+                    : $this->analysis_result(0, 'poor', __('The public page contains invalid JSON-LD.', 'seo-wordpress'));
+            }
+            if (!$this->rendered['noindex'] && get_option('aiseo_enable_schema', '1')) {
+                return $this->analysis_result(0, 'poor', __('No JSON-LD was found in the public response.', 'seo-wordpress'));
+            }
         }
-        if (class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post_id)) {
-            return $this->analysis_result(8, 'ok', __('Schema is skipped on noindex posts', 'seo-wordpress'));
-        }
-        return $this->analysis_result(10, 'good', __('Schema markup is enabled for this post', 'seo-wordpress'));
+        return $this->analysis_skip(__('Run a site scan to verify structured data on eligible public pages.', 'seo-wordpress'));
     }
 
     private function check_mobile_friendly($content) {
         unset($content);
-        return $this->analysis_skip(__('Mobile rendering is not tested in this plugin. Use a real device or Google’s mobile-friendly test.', 'seo-wordpress'));
+        return $this->analysis_skip(__('Review the published layout on a mobile device.', 'seo-wordpress'));
     }
 
     private function check_table_of_contents($content) {
@@ -861,18 +872,12 @@ class AISEO_Advanced_Analysis {
         if (!class_exists('AISEO_Internal_Linking')) {
             return $this->analysis_skip(__('Internal linking data is not available', 'seo-wordpress'));
         }
-        $linker = new AISEO_Internal_Linking();
-        $found = $linker->detect_orphans(array(
-            'limit' => 50,
-            'use_cache' => true,
-        ));
-        if (!is_array($found) || empty($found['orphans'])) {
-            return $this->analysis_result(10, 'good', __('This post is linked from other published content, or no orphans were found in the last check', 'seo-wordpress'));
+        $status = (new AISEO_Internal_Linking())->incoming_status($post_id);
+        if ($status['is_orphan'] === null) {
+            return $this->analysis_skip(__('Incoming links have not been fully checked yet.', 'seo-wordpress'));
         }
-        foreach ($found['orphans'] as $orphan) {
-            if ((int) $orphan['post_id'] === (int) $post_id) {
-                return $this->analysis_result(0, 'poor', __('No other published post links here', 'seo-wordpress'));
-            }
+        if ($status['is_orphan']) {
+            return $this->analysis_result(0, 'poor', __('No other published post links here', 'seo-wordpress'));
         }
         return $this->analysis_result(10, 'good', __('This post is linked from other published content', 'seo-wordpress'));
     }

@@ -11,13 +11,13 @@ nodes:
     description: Read Status alongside Last Checked to see what the most recent fetch actually found.
     id: n0
   - title: Active
-    description: The fetched response contains the exact target URL text. Open the referring page to inspect the link's context.
+    description: The fetched HTML contains a link to the target. Open the referring page to inspect the link's context.
     id: n1
   - title: Lost
-    description: The page responded but the expected target text was absent. Compare trailing slashes and relative or scripted links.
+    description: The source responded but the expected link was absent. Check for links added by scripts.
     id: n2
   - title: Broken
-    description: The source returned HTTP 400 or higher. Reopen the source itself before changing the destination.
+    description: The source returned HTTP 404 or 410. Reopen the source itself before changing the destination.
     id: n3
 edges:
   - from: n0
@@ -52,15 +52,27 @@ Choose **Check** beside the record. Use **Check All** to refresh the listed link
 
 | Status | What the check observed |
 | --- | --- |
-| Active | The fetched source response contained the target URL text. |
-| Lost | The source responded, but the exact target text was absent. Open the page to check whether the link changed. |
-| Broken | The source returned an HTTP error status of 400 or higher. |
+| Unverified | The link was added and awaits a check. |
+| Active | The fetched HTML contains an anchor pointing to the target. |
+| Lost | The source responded, but the expected link was absent. Open the page to check whether the link changed. |
+| Broken | The referring page returned HTTP 404 or 410. |
+| Unavailable | The source could not be checked reliably. Retry after server issues clear. |
 
 <Accordion title="Why does a visible link show as lost?">
 
-View the referring page’s source and compare the target with the exact URL you entered. Check for a different trailing slash, a relative path, or a link inserted by JavaScript.
+View the referring page’s source and compare the target with the exact URL you entered. Check for a different query string or a link inserted by JavaScript.
 
 </Accordion>
+
+## Import several links
+
+Open **AISEO → Link repairs → Tracked backlinks**. Paste up to 100 CSV rows without a header. Put the external page first and your destination second.
+
+```csv
+https://partner.example/article,https://your-site.example/guide/
+```
+
+Choose **Import rows**, then **Verify source** to contact a referring site. Run a new [site scan](site-scan.md) to check the destinations on your own site.
 
 **Export Disavow** creates a local text file. Review it before deciding whether to submit it to a search engine.
 

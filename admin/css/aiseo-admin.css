@@ -31,6 +31,79 @@
     --aiseo-radius-sm: 6px;
 }
 
+.aiseo-gsc-trend-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin: 12px 0;
+    color: var(--aiseo-ink);
+}
+
+.aiseo-gsc-trend-current {
+    --aiseo-trend-color: var(--aiseo-accent);
+}
+
+.aiseo-gsc-trend-prior {
+    --aiseo-trend-color: var(--aiseo-muted);
+}
+
+.aiseo-gsc-trend-legend li::before {
+    display: inline-block;
+    width: 20px;
+    margin-inline-end: 6px;
+    border-top: 2px solid var(--aiseo-trend-color);
+    vertical-align: middle;
+    content: "";
+}
+
+.aiseo-gsc-trend-legend .aiseo-gsc-trend-prior::before {
+    border-top-style: dashed;
+}
+
+#aiseo-gsc-trend details + details {
+    margin-top: 8px;
+}
+
+.aiseo-gsc-trend-figure {
+    display: grid;
+    grid-template-columns: max-content 1fr 1fr;
+    gap: 4px 8px;
+    margin: 8px 0;
+    color: var(--aiseo-muted);
+    direction: ltr;
+}
+
+.aiseo-gsc-trend-figure svg {
+    grid-column: 2 / -1;
+    width: 100%;
+    height: 120px;
+    border-block: 1px solid var(--aiseo-border);
+    background: var(--aiseo-surface-subtle);
+}
+
+.aiseo-gsc-trend-axis {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: right;
+}
+
+.aiseo-gsc-trend-day:first-of-type { grid-column: 2; }
+.aiseo-gsc-trend-day:last-of-type { text-align: right; }
+
+.aiseo-gsc-trend-figure path {
+    fill: none;
+    stroke: var(--aiseo-trend-color);
+    stroke-width: 2;
+}
+
+.aiseo-gsc-trend-figure .aiseo-gsc-trend-prior { stroke-dasharray: 4 4; }
+.aiseo-gsc-trend-figure .aiseo-gsc-trend-points {
+    stroke-dasharray: none;
+    stroke-linecap: round;
+    stroke-width: 3;
+}
+
 .aiseo-admin-wrap {
     max-width: 1320px;
     margin: 20px 20px 40px 0;

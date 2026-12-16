@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.3.1
+Stable tag: 5.4.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -12,17 +12,26 @@ Free WordPress SEO tools for content audits, search previews, bulk editing, AI w
 
 == Description ==
 
-**Find your next SEO fix on the WordPress dashboard.** Start with prioritized links to setup, indexing, and content fixes. The Content Health Audit flags duplicate titles and missing descriptions among your recently published posts. Pick a post to see a live search preview, or use the bulk editor to update a group of posts together.
+**Find your next SEO fix on the WordPress dashboard.** Start with prioritized links to setup, indexing, and content fixes. The Content Health Audit checks recent posts for duplicate titles and missing descriptions, including generated text. Pick a post to see a live search preview, or use the bulk editor to update a group of posts together.
 
 Every plugin feature is free, including WooCommerce product schema, redirects, and AI discovery tools. Core SEO works without an AI account. If you want AI writing or image descriptions, connect your own provider. Its usage charges may apply.
 
-**Switching SEO plugins?** Preview and import saved metadata from Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework, Slim SEO, and SmartCrawl. [See the dashboard, editor, and bulk tools in 10 screenshots](https://wordpress.org/plugins/seo-wordpress/#screenshots).
+**Switching SEO plugins?** Preview and import saved metadata from Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework, Slim SEO, SmartCrawl, and SureRank. [See the dashboard, editor, and bulk tools in 10 screenshots](https://wordpress.org/plugins/seo-wordpress/#screenshots).
+
+= Find the pages worth fixing first =
+
+* **Prioritized actions.** Review crawl issues and lost search clicks from the dashboard. Assign a page to an editor or hide the reminder for a week.
+* **Link repairs.** Scan for broken destinations and redirect chains, find orphan pages, preview a suggested link in its original paragraph, and undo the edit if needed.
+* **Search opportunities.** Compare daily traffic, find queries shared by multiple URLs, and use selected search terms to prepare an optional AI content brief.
+* **AI visibility.** Filter Search Console to Google AI results, test crawler access and compare referrals, manually recorded Bing citations and sampled answers separately.
+* **SEO change history.** Compare and restore individual fields after an edit or import. Check the dates alongside the page’s search trends.
+* **Store and local SEO.** Check WooCommerce offers for missing fields or repeated identifiers. Publish individual branch pages with holiday hours and list them with [aiseo_locations].
 
 = What you can do with Praison AI SEO =
 
 * **Live SEO score and 20+ content checks.** Open the Gutenberg sidebar as you write. Spot titles that may get cut off, focus keywords already used on another post, and paragraphs that run long. Classic Editor users can open the SEO metabox.
 * **Search and social previews.** Compare desktop and mobile search snippets, then choose the headline, description, and image readers will see in your Facebook and X card previews.
-* **Edit SEO metadata in Elementor.** Open Praison AI SEO in Page Settings to update the search title and description from the builder.
+* **Edit SEO metadata in Elementor.** Open Praison AI SEO in Page Settings to update the title, description, focus keyword, canonical URL and social title from the builder.
 * **AI Content Studio and in-editor rewriting.** Turn a topic into a full post draft, brief, outline, or FAQ. When editing an existing article, select one block and compare a rewrite with your original. Use Meta Variations to compare alternative SEO titles and descriptions.
 * **Bulk SEO editor and image alt text.** Edit titles, descriptions, and keywords in a spreadsheet-style view. Fill empty descriptions from page text, find images missing alt text, and describe them in the Media Library or generate alt text for a batch of images with AI.
 * **AI search and agent discovery.** Give AI tools a readable index of your eligible public content at `/llms.txt`, longer excerpts at `/llms-full.txt`, and Markdown versions of individual pages. Set robots.txt rules for individual AI crawlers and publish your preferences for search, AI input, and training.
@@ -47,10 +56,10 @@ Every plugin feature is free, including WooCommerce product schema, redirects, a
 * **Sitemaps for people and search engines.** Add a paginated HTML sitemap for visitors, control what goes into XML sitemaps, and use IndexNow to notify participating search engines when you publish changes.
 * **Automatic URL changes.** Send old post and category URLs to their replacements with 301 redirects, or return 410 Gone for removed content. Use regex rules for URL patterns and CSV import or export for larger moves.
 * **Caching for busy sites.** The plugin caches generated XML sitemaps and AI discovery indexes so repeated crawler visits can reuse the same output.
-* **Migration and backups.** Preview what will change, preserve existing destination values, and review skipped fields. Move supported post metadata from seven SEO plugins, including taxonomy fields or title and description templates where supported by Yoast SEO, Rank Math, All in One SEO, and SEOPress. Import compatible rules from Redirection JSON or vendor CSV files.
+* **Migration and backups.** Preview what will change, preserve existing destination values, and review skipped fields. Move supported post metadata from eight SEO plugins. Import supported taxonomy fields from Yoast SEO, Rank Math, All in One SEO, SEOPress, and SureRank. Import compatible rules from Redirection JSON or vendor CSV files.
 * **Multilingual sites and teams.** Work with WPML, Polylang, or TranslatePress for translated URLs and language annotations. Assign SEO permissions by role. Use Easy or Advanced Mode to choose which controls you see, and jump to SEO screens from the WordPress Command Palette where available.
 * **Developer and AI integrations.** Use WP-CLI to preview shorter permalinks or the REST API to retrieve a per-post report with readability, link, and image analysis. Expose SEO abilities through the WordPress MCP Adapter or configure a supported AI provider under **Settings → Connectors** on WordPress 7.0 or later.
-* **Optional keyword rank checks.** Connect your own DataForSEO account and confirm an on-demand Google organic rank check through WP-CLI or REST. The history records matching results. DataForSEO charges for each check.
+* **Optional keyword rank checks.** Connect your own DataForSEO account and confirm a single check in Monitoring, WP-CLI or REST. In Monitoring, you can also authorize a limited series of weekly checks. The history records matching results. DataForSEO charges for each check.
 
 = Get your first result =
 
@@ -78,7 +87,7 @@ The preview shows how your wording could appear. Search engines choose the title
 
 = Can I bring over metadata from another SEO plugin? =
 
-The importer supports Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework, Slim SEO, and SmartCrawl. Supported fields vary by source. Back up your site first, preview the import in Bulk Operations, and check a few important pages after switching. Use Redirects Manager for compatible redirect exports.
+The importer supports Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework, Slim SEO, SmartCrawl, and SureRank. Supported fields vary by source. Back up your site first, preview the import in Bulk Operations, and check a few important pages after switching. Use Redirects Manager for compatible redirect exports.
 
 = Can I use the plugin with the Classic Editor or WooCommerce? =
 
@@ -106,6 +115,14 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 10. Choose individual crawl cleanup settings, shown here with shortlink removal enabled.
 
 == Changelog ==
+
+= 5.4.0 =
+* Review missing incoming links, preview and undo paragraph edits, scan public URLs in batches and follow broken backlink destinations.
+* Compare daily web and Google AI performance, inspect competing pages and lost clicks, review up to 100 watched URLs and check IndexNow delivery.
+* Group paid rank checks with explicit limits. Review AI access, referral counts, citation samples, conversions and field performance with optional connections.
+* Restore previous SEO fields, review WooCommerce offers, publish branch locations and edit more fields in supported builders.
+* Import supported SureRank values or only selected fields such as assigned Yoast primary categories. Preserve translated canonicals and indexing preferences by default.
+* Fix stale reports, inconsistent orphan scores and false missing metadata warnings. Avoid duplicate Jetpack social tags on covered pages.
 
 = 5.3.1 =
 * Compare query gains and losses for the site or a single page. See click and impression changes for queries returned in each period.
@@ -305,10 +322,28 @@ When you connect Search Console with your own Google Cloud OAuth client, WordPre
 
 = DataForSEO keyword ranks (optional) =
 
-When an administrator configures DataForSEO and explicitly confirms a paid rank check through WP-CLI or REST, the plugin sends the keyword, country, language and device to the DataForSEO Google Organic SERP API. Your DataForSEO account is billed for each lookup. Credentials are encrypted, and matching rank history is stored in WordPress. Disconnect in AISEO → Settings → Connections to remove the saved credentials.
+When an administrator configures DataForSEO and approves a paid lookup in Monitoring, WP-CLI or REST, or authorizes four or eight weekly checks in Monitoring, the plugin sends the keyword, country, language and device to the DataForSEO Google Organic SERP API. Your DataForSEO account is billed for each lookup. Credentials are encrypted, and matching rank history is stored in WordPress. Disconnect in AISEO → Settings → Connections to remove the saved credentials.
 
 * Service information: https://docs.dataforseo.com/v3/serp/google/organic/live/regular/
 * Privacy policy: https://dataforseo.com/privacy-policy
+
+= AI visibility, search briefs and access checks (optional) =
+
+A requested content brief sends the selected query, URL, excerpt and supplied evidence to the configured AI provider. A brand sample sends the question and chosen context to the provider. Provider charges may apply. An optional download of OpenAI crawler IP lists contacts OpenAI to retrieve public network ranges. The matching runs locally. Referral and crawler counts are optional and can miss cached visits. Bing observations are entered manually.
+
+* OpenAI crawler information: https://developers.openai.com/api/docs/bots
+* OpenAI privacy policy: https://openai.com/policies/privacy-policy/
+* Bing Webmaster Tools: https://www.bing.com/webmasters/
+* Microsoft privacy policy: https://privacy.microsoft.com/privacystatement
+
+= Google Analytics reporting and Chrome UX Report (optional) =
+
+On request, WordPress sends a GA4 property, dates, report options and a temporary access token to Google Analytics, or a URL and API key to Chrome UX Report. The reporting tools do not save these credentials. Saved reports can be removed in AI visibility & results. The public rich result test link opens Google's test with the selected URL.
+
+* Google Analytics Data API: https://developers.google.com/analytics/devguides/reporting/data/v1
+* Chrome UX Report: https://developer.chrome.com/docs/crux/api
+* Terms of service: https://policies.google.com/terms
+* Privacy policy: https://policies.google.com/privacy
 
 == Privacy Policy ==
 

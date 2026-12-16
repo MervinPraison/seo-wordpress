@@ -181,6 +181,12 @@ class AISEO_Core {
      * Register WordPress hooks
      */
     private function init_hooks() {
+        AISEO_Editorial_History::init();
+        AISEO_Local_Stores::init();
+        AISEO_Link_Repairs::init();
+        (new AISEO_Visibility())->init();
+        (new AISEO_Rank_Monitor())->init();
+
         // Register REST API routes lazily on rest_api_init.
         add_action('rest_api_init', array($this, 'register_rest_routes'));
 

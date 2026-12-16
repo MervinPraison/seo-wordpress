@@ -732,7 +732,7 @@
                         : (typeof data.count === 'number' ? data.count : orphans.length);
                     var $countBadge = $('[data-aiseo-orphan-count], #aiseo-orphan-count');
                     if ($countBadge.length) {
-                        $countBadge.text(String(totalCount));
+                        $countBadge.text(data.complete === false ? '…' : String(totalCount));
                         if (totalCount > 0) {
                             $countBadge.closest('.aiseo-audit-chip').addClass('is-alert');
                         } else {
@@ -740,14 +740,14 @@
                         }
                     }
                     if (!orphans.length) {
-                        $container.append($('<p class="aiseo-muted"></p>').text('No orphan posts found.'));
+                        $container.append($('<p class="aiseo-muted"></p>').text(data.complete === false ? 'Indexing incoming links. Check again later.' : 'No orphan posts found.'));
                         return;
                     }
                     var $list = $('<ul class="aiseo-list-compact"></ul>');
                     $.each(orphans.slice(0, 10), function (i, item) {
                         var $li = $('<li></li>');
                         var title = (item && (item.title || item.post_title)) ? String(item.title || item.post_title) : 'Untitled';
-                        var url = (item && (item.edit_url || item.url || item.permalink)) ? String(item.edit_url || item.url || item.permalink) : '';
+                        var url = (item && (item.repair_url || item.edit_url || item.url || item.permalink)) ? String(item.repair_url || item.edit_url || item.url || item.permalink) : '';
                         if (url && window.aiseoIsSafeUrl(url)) {
                             $li.append($('<a></a>').attr('href', url).text(title));
                         } else {

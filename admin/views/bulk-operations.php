@@ -390,16 +390,22 @@ function aiseo_render_bulk_operations_view() {
 
                 <?php if (current_user_can('manage_options')) : ?>
                     <fieldset class="aiseo-form-group aiseo-mb-20">
-                        <legend><?php esc_html_e('Also import from Yoast, Rank Math, All in One SEO, or SEOPress', 'seo-wordpress'); ?></legend>
+                        <legend><?php esc_html_e('Optional migration data', 'seo-wordpress'); ?></legend>
                         <label class="aiseo-switch-row" for="aiseo-import-terms">
-                            <span><?php esc_html_e('Taxonomy metadata', 'seo-wordpress'); ?></span>
+                            <span class="aiseo-switch-copy">
+                                <strong><?php esc_html_e('Taxonomy metadata', 'seo-wordpress'); ?></strong>
+                                <span><?php esc_html_e('Yoast, Rank Math, All in One SEO, SEOPress, and SureRank.', 'seo-wordpress'); ?></span>
+                            </span>
                             <span class="aiseo-switch">
                                 <input type="checkbox" id="aiseo-import-terms" value="1" />
                                 <span class="aiseo-switch-track" aria-hidden="true"></span>
                             </span>
                         </label>
                         <label class="aiseo-switch-row" for="aiseo-import-templates">
-                            <span><?php esc_html_e('Default title and description templates', 'seo-wordpress'); ?></span>
+                            <span class="aiseo-switch-copy">
+                                <strong><?php esc_html_e('Default title and description templates', 'seo-wordpress'); ?></strong>
+                                <span><?php esc_html_e('Yoast, Rank Math, All in One SEO, and SEOPress.', 'seo-wordpress'); ?></span>
+                            </span>
                             <span class="aiseo-switch">
                                 <input type="checkbox" id="aiseo-import-templates" value="1" />
                                 <span class="aiseo-switch-track" aria-hidden="true"></span>

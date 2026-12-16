@@ -3102,11 +3102,13 @@ class AISEO_Admin {
                 'title' => sanitize_text_field(isset($orphan['post_title']) ? (string) $orphan['post_title'] : (string) get_the_title($pid)),
                 'edit_url' => is_string($edit_url) ? esc_url_raw($edit_url) : '',
                 'permalink' => esc_url_raw($permalink),
+                'repair_url' => AISEO_Link_Repairs::url(array('target' => $pid)),
             );
         }
 
         wp_send_json_success(array(
             'orphans' => $items,
+            'complete' => !empty($report['complete']),
             'total' => isset($report['total']) ? (int) $report['total'] : count($items),
         ));
     }

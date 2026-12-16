@@ -100,10 +100,13 @@ class AISEO_Internal_Linking_CLI {
      * ---
      *
      * [--limit=<limit>]
-     * : Maximum number of posts to check
+     * : Maximum number of posts to check, up to 1000 per group
      * ---
      * default: 50
      * ---
+     *
+     * [--offset=<number>]
+     * : Skip this many published destination pages
      *
      * [--format=<format>]
      * : Output format
@@ -129,26 +132,27 @@ class AISEO_Internal_Linking_CLI {
         $limit = isset($assoc_args['limit']) ? absint($assoc_args['limit']) : 50;
         $format = isset($assoc_args['format']) ? $assoc_args['format'] : 'table';
         
-        WP_CLI::line("Checking for orphan pages in post type: {$post_type}...");
-        
         $linking = new AISEO_Internal_Linking();
-        $result = $linking->detect_orphans([
+        $result = $linking->detect_orphans(array(
             'post_type' => $post_type,
-            'limit' => $limit
-        ]);
-        
-        WP_CLI::success("Checked {$result['checked']} posts, found {$result['total']} orphan pages");
-        
-        if (empty($result['orphans'])) {
-            WP_CLI::line('No orphan pages found. Great job!');
-            return;
-        }
-        
+            'limit' => $limit,
+            'offset' => absint($assoc_args['offset'] ?? 0),
+        ));
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
             return;
         }
-        
+        if (!$result['complete']) {
+            WP_CLI::warning('The incoming link index is incomplete. Run the command again to continue the scan.');
+            return;
+        }
+        if ($format === 'table') {
+            WP_CLI::success("Checked {$result['checked']} posts, found {$result['total']} orphan pages");
+        }
+        if (empty($result['orphans'])) {
+            return;
+        }
+
         // Format for table display
         $items = [];
         foreach ($result['orphans'] as $orphan) {

@@ -50,8 +50,8 @@ class AISEO_Backlink {
             'target_url' => esc_url_raw($target_url),
             'anchor_text' => isset($options['anchor_text']) ? sanitize_text_field($options['anchor_text']) : '',
             'discovered_at' => current_time('mysql'),
-            'last_checked' => current_time('mysql'),
-            'status' => 'active', // active, lost, broken
+            'last_checked' => '',
+            'status' => 'unverified',
             'follow' => isset($options['follow']) ? (bool) $options['follow'] : true,
             'domain_authority' => null,
             'page_authority' => null,
@@ -150,29 +150,37 @@ class AISEO_Backlink {
         
         // Fetch source page safely (blocks private/loopback/metadata IPs)
         $response = AISEO_Helpers::get_public_http_page($backlink['source_url'], array(
-            'timeout' => 15,
+            'limit_response_size' => 2097152,
+            'timeout' => 10,
             'sslverify' => true,
             'user-agent' => 'AISEO Backlink Checker/1.0',
         ));
         
-        if (is_wp_error($response)) {
-            return new WP_Error('fetch_failed', 'Failed to fetch source page: ' . $response->get_error_message());
-        }
-        
-        $status_code = wp_remote_retrieve_response_code($response);
+        $status_code = (int) wp_remote_retrieve_response_code($response);
         $body = wp_remote_retrieve_body($response);
-        
-        // Check if target URL exists in the page
-        $link_exists = strpos($body, $backlink['target_url']) !== false;
-        
-        // Update backlink status
-        $new_status = 'active';
-        if ($status_code >= 400) {
+        $link_exists = null;
+        $new_status = 'unavailable';
+        if (in_array($status_code, array(404, 410), true)) {
             $new_status = 'broken';
-        } elseif (!$link_exists) {
-            $new_status = 'lost';
+        } elseif ($status_code === 200 && $body && strlen($body) < 2097152 && class_exists('DOMDocument')) {
+            $doc = new DOMDocument();
+            if ($doc->loadHTML($body, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
+                $link_exists = false;
+                foreach ($doc->getElementsByTagName('a') as $tag) {
+                    $href = trim($tag->getAttribute('href'));
+                    if (!$href) {
+                        continue;
+                    }
+                    $dest = WP_Http::make_absolute_url($href, $backlink['source_url']);
+                    if (untrailingslashit(explode('#', $dest, 2)[0]) === untrailingslashit(explode('#', $backlink['target_url'], 2)[0])) {
+                        $link_exists = true;
+                        break;
+                    }
+                }
+                $new_status = $link_exists ? 'active' : 'lost';
+            }
         }
-        
+
         $backlinks[$backlink_id]['status'] = $new_status;
         $backlinks[$backlink_id]['last_checked'] = current_time('mysql');
         $backlinks[$backlink_id]['http_status'] = $status_code;
@@ -332,6 +340,8 @@ class AISEO_Backlink {
                 'active' => 0,
                 'lost' => 0,
                 'broken' => 0,
+                'unverified' => 0,
+                'unavailable' => 0,
                 'errors' => 0
             ];
         }
@@ -342,6 +352,8 @@ class AISEO_Backlink {
             'active' => 0,
             'lost' => 0,
             'broken' => 0,
+            'unverified' => 0,
+            'unavailable' => 0,
             'errors' => 0
         ];
         
@@ -377,6 +389,8 @@ class AISEO_Backlink {
             'active' => 0,
             'lost' => 0,
             'broken' => 0,
+            'unverified' => 0,
+            'unavailable' => 0,
             'new_last_7_days' => 0,
             'average_quality_score' => 0,
             'follow_links' => 0,

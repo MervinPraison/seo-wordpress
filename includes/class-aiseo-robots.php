@@ -260,7 +260,7 @@ class AISEO_Robots {
         return array(
             // AI training crawlers
             'GPTBot'                => __('GPTBot (OpenAI — Training)', 'seo-wordpress'),
-            'Google-Extended'       => __('Google-Extended (Google — Training)', 'seo-wordpress'),
+            'Google-Extended'       => __('Google-Extended (Google — training and grounding outside Search)', 'seo-wordpress'),
             'Google-CloudVertexBot' => __('Google-CloudVertexBot (Google Cloud — Training)', 'seo-wordpress'),
             'ClaudeBot'             => __('ClaudeBot (Anthropic — Training)', 'seo-wordpress'),
             'anthropic-ai'          => __('anthropic-ai (Anthropic — Training)', 'seo-wordpress'),

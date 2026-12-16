@@ -10,6 +10,12 @@ if (!defined('ABSPATH')) {
 }
 
 $aiseo_gsc_filters = $detailed_report['filters'] ?? AISEO_Search_Console::report_filters(array());
+$aiseo_scopes = array(
+    'web' => __('Web search (all)', 'seo-wordpress'),
+    'generativeAi' => __('Google AI search features', 'seo-wordpress'),
+    'BRANDED' => __('Branded searches', 'seo-wordpress'),
+    'NON_BRANDED' => __('Non-branded searches', 'seo-wordpress'),
+);
 $aiseo_device_labels = array(
     'desktop' => __('Desktop', 'seo-wordpress'),
     'mobile' => __('Mobile', 'seo-wordpress'),
@@ -21,6 +27,15 @@ $aiseo_device_labels = array(
     <form class="aiseo-form aiseo-mt-15" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
         <input type="hidden" name="action" value="aiseo_gsc_report">
         <?php wp_nonce_field('aiseo_gsc_report'); ?>
+        <div class="aiseo-form-group">
+            <label class="aiseo-form-label" for="aiseo-gsc-scope"><?php esc_html_e('Search segment', 'seo-wordpress'); ?></label>
+            <select name="scope" id="aiseo-gsc-scope">
+                <?php foreach ($aiseo_scopes as $aiseo_scope => $aiseo_scope_label) : ?>
+                    <option value="<?php echo esc_attr($aiseo_scope); ?>" <?php selected($aiseo_gsc_filters['scope'] ?? 'web', $aiseo_scope); ?>><?php echo esc_html($aiseo_scope_label); ?></option>
+                <?php endforeach; ?>
+            </select>
+            <small><?php esc_html_e('Brand filters require an eligible top-level property. Google AI activity is included in web totals.', 'seo-wordpress'); ?></small>
+        </div>
         <div class="aiseo-form-row-2">
             <div class="aiseo-form-group">
                 <label class="aiseo-form-label" for="aiseo-gsc-days"><?php esc_html_e('Reporting period', 'seo-wordpress'); ?></label>
@@ -48,6 +63,8 @@ $aiseo_device_labels = array(
                 <input type="url" class="large-text" name="page_url" id="aiseo-gsc-page" value="<?php echo esc_attr($aiseo_gsc_filters['page'] ?? ''); ?>">
             </div>
         </div>
+        <p><label><input type="checkbox" name="expanded" value="1" <?php checked(!empty($aiseo_gsc_filters['expanded'])); ?>>
+            <?php esc_html_e('Expand the sample and check for competing pages in all web searches. Uses up to six additional Google requests.', 'seo-wordpress'); ?></label></p>
         <div class="aiseo-inline-actions">
             <button type="submit" class="button button-primary"><?php esc_html_e('Run report', 'seo-wordpress'); ?></button>
             <?php if ($show_detailed) : ?>
@@ -62,16 +79,25 @@ $aiseo_device_labels = array(
     </form>
 </details>
 
-<?php $aiseo_watched_pages = $gsc->watched_pages(); ?>
+<?php
+$aiseo_watched_pages = $gsc->watched_pages();
+$aiseo_inspection_labels = array(
+    'fetch' => __('Page fetch', 'seo-wordpress'), 'robots' => __('Robots access', 'seo-wordpress'),
+    'indexing' => __('Indexing allowed', 'seo-wordpress'), 'verdict' => __('Verdict', 'seo-wordpress'),
+    'coverage' => __('Coverage', 'seo-wordpress'), 'google_canonical' => __('Google canonical', 'seo-wordpress'),
+    'user_canonical' => __('Declared canonical', 'seo-wordpress'),
+);
+?>
 <details class="aiseo-card aiseo-card-body aiseo-mb-20" id="aiseo-gsc-watch"<?php echo $aiseo_watched_pages || strpos($gsc_notice, 'watch_') === 0 ? ' open' : ''; ?>>
     <summary><?php esc_html_e('Scheduled URL checks', 'seo-wordpress'); ?></summary>
-    <p class="description"><?php esc_html_e('Add up to 25 published pages. WordPress sends their permalinks to Google for recurring read-only checks. Each page is checked at most daily when WordPress runs scheduled tasks.', 'seo-wordpress'); ?></p>
+    <p class="description"><?php esc_html_e('Add up to 100 published pages. WordPress sends up to three due URLs per hour to Google. Priority pages are eligible daily, others every two days. Delayed tasks and quota limits can postpone checks.', 'seo-wordpress'); ?></p>
     <form class="aiseo-form" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
         <input type="hidden" name="action" value="aiseo_gsc_watch">
         <input type="hidden" name="detailed" value="<?php echo $show_detailed ? '1' : '0'; ?>">
         <input type="hidden" name="_wpnonce" value="<?php echo esc_attr(wp_create_nonce('aiseo_gsc_watch')); ?>">
         <label class="aiseo-form-label" for="aiseo-gsc-watch-url"><?php esc_html_e('Permalink to check on a schedule', 'seo-wordpress'); ?></label>
         <input type="url" name="page_url" id="aiseo-gsc-watch-url" required class="large-text" value="<?php echo esc_attr($inspection['url'] ?? ''); ?>">
+        <p><label><input type="checkbox" value="1" name="priority" checked> <?php esc_html_e('Priority page', 'seo-wordpress'); ?></label></p>
         <p><button type="submit" class="button button-secondary"><?php esc_html_e('Schedule check', 'seo-wordpress'); ?></button></p>
     </form>
     <?php if ($aiseo_watched_pages) : ?>
@@ -86,11 +112,27 @@ $aiseo_device_labels = array(
                 <?php foreach ($aiseo_watched_pages as $aiseo_watched_page) : ?>
                     <?php $aiseo_scheduled_result = $aiseo_watched_page['saved']['report'] ?? null; ?>
                     <tr>
-                        <th scope="row"><?php echo esc_html($aiseo_watched_page['url'] ?: __('Page is no longer eligible', 'seo-wordpress')); ?></th>
+                        <th scope="row"><?php echo esc_html($aiseo_watched_page['url'] ?: __('Page is no longer eligible', 'seo-wordpress')); ?>
+                            <?php if ($aiseo_watched_page['priority']) : ?><br><small><?php esc_html_e('Priority', 'seo-wordpress'); ?></small><?php endif; ?></th>
                         <td>
                             <?php if (is_array($aiseo_scheduled_result)) : ?>
+                                <?php if (time() - $aiseo_scheduled_result['checked'] > 3 * DAY_IN_SECONDS) : ?>
+                                    <strong><?php esc_html_e('Stale result', 'seo-wordpress'); ?></strong><br>
+                                <?php endif; ?>
+                                <?php if (!empty($aiseo_scheduled_result['google_canonical']) && $aiseo_scheduled_result['google_canonical'] !== ($aiseo_scheduled_result['user_canonical'] ?: $aiseo_scheduled_result['url'])) : ?>
+                                    <strong><?php esc_html_e('Google chose a different canonical', 'seo-wordpress'); ?></strong><br>
+                                <?php endif; ?>
                                 <?php echo esc_html($aiseo_scheduled_result['coverage'] ?: __('Index status unavailable', 'seo-wordpress')); ?>
                                 <br><small><?php echo esc_html(wp_date(get_option('date_format') . ' ' . get_option('time_format'), $aiseo_scheduled_result['checked'])); ?></small>
+                                <details>
+                                    <summary><?php echo esc_html(!empty($aiseo_watched_page['saved']['changes']) ? __('Status changes and details', 'seo-wordpress') : __('Inspection details', 'seo-wordpress')); ?></summary>
+                                    <?php foreach ($aiseo_inspection_labels as $aiseo_field => $aiseo_name) : ?>
+                                        <p><?php echo esc_html($aiseo_name . ' · ' . (($aiseo_scheduled_result[$aiseo_field] ?? '') ?: '—')); ?></p>
+                                    <?php endforeach; ?>
+                                    <?php foreach ($aiseo_watched_page['saved']['changes'] ?? array() as $aiseo_change) : ?>
+                                        <p><?php echo esc_html(wp_date(get_option('date_format'), $aiseo_change['time']) . ' · ' . $aiseo_inspection_labels[$aiseo_change['field']] . ' · ' . ($aiseo_change['from'] ?: '—') . ' → ' . ($aiseo_change['to'] ?: '—')); ?></p>
+                                    <?php endforeach; ?>
+                                </details>
                             <?php elseif ($aiseo_watched_page['url'] !== '') : ?>
                                 <?php esc_html_e('Waiting for a successful check', 'seo-wordpress'); ?>
                             <?php endif; ?>
@@ -131,6 +173,10 @@ $aiseo_device_labels = array(
             <dd><?php echo esc_html($inspection['coverage'] ?: __('Status unavailable', 'seo-wordpress')); ?></dd>
             <dt><?php esc_html_e('Checked', 'seo-wordpress'); ?></dt>
             <dd><?php echo esc_html(wp_date(get_option('date_format') . ' ' . get_option('time_format'), $inspection['checked'])); ?></dd>
+            <?php foreach (array('fetch', 'robots', 'indexing') as $aiseo_field) : ?>
+                <dt><?php echo esc_html($aiseo_inspection_labels[$aiseo_field]); ?></dt>
+                <dd><?php echo esc_html(($inspection[$aiseo_field] ?? '') ?: '—'); ?></dd>
+            <?php endforeach; ?>
             <?php if ($inspection['last_crawl'] && strtotime($inspection['last_crawl'])) : ?>
                 <dt><?php esc_html_e('Last crawl', 'seo-wordpress'); ?></dt>
                 <dd><?php echo esc_html(wp_date(get_option('date_format'), strtotime($inspection['last_crawl']))); ?></dd>

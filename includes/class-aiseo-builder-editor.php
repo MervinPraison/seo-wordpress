@@ -64,6 +64,9 @@ class AISEO_Builder_Editor {
             'nonce' => wp_create_nonce('wp_rest'),
             'title' => __('SEO title', 'seo-wordpress'),
             'description' => __('Meta description', 'seo-wordpress'),
+            'canonical' => __('Canonical URL', 'seo-wordpress'),
+            'keyword' => __('Focus keyword', 'seo-wordpress'),
+            'social' => __('Social title', 'seo-wordpress'),
             'save' => __('Save SEO metadata', 'seo-wordpress'),
             'saved' => __('SEO metadata saved.', 'seo-wordpress'),
             'loading' => __('Loading SEO metadata…', 'seo-wordpress'),
@@ -118,7 +121,7 @@ class AISEO_Builder_Editor {
         }
         $endpoint = add_query_arg(array(
             'context' => 'edit',
-            '_fields' => 'meta._aiseo_meta_title,meta._aiseo_meta_description',
+            '_fields' => 'meta._aiseo_meta_title,meta._aiseo_meta_description,meta._aiseo_canonical_url,meta._aiseo_focus_keyword,meta._aiseo_og_title',
         ), rest_url($route));
         return '<div class="aiseo-builder-control" data-endpoint="' . esc_url($endpoint) . '">' . $markup . '</div>';
     }

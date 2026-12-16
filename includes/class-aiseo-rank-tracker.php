@@ -15,6 +15,7 @@ if (!defined('ABSPATH')) {
 class AISEO_Rank_Tracker {
 
     const PROVIDER_OPTION = 'aiseo_dataforseo_credentials';
+    const LANGUAGES = array('en', 'fr', 'es', 'de', 'it', 'pt', 'nl', 'hi', 'ja', 'ar', 'zh-CN');
     const LOCATIONS = array('AU' => 2036, 'CA' => 2124, 'UK' => 2826, 'US' => 2840);
 
     /** Store or remove the whole connection so a credential rotation is atomic. */
@@ -108,7 +109,7 @@ class AISEO_Rank_Tracker {
      * @param bool   $confirm_cost Explicit approval for this live lookup.
      * @return array|WP_Error Tracking result or error
      */
-    public function track_keyword($keyword, $post_id = 0, $location = 'US', $confirm_cost = false) {
+    public function track_keyword($keyword, $post_id = 0, $location = 'US', $confirm_cost = false, $settings = array()) {
         global $wpdb;
         $table_name = $wpdb->prefix . 'aiseo_rank_tracking';
 
@@ -134,7 +135,12 @@ class AISEO_Rank_Tracker {
             }
         }
 
-        $rank_data = $this->check_serp_position($keyword, $page, $location, $confirm_cost);
+        $language = $settings['language'] ?? 'en';
+        $device = $settings['device'] ?? 'desktop';
+        if (!in_array($language, self::LANGUAGES, true) || !in_array($device, array('desktop', 'mobile'), true)) {
+            return new WP_Error('aiseo_rank_market', __('Choose a supported language and device.', 'seo-wordpress'));
+        }
+        $rank_data = $this->check_serp_position($keyword, $page, $location, $confirm_cost, $device, $language, sanitize_text_field($settings['group'] ?? ''), absint($post_id));
         
         if (is_wp_error($rank_data)) {
             return $rank_data;
@@ -152,7 +158,7 @@ class AISEO_Rank_Tracker {
                 'position' => $rank_data['position'],
                 'url' => esc_url_raw($rank_data['url']),
                 'date' => current_time('mysql', true),
-                'location' => sanitize_text_field($location),
+                'location' => $language === 'en' && $device === 'desktop' ? $location : $location . '/' . $language . '/' . $device,
                 'serp_features' => maybe_serialize($rank_data['serp_features'])
             ],
             ['%d', '%s', '%d', '%s', '%s', '%s', '%s']
@@ -169,12 +175,15 @@ class AISEO_Rank_Tracker {
             'url' => $rank_data['url'],
             'location' => $location,
             'serp_features' => $rank_data['serp_features'],
+            'competitors' => $rank_data['competitors'],
+            'device' => $device,
+            'language' => $language,
             'tracked_at' => current_time('mysql')
         ];
     }
     
     /** Fetch one paid Google organic snapshot after explicit administrator approval. */
-    private function check_serp_position($keyword, $page, $location, $confirm_cost) {
+    private function check_serp_position($keyword, $page, $location, $confirm_cost, $device, $language, $group, $target) {
         if (!self::has_provider()) {
             return new WP_Error('aiseo_rank_unavailable', __('Connect DataForSEO in AISEO → Settings → Connections before tracking ranks.', 'seo-wordpress'));
         }
@@ -209,8 +218,8 @@ class AISEO_Rank_Tracker {
                 'body' => wp_json_encode(array(array(
                     'keyword' => rawurlencode($keyword),
                     'location_code' => self::LOCATIONS[$location],
-                    'language_code' => 'en',
-                    'device' => 'desktop',
+                    'language_code' => $language,
+                    'device' => $device,
                     'depth' => 10,
                     'resolve_poisoned_results' => false,
                 ))),
@@ -231,20 +240,43 @@ class AISEO_Rank_Tracker {
         }
 
         $match = null;
+        $hosts = array();
+        $types = array_merge((array) ($task['result'][0]['item_types'] ?? array()), array_column($items, 'type'));
+        $features = array_values(array_diff(array_unique(array_map('sanitize_key', array_filter($types, 'is_string'))), array('organic', '')));
         foreach ($items as $item) {
             $url = $item['url'] ?? '';
             $position = filter_var($item['rank_group'] ?? null, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1, 'max_range' => 10)));
-            if (($item['type'] ?? '') !== 'organic' || !$position || !AISEO_Meta::is_site_url($url)) {
+            if (($item['type'] ?? '') !== 'organic' || !$position || !is_string($url)) {
+                continue;
+            }
+            $host = self::result_domain($url);
+            if ($host && !AISEO_Meta::is_site_url($url)) {
+                $hosts[$host] = min($hosts[$host] ?? 11, $position);
+            }
+            if (!AISEO_Meta::is_site_url($url)) {
                 continue;
             }
             if ($page !== '' && untrailingslashit($url) !== untrailingslashit($page)) {
                 continue;
             }
             if ($match === null || $position < $match['position']) {
-                $match = array('position' => $position, 'url' => $url, 'serp_features' => array());
+                $match = array('position' => $position, 'url' => $url);
             }
         }
-        return $match ?? new WP_Error('aiseo_rank_not_found', __('The site or selected page did not appear in the returned organic results.', 'seo-wordpress'));
+        asort($hosts);
+        $snapshot = array(
+            'keyword' => $keyword, 'location' => $location, 'device' => $device, 'language' => $language,
+            'group' => $group, 'post_id' => $target,
+            'position' => $match['position'] ?? null, 'page' => $page, 'checked' => time(),
+            'competitors' => array_slice($hosts, 0, 10, true), 'serp_features' => array_slice($features, 0, 30),
+        );
+        $history = (array) get_option('aiseo_rank_snapshots', array());
+        array_unshift($history, $snapshot);
+        update_option('aiseo_rank_snapshots', array_slice($history, 0, 100), false);
+        if (!$match) {
+            return new WP_Error('aiseo_rank_not_found', __('The site or selected page did not appear in the returned organic results.', 'seo-wordpress'));
+        }
+        return $match + $snapshot;
     }
     
     /**
@@ -273,10 +305,11 @@ class AISEO_Rank_Tracker {
                  FROM {$wpdb->prefix}aiseo_rank_tracking
                  WHERE keyword = %s
                      AND DATE(date) >= %s
-                     AND (%s = '' OR location = %s)
+                     AND (%s = '' OR location = %s OR SUBSTRING_INDEX(location, '/', 1) = %s)
                  ORDER BY date ASC, id ASC",
                 $keyword,
                 $date_from,
+                $location,
                 $location === 'GB' ? 'UK' : $location,
                 $location === 'GB' ? 'UK' : $location
             ),
@@ -302,37 +335,9 @@ class AISEO_Rank_Tracker {
      * @return array List of keywords
      */
     public function get_ranking_keywords($post_id) {
-        if (!$this->table_exists()) {
-            return [];
-        }
-
-        global $wpdb;
-        
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table.
-        $results = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT DISTINCT keyword,
-                        (SELECT position FROM {$wpdb->prefix}aiseo_rank_tracking rt2
-                         WHERE rt2.keyword = rt1.keyword
-                         AND rt2.post_id = %d
-                         ORDER BY date DESC LIMIT 1) as current_position,
-                        (SELECT date FROM {$wpdb->prefix}aiseo_rank_tracking rt3
-                         WHERE rt3.keyword = rt1.keyword
-                         AND rt3.post_id = %d
-                         ORDER BY date DESC LIMIT 1) as last_checked
-                 FROM {$wpdb->prefix}aiseo_rank_tracking rt1
-                 WHERE post_id = %d
-                 GROUP BY keyword",
-                $post_id,
-                $post_id,
-                $post_id
-            ),
-            ARRAY_A
-        );
-        
-        return $results ?: [];
+        return $post_id ? $this->get_all_keywords(array('post_id' => $post_id)) : array();
     }
-    
+
     /**
      * Compare ranking with competitor
      *
@@ -341,69 +346,47 @@ class AISEO_Rank_Tracker {
      * @return array|WP_Error Comparison data or error
      */
     public function compare_with_competitor($keyword, $competitor_url) {
-        global $wpdb;
-        
-        if (empty($keyword) || empty($competitor_url)) {
-            return new WP_Error('invalid_params', 'Keyword and competitor URL are required');
+        $domain = self::result_domain($competitor_url);
+        if (!$keyword || !$domain) {
+            return new WP_Error('invalid_params', __('Enter a keyword and a competitor URL.', 'seo-wordpress'));
         }
-        
-        // Get our latest position
-        $our_position = null;
-        if ($this->table_exists()) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table.
-            $our_position = $wpdb->get_var(
-                $wpdb->prepare(
-                    "SELECT position FROM {$wpdb->prefix}aiseo_rank_tracking
-                     WHERE keyword = %s
-                     ORDER BY date DESC LIMIT 1",
-                    $keyword
-                )
-            );
-        }
-        
-        // Simulate competitor position check (in production, use real SERP API)
-        $competitor_position = $this->check_competitor_position($keyword, $competitor_url);
-        
-        if ($competitor_position === null) {
-            return [
-                'keyword' => $keyword,
-                'our_position' => $our_position ? absint($our_position) : null,
-                'competitor_position' => null,
-                'competitor_url' => $competitor_url,
-                'difference' => null,
-                'status' => 'unavailable',
-            ];
-        }
-    }
-    
-    /**
-     * Competitor position. Null until a real provider is connected.
-     *
-     * @param string $keyword Keyword
-     * @param string $competitor_url Competitor URL
-     * @return int Position
-     */
-    private function check_competitor_position($keyword, $competitor_url) {
-        return null;
-    }
-    
-    /**
-     * Detect SERP features for a keyword
-     *
-     * @param string $keyword Keyword to analyze
-     * @return array|WP_Error SERP features or error
-     */
-    public function detect_serp_features($keyword) {
-        if (empty($keyword)) {
-            return new WP_Error('invalid_keyword', 'Keyword is required');
-        }
-
-        return new WP_Error(
-            'aiseo_serp_unavailable',
-            __('Detailed search result features are unavailable in this plugin.', 'seo-wordpress')
+        $snapshot = $this->latest_snapshot($keyword);
+        $ours = $snapshot['position'] ?? null;
+        $theirs = $snapshot['competitors'][$domain] ?? null;
+        $delta = $ours && $theirs ? $theirs - $ours : null;
+        return array(
+            'keyword' => $keyword, 'our_position' => $ours, 'competitor_position' => $theirs,
+            'competitor_url' => $competitor_url, 'difference' => $delta,
+            'status' => $delta === null ? 'unavailable' : ($delta > 0 ? 'ahead' : ($delta < 0 ? 'behind' : 'equal')),
+            'checked' => $snapshot['checked'] ?? null, 'location' => $snapshot['location'] ?? '',
+            'device' => $snapshot['device'] ?? '', 'language' => $snapshot['language'] ?? '',
         );
     }
-    
+
+    private static function result_domain($url) {
+        if (!is_string($url) || !in_array(wp_parse_url($url, PHP_URL_SCHEME), array('http', 'https'), true)) {
+            return '';
+        }
+        return preg_replace('/^www\./', '', strtolower((string) wp_parse_url($url, PHP_URL_HOST)));
+    }
+
+    private function latest_snapshot($keyword) {
+        foreach ((array) get_option('aiseo_rank_snapshots', array()) as $snapshot) {
+            if ($snapshot['keyword'] === $keyword) {
+                return $snapshot;
+            }
+        }
+        return array();
+    }
+
+    public function detect_serp_features($keyword) {
+        $snapshot = $this->latest_snapshot($keyword);
+        if (!$snapshot) {
+            return new WP_Error('aiseo_serp_unavailable', __('Run a rank check first to obtain search result features.', 'seo-wordpress'));
+        }
+        return array('keyword' => $keyword, 'features' => $snapshot['serp_features'], 'checked' => $snapshot['checked']);
+    }
+
     /**
      * Get all tracked keywords
      *
@@ -418,93 +401,28 @@ class AISEO_Rank_Tracker {
         global $wpdb;
         
         $post_id_filter = !empty($filters['post_id']) ? absint($filters['post_id']) : 0;
-        $location_filter = !empty($filters['location']) ? sanitize_text_field($filters['location']) : '';
+        $market = strtoupper(sanitize_text_field($filters['location'] ?? ''));
+        $market = $market === 'GB' ? 'UK' : $market;
+        // Keep language, device and target separate so a mobile check cannot replace a desktop rank.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table.
+        $results = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT recent.keyword, recent.post_id, recent.location, recent.position AS current_position,
+                        recent.date AS last_checked, totals.tracking_count
+                 FROM {$wpdb->prefix}aiseo_rank_tracking recent
+                 INNER JOIN (
+                    SELECT MAX(id) AS latest_id, COUNT(*) AS tracking_count
+                    FROM {$wpdb->prefix}aiseo_rank_tracking
+                    WHERE (%d = 0 OR post_id = %d)
+                      AND (%s = '' OR location = %s OR SUBSTRING_INDEX(location, '/', 1) = %s)
+                    GROUP BY keyword, post_id, location
+                 ) totals ON totals.latest_id = recent.id
+                 ORDER BY recent.date DESC, recent.id DESC",
+                $post_id_filter, $post_id_filter, $market, $market, $market
+            ),
+            ARRAY_A
+        );
 
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom rank tracking table queries using $wpdb->prepare().
-        if ($post_id_filter > 0 && $location_filter !== '') {
-            $results = $wpdb->get_results(
-                $wpdb->prepare(
-                    "SELECT DISTINCT keyword,
-                            (SELECT position FROM {$wpdb->prefix}aiseo_rank_tracking rt2
-                             WHERE rt2.keyword = rt1.keyword AND rt2.post_id = %d AND rt2.location = %s
-                             ORDER BY date DESC, id DESC LIMIT 1) as current_position,
-                            (SELECT date FROM {$wpdb->prefix}aiseo_rank_tracking rt3
-                             WHERE rt3.keyword = rt1.keyword AND rt3.post_id = %d AND rt3.location = %s
-                             ORDER BY date DESC, id DESC LIMIT 1) as last_checked,
-                            COUNT(*) as tracking_count
-                     FROM {$wpdb->prefix}aiseo_rank_tracking rt1
-                     WHERE post_id = %d AND location = %s
-                     GROUP BY keyword
-                     ORDER BY last_checked DESC",
-                    $post_id_filter,
-                    $location_filter,
-                    $post_id_filter,
-                    $location_filter,
-                    $post_id_filter,
-                    $location_filter
-                ),
-                ARRAY_A
-            );
-        } elseif ($post_id_filter > 0) {
-            $results = $wpdb->get_results(
-                $wpdb->prepare(
-                    "SELECT DISTINCT keyword,
-                            (SELECT position FROM {$wpdb->prefix}aiseo_rank_tracking rt2
-                             WHERE rt2.keyword = rt1.keyword AND rt2.post_id = %d
-                             ORDER BY date DESC LIMIT 1) as current_position,
-                            (SELECT date FROM {$wpdb->prefix}aiseo_rank_tracking rt3
-                             WHERE rt3.keyword = rt1.keyword AND rt3.post_id = %d
-                             ORDER BY date DESC LIMIT 1) as last_checked,
-                            COUNT(*) as tracking_count
-                     FROM {$wpdb->prefix}aiseo_rank_tracking rt1
-                     WHERE post_id = %d
-                     GROUP BY keyword
-                     ORDER BY last_checked DESC",
-                    $post_id_filter,
-                    $post_id_filter,
-                    $post_id_filter
-                ),
-                ARRAY_A
-            );
-        } elseif ($location_filter !== '') {
-            $results = $wpdb->get_results(
-                $wpdb->prepare(
-                    "SELECT DISTINCT keyword,
-                            (SELECT position FROM {$wpdb->prefix}aiseo_rank_tracking rt2
-                             WHERE rt2.keyword = rt1.keyword AND rt2.location = %s
-                             ORDER BY date DESC, id DESC LIMIT 1) as current_position,
-                            (SELECT date FROM {$wpdb->prefix}aiseo_rank_tracking rt3
-                             WHERE rt3.keyword = rt1.keyword AND rt3.location = %s
-                             ORDER BY date DESC, id DESC LIMIT 1) as last_checked,
-                            COUNT(*) as tracking_count
-                     FROM {$wpdb->prefix}aiseo_rank_tracking rt1
-                     WHERE location = %s
-                     GROUP BY keyword
-                     ORDER BY last_checked DESC",
-                    $location_filter,
-                    $location_filter,
-                    $location_filter
-                ),
-                ARRAY_A
-            );
-        } else {
-            $results = $wpdb->get_results(
-                "SELECT DISTINCT keyword,
-                        (SELECT position FROM {$wpdb->prefix}aiseo_rank_tracking rt2
-                         WHERE rt2.keyword = rt1.keyword
-                         ORDER BY date DESC LIMIT 1) as current_position,
-                        (SELECT date FROM {$wpdb->prefix}aiseo_rank_tracking rt3
-                         WHERE rt3.keyword = rt1.keyword
-                         ORDER BY date DESC LIMIT 1) as last_checked,
-                        COUNT(*) as tracking_count
-                 FROM {$wpdb->prefix}aiseo_rank_tracking rt1
-                 GROUP BY keyword
-                 ORDER BY last_checked DESC",
-                ARRAY_A
-            );
-        }
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        
         return $results ?: [];
     }
     
@@ -516,6 +434,18 @@ class AISEO_Rank_Tracker {
      * @return bool|WP_Error True on success, error on failure
      */
     public function delete_keyword($keyword, $post_id = 0) {
+        require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+        if (!WP_Upgrader::create_lock(AISEO_Rank_Monitor::LOCK, MINUTE_IN_SECONDS)) {
+            return new WP_Error('busy', __('A rank check is running. Try deleting this keyword again shortly.', 'seo-wordpress'));
+        }
+        try {
+            return $this->delete_tracking($keyword, absint($post_id));
+        } finally {
+            WP_Upgrader::release_lock(AISEO_Rank_Monitor::LOCK);
+        }
+    }
+
+    private function delete_tracking($keyword, $post_id) {
         global $wpdb;
         $table_name = $wpdb->prefix . 'aiseo_rank_tracking';
         
@@ -523,10 +453,31 @@ class AISEO_Rank_Tracker {
             return new WP_Error('invalid_keyword', 'Keyword is required');
         }
 
-        if (!$this->table_exists()) {
-            return false;
+        $retain = static function ($row) use ($keyword, $post_id) {
+            return strcasecmp($row['keyword'], $keyword) !== 0 || ($post_id && (int) $row['post_id'] !== (int) $post_id);
+        };
+        $jobs = (array) get_option(AISEO_Rank_Monitor::SCHEDULES, array());
+        $remaining = array_filter($jobs, $retain);
+        if ($remaining !== $jobs) {
+            if (!current_user_can('manage_options')) {
+                return new WP_Error('schedule_permission', __('An administrator must cancel the paid schedule first.', 'seo-wordpress'));
+            }
+            if (!update_option(AISEO_Rank_Monitor::SCHEDULES, $remaining, false)) {
+                return new WP_Error('schedule_failed', __('The paid schedule could not be cancelled. Check the schedule and retry.', 'seo-wordpress'));
+            }
+            if (!$remaining) {
+                wp_clear_scheduled_hook(AISEO_Rank_Monitor::HOOK);
+            }
         }
-        
+        $snapshots = (array) get_option('aiseo_rank_snapshots', array());
+        $keep = array_filter($snapshots, $retain);
+        if ($keep !== $snapshots) {
+            update_option('aiseo_rank_snapshots', array_values($keep), false);
+        }
+        if (!$this->table_exists()) {
+            return $remaining !== $jobs || $keep !== $snapshots;
+        }
+
         $where = ['keyword' => $keyword];
         $where_format = ['%s'];
         

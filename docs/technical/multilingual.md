@@ -28,6 +28,8 @@ Open **AISEO → Advanced → Multilingual SEO** to check the integration. Publi
 </Step>
 <Step title="Verify both language URLs">
 
+By default, metadata sync leaves canonical URLs and indexing choices specific to each translation. Overwriting can replace those values. Review them in [SEO change history](/docs/editor/seo-history).
+
 Check the published translations in both places.
 
 | Output | Expected result |

@@ -462,18 +462,23 @@ class AISEO_Multilingual {
         foreach ($meta_keys as $meta_key) {
             $source_value = get_post_meta($source_post_id, $meta_key, true);
             
-            if (empty($source_value)) {
+            // Canonical and indexing policy belong to the target language unless explicitly requested.
+            if (!$overwrite && in_array($meta_key, array('_aiseo_canonical_url', '_aiseo_noindex', '_aiseo_nofollow', '_aiseo_robots_index', '_aiseo_robots_follow'), true)) {
+                $skipped++;
+                continue;
+            }
+            if (!is_scalar($source_value) || (string) $source_value === '') {
                 continue;
             }
             
             $target_value = get_post_meta($target_post_id, $meta_key, true);
             
-            if (!empty($target_value) && !$overwrite) {
+            if ($target_value !== '' && !$overwrite) {
                 $skipped++;
                 continue;
             }
             
-            update_post_meta($target_post_id, $meta_key, $source_value);
+            update_post_meta($target_post_id, $meta_key, wp_slash($source_value));
             $copied++;
         }
         

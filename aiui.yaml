@@ -66,6 +66,7 @@ navigation:
       - editor/custom-field-formats
       - editor/description-templates
       - editor/metadata-on-save
+      - editor/seo-history
       - editor/search-preview
       - editor/social-previews
       - editor/default-social-image
@@ -169,6 +170,7 @@ navigation:
       - editor/schema
       - reference/article-schema
       - technical/local-business
+      - technical/locations
       - editor/faq-block
       - editor/faq-schema-fields
       - reference/recipe-schema
@@ -182,6 +184,7 @@ navigation:
       pages:
       - commerce/product-schema
       - commerce/product-variants
+      - commerce/product-checks
       - commerce/shipping-and-returns
       - commerce/product-visibility
   - tab: Monitoring
@@ -190,7 +193,12 @@ navigation:
       icon: chart-line
       pages:
       - monitoring/search-console
+      - monitoring/google-ai-search
+      - monitoring/search-opportunities
       - monitoring/search-console-csv
+      - monitoring/site-scan
+      - monitoring/ai-visibility
+      - monitoring/organic-outcomes
       - features/webmaster-verification
       - features/analytics
       - monitoring/rank-data

@@ -31,6 +31,13 @@ steps:
 3. Use **Download queries CSV** in **Top Queries** for the current period's visible rows.
 
 </Tab>
+<Tab title="Daily, device and country results">
+
+1. Expand the current period's daily, device or country table and select **Download CSV**.
+2. Format **CTR (fraction)** as a percentage in your spreadsheet.
+3. Check the segment before combining files. [Google AI performance](google-ai-search.md) is already counted in web traffic.
+
+</Tab>
 </Tabs>
 
 <Accordion title="What does an empty metric mean?">

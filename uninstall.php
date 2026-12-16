@@ -23,6 +23,8 @@ function aiseo_uninstall_site() {
         'aiseo_rank_tracking',
         'aiseo_404_log',
         'aiseo_redirects',
+        'aiseo_link_edges',
+        'aiseo_crawl_urls',
     );
     foreach ($aiseo_tables as $aiseo_table) {
         $aiseo_full = $wpdb->prefix . $aiseo_table;
@@ -55,6 +57,10 @@ function aiseo_uninstall_site() {
     wp_clear_scheduled_hook('aiseo_gsc_refresh_cache');
     wp_clear_scheduled_hook('aiseo_gsc_inspect_watched');
     wp_unschedule_hook('aiseo_indexnow_submit');
+    wp_unschedule_hook('aiseo_index_link_batch');
+    wp_unschedule_hook('aiseo_run_link_crawl');
+    wp_unschedule_hook('aiseo_rank_scheduled_check');
+    delete_option('aiseo_rank_schedules');
 
     $aiseo_roles = wp_roles();
     if ($aiseo_roles && !empty($aiseo_roles->role_objects) && is_array($aiseo_roles->role_objects)) {

@@ -22,7 +22,7 @@ $check = static function ($condition, $label) use (&$pass) {
     ++$pass;
     WP_CLI::log('PASS ' . $label);
 };
-$type = 'aiseo-qa-' . strtolower(wp_generate_password(5, false));
+$type = 'aiseo-qa-' . strtolower(wp_generate_password(9, false));
 register_post_type($type, array('public' => true, 'rewrite' => false));
 $ids = array();
 $create = static function ($name, $args = array()) use (&$ids) {
@@ -35,6 +35,7 @@ $create = static function ($name, $args = array()) use (&$ids) {
 };
 $admin = get_current_user_id();
 $subscriber = 0;
+$surerank_term = 0;
 $redirect_ids = array();
 $detailed_key = 'aiseo_gsc_detailed_' . $admin;
 $inspection_key = 'aiseo_gsc_inspection_' . $admin;
@@ -96,14 +97,66 @@ try {
         && get_post_meta($smart, '_aiseo_meta_description', true) === '', 'SmartCrawl migrates social text and the primary keyword, and leaves unsupported fields out.');
     $check($importer->import_from('smartcrawl', $scope)['skipped'] === 1, 'Repeating an import preserves the same metadata.');
 
+    $surerank = $create('QA SureRank', array('post_type' => $type));
+    update_post_meta($surerank, 'surerank_settings_general', array(
+        'page_title' => '%title%', 'page_description' => '%content%', 'canonical_url' => home_url('/qa-surerank-canonical/'),
+    ));
+    update_post_meta($surerank, 'surerank_settings_social', array(
+        'facebook_title' => 'SureRank social title', 'twitter_title' => 'Unused X title', 'twitter_same_as_facebook' => true,
+    ));
+    update_post_meta($surerank, 'surerank_settings_post_no_index', 'yes');
+    update_post_meta($surerank, 'surerank_settings_post_no_follow', 'no');
+    update_post_meta($surerank, 'surerank_settings_post_no_archive', 'yes');
+    update_post_meta($surerank, '_aiseo_noindex', '0');
+    $term = wp_insert_term($type, 'category');
+    if (is_wp_error($term)) {
+        throw new RuntimeException($term->get_error_message());
+    }
+    $surerank_term = $term['term_id'];
+    update_term_meta($surerank_term, 'surerank_settings_general', array('page_title' => 'Browse %term_title%'));
+    update_term_meta($surerank_term, 'surerank_settings_post_no_follow', 'yes');
+    update_term_meta($surerank_term, 'surerank_settings_post_no_index', 'no');
+    $taxonomy = new AISEO_Taxonomy_SEO();
+    $options = $scope + array('include_terms' => true, 'include_templates' => true);
+    $preview = $importer->import_from('surerank', $options + array('dry_run' => true));
+    $check($importer->get_source_counts()['surerank'] === $existing['surerank'] + 1
+        && $preview['fields']['post.robots_index']['preserved'] === 1
+        && $preview['fields']['post.meta_description']['review'] === 1 && $preview['unsupported'] === array('templates')
+        && $preview['terms'] === 1 && empty($taxonomy->get_term_meta($surerank_term, 'category')['title'])
+        && get_post_meta($surerank, '_aiseo_meta_title', true) === '', 'SureRank detection and preview preserve destination values and flag rendered variables.');
+    $applied = $importer->import_from('surerank', $options);
+    $term_meta = $taxonomy->get_term_meta($surerank_term, 'category');
+    $check($applied['success'] === 1 && $applied['terms'] === 1
+        && get_post_meta($surerank, '_aiseo_meta_title', true) === 'QA SureRank'
+        && get_post_meta($surerank, '_aiseo_canonical_url', true) === home_url('/qa-surerank-canonical/')
+        && get_post_meta($surerank, '_aiseo_twitter_title', true) === 'SureRank social title'
+        && get_post_meta($surerank, '_aiseo_noindex', true) === '0'
+        && get_post_meta($surerank, '_aiseo_nofollow', true) === '0'
+        && get_post_meta($surerank, '_aiseo_noarchive', true) === '1'
+        && $term_meta['title'] === 'Browse ' . $type
+        && $term_meta['nofollow'] && $term_meta['noindex'] === false,
+        'SureRank imports saved titles, canonicals, effective social text and explicit post and term robots directives.');
+    $check($importer->import_from('surerank', $options)['success'] === 0
+        && $importer->import_from('surerank', $options)['terms'] === 0
+        && $importer->import_from('surerank', $scope + array('overwrite' => true))['success'] === 1
+        && get_post_meta($surerank, '_aiseo_noindex', true) === '1', 'SureRank re-import is idempotent and explicit overwrite updates protected flags.');
+
     $subscriber = wp_insert_user(array('user_login' => 'aiseo-qa-' . wp_generate_password(8, false), 'user_pass' => wp_generate_password(), 'role' => 'subscriber'));
     $check(!is_wp_error($subscriber), 'Create the restricted test account.');
     wp_set_current_user($subscriber);
     $check(rest_do_request($request)->get_status() === 403 && $importer->import_from('seo-framework', $scope)['failed'] === 1, 'REST and direct imports enforce editing privileges.');
+    $check(is_wp_error($importer->import_from('surerank', $options)), 'SureRank taxonomy migration requires an administrator.');
     wp_set_current_user($admin);
 
     $prefix = '/' . $type;
     $redirects = new AISEO_Redirects();
+    $fixture_ids = static function ($rules) use ($prefix) {
+        $owned = array($prefix . '-from', $prefix . '-gone', $prefix . '-csv', $prefix . '-rest');
+        return array_column(array_filter($rules, static function ($rule) use ($owned) {
+            return in_array($rule['source_url'], $owned, true);
+        }), 'id');
+    };
+    $check(!$redirects->get_redirects(array('search' => $prefix))['redirects'], 'Reserve a unique redirect fixture prefix.');
     $legacy_data = array(
         'groups' => array(array('id' => 1, 'module_id' => 1, 'enabled' => true), array('id' => 2, 'module_id' => 1, 'enabled' => false)),
         'redirects' => array(),
@@ -133,7 +186,7 @@ try {
     }
     $result = $redirects->import_redirect_file(wp_json_encode($legacy_data));
     $rules = $redirects->get_redirects(array('search' => $type, 'limit' => 20))['redirects'];
-    $redirect_ids = array_column($rules, 'id');
+    $redirect_ids = $fixture_ids($rules);
     $types = array_column($rules, 'redirect_type', 'source_url');
     $targets = array_column($rules, 'target_url', 'source_url');
     $check($result['imported'] === 2 && count($result['errors']) === 7
@@ -142,8 +195,17 @@ try {
     $check($redirects->import_redirect_file(wp_json_encode($legacy_data))['imported'] === 0, 'Re-importing a Redirection file leaves existing rules in place.');
     $check(count($redirects->import_redirect_file('{"unsupported":true}')['errors']) === 1, 'Unsupported JSON is reported.');
     $csv = $redirects->import_redirect_file("Source URL,Target URL,Type\n{$prefix}-csv,{$prefix}-new,302\n");
-    $redirect_ids = array_column($redirects->get_redirects(array('search' => $type, 'limit' => 20))['redirects'], 'id');
+    $redirect_ids = $fixture_ids($redirects->get_redirects(array('search' => $type, 'limit' => 20))['redirects']);
     $check($csv['imported'] === 1, 'The original Praison CSV format still works.');
+    $target_match = $redirects->get_redirects(array('search' => $prefix . '-to?filter=1'));
+    $source_match = $redirects->get_redirects(array('search' => $prefix . '-gone', 'limit' => 1));
+    $check(array_column($target_match['redirects'], 'source_url') === array($prefix . '-from')
+        && array_column($source_match['redirects'], 'source_url') === array($prefix . '-gone')
+        && !$redirects->get_redirects(array('search' => $prefix . '%'))['redirects']
+        && !$redirects->get_redirects(array('search' => $prefix . '_csv'))['redirects'],
+        'Search filters both redirect columns before pagination and treats LIKE wildcards literally.');
+    $ordered = $redirects->get_redirects(array('search' => $prefix, 'order' => 'ASC', 'orderby' => 'source_url', 'offset' => 1, 'limit' => 1));
+    $check(array_column($ordered['redirects'], 'source_url') === array($prefix . '-from'), 'Redirect pagination orders a filtered set before applying its offset.');
 
     $request = new WP_REST_Request('POST', '/aiseo/v1/redirects/import');
     $request->set_body_params(array('redirection_data' => array_merge($legacy_data, array(
@@ -153,7 +215,7 @@ try {
     $restricted = rest_do_request($request);
     wp_set_current_user($admin);
     $response = rest_do_request($request);
-    $redirect_ids = array_column($redirects->get_redirects(array('search' => $type, 'limit' => 20))['redirects'], 'id');
+    $redirect_ids = $fixture_ids($redirects->get_redirects(array('search' => $type, 'limit' => 20))['redirects']);
     $check($restricted->get_status() === 403 && $response->get_status() === 200 && $response->get_data()['data']['imported'] === 1,
         'REST imports native redirect JSON for administrators and denies subscribers.');
     $request->set_param('csv_data', "Source URL,Target URL,Type\n{$prefix}-rest-csv,{$prefix}-new,302\n");
@@ -175,7 +237,8 @@ try {
     });
     $requests = array();
     $fail_country = false;
-    add_filter('pre_http_request', static function ($response, $args, $url) use (&$requests, &$fail_country, $page_url) {
+    $fail_date = false;
+    add_filter('pre_http_request', static function ($response, $args, $url) use (&$requests, &$fail_country, &$fail_date, $page_url) {
         $body = isset($args['body']) ? json_decode($args['body'], true) : array();
         $requests[] = array('url' => $url, 'body' => $body, 'method' => $args['method']);
         if (substr($url, -9) === '/sitemaps') {
@@ -189,8 +252,21 @@ try {
             if ($dimension === 'country' && $fail_country) {
                 return new WP_Error('qa_country_failed');
             }
-            $label = array('page' => $page_url, 'query' => 'example query', 'country' => 'gbr', 'device' => 'MOBILE', 'date' => $body['startDate']);
-            $data = array('rows' => array(array('keys' => array($label[$dimension] ?? ''), 'clicks' => 2, 'impressions' => 200, 'position' => 4.8, 'ctr' => 0.01)));
+            if ($dimension === 'date') {
+                if ($fail_date) {
+                    return new WP_Error('qa_date_failed');
+                }
+                $start = new DateTimeImmutable($body['startDate']);
+                $data = array('rows' => array(
+                    array('keys' => array($body['endDate']), 'clicks' => 1, 'impressions' => 20),
+                    array('keys' => array($start->modify('+90 days')->format('Y-m-d')), 'clicks' => 0, 'impressions' => 9),
+                    array('keys' => array($body['startDate']), 'clicks' => 5, 'impressions' => 22),
+                    array('keys' => array($start->modify('-1 day')->format('Y-m-d')), 'clicks' => 55, 'impressions' => 440),
+                ));
+            } else {
+                $label = array('page' => $page_url, 'query' => 'example query', 'country' => 'gbr', 'device' => 'MOBILE');
+                $data = array('rows' => array(array('keys' => array($label[$dimension] ?? ''), 'clicks' => 2, 'impressions' => 200, 'position' => 4.8, 'ctr' => 0.01)));
+            }
         } else {
             return new WP_Error('qa_unexpected_url', $url);
         }
@@ -214,10 +290,22 @@ try {
     $check($report['country'][0]['label'] === 'gbr' && $report['device'][0]['label'] === 'MOBILE'
         && $report['sitemaps'][0]['warnings'] === 2 && $report['date'][0]['label'] === $report['start'],
         'Daily, device, country and sitemap results retain their original values.');
+    $daily_request = $requests[4]['body'];
+    $check($daily_request['dimensions'] === array('date')
+        && $daily_request['startDate'] === $report['previous']['start']
+        && $daily_request['endDate'] === $report['end'] && $daily_request['rowLimit'] === 180
+        && $daily_request['dimensionFilterGroups'] === $requests[0]['body']['dimensionFilterGroups']
+        && array_column($report['date'], 'clicks') === array(0, 1)
+        && array_column($report['previous_date'], 'clicks') === array(5),
+        'One filtered date query sorts both periods, keeps explicit zeros and excludes missing or out-of-range dates.');
     $check($gsc->detailed_report()['filters']['page'] === $page_url && count($requests) === 9, 'Reading a detailed report uses the cache.');
     $fail_country = true;
+    $fail_date = true;
     $partial = $gsc->detailed_report($filters);
-    $check($partial['country'] === null && $partial['impressions'] === 200, 'An unavailable breakdown leaves the core report usable.');
+    $check($partial['country'] === null && $partial['date'] === null && $partial['previous_date'] === null
+        && $partial['impressions'] === 200, 'An unavailable breakdown leaves the core report usable.');
+    $fail_date = false;
+    $gsc->detailed_report($filters);
     $request_count = count($requests);
     $check(is_wp_error($gsc->inspect_page(get_permalink($protected))) && is_wp_error($gsc->inspect_page('https://another.example/path'))
         && count($requests) === $request_count, 'Protected and foreign pages never reach the inspection API.');
@@ -231,7 +319,8 @@ try {
     $html = ob_get_clean();
     unset($_GET['gsc_report']);
     $check(strpos($html, 'Compare with the previous period') !== false && strpos($html, 'Submitted sitemaps') !== false
-        && strpos($html, 'Google index status') !== false
+        && strpos($html, 'Google index status') !== false && strpos($html, 'Daily search trends') !== false
+        && strpos($html, 'Daily figures for the previous period') !== false && strpos($html, 'M4 96 M596 78') !== false
         && count($requests) === $request_count + 1, 'Monitoring renders the report and inspection without another Google request.');
     wp_set_current_user($subscriber);
     $check($gsc->detailed_report() === null && $gsc->inspect_page($page_url) === null
@@ -253,6 +342,9 @@ try {
     }
     foreach ($ids as $id) {
         wp_delete_post($id, true);
+    }
+    if ($surerank_term) {
+        wp_delete_term($surerank_term, 'category');
     }
     unregister_post_type($type);
     foreach (array($detailed_key => $previous_report, $inspection_key => $previous_inspection, 'aiseo_detected_seo_plugins' => $previous_setup) as $key => $saved) {
