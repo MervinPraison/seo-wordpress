@@ -40,7 +40,7 @@ class AISEO_Sitemap {
         $this->add_rewrite_rules();
         
         // Handle sitemap requests
-        add_action('template_redirect', array($this, 'handle_sitemap_request'));
+        add_action('template_redirect', array($this, 'handle_sitemap_request'), 5);
         
         // Clear cache on post save/delete
         add_action('clean_post_cache', array($this, 'clear_cache'));
@@ -116,7 +116,6 @@ class AISEO_Sitemap {
             '^video-sitemap\.xml$' => 'index.php?aiseo_sitemap=videofeed',
             '^wp-sitemap-(image|video|news)-([1-9][0-9]*)\.xml$' => 'index.php?aiseo_sitemap=$matches[1]feed-$matches[2]',
             '^image-sitemap\.xml$' => 'index.php?aiseo_sitemap=imagefeed',
-            '^([a-z0-9_-]+)-sitemap\.xml$' => 'index.php?aiseo_sitemap=posts-$matches[1]-1',
             '^category-sitemap\.xml$' => 'index.php?aiseo_sitemap=taxonomies-category-1',
             '^post_tag-sitemap\.xml$' => 'index.php?aiseo_sitemap=taxonomies-post_tag-1',
             '^wp-sitemap\.xml$' => 'index.php?aiseo_sitemap=index',
@@ -124,6 +123,7 @@ class AISEO_Sitemap {
             '^wp-sitemap-posts-([a-z0-9_-]+)-([0-9]+)\.xml$' => 'index.php?aiseo_sitemap=posts-$matches[1]-$matches[2]',
             '^wp-sitemap-taxonomies-([a-z0-9_-]+)-([0-9]+)\.xml$' => 'index.php?aiseo_sitemap=taxonomies-$matches[1]-$matches[2]',
             '^wp-sitemap-users-([0-9]+)\.xml$' => 'index.php?aiseo_sitemap=users-$matches[1]',
+            '^([a-z0-9_-]+)-sitemap\.xml$' => 'index.php?aiseo_sitemap=posts-$matches[1]-1',
         );
         return $new_rules + $rules;
     }
@@ -254,7 +254,7 @@ class AISEO_Sitemap {
         foreach ($post_types as $post_type) {
             $query = $this->post_summary($post_type);
             if ($query->posts) {
-                $this->index_pages($post_type . '-sitemap.xml', 'wp-sitemap-posts-' . $post_type,
+                $this->index_pages($this->first_map_path('posts', $post_type), 'wp-sitemap-posts-' . $post_type,
                     $query->found_posts, get_post_modified_time('c', true, $query->posts[0]));
             }
         }
@@ -262,7 +262,7 @@ class AISEO_Sitemap {
         foreach ($this->get_enabled_taxonomies() as $taxonomy) {
             $count = get_terms(array('taxonomy' => $taxonomy, 'hide_empty' => true, 'fields' => 'count'));
             if (!is_wp_error($count)) {
-                $this->index_pages($taxonomy . '-sitemap.xml', 'wp-sitemap-taxonomies-' . $taxonomy, (int) $count);
+                $this->index_pages($this->first_map_path('taxonomies', $taxonomy), 'wp-sitemap-taxonomies-' . $taxonomy, (int) $count);
             }
         }
         $robots = (new AISEO_Robots())->get_settings();
@@ -281,6 +281,15 @@ class AISEO_Sitemap {
         echo '</sitemapindex>';
     }
 
+    /** Keep content maps distinct from core, media, author and Jetpack news routes. */
+    private function first_map_path($kind, $name) {
+        if (in_array($name, array('wp', 'author', 'image', 'video', 'news', 'google-news'), true)
+            || ($kind === 'taxonomies' && post_type_exists($name))) {
+            return 'wp-sitemap-' . $kind . '-' . $name . '-1.xml';
+        }
+        return $name . '-sitemap.xml';
+    }
+
     private function index_pages($first, $prefix, $count, $lastmod = '') {
         $pages = (int) ceil($count / self::URLS_PER_PAGE);
         for ($page = 1; $page <= $pages; $page++) {
@@ -291,6 +300,12 @@ class AISEO_Sitemap {
             }
             echo "</sitemap>\n";
         }
+    }
+
+    /** Decode HTML-only named entities and strip characters forbidden by XML 1.0. */
+    private function xml_text($value) {
+        $text = html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return htmlspecialchars($text, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE | ENT_DISALLOWED, 'UTF-8');
     }
 
     /**
@@ -328,11 +343,11 @@ class AISEO_Sitemap {
             echo "\t\t<loc>" . esc_url($loc) . "</loc>\n";
             echo "\t\t<news:news>\n";
             echo "\t\t\t<news:publication>\n";
-            echo "\t\t\t\t<news:name>" . esc_html($publication) . "</news:name>\n";
-            echo "\t\t\t\t<news:language>" . esc_html($language) . "</news:language>\n";
+            echo "\t\t\t\t<news:name>" . esc_html($this->xml_text($publication)) . "</news:name>\n";
+            echo "\t\t\t\t<news:language>" . esc_html($this->xml_text($language)) . "</news:language>\n";
             echo "\t\t\t</news:publication>\n";
             echo "\t\t\t<news:publication_date>" . esc_html($published) . "</news:publication_date>\n";
-            echo "\t\t\t<news:title>" . esc_html($title) . "</news:title>\n";
+            echo "\t\t\t<news:title>" . esc_html($this->xml_text($title)) . "</news:title>\n";
             echo "\t\t</news:news>\n";
             echo "\t</url>\n";
         }
@@ -399,8 +414,8 @@ class AISEO_Sitemap {
             if (is_string($thumb) && $thumb !== '') {
                 echo "\t\t\t<video:thumbnail_loc>" . esc_url($thumb) . "</video:thumbnail_loc>\n";
             }
-            echo "\t\t\t<video:title>" . esc_html($title) . "</video:title>\n";
-            echo "\t\t\t<video:description>" . esc_html($description) . "</video:description>\n";
+            echo "\t\t\t<video:title>" . esc_html($this->xml_text($title)) . "</video:title>\n";
+            echo "\t\t\t<video:description>" . esc_html($this->xml_text($description)) . "</video:description>\n";
             echo "\t\t\t<video:player_loc>" . esc_url($video_url) . "</video:player_loc>\n";
             echo "\t\t</video:video>\n";
             echo "\t</url>\n";
@@ -438,10 +453,10 @@ class AISEO_Sitemap {
                     echo "\t\t<image:image>\n";
                     echo "\t\t\t<image:loc>" . esc_url($image['url']) . "</image:loc>\n";
                     if (!empty($image['title'])) {
-                        echo "\t\t\t<image:title>" . esc_html($image['title']) . "</image:title>\n";
+                        echo "\t\t\t<image:title>" . esc_html($this->xml_text($image['title'])) . "</image:title>\n";
                     }
                     if (!empty($image['caption'])) {
-                        echo "\t\t\t<image:caption>" . esc_html($image['caption']) . "</image:caption>\n";
+                        echo "\t\t\t<image:caption>" . esc_html($this->xml_text($image['caption'])) . "</image:caption>\n";
                     }
                     echo "\t\t</image:image>\n";
                 }
@@ -490,11 +505,36 @@ class AISEO_Sitemap {
         }
         // Filter before pagination so thousands of ordinary posts do not generate empty media maps.
         $args['aiseo_media_kind'] = $kind;
-        add_filter('posts_where', array($this, 'media_where'), 10, 2);
+        return $this->query_posts_for_map($args);
+    }
+
+    /**
+     * Apply exclusions before counting and paging, without joining every postmeta
+     * row three times. Restrict the filter to this query, including in nested hooks.
+     */
+    public function query_posts_for_map($args) {
+        $query = new WP_Query();
+        $filter = function ($where, $current) use ($query) {
+            if ($current !== $query) {
+                return $where;
+            }
+            global $wpdb;
+            $where .= " AND NOT EXISTS (
+                SELECT 1 FROM {$wpdb->postmeta} AS excluded
+                WHERE excluded.post_id = {$wpdb->posts}.ID AND (
+                    (excluded.meta_key IN ('_aiseo_noindex', '_aiseo_exclude_sitemap') AND excluded.meta_value IN ('1','true'))
+                    OR (excluded.meta_key = '_aiseo_robots_index' AND excluded.meta_value = 'noindex')
+                )
+            )";
+            return $this->media_where($where, $current);
+        };
+        add_filter('posts_where', $filter, 10, 2);
         try {
-            return new WP_Query($args);
+            $args['suppress_filters'] = false;
+            $query->query($args);
+            return $query;
         } finally {
-            remove_filter('posts_where', array($this, 'media_where'), 10);
+            remove_filter('posts_where', $filter, 10);
         }
     }
 
@@ -703,14 +743,14 @@ class AISEO_Sitemap {
             $args['tax_query'][] = $query_args['tax_query'];
             unset($query_args['tax_query']);
         }
-        $posts = get_posts(array_merge($args, array(
+        $posts = $this->query_posts_for_map(array_merge($args, array(
             'post_status' => 'publish',
             'posts_per_page' => 1,
             'orderby' => 'modified',
             'order' => 'DESC',
             'no_found_rows' => true,
             'fields' => 'ids',
-        ), $query_args));
+        ), $query_args))->posts;
         if (!$posts) {
             return '';
         }
@@ -811,7 +851,7 @@ class AISEO_Sitemap {
         
         // Get posts
         $posts = in_array($post_type, $this->get_enabled_post_types(), true)
-            ? get_posts(array_merge($this->post_args($post_type), array('paged' => max(1, (int) $page)))) : array();
+            ? $this->query_posts_for_map(array_merge($this->post_args($post_type), array('paged' => max(1, (int) $page))))->posts : array();
         
         foreach ($posts as $post) {
             $xml .= $this->generate_url_entry($post);
@@ -857,10 +897,10 @@ class AISEO_Sitemap {
             $xml .= "\t\t<image:image>\n";
             $xml .= "\t\t\t<image:loc>" . esc_url($image['url']) . "</image:loc>\n";
             if (!empty($image['title'])) {
-                $xml .= "\t\t\t<image:title>" . esc_html($image['title']) . "</image:title>\n";
+                $xml .= "\t\t\t<image:title>" . esc_html($this->xml_text($image['title'])) . "</image:title>\n";
             }
             if (!empty($image['caption'])) {
-                $xml .= "\t\t\t<image:caption>" . esc_html($image['caption']) . "</image:caption>\n";
+                $xml .= "\t\t\t<image:caption>" . esc_html($this->xml_text($image['caption'])) . "</image:caption>\n";
             }
             $xml .= "\t\t</image:image>\n";
         }
@@ -889,36 +929,6 @@ class AISEO_Sitemap {
             'update_post_term_cache' => false,
         );
         
-        // Exclude posts marked noindex or explicitly removed from the sitemap.
-        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Necessary for sitemap generation, results are cached
-        $args['meta_query'] = array(
-            'relation' => 'AND',
-            array(
-                'relation' => 'OR',
-                array(
-                    'key' => '_aiseo_noindex',
-                    'compare' => 'NOT EXISTS',
-                ),
-                array(
-                    'key' => '_aiseo_noindex',
-                    'value' => array('1', 'true'),
-                    'compare' => 'NOT IN',
-                ),
-            ),
-            array(
-                'relation' => 'OR',
-                array(
-                    'key' => '_aiseo_exclude_sitemap',
-                    'compare' => 'NOT EXISTS',
-                ),
-                array(
-                    'key' => '_aiseo_exclude_sitemap',
-                    'value' => array('1', 'true'),
-                    'compare' => 'NOT IN',
-                ),
-            ),
-        );
-
         $exclude = array();
         if (in_array('page', (array) $post_type, true) && function_exists('wc_get_page_id')) {
             foreach (array('cart', 'checkout', 'myaccount') as $wc_page) {
@@ -948,16 +958,11 @@ class AISEO_Sitemap {
             // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- At most three WooCommerce utility page IDs.
             $args['post__not_in'] = array_keys($exclude);
         }
-        $args['meta_query'][] = array(
-            'relation' => 'OR',
-            array('key' => '_aiseo_robots_index', 'compare' => 'NOT EXISTS'),
-            array('key' => '_aiseo_robots_index', 'value' => 'noindex', 'compare' => '!='),
-        );
         return $args;
     }
 
     private function post_summary($post_type) {
-        return new WP_Query(array_merge($this->post_args($post_type), array(
+        return $this->query_posts_for_map(array_merge($this->post_args($post_type), array(
             'posts_per_page' => 1, 'fields' => 'ids', 'no_found_rows' => false,
         )));
     }

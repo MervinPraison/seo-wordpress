@@ -47,6 +47,42 @@ try {
     $canonical = home_url('/qa-canonical/?x=1&y=2');
     update_post_meta($first, '_aiseo_canonical_url', $canonical);
 
+    $excluded = $create('Excluded');
+    add_post_meta($excluded, '_aiseo_exclude_sitemap', '0');
+    add_post_meta($excluded, '_aiseo_exclude_sitemap', '1');
+    $noindex = $create('Noindex');
+    update_post_meta($noindex, '_aiseo_noindex', 'true');
+    $query = $map->query_posts_for_map(array_merge($map->post_args($type), array(
+        'fields' => 'ids', 'posts_per_page' => 1, 'no_found_rows' => false,
+    )));
+    $check((int) $query->found_posts === 3 && count($query->posts) === 1, 'Visibility exclusions apply before pagination, even with conflicting duplicate meta');
+    $check(strpos($query->request, 'NOT EXISTS') !== false && stripos($query->request, 'LEFT JOIN') === false, 'Sitemap queries avoid multiplying rows with metadata joins');
+    $ordinary = new WP_Query(array('post_type' => $type, 'fields' => 'ids', 'posts_per_page' => -1));
+    $check(in_array($excluded, $ordinary->posts, true) && strpos($ordinary->request, '_aiseo_exclude_sitemap') === false, 'Sitemap visibility filters never leak to ordinary queries');
+    $path = new ReflectionMethod($map, 'first_map_path');
+    $path->setAccessible(true);
+    $parse = new ReflectionMethod($map, 'sitemap_var_from_request');
+    $parse->setAccessible(true);
+    $old_uri = $_SERVER['REQUEST_URI'] ?? null;
+    try {
+        foreach (array('image', 'news', 'video', 'author', 'wp', 'google-news') as $reserved) {
+            $_SERVER['REQUEST_URI'] = wp_parse_url(home_url('/' . $path->invoke($map, 'posts', $reserved)), PHP_URL_PATH);
+            $check($parse->invoke($map) === 'posts-' . $reserved . '-1', 'Reserved post type uses the correct typed sitemap for ' . $reserved);
+        }
+        $_SERVER['REQUEST_URI'] = wp_parse_url(home_url('/' . $path->invoke($map, 'taxonomies', $type)), PHP_URL_PATH);
+        $check($parse->invoke($map) === 'taxonomies-' . $type . '-1', 'Taxonomies sharing a post type name keep a separate sitemap');
+    } finally {
+        if ($old_uri === null) {
+            unset($_SERVER['REQUEST_URI']);
+        } else {
+            $_SERVER['REQUEST_URI'] = $old_uri;
+        }
+    }
+    $escape = new ReflectionMethod($map, 'xml_text');
+    $escape->setAccessible(true);
+    $parsed = simplexml_load_string('<title>' . esc_html($escape->invoke($map, "A &amp; B &copy; &nbsp; <C>\x01")) . '</title>');
+    $check($parsed && strpos((string) $parsed, 'A & B ©') === 0 && strpos((string) $parsed, '<C>') !== false, 'News captions and titles round-trip as valid XML');
+
     $xml = simplexml_load_string($map->generate_sitemap($type));
     $urls = array_map('strval', $xml->xpath('//*[local-name()="loc"]'));
     $check(count($urls) === 2 && in_array($canonical, $urls, true), 'XML contains the on-site canonical and only public indexable entries');

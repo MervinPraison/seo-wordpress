@@ -79,7 +79,7 @@ Recreate custom schema, unsupported variables, post social images, scripts and s
 
 ```bash
 wp aiseo import metadata yoast --dry-run --include-terms --include-templates --user=admin
-wp aiseo import metadata yoast --only-fields=primary_category --dry-run --user=admin
+wp aiseo import metadata yoast --only-fields=primary_category --published-only --dry-run --user=admin
 wp aiseo import metadata rankmath --post-type=page --dry-run --format=json --user=admin
 wp aiseo import metadata surerank --dry-run --include-terms --user=admin
 ```
@@ -94,7 +94,7 @@ A source may use a template variable that has no equivalent, an external image w
 </Accordion>
 <Accordion title="Can I recover only Yoast primary categories?">
 
-Use the second example above and check the field counts. Remove **--dry-run** when ready. A category must still be assigned to the post. The command preserves existing primary choices and skips unrelated metadata. Run the preview again to confirm zero further changes. Use [SEO change history](/docs/editor/seo-history) to review individual changes.
+The second example checks published posts only, including categories hidden from the blog feed. It skips drafts, private posts and scheduled posts. Run term and template imports separately. Remove **--dry-run** when ready. A category must still be assigned to the post. The command preserves existing primary choices and skips unrelated metadata. Run the preview again to confirm zero further changes. Use [SEO change history](/docs/editor/seo-history) to review individual changes.
 
 </Accordion>
 <Accordion title="How do I use the setup wizard or import a Praison backup?">

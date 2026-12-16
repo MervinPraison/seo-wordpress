@@ -203,13 +203,69 @@ class AISEO_Import_Export {
     }
 
     /**
+     * Front-end category and language filters can alter WP_Query even with suppress_filters.
+     * Walk eligible IDs directly. apply_source_posts checks edit_post for each candidate.
+     *
+     * @return Generator<int,int[],void,WP_Error|null>
+     */
+    private function source_id_batches($post_types, $keys, $published_only, $has_aioseo_table = false) {
+        global $wpdb;
+
+        $statuses = $published_only ? array('publish') : array_values(get_post_stati(array('exclude_from_search' => false)));
+        if (!$post_types || !$keys || !$statuses) {
+            return;
+        }
+        $table = esc_sql($wpdb->prefix . 'aioseo_posts');
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Bounded read of fixed tables with bound source keys, types and statuses. WP 5.4 lacks identifier placeholders.
+        $types_sql = implode(', ', array_fill(0, count($post_types), '%s'));
+        $statuses_sql = implode(', ', array_fill(0, count($statuses), '%s'));
+        $keys = array_values($keys);
+        $keys_sql = implode(', ', array_fill(0, count($keys), '%s'));
+        if (!$has_aioseo_table) {
+            $has_meta = $wpdb->get_var($wpdb->prepare(
+                // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- The generated list contains one placeholder per source key.
+                "SELECT 1 FROM {$wpdb->postmeta} WHERE meta_key IN ({$keys_sql}) AND meta_value <> '' LIMIT 1",
+                $keys
+            ));
+            if ($wpdb->last_error) {
+                return new WP_Error('aiseo_import_read', __('Could not read source metadata.', 'seo-wordpress'));
+            }
+            if (!$has_meta) {
+                return;
+            }
+        }
+        $modern_sql = $has_aioseo_table ? " OR EXISTS (SELECT 1 FROM `{$table}` AS a WHERE a.post_id = p.ID)" : '';
+        $cursor = 0;
+        do {
+            // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- The optional EXISTS clause contains only the fixed expression and the WordPress table identifier.
+            $post_ids = $wpdb->get_col($wpdb->prepare(
+                "SELECT p.ID FROM {$wpdb->posts} AS p
+                WHERE p.ID > %d AND p.post_type IN ({$types_sql}) AND p.post_status IN ({$statuses_sql})
+                    AND (EXISTS (SELECT 1 FROM {$wpdb->postmeta} AS pm WHERE pm.post_id = p.ID
+                        AND pm.meta_key IN ({$keys_sql}) AND pm.meta_value <> ''){$modern_sql})
+                ORDER BY p.ID LIMIT 100",
+                array_merge(array($cursor), $post_types, $statuses, $keys)
+            ));
+            if ($wpdb->last_error) {
+                return new WP_Error('aiseo_import_read', __('Could not read source metadata.', 'seo-wordpress'));
+            }
+            if (!$post_ids) {
+                return;
+            }
+            $cursor = (int) end($post_ids);
+            yield array_map('intval', $post_ids);
+        } while (count($post_ids) === 100);
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+    }
+
+    /**
      * Yield only posts with transferable fields so detection and import agree.
      *
      * @param array           $mapping  Saved metadata keys by AISEO field.
      * @param string|string[] $scope    Public post types to scan.
      * @return Generator<int,array<string,string>>
      */
-    private function get_mapped_source_posts($mapping, $scope, $source = '', $report = false) {
+    private function get_mapped_source_posts($mapping, $scope, $source = '', $report = false, $published_only = false) {
         $types = $this->get_default_post_types();
         $types = in_array('any', (array) $scope, true) ? $types : array_values(array_intersect($types, (array) $scope));
         if (!$types) {
@@ -217,22 +273,9 @@ class AISEO_Import_Export {
         }
         $keys = array_unique(array_map(static function ($key) { return is_array($key) ? $key[0] : $key; }, $mapping));
         $sure_rank_settings = $source === 'surerank' ? get_option('surerank_settings', array()) : array();
-        $page = 1;
-        do {
-            $ids = get_posts(array(
-                'post_type' => $types,
-                'post_status' => 'any',
-                'fields' => 'ids',
-                'orderby' => 'ID',
-                'order' => 'ASC',
-                'posts_per_page' => 100,
-                'paged' => $page++,
-                // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Indexed source keys, queried only during migration.
-                'meta_query' => array(array('key' => $keys, 'compare_key' => 'IN')),
-            ));
-            if ($ids) {
-                update_meta_cache('post', $ids);
-            }
+        $batches = $this->source_id_batches($types, $keys, $published_only);
+        foreach ($batches as $ids) {
+            update_meta_cache('post', $ids);
             foreach ($ids as $id) {
                 $fields = array();
                 foreach ($mapping as $field => $location) {
@@ -301,7 +344,8 @@ class AISEO_Import_Export {
                     yield (int) $id => $fields;
                 }
             }
-        } while (count($ids) === 100);
+        }
+        return $batches->getReturn();
     }
 
     /** Saved field keys shared by preview and the explicit bulk migration workflow. */
@@ -1196,7 +1240,7 @@ class AISEO_Import_Export {
      * @param string|string[] $post_types WordPress post types to include.
      * @return Generator<int,array<string,string>,void,WP_Error|null>
      */
-    private function get_aioseo_source_posts($post_types, $report = false) {
+    private function get_aioseo_source_posts($post_types, $report = false, $published_only = false) {
         global $wpdb;
 
         $public_types = $this->get_default_post_types();
@@ -1204,7 +1248,6 @@ class AISEO_Import_Export {
         if (!$post_types) {
             return;
         }
-        $statuses = array_values(get_post_stati(array('exclude_from_search' => false)));
         $table = esc_sql($wpdb->prefix . 'aioseo_posts');
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Read-only migration of fixed tables and bound values. Identifier placeholders require WP 6.2; this plugin supports WP 5.4.
         $has_table = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table;
@@ -1225,35 +1268,8 @@ class AISEO_Import_Export {
             '_aioseop_title', '_aioseop_description', '_aioseop_keywords',
             '_aioseop_custom_link', '_aioseop_noindex', '_aioseop_nofollow',
         );
-        $types_sql = implode(', ', array_fill(0, count($post_types), '%s'));
-        $statuses_sql = implode(', ', array_fill(0, count($statuses), '%s'));
-        $legacy_sql = implode(', ', array_fill(0, count($legacy_keys), '%s'));
-        if (!$has_table && !$wpdb->get_var($wpdb->prepare(
-            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- The generated list contains one placeholder per legacy key.
-            "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key IN ({$legacy_sql}) AND meta_value <> '' LIMIT 1",
-            $legacy_keys
-        ))) {
-            return;
-        }
-        $modern_sql = $has_table ? " OR EXISTS (SELECT 1 FROM `{$table}` AS a WHERE a.post_id = p.ID)" : '';
-        $cursor = 0;
-        do {
-            // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- The optional EXISTS clause contains only the fixed expression and the WordPress table identifier.
-            $post_ids = $wpdb->get_col($wpdb->prepare(
-                "SELECT p.ID FROM {$wpdb->posts} AS p
-                WHERE p.ID > %d AND p.post_type IN ({$types_sql}) AND p.post_status IN ({$statuses_sql})
-                    AND (EXISTS (SELECT 1 FROM {$wpdb->postmeta} AS pm WHERE pm.post_id = p.ID
-                        AND pm.meta_key IN ({$legacy_sql}) AND pm.meta_value <> ''){$modern_sql})
-                ORDER BY p.ID LIMIT 100",
-                array_merge(array($cursor), $post_types, $statuses, $legacy_keys)
-            ));
-            if ($wpdb->last_error) {
-                return new WP_Error('aiseo_aioseo_read', __('Could not read All in One SEO metadata.', 'seo-wordpress'));
-            }
-            if (!$post_ids) {
-                return;
-            }
-            $cursor = (int) end($post_ids);
+        $batches = $this->source_id_batches($post_types, $legacy_keys, $published_only, $has_table);
+        foreach ($batches as $post_ids) {
             $rows = array();
             if ($has_table) {
                 $id_sql = implode(', ', array_fill(0, count($post_ids), '%d'));
@@ -1280,7 +1296,8 @@ class AISEO_Import_Export {
                     yield (int) $post_id => $fields;
                 }
             }
-        } while (count($post_ids) === 100);
+        }
+        return $batches->getReturn();
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
     }
 
@@ -1396,7 +1413,7 @@ class AISEO_Import_Export {
      */
     public function import_from($source, $options = array()) {
         $source = sanitize_key($source);
-        if (isset($options['only_fields']) || !empty($options['report']) || !empty($options['dry_run']) || !empty($options['include_terms']) || !empty($options['include_templates'])) {
+        if (!empty($options['published_only']) || isset($options['only_fields']) || !empty($options['report']) || !empty($options['dry_run']) || !empty($options['include_terms']) || !empty($options['include_templates'])) {
             return $this->migrate_metadata($source, $options);
         }
         switch ($source) {
@@ -1456,8 +1473,11 @@ class AISEO_Import_Export {
         }
         $options = wp_parse_args($options, array(
             'post_type' => 'any', 'limit' => -1, 'overwrite' => false, 'dry_run' => false,
-            'include_terms' => false, 'include_templates' => false,
+            'include_terms' => false, 'include_templates' => false, 'published_only' => false,
         ));
+        if ($options['published_only'] && ($options['include_terms'] || $options['include_templates'])) {
+            return new WP_Error('aiseo_import_scope', __('Import terms and templates separately from published posts.', 'seo-wordpress'));
+        }
         if (isset($options['only_fields'])) {
             $selection = array_fill_keys((array) $options['only_fields'], true);
             if (!$selection || empty($mappings[$source]) || array_diff_key($selection, $mappings[$source]) || $options['include_terms'] || $options['include_templates']) {
@@ -1471,8 +1491,8 @@ class AISEO_Import_Export {
             return new WP_Error('aiseo_import_permission', __('Only site administrators may include taxonomy and global settings.', 'seo-wordpress'), array('status' => 403));
         }
         $posts = $source === 'aioseo'
-            ? $this->get_aioseo_source_posts($options['post_type'], true)
-            : $this->get_mapped_source_posts($mappings[$source], $options['post_type'], $source, true);
+            ? $this->get_aioseo_source_posts($options['post_type'], true, $options['published_only'])
+            : $this->get_mapped_source_posts($mappings[$source], $options['post_type'], $source, true, $options['published_only']);
         $result = $this->apply_source_posts($posts, $options);
         if (is_wp_error($result)) {
             return $result;

@@ -88,6 +88,43 @@ try {
     $overwritten = $importer->import_from('yoast', $scope + array('overwrite' => true));
     $assert($overwritten['count'] === 1 && get_post_meta($post, '_aiseo_meta_title', true) === 'Field guide | custom' && get_post_meta($post, '_aiseo_noindex', true) === '1', 'An explicit overwrite reevaluates and updates supported fields.');
 
+    // Category excluders can change get_posts() through pre_get_posts even with suppress_filters.
+    $draft = wp_insert_post(array('post_title' => 'Private working copy', 'post_status' => 'draft'));
+    $assert($draft > 0, 'Created a draft outside the published migration scope.');
+    foreach (array($post, $draft) as $fixture_id) {
+        wp_set_post_categories($fixture_id, array($term_id));
+        update_post_meta($fixture_id, '_yoast_wpseo_primary_category', (string) $term_id);
+        update_post_meta($fixture_id, '_aioseop_title', 'Imported title');
+    }
+    $exclude = static function ($query) use ($term_id) {
+        $query->set('category__not_in', array($term_id));
+    };
+    add_action('pre_get_posts', $exclude);
+    try {
+        $assert(!get_posts(array('include' => array($post), 'fields' => 'ids')), 'The fixture filter hides the published post from ordinary queries.');
+        $published = array('published_only' => true, 'only_fields' => array('primary_category'), 'post_type' => 'post');
+        $dry = $importer->import_from('yoast', $published + array('dry_run' => true));
+        $assert($dry['count'] === 1 && !metadata_exists('post', $post, '_aiseo_primary_category'), 'Published preview sees a filtered category without writing.');
+        $all = $importer->import_from('yoast', array('dry_run' => true, 'only_fields' => array('primary_category')));
+        $assert($all['count'] === 2, 'Default scope still includes editable drafts.');
+        $assert(is_wp_error($importer->import_from('yoast', array('published_only' => true, 'include_terms' => true))), 'Published-only mode rejects broader scopes.');
+        $aio = $importer->import_from('aioseo', array('published_only' => true, 'dry_run' => true, 'overwrite' => true));
+        $assert($aio['count'] === 1, 'All in One SEO obeys the same status restriction.');
+        wp_set_current_user(0);
+        $blocked = $importer->import_from('yoast', $published);
+        wp_set_current_user($original_user);
+        $assert($blocked['failed'] === 1 && !metadata_exists('post', $post, '_aiseo_primary_category'), 'Filtered records still require permission to edit each post.');
+        $applied = $importer->import_from('yoast', $published);
+        $assert($applied['fields'] === $dry['fields'] && (int) get_post_meta($post, '_aiseo_primary_category', true) === (int) $term_id
+            && !metadata_exists('post', $draft, '_aiseo_primary_category'), 'Published apply matches preview and leaves drafts alone.');
+        $assert($importer->import_from('yoast', $published)['count'] === 0, 'Published category imports are idempotent.');
+    } finally {
+        remove_action('pre_get_posts', $exclude);
+        wp_set_current_user($original_user);
+        wp_delete_post($draft, true);
+        delete_post_meta($post, '_aioseop_title');
+    }
+
     update_term_meta($term_id, 'rank_math_description', '%term% reference');
     update_term_meta($term_id, 'rank_math_robots', array('nofollow', 'noarchive'));
     update_option('rank-math-options-titles', array('pt_page_title' => '%title% %sep% %sitename%', 'title_separator' => '~'));

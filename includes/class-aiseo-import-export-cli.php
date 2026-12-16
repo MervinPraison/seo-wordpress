@@ -39,6 +39,9 @@ class AISEO_Import_Export_CLI {
      * [--dry-run]
      * : Report planned changes without writing.
      *
+     * [--published-only]
+     * : Import only posts with publish status. Omit term and template switches.
+     *
      * [--only-fields=<keys>]
      * : Limit the import to comma-separated mapped post fields, e.g. primary_category,focus_keyword.
      *
@@ -69,6 +72,7 @@ class AISEO_Import_Export_CLI {
             'overwrite' => isset($assoc_args['overwrite']),
             'dry_run' => isset($assoc_args['dry-run']),
             'report' => true,
+            'published_only' => isset($assoc_args['published-only']),
             'only_fields' => isset($assoc_args['only-fields']) ? array_map('trim', explode(',', $assoc_args['only-fields'])) : null,
             'include_terms' => isset($assoc_args['include-terms']),
             'include_templates' => isset($assoc_args['include-templates']),

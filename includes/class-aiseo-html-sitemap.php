@@ -46,7 +46,7 @@ class AISEO_Html_Sitemap {
             if (!is_post_type_viewable($object)) {
                 continue;
             }
-            $query = new WP_Query(array_merge($map->post_args($name), array(
+            $query = $map->query_posts_for_map(array_merge($map->post_args($name), array(
                 'posts_per_page' => $limit, 'paged' => $page, 'orderby' => array('title' => 'ASC', 'ID' => 'ASC'),
                 'no_found_rows' => false,
             )));
