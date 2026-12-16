@@ -124,135 +124,50 @@ class AISEO_Importer {
      * @return array Import results
      */
     public function import_all($overwrite = false) {
-        $results = array(
-            'options_imported' => 0,
-            'posts_imported' => 0,
-            'taxonomies_imported' => 0,
-            'errors' => array(),
+        $options = $this->import_options($overwrite);
+        $posts = $this->import_post_meta($overwrite);
+        $terms = $this->import_taxonomy_meta($overwrite);
+        return array(
+            'options_imported' => $options['imported'],
+            'posts_imported' => $posts['imported'],
+            'taxonomies_imported' => $terms['imported'],
+            'skipped' => $options['skipped'] + $posts['skipped'] + $terms['skipped'],
+            'errors' => array_merge($options['errors'], $posts['errors'], $terms['errors']),
         );
-        
-        // Import options
-        $options_result = $this->import_options($overwrite);
-        $results['options_imported'] = $options_result['imported'];
-        $results['errors'] = array_merge($results['errors'], $options_result['errors']);
-        
-        // Import post meta
-        $posts_result = $this->import_post_meta($overwrite);
-        $results['posts_imported'] = $posts_result['imported'];
-        $results['errors'] = array_merge($results['errors'], $posts_result['errors']);
-        
-        // Import taxonomy meta
-        $taxonomy_result = $this->import_taxonomy_meta($overwrite);
-        $results['taxonomies_imported'] = $taxonomy_result['imported'];
-        $results['errors'] = array_merge($results['errors'], $taxonomy_result['errors']);
-        
-        return $results;
     }
-    
-    /**
-     * Import options from old plugin
-     *
-     * @param bool $overwrite Whether to overwrite existing
-     * @return array Results
-     */
+
+    /** Import each setting once. IDs and feed content never opt a site into tracking or RSS changes. */
     public function import_options($overwrite = false) {
-        $results = array(
-            'imported' => 0,
-            'errors' => array(),
-        );
-        
+        $results = array('imported' => 0, 'skipped' => 0, 'errors' => array());
+        $feed_fields = array('praison_seo_rss_before' => 'before_content', 'praison_seo_rss_after' => 'after_content');
         foreach ($this->option_mapping as $old_key => $new_key) {
-            $old_value = get_option($old_key);
-            
-            if ($old_value === false || empty($old_value)) {
+            $value = get_option($old_key);
+            if (!is_string($value) || trim($value) === '') {
                 continue;
             }
-            
-            // Check if new option exists
-            $new_value = get_option($new_key);
-            
-            if ($new_value !== false && !empty($new_value) && !$overwrite) {
-                continue; // Skip if exists and not overwriting
+            $field = $feed_fields[$old_key] ?? '';
+            $current = $field ? (new AISEO_RSS())->get_settings()[$field] : get_option($new_key, '');
+            if (!$overwrite && $current !== '') {
+                ++$results['skipped'];
+                continue;
             }
-            
-            // Import the option
-            update_option($new_key, $old_value);
-            $results['imported']++;
+
+            if ($field) {
+                $value = wp_kses_post($value);
+                $saved = $value !== '' && (new AISEO_RSS())->update_settings(array($field => $value));
+            } else {
+                if ($new_key === AISEO_Analytics::OPTION_TRACKING_ID) {
+                    $value = strtoupper(preg_replace('/\s+/', '', $value));
+                }
+                $value = $new_key === AISEO_Homepage_SEO::OPTION_HOME_DESCRIPTION
+                    ? sanitize_textarea_field($value) : sanitize_text_field($value);
+                $saved = $value !== '' && update_option($new_key, $value);
+            }
+            $saved ? ++$results['imported'] : ++$results['skipped'];
         }
-        
-        // Handle special cases
-        $this->import_homepage_seo();
-        $this->import_analytics_settings();
-        $this->import_rss_settings();
-        
         return $results;
     }
-    
-    /**
-     * Import homepage SEO settings
-     */
-    private function import_homepage_seo() {
-        $homepage_seo = new AISEO_Homepage_SEO();
-        $settings = array();
-        
-        $home_title = get_option('praison_seo_home_title');
-        if ($home_title) {
-            $settings['home_title'] = $home_title;
-        }
-        
-        $home_desc = get_option('praison_seo_home_description');
-        if ($home_desc) {
-            $settings['home_description'] = $home_desc;
-        }
-        
-        $home_keywords = get_option('praison_seo_home_keywords');
-        if ($home_keywords) {
-            $settings['home_keywords'] = $home_keywords;
-        }
-        
-        if (!empty($settings)) {
-            $homepage_seo->update_settings($settings);
-        }
-    }
-    
-    /**
-     * Import analytics settings
-     */
-    private function import_analytics_settings() {
-        $ga_id = get_option('praison_seo_ga_id');
-        
-        if ($ga_id) {
-            $analytics = new AISEO_Analytics();
-            $analytics->update_settings(array(
-                'tracking_id' => $ga_id,
-                'enabled' => true,
-            ));
-        }
-    }
-    
-    /**
-     * Import RSS settings
-     */
-    private function import_rss_settings() {
-        $rss = new AISEO_RSS();
-        $settings = array();
-        
-        $before = get_option('praison_seo_rss_before');
-        if ($before) {
-            $settings['before_content'] = $before;
-        }
-        
-        $after = get_option('praison_seo_rss_after');
-        if ($after) {
-            $settings['after_content'] = $after;
-        }
-        
-        if (!empty($settings)) {
-            $settings['enabled'] = true;
-            $rss->update_settings($settings);
-        }
-    }
-    
+
     /** Post IDs in scope for legacy migration or cleanup. */
     private function legacy_post_ids() {
         global $wpdb;
@@ -275,11 +190,13 @@ class AISEO_Importer {
     public function import_post_meta($overwrite = false) {
         $results = array(
             'imported' => 0,
+            'skipped' => 0,
             'errors' => array(),
         );
         
         foreach ($this->legacy_post_ids() as $post_id) {
             if (!current_user_can('edit_post', $post_id)) {
+                ++$results['skipped'];
                 $results['errors'][] = __('Skipped a post you cannot edit.', 'seo-wordpress');
                 continue;
             }
@@ -288,24 +205,27 @@ class AISEO_Importer {
             foreach ($this->meta_mapping as $old_key => $new_key) {
                 $old_value = get_post_meta($post_id, $old_key, true);
                 
-                if (empty($old_value)) {
+                if (!is_scalar($old_value) || $old_value === '') {
                     continue;
                 }
                 
                 // Check if new meta exists
                 $new_value = get_post_meta($post_id, $new_key, true);
                 
-                if (!empty($new_value) && !$overwrite) {
+                if ($new_value !== '' && !$overwrite) {
                     continue;
                 }
                 
                 // Import the meta
-                update_post_meta($post_id, $new_key, $old_value);
-                $imported_for_post = true;
+                if (update_post_meta($post_id, $new_key, wp_slash($old_value))) {
+                    $imported_for_post = true;
+                }
             }
             
             if ($imported_for_post) {
                 $results['imported']++;
+            } else {
+                ++$results['skipped'];
             }
         }
         
@@ -321,17 +241,20 @@ class AISEO_Importer {
     public function import_taxonomy_meta($overwrite = false) {
         $results = array(
             'imported' => 0,
+            'skipped' => 0,
             'errors' => array(),
         );
         
         // Old plugin stored taxonomy meta in a single option
         $old_taxonomy_meta = get_option('praison_seo_taxonomy_meta', array());
         
-        if (empty($old_taxonomy_meta)) {
+        if (!is_array($old_taxonomy_meta) || !$old_taxonomy_meta) {
             return $results;
         }
         
         $taxonomy_seo = new AISEO_Taxonomy_SEO();
+        // Read raw fields so default false flags do not mask absent preferences.
+        $stored = get_option(AISEO_Taxonomy_SEO::OPTION_KEY, array());
         
         foreach ($old_taxonomy_meta as $taxonomy => $terms) {
             if (!is_array($terms)) {
@@ -344,35 +267,25 @@ class AISEO_Importer {
                 }
                 
                 if (!$this->can_edit_legacy_term($term_id, $taxonomy)) {
+                    ++$results['skipped'];
                     $results['errors'][] = __('Skipped a term you cannot edit.', 'seo-wordpress');
                     continue;
                 }
 
-                // Map old keys to new keys
                 $new_meta = array();
-                
-                if (isset($meta['title'])) {
-                    $new_meta['title'] = $meta['title'];
+                foreach (array('title', 'description', 'keywords', 'canonical', 'noindex', 'nofollow') as $field) {
+                    $value = $meta[$field] ?? '';
+                    if (!is_scalar($value) || $value === ''
+                        || (!$overwrite && ($stored[$taxonomy][$term_id][$field] ?? '') !== '')) {
+                        continue;
+                    }
+                    $new_meta[$field] = in_array($field, array('noindex', 'nofollow'), true)
+                        ? rest_sanitize_boolean($value) : $value;
                 }
-                if (isset($meta['description'])) {
-                    $new_meta['description'] = $meta['description'];
-                }
-                if (isset($meta['keywords'])) {
-                    $new_meta['keywords'] = $meta['keywords'];
-                }
-                if (isset($meta['canonical'])) {
-                    $new_meta['canonical'] = $meta['canonical'];
-                }
-                if (isset($meta['noindex'])) {
-                    $new_meta['noindex'] = (bool) $meta['noindex'];
-                }
-                if (isset($meta['nofollow'])) {
-                    $new_meta['nofollow'] = (bool) $meta['nofollow'];
-                }
-                
-                if (!empty($new_meta)) {
-                    $taxonomy_seo->update_term_meta($term_id, $taxonomy, $new_meta);
-                    $results['imported']++;
+                if ($new_meta && $taxonomy_seo->update_term_meta($term_id, $taxonomy, $new_meta)) {
+                    ++$results['imported'];
+                } else {
+                    ++$results['skipped'];
                 }
             }
         }

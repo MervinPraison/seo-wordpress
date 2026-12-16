@@ -114,25 +114,81 @@ class AISEO_Link_Index {
         return md5(untrailingslashit($parts[0]) . (isset($parts[1]) ? '?' . $parts[1] : ''));
     }
 
-    public static function links($content, $base) {
-        $links = array();
-        $html = preg_replace('~<!--.*?-->|<(script|style|textarea)\b[^>]*>.*?</\1\s*>~is', '', $content);
+    /** Read link attributes without rendering blocks or executing shortcodes. */
+    private static function anchors($content) {
+        $html = (string) preg_replace('~<!--.*?-->|<(script|style|textarea|pre|code)\b[^>]*>.*?</\1\s*>~is', '', (string) $content);
         if (class_exists('WP_HTML_Tag_Processor')) {
-            $tags = new WP_HTML_Tag_Processor((string) $html);
+            $tags = new WP_HTML_Tag_Processor($html);
             while ($tags->next_tag('A')) {
-                $url = self::resolve($tags->get_attribute('href'), $base);
-                if ($url !== '') {
-                    $links[self::key($url)] = $url;
+                $href = $tags->get_attribute('href');
+                if (is_string($href)) {
+                    yield array($href, (string) $tags->get_attribute('rel'));
                 }
             }
         } else {
-            foreach (wp_html_split((string) $html) as $token) {
-                if (preg_match('~^<a(?=\s)[^>]*?\shref\s*=\s*(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s>]+))~i', $token, $m)) {
-                    $url = self::resolve(end($m), $base);
-                    if ($url !== '') {
-                        $links[self::key($url)] = $url;
+            foreach (wp_html_split($html) as $token) {
+                if (preg_match('~^<a\s+(.+)>$~is', $token, $match)) {
+                    $attrs = wp_kses_hair($match[1], wp_allowed_protocols());
+                    // Read the original href so a disallowed scheme cannot become a relative link.
+                    if (isset($attrs['href']) && preg_match('~(?:^|\s)href\s*=\s*(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s>]+))~i', $match[1], $m)) {
+                        yield array(html_entity_decode(end($m), ENT_QUOTES | ENT_HTML5, 'UTF-8'), $attrs['rel']['value'] ?? '');
                     }
                 }
+            }
+        }
+        if (stripos($html, '[et_pb_') !== false && preg_match_all('/(?<!\[)\[et_pb_[a-z0-9_]+\s+([^\]]+)\]/i', $html, $modules)) {
+            foreach ($modules[1] as $attributes) {
+                $args = shortcode_parse_atts($attributes);
+                foreach (array('button_url', 'link_url') as $key) {
+                    if (isset($args[$key]) && is_string($args[$key])) {
+                        yield array($args[$key], $args['button_rel'] ?? '');
+                    }
+                }
+            }
+        }
+    }
+
+    /** Share one parse across the editor's internal, external and relationship checks. */
+    public static function analysis_counts($content) {
+        static $previous = null;
+        static $counts = array();
+        $home = home_url('/');
+        $fingerprint = hash('sha256', $home . "\n" . (string) $content);
+        if ($previous === $fingerprint) {
+            return $counts;
+        }
+        $internal = $external = $followed = array();
+        foreach (self::anchors($content) as list($href, $rel)) {
+            $href = trim(explode('#', $href, 2)[0]);
+            if ($href === '' || preg_match('~[\x00-\x1f\\\\]~', $href)
+                || (preg_match('~^[a-z][a-z0-9+.-]*:~i', $href) && !preg_match('~^https?://~i', $href))) {
+                continue;
+            }
+            $url = WP_Http::make_absolute_url($href, $home);
+            $parts = wp_parse_url($url);
+            if (empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
+                continue;
+            }
+            if (AISEO_Meta::is_site_url($url)) {
+                $internal[$url] = true;
+            } else {
+                $external[$url] = true;
+                if (!preg_match('/(?:^|\s)(?:nofollow|sponsored|ugc)(?:\s|$)/i', $rel)) {
+                    $followed[$url] = true;
+                }
+            }
+        }
+        $previous = $fingerprint;
+        $counts = array('internal' => count($internal), 'external' => count($external), 'followed' => count($followed));
+        return $counts;
+    }
+
+    public static function links($content, $base) {
+        $links = array();
+        foreach (self::anchors($content) as list($href)) {
+            $url = self::resolve($href, $base);
+            if ($url !== '') {
+                $links[self::key($url)] = $url;
             }
         }
         return $links;
@@ -165,7 +221,7 @@ class AISEO_Link_Index {
         if (false === $wpdb->delete($wpdb->prefix . 'aiseo_link_edges', array('source_id' => $id), array('%d'))) {
             return false;
         }
-        if (!self::eligible($post) || stripos($post->post_content, 'href') === false) {
+        if (!self::eligible($post) || (stripos($post->post_content, 'href') === false && stripos($post->post_content, '[et_pb_') === false)) {
             return true;
         }
         foreach (self::links($post->post_content, get_permalink($post)) as $hash => $url) {

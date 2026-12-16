@@ -65,3 +65,11 @@ Other checks cover focus phrase placement, metadata length, headings and readabi
 The live editor can include unsaved changes, while the dashboard reads the saved post. Update the article, rerun the saved analysis and compare an individual check.
 
 </Accordion>
+
+<Accordion title="Why did my link count change?">
+
+The saved-post analysis counts distinct link destinations. Links to two sections of the same URL count once. It reads relative links, HTML anchors and Divi button or module link URLs without running shortcodes.
+
+A link marked `sponsored`, `ugc` or `nofollow` still counts as a link. Keep those labels when appropriate. A link to a different website stays external even if its query mentions your domain.
+
+</Accordion>

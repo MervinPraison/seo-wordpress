@@ -85,6 +85,15 @@ class AISEO_Helpers {
     
     private const CREDENTIAL_PREFIX = 'aiseo:v2:';
 
+    /** Derive a full-length key or fail closed on restricted PHP hosts. */
+    private static function credential_key($secret) {
+        if ($secret === '' || !function_exists('hash_hkdf')) {
+            return '';
+        }
+        $key = hash_hkdf('sha256', $secret, 32, self::CREDENTIAL_PREFIX);
+        return is_string($key) && strlen($key) === 32 ? $key : '';
+    }
+
     /** Never fall back to saving a plaintext credential. */
     public static function encrypt_api_key($key) {
         if (!is_string($key) || $key === '' || !function_exists('openssl_encrypt')
@@ -95,7 +104,10 @@ class AISEO_Helpers {
         }
         try {
             $nonce = random_bytes(12);
-            $secret = hash_hkdf('sha256', self::encryption_key(), 32, self::CREDENTIAL_PREFIX);
+            $secret = self::credential_key(self::encryption_key());
+            if ($secret === '') {
+                return '';
+            }
             $ciphertext = openssl_encrypt($key, 'aes-256-gcm', $secret, OPENSSL_RAW_DATA, $nonce, $tag, self::CREDENTIAL_PREFIX, 16);
             if ($ciphertext === false || strlen($tag) !== 16) {
                 return '';
@@ -124,7 +136,10 @@ class AISEO_Helpers {
             if ($payload === false || strlen($payload) <= 28 || base64_encode($payload) !== $encoded) {
                 return '';
             }
-            $key = hash_hkdf('sha256', $secret, 32, self::CREDENTIAL_PREFIX);
+            $key = self::credential_key($secret);
+            if ($key === '') {
+                return '';
+            }
             return (string) openssl_decrypt(substr($payload, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA,
                 substr($payload, 0, 12), substr($payload, 12, 16), self::CREDENTIAL_PREFIX);
         }

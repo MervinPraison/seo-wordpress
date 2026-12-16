@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.5.1
+Stable tag: 5.6.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -34,7 +34,7 @@ Every plugin feature is free, including WooCommerce product schema, redirects, a
 * **Edit SEO metadata in Elementor.** Open Praison AI SEO in Page Settings to update the title, description, focus keyword, canonical URL and social title from the builder.
 * **AI Content Studio and in-editor rewriting.** Turn a topic into a full post draft, brief, outline, or FAQ. When editing an existing article, select one block and compare a rewrite with your original. Use Meta Variations to compare alternative SEO titles and descriptions.
 * **Bulk SEO editor and image alt text.** Edit titles, descriptions, and keywords in a spreadsheet-style view. Fill empty descriptions from page text, find images missing alt text, and describe them in the Media Library or generate alt text for a batch of images with AI.
-* **Read-only tools for agents.** Opt in to publish a documented public API, an OpenAPI specification and two MCP tools for finding public resources and recent articles. No API key or AI provider required.
+* **Read-only tools for agents.** Opt in to publish a documented public API, an OpenAPI specification and two MCP tools for finding public resources and recent articles. No API key or AI provider required. The included Agent Skills guide shows assistants how to cite the original pages.
 * **AI search and agent discovery.** Give AI tools a readable index of your eligible public content at `/llms.txt`, longer excerpts at `/llms-full.txt`, and Markdown versions of individual pages. Set robots.txt rules for individual AI crawlers and publish your preferences for search, AI input, and training.
 * **WooCommerce product SEO.** Sell a shirt in several sizes? Product schema can describe its variants, prices, availability, and GTINs using your WooCommerce data. Add shipping details when you have them. Choose how out-of-stock products are indexed.
 * **XML sitemaps, redirects, and 404 monitoring.** Help crawlers find articles, images, videos, and news. See which old URLs still get traffic and send visitors to the right replacement.
@@ -116,6 +116,16 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 10. Choose individual crawl cleanup settings, shown here with shortlink removal enabled.
 
 == Changelog ==
+
+= 5.6.0 =
+* Help AI clients find and cite recent public posts with a checksummed Agent Skills guide when the read-only API is enabled.
+* Respect visitor access and excluded blocks across Markdown, llms.txt, public post listings and the schema map. Link eligible published privacy policies.
+* Check ownership and permissions for REST edits, media, taxonomies, custom post exports and legacy migrations.
+* Protect newly saved provider credentials and cached Search Console access tokens with authenticated encryption. Keep existing credentials readable.
+* Limit the size and duration of page requests for competitor and backlink analysis.
+* Count distinct link destinations, including relative URLs and Divi button links. Treat sponsored and user-generated links separately.
+* Preserve existing SEO fields and disabled tracking settings during legacy imports. Require an authorized user for custom post exports.
+* Use the WordPress time zone for local Event start times and preserve dates and explicit offsets.
 
 = 5.5.1 =
 * Added request limits, retry guidance and a versioning policy for the public tools.
@@ -272,6 +282,9 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 * Performance optimizations
 
 == Upgrade Notice ==
+
+= 5.6.0 =
+Back up the site and its encryption key. Existing keys remain readable. After saving new credentials, reverting to older releases may require re-entering them. Use an authorized --user for WP-CLI post exports.
 
 = 5.2.0 =
 Adds sitemap, redirect, product schema, and AI improvements. Existing redirect rules are upgraded automatically. Short taxonomy URLs and crawl cleanup are optional.

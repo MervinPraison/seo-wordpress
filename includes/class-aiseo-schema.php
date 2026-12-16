@@ -2360,6 +2360,24 @@ class AISEO_Schema {
         return $schema;
     }
 
+    /** Interpret editor times in the site's timezone, keeping explicit offsets from imports. */
+    private static function event_start_iso($value) {
+        if (!is_string($value) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2})(?::(\d{2}))?(Z|[+-](?:(?:0\d|1[0-3]):?[0-5]\d|14:?00))?)?$/D', $value, $parts)
+            || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+            return '';
+        }
+        if (!isset($parts[4])) {
+            return $value;
+        }
+
+        $local = substr($value, 0, 16) . ':' . (isset($parts[5]) && $parts[5] !== '' ? $parts[5] : '00');
+        $offset = $parts[6] ?? '';
+        $format = '!Y-m-d\TH:i:s' . ($offset === '' ? '' : 'P');
+        $date = DateTimeImmutable::createFromFormat($format, $local . $offset, wp_timezone());
+        // PHP normalizes invalid clock times and nonexistent spring-forward hours.
+        return $date && $date->format('Y-m-d\TH:i:s') === $local ? $date->format(DATE_ATOM) : '';
+    }
+
     /**
      * Event markup from post meta, with organisation address as location fallback.
      *
@@ -2368,16 +2386,7 @@ class AISEO_Schema {
      */
     private function event_from_post($post) {
         $start = get_post_meta($post->ID, '_aiseo_event_start', true);
-        $start_iso = '';
-        if (is_string($start) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $start)) {
-            $timestamp = strtotime($start);
-            if ($timestamp) {
-                $start_iso = gmdate('c', $timestamp);
-            }
-        }
-        if ($start_iso === '') {
-            $start_iso = get_post_time('c', true, $post);
-        }
+        $start_iso = $start === '' ? get_post_time('c', true, $post) : self::event_start_iso($start);
         if (!is_string($start_iso) || $start_iso === '') {
             return false;
         }

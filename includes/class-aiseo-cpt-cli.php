@@ -18,6 +18,17 @@ if (!defined('WP_CLI') || !WP_CLI) {
  * Custom Post Type WP-CLI Commands
  */
 class AISEO_CPT_CLI {
+
+    /** Check type-level access before reading rows, running AI or opening an output file. */
+    private function require_editor($post_type) {
+        $type = get_post_type_object($post_type);
+        if (!$type) {
+            WP_CLI::error(sprintf('Post type "%s" does not exist', $post_type));
+        }
+        if (!get_current_user_id() || empty($type->cap->edit_posts) || !current_user_can($type->cap->edit_posts)) {
+            WP_CLI::error(sprintf('Supply --user=<login> for a WordPress user allowed to edit posts of type "%s".', $post_type));
+        }
+    }
     
     /**
      * List all custom post types
@@ -208,9 +219,9 @@ class AISEO_CPT_CLI {
      *
      * ## EXAMPLES
      *
-     *     wp aiseo cpt posts product
-     *     wp aiseo cpt posts product --limit=50
-     *     wp aiseo cpt posts product --format=json
+     *     wp --user=editor aiseo cpt posts product
+     *     wp --user=editor aiseo cpt posts product --limit=50
+     *     wp --user=editor aiseo cpt posts product --format=json
      *
      * @param array $args Positional arguments
      * @param array $assoc_args Associative arguments
@@ -220,20 +231,19 @@ class AISEO_CPT_CLI {
         $limit = isset($assoc_args['limit']) ? absint($assoc_args['limit']) : 20;
         $format = isset($assoc_args['format']) ? $assoc_args['format'] : 'table';
         
-        if (!post_type_exists($post_type)) {
-            WP_CLI::error(sprintf('Post type "%s" does not exist', $post_type));
-        }
+        $this->require_editor($post_type);
         
         $cpt = new AISEO_CPT();
         $posts = $cpt->get_posts_by_type($post_type, ['posts_per_page' => $limit]);
         
-        if (empty($posts)) {
-            WP_CLI::warning(sprintf('No posts found for post type: %s', $post_type));
-            return;
+        if ($format === 'table') {
+            if (empty($posts)) {
+                WP_CLI::warning(sprintf('No editable posts found for post type: %s', $post_type));
+                return;
+            }
+            WP_CLI::log(sprintf('Found %d post(s) for type: %s', count($posts), $post_type));
+            WP_CLI::log('');
         }
-        
-        WP_CLI::log(sprintf('Found %d post(s) for type: %s', count($posts), $post_type));
-        WP_CLI::log('');
         
         if ($format === 'ids') {
             $ids = array_column($posts, 'ID');
@@ -321,10 +331,10 @@ class AISEO_CPT_CLI {
      *
      * ## EXAMPLES
      *
-     *     wp aiseo cpt bulk-generate product
-     *     wp aiseo cpt bulk-generate product --limit=50
-     *     wp aiseo cpt bulk-generate product --overwrite
-     *     wp aiseo cpt bulk-generate product --meta-types=title
+     *     wp --user=editor aiseo cpt bulk-generate product
+     *     wp --user=editor aiseo cpt bulk-generate product --limit=50
+     *     wp --user=editor aiseo cpt bulk-generate product --overwrite
+     *     wp --user=editor aiseo cpt bulk-generate product --meta-types=title
      *
      * @param array $args Positional arguments
      * @param array $assoc_args Associative arguments
@@ -335,9 +345,7 @@ class AISEO_CPT_CLI {
         $overwrite = isset($assoc_args['overwrite']);
         $meta_types = isset($assoc_args['meta-types']) ? explode(',', $assoc_args['meta-types']) : ['title', 'description'];
         
-        if (!post_type_exists($post_type)) {
-            WP_CLI::error(sprintf('Post type "%s" does not exist', $post_type));
-        }
+        $this->require_editor($post_type);
         
         WP_CLI::log(sprintf('Post type: %s', $post_type));
         WP_CLI::log(sprintf('Limit: %s', $limit === -1 ? 'All' : $limit));
@@ -384,8 +392,8 @@ class AISEO_CPT_CLI {
      *
      * ## EXAMPLES
      *
-     *     wp aiseo cpt export product
-     *     wp aiseo cpt export product --format=csv --output=/tmp/product-seo.csv
+     *     wp --user=editor aiseo cpt export product
+     *     wp --user=editor aiseo cpt export product --format=csv --output=/tmp/product-seo.csv
      *
      * @param array $args Positional arguments
      * @param array $assoc_args Associative arguments
@@ -395,26 +403,22 @@ class AISEO_CPT_CLI {
         $format = isset($assoc_args['format']) ? $assoc_args['format'] : 'json';
         $output = isset($assoc_args['output']) ? $assoc_args['output'] : null;
         
-        if (!post_type_exists($post_type)) {
-            WP_CLI::error(sprintf('Post type "%s" does not exist', $post_type));
-        }
+        $this->require_editor($post_type);
         
         $cpt = new AISEO_CPT();
         $data = $cpt->export_post_type_data($post_type, $format);
         
+        $content = $format === 'json' ? wp_json_encode($data, JSON_PRETTY_PRINT) : $data;
+        if (!is_string($content)) {
+            WP_CLI::error('Could not encode the export.');
+        }
         if ($output) {
-            if ($format === 'json') {
-                file_put_contents($output, json_encode($data, JSON_PRETTY_PRINT));
-            } else {
-                file_put_contents($output, $data);
+            if (file_put_contents($output, $content) !== strlen($content)) {
+                WP_CLI::error(sprintf('Could not write the export to %s.', $output));
             }
             WP_CLI::success(sprintf('Exported to: %s', $output));
         } else {
-            if ($format === 'json') {
-                WP_CLI::log(json_encode($data, JSON_PRETTY_PRINT));
-            } else {
-                WP_CLI::log($data);
-            }
+            WP_CLI::log($content);
         }
     }
 }

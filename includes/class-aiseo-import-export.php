@@ -1367,7 +1367,7 @@ class AISEO_Import_Export {
                     'imported' => $imported_total,
                     'success' => $imported_total,
                     'count' => $imported_total,
-                    'skipped' => 0,
+                    'skipped' => $raw['skipped'],
                     'errors' => isset($raw['errors']) && is_array($raw['errors']) ? $raw['errors'] : array(),
                     'details' => $raw,
                 );

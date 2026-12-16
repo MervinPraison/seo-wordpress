@@ -1221,24 +1221,7 @@ class AISEO_Analysis {
      * @return array Analysis result.
      */
     public function check_internal_links($content) {
-        $site_url = get_site_url();
-        $site_host = wp_parse_url($site_url, PHP_URL_HOST);
-
-        preg_match_all('/<a[^>]+href=["\']([^"\']+)["\'][^>]*>/i', (string) $content, $matches);
-        $all_links = $matches[1];
-
-        $internal_count = 0;
-        foreach ($all_links as $link) {
-            $link = trim((string) $link);
-            if ($link === '' || $link[0] === '#') {
-                continue;
-            }
-            if ($link[0] === '/' && (strlen($link) === 1 || $link[1] !== '/')) {
-                $internal_count++;
-            } elseif ($site_host && wp_parse_url($link, PHP_URL_HOST) === $site_host) {
-                $internal_count++;
-            }
-        }
+        $internal_count = AISEO_Link_Index::analysis_counts($content)['internal'];
 
         if ($internal_count >= 2) {
             $score = 100;
@@ -1270,21 +1253,7 @@ class AISEO_Analysis {
      * @return array Analysis result.
      */
     public function check_external_links($content) {
-        $site_host = wp_parse_url(get_site_url(), PHP_URL_HOST);
-
-        preg_match_all('/<a[^>]+href=["\']([^"\']+)["\'][^>]*>/i', (string) $content, $matches);
-        $all_links = $matches[1];
-
-        $external_count = 0;
-        foreach ($all_links as $link) {
-            $link = trim((string) $link);
-            if (strpos($link, 'http://') === 0 || strpos($link, 'https://') === 0) {
-                $link_host = wp_parse_url($link, PHP_URL_HOST);
-                if ($link_host && $link_host !== $site_host) {
-                    $external_count++;
-                }
-            }
-        }
+        $external_count = AISEO_Link_Index::analysis_counts($content)['external'];
 
         if ($external_count >= 1) {
             $score = 100;

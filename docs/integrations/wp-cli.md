@@ -46,6 +46,37 @@ If the namespace is missing, confirm the plugin is active for the selected site 
 
 </Accordion>
 
+## List and export editable posts
+
+Replace `editor` with a WordPress login that can edit the requested post type. Replace `product` with the type you use.
+
+<Tabs>
+<Tab title="Preview the rows">
+
+```sh
+wp --user=editor aiseo cpt posts product --limit=10 --format=json
+```
+
+The JSON output contains only editable posts from the requested batch.
+
+</Tab>
+<Tab title="Export the records">
+
+```sh
+wp --user=editor aiseo cpt export product --format=csv --output=product-seo.csv
+```
+
+The export includes all published posts of that type the user can edit. Choose a new filename to keep an earlier export.
+
+</Tab>
+</Tabs>
+
+<Accordion title="Why does the command ask for a user?">
+
+WordPress CLI commands can run without a signed-in user. Listings, exports and bulk generation require an account with editing permissions for the post type. If the account lacks those permissions, the command stops before opening the export file.
+
+</Accordion>
+
 ## Start with a small task
 
 | Goal | Example |

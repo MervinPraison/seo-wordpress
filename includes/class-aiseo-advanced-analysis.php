@@ -730,27 +730,16 @@ class AISEO_Advanced_Analysis {
     }
 
     private function check_nofollow_external($content) {
-        $site = get_site_url();
-        preg_match_all('/<a\b[^>]*href=(["\'])([^"\']+)\1[^>]*>/i', (string) $content, $matches, PREG_SET_ORDER);
-        $external = 0;
-        $followed = 0;
-        foreach ($matches as $match) {
-            $href = $match[2];
-            if (strpos($href, 'http') !== 0 || strpos($href, $site) !== false) {
-                continue;
-            }
-            $external++;
-            if (stripos($match[0], 'nofollow') === false) {
-                $followed++;
-            }
-        }
+        $counts = AISEO_Link_Index::analysis_counts($content);
+        $external = $counts['external'];
+        $followed = $counts['followed'];
         if ($external === 0) {
             return $this->analysis_result(8, 'ok', __('No external links to check', 'seo-wordpress'));
         }
         if ($followed > 0) {
-            return $this->analysis_result(10, 'good', __('At least one external link can pass PageRank', 'seo-wordpress'));
+            return $this->analysis_result(10, 'good', __('At least one external link is an ordinary editorial link', 'seo-wordpress'));
         }
-        return $this->analysis_result(4, 'ok', __('Every external link is nofollow', 'seo-wordpress'));
+        return $this->analysis_skip(__('All external links are marked nofollow, sponsored or ugc. Keep these attributes where appropriate.', 'seo-wordpress'));
     }
 
     private function check_canonical_url($post_id) {
