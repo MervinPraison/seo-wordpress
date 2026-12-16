@@ -26,6 +26,7 @@ final class AISEO_Visibility {
         }
         $notice = get_transient('aiseo_visibility_notice_' . get_current_user_id());
         delete_transient('aiseo_visibility_notice_' . get_current_user_id());
+        $visibility = $this;
         include AISEO_PLUGIN_DIR . 'admin/views/visibility.php';
     }
 

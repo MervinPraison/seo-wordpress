@@ -3,7 +3,7 @@
 if (!defined('ABSPATH')) {
     exit;
 }
-(function () use ($notice) {
+(static function () use ($notice, $visibility) {
 $views = array(
     'access' => __('URL access', 'seo-wordpress'),
     'traffic' => __('Referrals & crawlers', 'seo-wordpress'),
@@ -62,9 +62,9 @@ $unknown = __('Unavailable', 'seo-wordpress');
     ?>
     <h2><?php esc_html_e('Can crawlers reach this page?', 'seo-wordpress'); ?></h2>
     <p><?php esc_html_e('Check the public page, robots.txt and discovery files without logging in. Your latest check is visible to you for one hour.', 'seo-wordpress'); ?></p>
-    <?php $this->form('access');
+    <?php $visibility->form('access');
     $input('url', __('Published URL on this site', 'seo-wordpress'), $audit['url'] ?? home_url('/'), 'url');
-    $this->end_form(__('Check public access', 'seo-wordpress'));
+    $visibility->end_form(__('Check public access', 'seo-wordpress'));
     if ($audit) :
         ?>
         <h3><?php echo esc_html($audit['url'] . ' · ' . $date($audit['time'])); ?></h3>
@@ -103,9 +103,9 @@ $unknown = __('Unavailable', 'seo-wordpress');
     ?>
     <h2><?php esc_html_e('Which requests reached WordPress?', 'seo-wordpress'); ?></h2>
     <p><?php esc_html_e('Optional counts cover anonymous GET requests for eligible pages. They exclude logged-in visitors, Do Not Track and Global Privacy Control. Cached responses, stripped referrers and concurrent visits can cause undercounts.', 'seo-wordpress'); ?></p>
-    <?php $this->form('traffic'); ?>
+    <?php $visibility->form('traffic'); ?>
     <label><input type="checkbox" name="enable" value="1" <?php checked($enabled); ?>> <?php esc_html_e('Keep daily counts by page ID and recognized source for up to 14 days. Turning this off erases counts and bot lists.', 'seo-wordpress'); ?></label>
-    <?php $this->end_form(__('Save counting preference', 'seo-wordpress'));
+    <?php $visibility->end_form(__('Save counting preference', 'seo-wordpress'));
     if ($enabled) :
         $days = AISEO_Visibility_Traffic::days();
         if ($days) {
@@ -125,15 +125,15 @@ $unknown = __('Unavailable', 'seo-wordpress');
         } else {
             echo '<p>' . esc_html__('No recognized requests yet.', 'seo-wordpress') . '</p>';
         }
-        $this->form('ranges'); ?>
+        $visibility->form('ranges'); ?>
         <p><?php esc_html_e('Compare the direct connection address against OpenAI’s public ranges for 24 hours. No visitor information goes to OpenAI. Reverse proxies can hide a match. Other crawlers stay unverified.', 'seo-wordpress'); ?></p>
-        <?php $this->end_form(get_transient('aiseo_visibility_ranges') ? __('Refresh OpenAI IP lists', 'seo-wordpress') : __('Download OpenAI IP lists', 'seo-wordpress'), 'secondary');
+        <?php $visibility->end_form(get_transient('aiseo_visibility_ranges') ? __('Refresh OpenAI IP lists', 'seo-wordpress') : __('Download OpenAI IP lists', 'seo-wordpress'), 'secondary');
     endif; ?>
 <?php elseif ($view === 'bing') : ?>
     <h2><?php esc_html_e('Record Bing AI Performance observations', 'seo-wordpress'); ?></h2>
     <p><a href="https://www.bing.com/webmasters/"><?php esc_html_e('Open Bing Webmaster Tools', 'seo-wordpress'); ?></a>
         <?php esc_html_e('Select AI Performance for this site. Copy one metric at a time. Grounding phrases are sampled retrieval terms, separate from page counts. Recording the same item and dates updates the existing row.', 'seo-wordpress'); ?></p>
-    <?php $this->form('bing');
+    <?php $visibility->form('bing');
     $input('start', __('From', 'seo-wordpress'), '', 'date');
     $input('end', __('Through', 'seo-wordpress'), '', 'date'); ?>
     <label><?php esc_html_e('Report metric', 'seo-wordpress'); ?>
@@ -142,7 +142,7 @@ $unknown = __('Unavailable', 'seo-wordpress');
     <?php
     $input('value', __('Page URL or grounding phrase (leave blank for site totals)', 'seo-wordpress'), '', 'text', false);
     $input('count', __('Citation count (omit for phrases)', 'seo-wordpress'), '', 'number', false);
-    $this->end_form(__('Save manual observation', 'seo-wordpress'));
+    $visibility->end_form(__('Save manual observation', 'seo-wordpress'));
     $bing = get_option('aiseo_visibility_bing', array());
     if ($bing) {
         $table(array(__('Bing · entered manually', 'seo-wordpress'), __('Period', 'seo-wordpress'), __('Metric', 'seo-wordpress'), __('Citations', 'seo-wordpress'), __('Change vs preceding equal period', 'seo-wordpress')));
@@ -167,18 +167,18 @@ $unknown = __('Unavailable', 'seo-wordpress');
     <h2><?php esc_html_e('Which brands appear in an answer?', 'seo-wordpress'); ?></h2>
     <p><?php esc_html_e('Use the same question and locale to compare runs. Add comparison domains under Monitoring → Competitors. Only the question and locale go to your configured AI provider. A pasted answer stays on this site.', 'seo-wordpress'); ?></p>
     <details><summary><?php esc_html_e('Monthly provider sample limit', 'seo-wordpress'); ?> · <?php echo esc_html((string) get_option('aiseo_visibility_budget', 0)); ?></summary>
-    <?php $this->form('budget');
+    <?php $visibility->form('budget');
     $input('limit', __('Provider samples per site per UTC month (0–20)', 'seo-wordpress'), (string) get_option('aiseo_visibility_budget', 0), 'number');
-    $this->end_form(__('Set limit', 'seo-wordpress'), 'secondary'); ?>
+    $visibility->end_form(__('Set limit', 'seo-wordpress'), 'secondary'); ?>
     </details>
-    <?php $this->form('sample');
+    <?php $visibility->form('sample');
     $input('question', __('Question', 'seo-wordpress'), $repeat['question'] ?? '');
     $input('locale', __('Locale', 'seo-wordpress'), $repeat['locale'] ?? str_replace('_', '-', get_locale()));
     $input('aliases', __('Brand names separated by commas', 'seo-wordpress'), isset($repeat['aliases']) ? implode(', ', $repeat['aliases']) : get_bloginfo('name'));
     $input('model', __('Engine and model for a pasted answer', 'seo-wordpress'), '', 'text', false); ?>
     <p><label><?php esc_html_e('Paste a public answer with source URLs, or leave blank to run a sample', 'seo-wordpress'); ?><br><textarea name="answer" rows="4" maxlength="6000" class="large-text"></textarea></label></p>
     <label><input type="checkbox" name="consent" value="1"> <?php esc_html_e('If the answer is blank, send one sample to my AI provider. Charges and provider retries may apply. Failed attempts count. Set any monetary cap at the provider.', 'seo-wordpress'); ?></label>
-    <?php $this->end_form(__('Record sample', 'seo-wordpress'));
+    <?php $visibility->end_form(__('Record sample', 'seo-wordpress'));
     if ($samples) :
         ?>
         <h3><?php esc_html_e('Sample history', 'seo-wordpress'); ?></h3>
@@ -221,11 +221,11 @@ else :
     <?php if (!is_ssl()) : ?>
         <p class="notice notice-warning inline"><?php esc_html_e('Open WordPress admin over HTTPS to enter Google credentials.', 'seo-wordpress'); ?></p>
     <?php else :
-    $this->form('analytics');
+    $visibility->form('analytics');
     $input('property', __('Numeric GA4 property ID', 'seo-wordpress'), $analytics['property'] ?? '');
     $input('token', __('Short-lived OAuth access token', 'seo-wordpress'), '', 'password'); ?>
     <label><input type="checkbox" name="consent" value="1" required> <?php esc_html_e('Request both periods from Google Analytics. Do not store my token.', 'seo-wordpress'); ?></label>
-    <?php $this->end_form(__('Read GA4 results', 'seo-wordpress'));
+    <?php $visibility->end_form(__('Read GA4 results', 'seo-wordpress'));
     endif;
     if ($analytics) :
         ?>
@@ -251,12 +251,12 @@ else :
     <h2><?php esc_html_e('Mobile Core Web Vitals by template', 'seo-wordpress'); ?></h2>
     <p><?php esc_html_e('Check representative pages from each template. Each result shows the 75th percentile of real mobile visits for that URL. The latest 30 URLs are kept. Results are page samples, not full-template averages.', 'seo-wordpress'); ?></p>
     <?php if (is_ssl()) :
-    $this->form('crux');
+    $visibility->form('crux');
     $input('url', __('Published URL', 'seo-wordpress'), home_url('/'), 'url');
     $input('key', __('Chrome UX Report API key', 'seo-wordpress'), '', 'password'); ?>
     <label><input type="checkbox" name="consent" value="1" required> <?php esc_html_e('Send this page URL to Google for field metrics. Do not store my key.', 'seo-wordpress'); ?></label>
     <?php
-    $this->end_form(__('Check field data', 'seo-wordpress'));
+    $visibility->end_form(__('Check field data', 'seo-wordpress'));
     endif;
     $reports = get_option('aiseo_visibility_crux', array());
     if ($reports) {
@@ -278,9 +278,9 @@ endif; ?>
 <hr>
 <details>
     <summary><?php esc_html_e('Manage saved data', 'seo-wordpress'); ?></summary>
-    <?php $this->form('clear'); ?>
+    <?php $visibility->form('clear'); ?>
     <label><input type="checkbox" name="confirm" value="1" required> <?php esc_html_e('Delete shared samples, Bing observations, field results and request counts. Disable counting and paid samples. Clear my access and GA4 reports. Monthly usage reservations remain.', 'seo-wordpress'); ?></label>
-    <?php $this->end_form(__('Clear visibility reports', 'seo-wordpress'), 'delete'); ?>
+    <?php $visibility->end_form(__('Clear visibility reports', 'seo-wordpress'), 'delete'); ?>
 </details>
 </div>
 <?php
