@@ -139,6 +139,12 @@ class AISEO_Homepage_SEO {
      * @param string $keywords Meta keywords
      */
     private function output_meta_tags($title, $description, $keywords) {
+        /* translators: %s: site name. */
+        $fallback = sprintf(__('Read the latest posts on %s.', 'seo-wordpress'), get_bloginfo('name'));
+        if (is_front_page() && trim(get_bloginfo('description')) !== '') {
+            $fallback = get_bloginfo('description');
+        }
+        $description = AISEO_Meta::archive_description($description, $fallback);
         if (!empty($description)) {
             echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
         }

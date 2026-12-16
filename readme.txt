@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.4.1
+Stable tag: 5.4.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -115,6 +115,11 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 10. Choose individual crawl cleanup settings, shown here with shortlink removal enabled.
 
 == Changelog ==
+
+= 5.4.2 =
+* Import assigned Yoast primary topics for custom content. Preview changes in WP-CLI and use the topic in breadcrumbs and structured data.
+* Keep homepage category filters from hiding eligible posts in XML sitemaps. Preserve explicit exclusions, password protection and noindex rules.
+* Use saved archive descriptions and author templates. Add page numbers and fallback descriptions for archives without custom copy.
 
 = 5.4.1 =
 * Speed up XML and HTML sitemaps on sites with large post collections. Keep image and news content separate from media feeds and escape XML captions.

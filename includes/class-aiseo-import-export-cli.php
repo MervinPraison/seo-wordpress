@@ -43,7 +43,7 @@ class AISEO_Import_Export_CLI {
      * : Import only posts with publish status. Omit term and template switches.
      *
      * [--only-fields=<keys>]
-     * : Limit the import to comma-separated mapped post fields, e.g. primary_category,focus_keyword.
+     * : Limit the import to comma-separated mapped post fields, e.g. primary_category,primary_topic.
      *
      * [--include-terms]
      * : Include taxonomy metadata for Yoast, Rank Math, All in One SEO, SEOPress, or SureRank.
@@ -283,7 +283,7 @@ class AISEO_Import_Export_CLI {
      */
     public function yoast($args, $assoc_args) {
         $post_type = isset($assoc_args['post-type']) ? $assoc_args['post-type'] : 'post';
-        $limit = isset($assoc_args['limit']) ? absint($assoc_args['limit']) : -1;
+        $limit = isset($assoc_args['limit']) && (int) $assoc_args['limit'] > 0 ? absint($assoc_args['limit']) : -1;
         $overwrite = isset($assoc_args['overwrite']);
         
         WP_CLI::log('Importing from Yoast SEO...');

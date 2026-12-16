@@ -59,6 +59,49 @@ try {
     $check(strpos($query->request, 'NOT EXISTS') !== false && stripos($query->request, 'LEFT JOIN') === false, 'Sitemap queries avoid multiplying rows with metadata joins');
     $ordinary = new WP_Query(array('post_type' => $type, 'fields' => 'ids', 'posts_per_page' => -1));
     $check(in_array($excluded, $ordinary->posts, true) && strpos($ordinary->request, '_aiseo_exclude_sitemap') === false, 'Sitemap visibility filters never leak to ordinary queries');
+    // Reproduce category filters that target every home/archive list, including secondary queries.
+    register_taxonomy_for_object_type('category', $type);
+    $category = (int) get_option('default_category');
+    wp_set_object_terms($first, array($category), 'category');
+    $front_filter = static function ($current) use ($type, $category) {
+        if ($current->get('post_type') === $type && ($current->is_home || $current->is_archive)) {
+            $current->set('category__not_in', array($category));
+        }
+    };
+    $nested = null;
+    $access_filter = static function ($current) use ($type, $second, &$nested) {
+        if ($current->get('post_type') === $type && $current->get('aiseo_xml_sitemap')) {
+            $current->set('post__not_in', array($second));
+            $nested = new WP_Query(array('post_type' => $type, 'fields' => 'ids', 'posts_per_page' => -1));
+        }
+    };
+    add_action('pre_get_posts', $front_filter);
+    add_action('pre_get_posts', $access_filter, 20);
+    $object = get_post_type_object($type);
+    $has_archive = $object->has_archive;
+    try {
+        foreach (array(false, true) as $archive) {
+            $object->has_archive = $archive;
+            $label = $archive ? 'archive' : 'blog';
+            $nested = null;
+            $filtered = simplexml_load_string($map->generate_sitemap($type));
+            $locations = array_map('strval', $filtered->xpath('//*[local-name()="loc"]'));
+            $check($locations === array($canonical), 'XML ignores the ' . $label . ' category filter while keeping independent access and visibility restrictions');
+            $check($nested && !in_array($first, $nested->posts, true) && in_array($second, $nested->posts, true), 'Nested ' . $label . ' requests retain their original category filter');
+            $stats = $map->get_sitemap_stats();
+            $check($stats['post_types'][$type] === 2, 'XML page counts honor the same access filter as entries for ' . $label . ' queries');
+        }
+        $explicit = $map->query_posts_for_map(array_merge($map->post_args($type), array(
+            'fields' => 'ids', 'aiseo_xml_sitemap' => true, 'category__not_in' => array($category),
+        )));
+        $check(!in_array($first, $explicit->posts, true), 'Explicit category exclusions still apply to XML queries');
+    } finally {
+        $object->has_archive = $has_archive;
+        remove_action('pre_get_posts', $front_filter);
+        remove_action('pre_get_posts', $access_filter, 20);
+        wp_set_object_terms($first, array(), 'category');
+        unregister_taxonomy_for_object_type('category', $type);
+    }
     $path = new ReflectionMethod($map, 'first_map_path');
     $path->setAccessible(true);
     $parse = new ReflectionMethod($map, 'sitemap_var_from_request');

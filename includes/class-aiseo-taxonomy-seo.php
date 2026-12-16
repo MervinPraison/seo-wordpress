@@ -556,6 +556,9 @@ class AISEO_Taxonomy_SEO {
         if ($description === '') {
             $description = $term->description;
         }
+        /* translators: 1: taxonomy term name, 2: site name. */
+        $fallback = sprintf(__('Browse posts filed under %1$s on %2$s.', 'seo-wordpress'), $term->name, get_bloginfo('name'));
+        $description = AISEO_Meta::archive_description($description, $fallback);
         if (!empty($description)) {
             echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
         }

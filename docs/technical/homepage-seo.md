@@ -31,7 +31,7 @@ edges:
 <Tabs>
 <Tab title="Latest posts on the homepage">
 
-Open **AISEO → Settings → Search Appearance → Homepage SEO**. Write the homepage title and description, then save. The setup wizard also offers these fields.
+Open **AISEO → Settings → Search Appearance → Homepage SEO**. Write the homepage title and description, then save. The setup wizard also offers these fields. A blank description falls back to the site tagline, then a summary using the site name. Check the next page of posts for its page number.
 
 </Tab>
 <Tab title="Static homepage">

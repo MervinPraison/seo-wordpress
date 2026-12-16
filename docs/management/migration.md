@@ -49,7 +49,8 @@ Each source can transfer its saved titles and descriptions. Public custom post t
 
 | Source | Other post fields to verify |
 | --- | --- |
-| Yoast SEO, Rank Math, SEOPress | Canonical, primary focus keyword, supported indexing controls, and saved Facebook and X titles and descriptions |
+| Yoast SEO | Assigned primary categories and topics, canonical, focus keyword, indexing controls and social text |
+| Rank Math, SEOPress | Canonical, primary focus keyword, supported indexing controls, and saved Facebook and X titles and descriptions |
 | All in One SEO | Canonical, primary focus keyword, explicit indexing restrictions, and Facebook and X titles and descriptions |
 | The SEO Framework | Canonical, indexing restrictions, and Facebook and X titles and descriptions |
 | Slim SEO | Canonical and noindex |
@@ -80,6 +81,7 @@ Recreate custom schema, unsupported variables, post social images, scripts and s
 ```bash
 wp aiseo import metadata yoast --dry-run --include-terms --include-templates --user=admin
 wp aiseo import metadata yoast --only-fields=primary_category --published-only --dry-run --user=admin
+wp aiseo import metadata yoast --only-fields=primary_topic --published-only --dry-run --user=admin
 wp aiseo import metadata rankmath --post-type=page --dry-run --format=json --user=admin
 wp aiseo import metadata surerank --dry-run --include-terms --user=admin
 ```
@@ -95,6 +97,15 @@ A source may use a template variable that has no equivalent, an external image w
 <Accordion title="Can I recover only Yoast primary categories?">
 
 The second example checks published posts only, including categories hidden from the blog feed. It skips drafts, private posts and scheduled posts. Run term and template imports separately. Remove **--dry-run** when ready. A category must still be assigned to the post. The command preserves existing primary choices and skips unrelated metadata. Run the preview again to confirm zero further changes. Use [SEO change history](/docs/editor/seo-history) to review individual changes.
+
+</Accordion>
+<Accordion title="How do I migrate Yoast primary topics?">
+
+1. Preview the **primary_topic** command above. Add `--post-type=lesson` to limit it to a registered content type named `lesson`.
+2. Check **post.primary_topic** in the report. The public `topic` taxonomy must be registered for that content type. Missing or unassigned topics need review.
+3. Remove `--dry-run` to apply. Run the preview again to confirm zero changes.
+
+Custom post breadcrumbs and their JSON-LD include the topic and its ancestors. Existing categories and permalinks stay intact. If you remove a topic assignment later, the trail stops displaying it.
 
 </Accordion>
 <Accordion title="How do I use the setup wizard or import a Praison backup?">

@@ -58,6 +58,48 @@ class AISEO_Breadcrumbs {
         return (new self())->prefer_primary_category($categories[0], $categories, get_post($post_id));
     }
 
+    /** Resolve an explicitly assigned public topic, never an arbitrary term ID. */
+    public static function assigned_topic($post_id, $value) {
+        if (!is_scalar($value) || !ctype_digit((string) $value) || (int) $value < 1
+            || !is_object_in_taxonomy(get_post_type($post_id), 'topic') || !is_taxonomy_viewable('topic')) {
+            return null;
+        }
+        $terms = get_the_terms($post_id, 'topic');
+        if (is_array($terms)) {
+            foreach ($terms as $term) {
+                if ((string) $term->term_id === (string) $value) {
+                    return $term;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Topic navigation for custom content, shared with the JSON-LD trail. */
+    public static function topic_trail($post) {
+        if (in_array($post->post_type, array('post', 'page', 'product'), true)) {
+            return array();
+        }
+        $topic = self::assigned_topic($post->ID, get_post_meta($post->ID, '_aiseo_primary_topic', true));
+        if (!$topic) {
+            return array();
+        }
+        $ids = array_reverse(get_ancestors($topic->term_id, 'topic', 'taxonomy'));
+        $ids[] = $topic->term_id;
+        $trail = array();
+        foreach (array_unique($ids) as $id) {
+            $term = get_term($id, 'topic');
+            if (!$term instanceof WP_Term) {
+                continue;
+            }
+            $url = get_term_link($term);
+            if (is_string($url) && $url !== '') {
+                $trail[] = array('title' => $term->name, 'url' => $url, 'current' => false);
+            }
+        }
+        return $trail;
+    }
+
     /**
      * Title used in the breadcrumb trail for a post.
      *
@@ -522,6 +564,7 @@ class AISEO_Breadcrumbs {
                         );
                     }
                 }
+                $breadcrumbs = array_merge($breadcrumbs, self::topic_trail($post));
                 $breadcrumbs[] = array(
                     'title' => self::post_title($post),
                     'url' => get_permalink($post),

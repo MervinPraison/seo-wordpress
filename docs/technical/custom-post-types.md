@@ -49,6 +49,11 @@ For example, a book’s canonical URL can appear when the item is published, pub
 </Steps>
 
 <AccordionGroup>
+<Accordion title="Which description appears on a post type archive?">
+
+A saved archive SEO description takes priority over the description registered by the post type. If both are empty, the plugin uses the public type label and site name. Check the archive itself and its second page to verify the page number appears once.
+
+</Accordion>
 <Accordion title="Will removing a post type stop its pages appearing in search?">
 
 Removing a type changes which URLs the plugin advertises to crawlers. Set the item’s [robots directive](robots-meta.md) to request its exclusion from search results.

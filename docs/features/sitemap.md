@@ -55,6 +55,15 @@ Start in **AISEO → Advanced → Custom Post Types** and confirm the post type 
 Reopen the XML. Clear any page or CDN cache that still serves the previous response.
 
 </Accordion>
+<Accordion title="Can a post hidden from the blog still appear in XML?">
+
+Yes. A category filter can hide posts from the blog or an archive while leaving their direct URLs public. Open the posts sitemap and check the canonical URL.
+
+- To omit a post from the directory, use [Exclude from XML sitemap](../technical/sitemap-exclusion.md).
+- To ask search engines to leave the page out of search results, choose **noindex** on the post.
+- To restrict access, use WordPress visibility or access controls. Removing a URL from XML still allows visitors to open it.
+
+</Accordion>
 </AccordionGroup>
 
 | Looking for | Where to go |

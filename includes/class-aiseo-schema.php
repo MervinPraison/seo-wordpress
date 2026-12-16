@@ -1046,6 +1046,9 @@ class AISEO_Schema {
         }
         
         $category = class_exists('AISEO_Breadcrumbs') ? AISEO_Breadcrumbs::primary_category($post->ID) : null;
+        if (!$category && class_exists('AISEO_Breadcrumbs')) {
+            $category = AISEO_Breadcrumbs::assigned_topic($post->ID, get_post_meta($post->ID, '_aiseo_primary_topic', true));
+        }
         if ($category) {
             $schema['articleSection'] = $category->name;
         }
@@ -1088,6 +1091,9 @@ class AISEO_Schema {
         }
 
         $category = class_exists('AISEO_Breadcrumbs') ? AISEO_Breadcrumbs::primary_category($post->ID) : null;
+        if (!$category && class_exists('AISEO_Breadcrumbs')) {
+            $category = AISEO_Breadcrumbs::assigned_topic($post->ID, get_post_meta($post->ID, '_aiseo_primary_topic', true));
+        }
         if ($category) {
             $schema['articleSection'] = $category->name;
         }
@@ -2077,6 +2083,17 @@ class AISEO_Schema {
             }
         }
         
+        if (class_exists('AISEO_Breadcrumbs')) {
+            foreach (AISEO_Breadcrumbs::topic_trail($post) as $topic) {
+                $breadcrumbs[] = array(
+                    '@type' => 'ListItem',
+                    'position' => $position++,
+                    'name' => $topic['title'],
+                    'item' => $topic['url'],
+                );
+            }
+        }
+
         // Add parent pages
         if ($post->post_parent) {
             $parent_id = $post->post_parent;

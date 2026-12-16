@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 class AISEO_Editorial_History {
     const KEY = '_aiseo_edit_history';
-    const FIELDS = array('meta_title', 'meta_description', 'focus_keyword', 'canonical_url', 'primary_category',
+    const FIELDS = array('meta_title', 'meta_description', 'focus_keyword', 'canonical_url', 'primary_category', 'primary_topic',
         'noindex', 'nofollow', 'noarchive', 'nosnippet', 'noimageindex', 'robots_index', 'robots_follow',
         'exclude_sitemap', 'og_title', 'og_description', 'twitter_title', 'twitter_description', 'schema_type', 'cornerstone');
     private static $previous = array();
@@ -81,7 +81,9 @@ class AISEO_Editorial_History {
                 return false;
             }
             $current = metadata_exists('post', $id, $key) ? get_post_meta($id, $key, true) : null;
-            if ($current !== $entry['after'] || ($key === '_aiseo_primary_category' && $entry['before'] && !has_category((int) $entry['before'], $id))) {
+            if ($current !== $entry['after']
+                || ($key === '_aiseo_primary_topic' && $entry['before'] && !AISEO_Breadcrumbs::assigned_topic($id, $entry['before']))
+                || ($key === '_aiseo_primary_category' && $entry['before'] && !has_category((int) $entry['before'], $id))) {
                 return false;
             }
             self::$reason = 'Restore';

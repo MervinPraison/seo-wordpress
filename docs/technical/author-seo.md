@@ -36,6 +36,11 @@ Save the profile. Open the public archive using the author link on one of their 
 </Steps>
 
 <AccordionGroup>
+<Accordion title="What happens if the SEO description is blank?">
+
+The author description template can combine `%author%`, `%author_bio%` and `%sitename%`. The default uses the public biography. If no copy is available, the archive uses the public display name and site name.
+
+</Accordion>
 <Accordion title="Why is this author absent from the sitemap?">
 
 Select **Noindex this author archive** to keep this public profile out of search. Check the site-wide author noindex setting as well.

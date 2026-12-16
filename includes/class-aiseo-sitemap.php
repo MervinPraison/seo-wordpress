@@ -18,7 +18,7 @@ class AISEO_Sitemap {
     /**
      * Sitemap cache key
      */
-    const CACHE_KEY = 'aiseo_sitemap_cache';
+    const CACHE_KEY = 'aiseo_sitemap_cache_v3';
     
     /**
      * Cache duration (12 hours)
@@ -505,6 +505,12 @@ class AISEO_Sitemap {
         }
         // Filter before pagination so thousands of ordinary posts do not generate empty media maps.
         $args['aiseo_media_kind'] = $kind;
+        return $this->query_xml_posts($args);
+    }
+
+    /** XML queries are discovery lists, separate from the theme's front-end views. */
+    private function query_xml_posts($args) {
+        $args['aiseo_xml_sitemap'] = true;
         return $this->query_posts_for_map($args);
     }
 
@@ -514,6 +520,15 @@ class AISEO_Sitemap {
      */
     public function query_posts_for_map($args) {
         $query = new WP_Query();
+        // WordPress classifies secondary lists as home or archive by default.
+        // Mark only this XML query before front-end category filters run. Keep
+        // existing taxonomy constraints and independent access filters intact.
+        $classify = static function ($current) use ($query) {
+            if ($current === $query && $current->get('aiseo_xml_sitemap')) {
+                $current->is_home = false;
+                $current->is_archive = false;
+            }
+        };
         $filter = function ($where, $current) use ($query) {
             if ($current !== $query) {
                 return $where;
@@ -528,12 +543,14 @@ class AISEO_Sitemap {
             )";
             return $this->media_where($where, $current);
         };
+        add_action('parse_query', $classify, 0);
         add_filter('posts_where', $filter, 10, 2);
         try {
             $args['suppress_filters'] = false;
             $query->query($args);
             return $query;
         } finally {
+            remove_action('parse_query', $classify, 0);
             remove_filter('posts_where', $filter, 10);
         }
     }
@@ -743,7 +760,7 @@ class AISEO_Sitemap {
             $args['tax_query'][] = $query_args['tax_query'];
             unset($query_args['tax_query']);
         }
-        $posts = $this->query_posts_for_map(array_merge($args, array(
+        $posts = $this->query_xml_posts(array_merge($args, array(
             'post_status' => 'publish',
             'posts_per_page' => 1,
             'orderby' => 'modified',
@@ -851,7 +868,7 @@ class AISEO_Sitemap {
         
         // Get posts
         $posts = in_array($post_type, $this->get_enabled_post_types(), true)
-            ? $this->query_posts_for_map(array_merge($this->post_args($post_type), array('paged' => max(1, (int) $page))))->posts : array();
+            ? $this->query_xml_posts(array_merge($this->post_args($post_type), array('paged' => max(1, (int) $page))))->posts : array();
         
         foreach ($posts as $post) {
             $xml .= $this->generate_url_entry($post);
@@ -962,7 +979,7 @@ class AISEO_Sitemap {
     }
 
     private function post_summary($post_type) {
-        return $this->query_posts_for_map(array_merge($this->post_args($post_type), array(
+        return $this->query_xml_posts(array_merge($this->post_args($post_type), array(
             'posts_per_page' => 1, 'fields' => 'ids', 'no_found_rows' => false,
         )));
     }

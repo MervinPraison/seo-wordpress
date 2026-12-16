@@ -23,6 +23,7 @@ class AISEO_Meta {
         add_action('wp_head', array($this, 'inject_meta_tags'), 1);
         add_action('wp_head', array($this, 'output_author_description'), 2);
         add_action('wp_head', array($this, 'output_post_type_description'), 2);
+        add_action('wp_head', array($this, 'output_date_description'), 2);
         add_action('wp_head', array($this, 'output_archive_canonical'), 2);
         add_filter('wp_robots', array($this, 'filter_post_robots'), 20);
         add_action('show_user_profile', array($this, 'render_author_seo_fields'));
@@ -395,46 +396,79 @@ class AISEO_Meta {
         return is_string($url) && $url !== '' ? $url : get_author_posts_url($id);
     }
 
-    /**
-     * Use the author biography as the archive description.
-     */
+    /** Keep saved first-page copy intact. Distinguish subsequent archive pages. */
+    public static function archive_description($value, $fallback = '') {
+        $description = is_string($value) ? wp_strip_all_tags($value, true) : '';
+        if ($description === '') {
+            $description = AISEO_Helpers::truncate_text(wp_strip_all_tags($fallback, true), 160);
+        }
+        $page = max((int) get_query_var('paged'), (int) get_query_var('page'));
+        if ($description !== '' && $page > 1) {
+            /* translators: %d: archive page number. */
+            $label = sprintf(__('Page %d', 'seo-wordpress'), $page);
+            if (!preg_match('/(?<![\pL\pN])' . preg_quote($label, '/') . '(?![\pL\pN])/iu', $description)) {
+                $description = $label . ' — ' . $description;
+            }
+        }
+        return $description;
+    }
+
+    /** Prefer the author's SEO description, then public biography and display name. */
     public function output_author_description() {
-        if (!is_author()) {
+        if (!is_author() || is_search() || is_404() || is_tax() || is_category() || is_tag()) {
             return;
         }
         $user = get_queried_object();
         if (!$user instanceof WP_User) {
             return;
         }
-        $description = get_user_meta($user->ID, '_aiseo_description', true);
-        if (!is_string($description) || trim($description) === '') {
-            $description = get_user_meta($user->ID, 'description', true);
+        $bio = (new AISEO_Title_Templates())->format_author_description($user);
+        if (!is_string($bio) || wp_strip_all_tags($bio, true) === '') {
+            /* translators: 1: author display name, 2: site name. */
+            $bio = sprintf(__('Browse posts by %1$s on %2$s.', 'seo-wordpress'), $user->display_name, get_bloginfo('name'));
         }
-        if (!is_string($description) || trim($description) === '') {
-            return;
-        }
-        $description = AISEO_Helpers::truncate_text(wp_strip_all_tags($description), 160);
-        if ($description === '') {
-            return;
-        }
+        $description = self::archive_description(get_user_meta($user->ID, '_aiseo_description', true), $bio);
         echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
     }
 
-    /**
-     * Use the post type description on its archive.
-     */
+    /** Prefer saved post type metadata over the description used at registration. */
     public function output_post_type_description() {
-        if (!is_post_type_archive()) {
+        if (!is_post_type_archive() || is_author() || is_date() || is_search() || is_404() || is_tax() || is_category() || is_tag()) {
             return;
         }
         $post_type = get_queried_object();
-        if (!$post_type instanceof WP_Post_Type || !is_string($post_type->description)) {
+        if (!$post_type instanceof WP_Post_Type) {
             return;
         }
-        $description = AISEO_Helpers::truncate_text(wp_strip_all_tags($post_type->description), 160);
-        if ($description === '') {
+        $settings = (new AISEO_CPT())->get_archive_seo($post_type->name);
+        $fallback = $post_type->description;
+        if (!is_string($fallback) || wp_strip_all_tags($fallback, true) === '') {
+            /* translators: 1: plural content type label, 2: site name. */
+            $fallback = sprintf(__('Browse %1$s on %2$s.', 'seo-wordpress'), $post_type->labels->name, get_bloginfo('name'));
+        }
+        $description = self::archive_description($settings['meta_description'], $fallback);
+        echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+    }
+
+    /** Use the archive query date, even on an empty archive with no loop post. */
+    public function output_date_description() {
+        if (!is_date() || is_author() || is_search() || is_404() || is_tax() || is_category() || is_tag()) {
             return;
         }
+        $compact = (string) get_query_var('m');
+        $year = (int) get_query_var('year') ?: (int) substr($compact, 0, 4);
+        $month = (int) get_query_var('monthnum') ?: (int) substr($compact, 4, 2);
+        $day = (int) get_query_var('day') ?: (int) substr($compact, 6, 2);
+        if (!checkdate($month ?: 1, $day ?: 1, $year)) {
+            return;
+        }
+        $period = (string) $year;
+        if ($month) {
+            $format = $day ? get_option('date_format') : _x('F Y', 'monthly archives date format', 'seo-wordpress');
+            $period = wp_date($format, gmmktime(12, 0, 0, $month, $day ?: 1, $year), new DateTimeZone('UTC'));
+        }
+        /* translators: 1: calendar day, month or year, 2: site name. */
+        $description = self::archive_description('', sprintf(__('Browse posts from %1$s on %2$s.', 'seo-wordpress'), $period, get_bloginfo('name')));
         echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
     }
 

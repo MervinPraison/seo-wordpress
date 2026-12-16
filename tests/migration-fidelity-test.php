@@ -125,6 +125,60 @@ try {
         delete_post_meta($post, '_aioseop_title');
     }
 
+    // A topic belongs to the site's custom taxonomy and must never be assigned as a category.
+    $topic_type = 'aiseo_lesson';
+    $assert(!taxonomy_exists('topic') && !post_type_exists($topic_type), 'Topic fixtures run on a disposable site.');
+    register_post_type($topic_type, array('public' => true, 'has_archive' => true));
+    register_taxonomy('topic', $topic_type, array('public' => true, 'hierarchical' => true));
+    $lesson = wp_insert_post(array('post_title' => 'Lessons', 'post_status' => 'publish', 'post_type' => $topic_type));
+    $parent = wp_insert_term($prefix . '-course', 'topic')['term_id'];
+    $child = wp_insert_term($prefix . '-lesson', 'topic', array('parent' => $parent))['term_id'];
+    try {
+        $topics = array('published_only' => true, 'only_fields' => array('primary_topic'), 'post_type' => $topic_type);
+        $permalink = get_permalink($lesson);
+        update_post_meta($lesson, '_yoast_wpseo_primary_topic', (string) $child);
+        $assert($importer->get_source_counts()['yoast'] >= 2, 'Topic-only posts participate in Yoast detection.');
+        foreach (array('0', '-1', (string) $term_id, (string) $child) as $bad) {
+            update_post_meta($lesson, '_yoast_wpseo_primary_topic', $bad);
+            $review = $importer->import_from('yoast', $topics);
+            $assert($review['fields']['post.primary_topic']['review'] === 1 && !metadata_exists('post', $lesson, '_aiseo_primary_topic'), 'Invalid or unassigned topic requires review.');
+        }
+        wp_set_object_terms($lesson, array((int) $child), 'topic');
+        $dry = $importer->import_from('yoast', $topics + array('dry_run' => true));
+        $assert($dry['count'] === 1 && !metadata_exists('post', $lesson, '_aiseo_primary_topic'), 'Topic preview makes no changes.');
+        wp_set_current_user(0);
+        $blocked = $importer->import_from('yoast', $topics);
+        wp_set_current_user($original_user);
+        $assert($blocked['failed'] === 1 && !metadata_exists('post', $lesson, '_aiseo_primary_topic'), 'Topic apply requires edit access.');
+        update_post_meta($lesson, '_aiseo_primary_topic', '0');
+        $assert($importer->import_from('yoast', $topics)['fields']['post.primary_topic']['preserved'] === 1, 'Explicit topic opt-out is preserved.');
+        delete_post_meta($lesson, '_aiseo_primary_topic');
+        $apply = $importer->import_from('yoast', $topics);
+        $assert($apply['fields'] === $dry['fields'] && (int) get_post_meta($lesson, '_aiseo_primary_topic', true) === (int) $child
+            && !metadata_exists('post', $lesson, '_aiseo_primary_category') && get_permalink($lesson) === $permalink, 'Topic migration leaves categories and permalinks unchanged.');
+        $assert($importer->import_from('yoast', $topics)['count'] === 0, 'Topic migration is idempotent.');
+        $trail = AISEO_Breadcrumbs::topic_trail(get_post($lesson));
+        $markup = (new AISEO_Schema())->generate_schema($lesson, 'article');
+        $assert(array_column($trail, 'title') === array($prefix . '-course', $prefix . '-lesson')
+            && in_array($trail[1]['url'], array_column($markup['breadcrumb']['itemListElement'], 'item'), true)
+            && $markup['main']['articleSection'] === $trail[1]['title'], 'Primary topic and ancestors appear in navigation and schema.');
+        $history = AISEO_Editorial_History::entries($lesson);
+        $assert($history[0]['field'] === '_aiseo_primary_topic' && AISEO_Editorial_History::restore($lesson, $history[0]['id'])
+            && !metadata_exists('post', $lesson, '_aiseo_primary_topic'), 'Undo removes the migrated choice without deleting the topic assignment.');
+        $legacy = $importer->import_from_yoast(array('post_type' => $topic_type));
+        $assert($legacy['success'] === 1 && (int) get_post_meta($lesson, '_aiseo_primary_topic', true) === (int) $child,
+            'The legacy Yoast command shares the validated topic importer.');
+        wp_set_object_terms($lesson, array(), 'topic');
+        $assert(!AISEO_Breadcrumbs::topic_trail(get_post($lesson)), 'Removed topic no longer appears in breadcrumbs.');
+    } finally {
+        wp_set_current_user($original_user);
+        wp_delete_post($lesson, true);
+        wp_delete_term($child, 'topic');
+        wp_delete_term($parent, 'topic');
+        unregister_taxonomy('topic');
+        unregister_post_type($topic_type);
+    }
+
     update_term_meta($term_id, 'rank_math_description', '%term% reference');
     update_term_meta($term_id, 'rank_math_robots', array('nofollow', 'noarchive'));
     update_option('rank-math-options-titles', array('pt_page_title' => '%title% %sep% %sitename%', 'title_separator' => '~'));

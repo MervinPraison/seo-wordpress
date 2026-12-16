@@ -97,7 +97,7 @@ class AISEO_Import_Export {
             $wpdb->prepare(
                 "SELECT
                     CASE
-                        WHEN meta_key IN (%s, %s, %s, %s, %s) THEN 'yoast'
+                        WHEN meta_key IN (%s, %s, %s, %s, %s, %s) THEN 'yoast'
                         WHEN meta_key IN (%s, %s, %s, %s) THEN 'rankmath'
                         WHEN meta_key IN (%s, %s, %s, %s) THEN 'seopress'
                         WHEN meta_key IN (%s, %s, %s, %s) THEN 'praison'
@@ -105,13 +105,13 @@ class AISEO_Import_Export {
                     COUNT(DISTINCT post_id) AS post_count
                 FROM {$wpdb->postmeta}
                 WHERE meta_value <> ''
-                    AND meta_key IN (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    AND meta_key IN (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 GROUP BY source",
-                '_yoast_wpseo_title', '_yoast_wpseo_metadesc', '_yoast_wpseo_focuskw', '_yoast_wpseo_canonical', '_yoast_wpseo_primary_category',
+                '_yoast_wpseo_title', '_yoast_wpseo_metadesc', '_yoast_wpseo_focuskw', '_yoast_wpseo_canonical', '_yoast_wpseo_primary_category', '_yoast_wpseo_primary_topic',
                 'rank_math_title', 'rank_math_description', 'rank_math_focus_keyword', 'rank_math_canonical_url',
                 '_seopress_titles_title', '_seopress_titles_desc', '_seopress_analysis_target_kw', '_seopress_robots_canonical',
                 '_praison_seo_title', '_praison_seo_description', '_praison_seo_keywords', '_praison_seo_canonical',
-                '_yoast_wpseo_title', '_yoast_wpseo_metadesc', '_yoast_wpseo_focuskw', '_yoast_wpseo_canonical', '_yoast_wpseo_primary_category',
+                '_yoast_wpseo_title', '_yoast_wpseo_metadesc', '_yoast_wpseo_focuskw', '_yoast_wpseo_canonical', '_yoast_wpseo_primary_category', '_yoast_wpseo_primary_topic',
                 'rank_math_title', 'rank_math_description', 'rank_math_focus_keyword', 'rank_math_canonical_url',
                 '_seopress_titles_title', '_seopress_titles_desc', '_seopress_analysis_target_kw', '_seopress_robots_canonical',
                 '_praison_seo_title', '_praison_seo_description', '_praison_seo_keywords', '_praison_seo_canonical'
@@ -324,7 +324,8 @@ class AISEO_Import_Export {
                         }
                         continue;
                     }
-                    if ($field === 'primary_category' && (!ctype_digit($value) || !has_category((int) $value, $id))) {
+                    if (($field === 'primary_category' && (!ctype_digit($value) || (int) $value < 1 || !has_category((int) $value, $id)))
+                        || ($field === 'primary_topic' && !AISEO_Breadcrumbs::assigned_topic($id, $value))) {
                         if ($report) {
                             $fields[$field] = null;
                         }
@@ -353,6 +354,7 @@ class AISEO_Import_Export {
         return array(
             'yoast' => array(
                 'primary_category' => '_yoast_wpseo_primary_category',
+                'primary_topic' => '_yoast_wpseo_primary_topic',
                 'meta_title' => '_yoast_wpseo_title', 'meta_description' => '_yoast_wpseo_metadesc',
                 'focus_keyword' => '_yoast_wpseo_focuskw', 'canonical_url' => '_yoast_wpseo_canonical',
                 'robots_index' => '_yoast_wpseo_meta-robots-noindex', 'robots_follow' => '_yoast_wpseo_meta-robots-nofollow',
@@ -688,96 +690,18 @@ class AISEO_Import_Export {
      * @return array Import results
      */
     public function import_from_yoast($options = []) {
-        $defaults = [
-            'post_type' => $this->get_default_post_types(),
-            'limit' => -1,
-            'overwrite' => false
-        ];
-        
-        $options = wp_parse_args($options, $defaults);
-        
-        $posts = get_posts([
-            'post_type' => $options['post_type'],
-            'posts_per_page' => $options['limit'],
-            'post_status' => 'any',
-            'fields' => 'ids'
-        ]);
-        
-        if (empty($posts)) {
-            return new WP_Error('no_posts', __('No posts found', 'seo-wordpress'));
+        // Keep the legacy command's scope, including topic-only custom posts.
+        // Reuse the same sanitization, edit permissions and assignment checks as previews.
+        if (!isset($options['only_fields'])) {
+            $options['only_fields'] = array('meta_title', 'meta_description', 'focus_keyword',
+                'canonical_url', 'robots_index', 'robots_follow', 'primary_topic');
         }
-        
-        $results = [
-            'success' => 0,
-            'skipped' => 0,
-            'failed' => 0,
-            'imported_fields' => []
-        ];
-        
-        foreach ($posts as $post_id) {
-            if (!current_user_can('edit_post', $post_id)) {
-                $results['failed']++;
-                continue;
-            }
-
-            $imported = false;
-            
-            // Import meta title
-            $yoast_title = get_post_meta($post_id, '_yoast_wpseo_title', true);
-            if (!empty($yoast_title)) {
-                $existing = get_post_meta($post_id, '_aiseo_meta_title', true);
-                if (empty($existing) || $options['overwrite']) {
-                    update_post_meta($post_id, '_aiseo_meta_title', $yoast_title);
-                    $imported = true;
-                }
-            }
-            
-            // Import meta description
-            $yoast_desc = get_post_meta($post_id, '_yoast_wpseo_metadesc', true);
-            if (!empty($yoast_desc)) {
-                $existing = get_post_meta($post_id, '_aiseo_meta_description', true);
-                if (empty($existing) || $options['overwrite']) {
-                    update_post_meta($post_id, '_aiseo_meta_description', $yoast_desc);
-                    $imported = true;
-                }
-            }
-            
-            // Import focus keyword
-            $yoast_keyword = get_post_meta($post_id, '_yoast_wpseo_focuskw', true);
-            if (!empty($yoast_keyword)) {
-                $existing = get_post_meta($post_id, '_aiseo_focus_keyword', true);
-                if (empty($existing) || $options['overwrite']) {
-                    update_post_meta($post_id, '_aiseo_focus_keyword', $yoast_keyword);
-                    $imported = true;
-                }
-            }
-            
-            // Import canonical URL
-            $yoast_canonical = get_post_meta($post_id, '_yoast_wpseo_canonical', true);
-            if (!empty($yoast_canonical)) {
-                $existing = get_post_meta($post_id, '_aiseo_canonical_url', true);
-                if (empty($existing) || $options['overwrite']) {
-                    update_post_meta($post_id, '_aiseo_canonical_url', $yoast_canonical);
-                    $imported = true;
-                }
-            }
-            
-            $yoast_noindex = get_post_meta($post_id, '_yoast_wpseo_meta-robots-noindex', true);
-            $yoast_nofollow = get_post_meta($post_id, '_yoast_wpseo_meta-robots-nofollow', true);
-            if ($this->import_robot_flags($post_id, $yoast_noindex === '1', $yoast_nofollow === '1', $options['overwrite'])) {
-                $imported = true;
-            }
-            
-            if ($imported) {
-                $results['success']++;
-            } else {
-                $results['skipped']++;
-            }
+        if (!isset($options['post_type'])) {
+            $options['post_type'] = 'any';
         }
-        
-        return $results;
+        return $this->migrate_metadata('yoast', $options);
     }
-    
+
     /**
      * Import from Rank Math
      *
@@ -906,12 +830,12 @@ class AISEO_Import_Export {
                 $changed = false;
                 $failed = false;
                 foreach ($fields as $key => $value) {
-                    $meta_key = $key === 'primary_category' ? '_aiseo_primary_category' : $this->allowed_import_meta_key($key);
+                    $meta_key = in_array($key, array('primary_category', 'primary_topic'), true) ? '_aiseo_' . $key : $this->allowed_import_meta_key($key);
                     if (!$meta_key) {
                         continue;
                     }
                     $existing = get_post_meta($post_id, $meta_key, true);
-                    $protected = in_array($key, array('primary_category', 'robots_index', 'robots_follow', 'robots_archive'), true)
+                    $protected = in_array($key, array('primary_category', 'primary_topic', 'robots_index', 'robots_follow', 'robots_archive'), true)
                         ? metadata_exists('post', $post_id, $meta_key)
                         : $existing !== '';
                     $outcome = self::import_field_outcome($value, $existing, $protected, $options['overwrite']);
