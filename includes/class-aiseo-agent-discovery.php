@@ -39,6 +39,7 @@ class AISEO_Agent_Discovery {
             'markdown_twins'   => '0',
             'accept_markdown'  => '0',
             'public_api'       => '0',
+            'api_fallback'     => '0',
             'mcp_server_card'  => '0',
             'mcp_endpoint_url' => '',
             'content_signal'   => '0',
@@ -80,6 +81,7 @@ class AISEO_Agent_Discovery {
             'markdown_twins',
             'accept_markdown',
             'public_api',
+            'api_fallback',
             'mcp_server_card',
             'content_signal',
         );

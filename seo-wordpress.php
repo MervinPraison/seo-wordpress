@@ -3,7 +3,7 @@
  * Plugin Name: Praison AI SEO
  * Plugin URI: https://seo.praison.ai
  * Description: All-in-one free AI SEO plugin: real-time 20-check analysis, XML sitemaps, schema, redirects, llms.txt, Markdown twins & WP 7.0 AI Connectors.
- * Version: 5.5.0
+ * Version: 5.5.1
  * Author: MervinPraison
  * Author URI: https://mer.vin
  * License: GPL-2.0-or-later
@@ -20,7 +20,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('AISEO_VERSION', '5.5.0');
+define('AISEO_VERSION', '5.5.1');
 
 // Register AJAX actions immediately, before init hooks. Guard so aiseo_init() does not construct AISEO_Admin twice.
 if (is_admin() && defined('DOING_AJAX') && DOING_AJAX) {
@@ -157,6 +157,7 @@ function aiseo_activate_site() {
             'markdown_twins' => '0',
             'accept_markdown' => '0',
             'public_api' => '0',
+            'api_fallback' => '0',
             'mcp_server_card' => '0',
             'mcp_endpoint_url' => '',
             'content_signal' => '0',

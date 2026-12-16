@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.5.0
+Stable tag: 5.5.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -116,6 +116,10 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 10. Choose individual crawl cleanup settings, shown here with shortlink removal enabled.
 
 == Changelog ==
+
+= 5.5.1 =
+* Added request limits, retry guidance and a versioning policy for the public tools.
+* Added an optional guide shortcut at /api and structured errors for unclaimed API paths. Existing WordPress pages and REST routes keep priority.
 
 = 5.5.0 =
 * Added an optional read-only public API, OpenAPI specification, MCP tools and on-site developer documentation.

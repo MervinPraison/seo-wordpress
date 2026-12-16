@@ -91,6 +91,9 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
             'public_api' => current_user_can('manage_options')
                 ? (isset($_POST['aiseo_agent_public_api']) && is_string($_POST['aiseo_agent_public_api']) && '1' === sanitize_key(wp_unslash($_POST['aiseo_agent_public_api'])) ? '1' : '0')
                 : AISEO_Agent_Discovery::get_settings()['public_api'],
+            'api_fallback' => current_user_can('manage_options')
+                ? (isset($_POST['aiseo_agent_api_fallback']) && is_string($_POST['aiseo_agent_api_fallback']) && '1' === sanitize_key(wp_unslash($_POST['aiseo_agent_api_fallback'])) ? '1' : '0')
+                : AISEO_Agent_Discovery::get_settings()['api_fallback'],
             'mcp_server_card' => isset($_POST['aiseo_agent_mcp_server_card']) ? '1' : '0',
             'mcp_endpoint_url' => $raw_mcp_endpoint,
             'content_signal' => isset($_POST['aiseo_agent_content_signal']) ? '1' : '0',
@@ -113,6 +116,7 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
                 'markdown_twins' => $raw_agent_settings['markdown_twins'] === '1' ? '1' : '0',
                 'accept_markdown' => $raw_agent_settings['accept_markdown'] === '1' ? '1' : '0',
                 'public_api' => $raw_agent_settings['public_api'],
+                'api_fallback' => $raw_agent_settings['api_fallback'],
                 'mcp_server_card' => $raw_agent_settings['mcp_server_card'] === '1' ? '1' : '0',
                 'mcp_endpoint_url' => $mcp_url,
                 'content_signal' => $raw_agent_settings['content_signal'] === '1' ? '1' : '0',
@@ -457,6 +461,7 @@ $agent_defaults = array(
     'markdown_twins' => '0',
     'accept_markdown' => '0',
     'public_api' => '0',
+    'api_fallback' => '0',
     'mcp_server_card' => '0',
     'mcp_endpoint_url' => '',
     'content_signal' => '0',
@@ -874,6 +879,12 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                         __('Public read-only API and MCP tools', 'seo-wordpress'),
                         $agent_settings['public_api'] === '1',
                         __('Allow anonymous clients to list public site resources and recent eligible posts. Publishes /openapi.json, /api/praison-seo/ and /.well-known/mcp independently of WordPress REST authentication. Leave off for restricted sites.', 'seo-wordpress')
+                    );
+                    $render_switch(
+                        'aiseo_agent_api_fallback',
+                        __('Use unclaimed /api paths', 'seo-wordpress'),
+                        $agent_settings['api_fallback'] === '1',
+                        __('Requires the public API. Send /api visitors to the guide and return JSON errors for missing paths under /api/. Leave off if another service owns that namespace.', 'seo-wordpress')
                     );
                 }
                 $render_switch(

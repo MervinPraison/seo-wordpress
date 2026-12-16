@@ -190,7 +190,8 @@ function aiseo_dashboard_next_actions($site_is_public, $site_audit, $total, $wiz
         $id = $action['post_id'] ?? 0;
         if ($id && $can_manage && current_user_can('edit_post', $id)) {
             $token = md5($action['label'] . $action['reason']);
-            $state = get_post_meta($id, '_aiseo_next_action', true)[$token] ?? array();
+            $states = get_post_meta($id, '_aiseo_next_action', true);
+            $state = is_array($states) && isset($states[$token]) && is_array($states[$token]) ? $states[$token] : array();
             if (($state['until'] ?? 0) > time()) {
                 continue;
             }

@@ -122,6 +122,9 @@ try {
     update_option('aiseo_enable_social_tags', '1');
     $check($builder->disable_bricks_opengraph(false), 'Bricks defers social output when Praison AI SEO social tags are enabled.');
 
+    // Recommendations below model a site without a previously recorded crawl.
+    add_filter('pre_option_aiseo_link_crawl', '__return_zero');
+    update_post_meta($post_id, '_aiseo_next_action', 'legacy scalar');
     $empty = array('duplicates' => array(), 'missing_description' => array());
     delete_transient('aiseo_redirect_stats');
     $actions = aiseo_dashboard_next_actions(true, $empty, 0, false, false);
@@ -150,6 +153,7 @@ try {
 } catch (Throwable $error) {
     $failure = $error->getMessage();
 } finally {
+    remove_filter('pre_option_aiseo_link_crawl', '__return_zero');
     wp_set_current_user($admin);
     foreach ($posts as $post_id) {
         wp_delete_post($post_id, true);

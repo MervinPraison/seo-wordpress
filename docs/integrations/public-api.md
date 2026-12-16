@@ -59,6 +59,26 @@ Add `https://example.com/.well-known/mcp` as a Streamable HTTP server with no cr
 </Tab>
 </Tabs>
 
+## Requests and compatibility
+
+<Accordion title="Should I enable the /api shortcut?">
+
+Leave **Use unclaimed /api paths** off if another service uses that path. On a site with no existing API root, the switch sends visitors from `/api` to the guide. Missing API links return a structured JSON 404. The public API must also be enabled.
+
+</Accordion>
+
+<Accordion title="What happens if several clients share a network?">
+
+The public JSON endpoints and MCP calls share a 60-request budget per minute. A network proxy, IPv6 prefix or shared counter can group multiple clients. Short-lived counters use a rotating bucket and store no raw IP address. When you receive HTTP 429, wait the seconds in `Retry-After`.
+
+</Accordion>
+
+<Accordion title="How are breaking changes handled?">
+
+Clients should use the versioned `/v1/` paths and tolerate new fields. Breaking changes use a new major path. Check the on-site guide for retirement notices and migration instructions.
+
+</Accordion>
+
 ## Check the response
 
 | Result | What to check |

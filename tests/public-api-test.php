@@ -100,6 +100,25 @@ try {
             return wp_remote_retrieve_body($response);
         };
         $check(strpos($fetch('/', 200), 'service-desc') !== false, 'homepage discovery');
+        $check(!AISEO_Public_API::fallback_enabled(), 'API fallback is separately opted in');
+        update_option($option, array('public_api' => '1', 'api_fallback' => '1'));
+        $check(AISEO_Public_API::fallback_enabled(), 'alias explicitly enabled');
+        $check(strpos($fetch('/api/praison-seo/', 200), 'deprecation policy') !== false, 'API policy');
+        $fetch('/api', 302);
+        $fetch('/api/', 302, 'HEAD');
+        $missing = json_decode($fetch('/api/no-such-resource', 404), true);
+        $check(isset($missing['code'], $missing['message'], $missing['hint']), 'unclaimed API path has useful JSON');
+        $check($fetch('/api/no-such-resource', 404, 'HEAD') === '', 'missing HEAD has no body');
+        $check(strpos($fetch('/apiary/unrelated-missing', 404), 'No such API operation') === false, 'path boundary');
+        $page = wp_insert_post(array('post_type' => 'page', 'post_name' => 'api', 'post_status' => 'publish',
+            'post_title' => 'Existing API page', 'post_content' => 'Existing service guide'));
+        $ids[] = $page;
+        $check($page && strpos($fetch('/api/', 200), 'Existing service guide') !== false, 'real API page wins');
+        $check(strpos($fetch('/api/no-such-resource', 404), 'No such API operation') === false, 'API page owns namespace');
+        update_option($option, array('public_api' => '1'));
+        $limited = wp_remote_get(home_url($root));
+        $check(wp_remote_retrieve_response_code($limited) === 200 && wp_remote_retrieve_header($limited, 'ratelimit')
+            && (int) wp_remote_retrieve_header($limited, 'x-ratelimit-limit') === 60, 'dynamic operations return active quota');
         $check(strpos($fetch(AISEO_Public_API::DOCS, 200), 'curl') !== false, 'documentation');
         $check(json_decode($fetch('/openapi.json', 200), true)['openapi'] === '3.1.0', 'HTTP specification');
         $check(json_decode($fetch($root . 'posts?limit=1', 200), true)['posts'][0]['title'] === $prefix . 'visible', 'HTTP visibility');
@@ -129,7 +148,11 @@ try {
         $check(strpos($fetch('/openapi.json', 404), '"openapi":') === false, 'hidden site has no API');
     }
 } finally {
+    global $wpdb;
     foreach ($ids as $id) {
+        // Deleting a published fixture would create persistent 410 redirects for /api.
+        $wpdb->update($wpdb->posts, array('post_status' => 'draft'), array('ID' => $id));
+        clean_post_cache($id);
         wp_delete_post($id, true);
     }
     foreach (array($option => $settings, 'blog_public' => $public) as $key => $value) {

@@ -22,6 +22,65 @@ final class AISEO_Public_API {
         add_action('template_redirect', array($this, 'serve'), -5);
         add_filter('aiseo_mcp_server_card', array($this, 'server_card'));
         add_action('wp_head', array($this, 'discovery_links'));
+        if (self::fallback_enabled()) {
+            // WordPress 5.4 has no do_redirect_guess_404_permalink filter.
+            add_filter('redirect_canonical', array($this, 'allow_guess'));
+            add_action('template_redirect', array($this, 'fallback'), 11);
+        }
+    }
+
+    /** Optional, never take ownership of a site's existing REST prefix or page. */
+    public static function fallback_enabled() {
+        return (AISEO_Agent_Discovery::get_settings()['api_fallback'] ?? '0') === '1'
+            && self::enabled() && trim(rest_get_url_prefix(), '/') !== 'api';
+    }
+
+    private function fallback_path() {
+        global $wp;
+        if (!is_404() || !self::fallback_enabled() || is_admin() || wp_doing_ajax() || is_feed() || is_preview()
+            || (defined('REST_REQUEST') && REST_REQUEST) || headers_sent()
+            || !isset($_SERVER['REQUEST_METHOD'], $_SERVER['REQUEST_URI'])
+            || !in_array(sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD'])), array('GET', 'HEAD'), true)) {
+            return '';
+        }
+        $path = wp_parse_url(esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])), PHP_URL_PATH);
+        $prefix = wp_parse_url(home_url('/api/'), PHP_URL_PATH);
+        if (!is_string($path) || strpos(trailingslashit($path), $prefix) !== 0
+            || array_diff(array_keys((array) $wp->query_vars), array('name', 'pagename', 'page', 'attachment', 'error', 'category_name'))
+            || get_page_by_path('api') || !apply_filters('aiseo_public_api_fallback', true, $path)) {
+            return '';
+        }
+        return untrailingslashit($path) === untrailingslashit($prefix) ? 'guide' : 'missing';
+    }
+
+    public function allow_guess($allow) {
+        return $allow && $this->fallback_path() !== '' ? false : $allow;
+    }
+
+    public function fallback() {
+        $kind = $this->fallback_path();
+        if ($kind === '' || http_response_code() !== 404) {
+            return;
+        }
+        foreach (headers_list() as $line) {
+            if (stripos($line, 'Location:') === 0 || (stripos($line, 'Content-Type:') === 0 && stripos($line, 'text/html') === false)) {
+                return;
+            }
+        }
+        nocache_headers();
+        if ($kind === 'guide') {
+            if (wp_safe_redirect(home_url(self::DOCS), 302)) {
+                exit;
+            }
+            return;
+        }
+        header('X-Content-Type-Options: nosniff');
+        header('X-Robots-Tag: noindex');
+        header('Content-Type: application/json; charset=UTF-8');
+        if (isset($_SERVER['REQUEST_METHOD']) && 'HEAD' === sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD']))) {
+            exit;
+        }
+        wp_send_json(self::error_body('not_found', 'No such API operation.', 'See ' . home_url(self::DOCS)), 404);
     }
 
     public function discovery_links() {
@@ -97,6 +156,9 @@ final class AISEO_Public_API {
                 $this->docs();
             }
             exit;
+        }
+        if ($route !== self::SPEC) {
+            AISEO_Public_Rate_Limit::enforce();
         }
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public, read-only listing.
         $limit = isset($_GET['limit']) ? sanitize_text_field(wp_unslash($_GET['limit'])) : '5';
@@ -195,6 +257,11 @@ final class AISEO_Public_API {
                     '200' => array('description' => 'Public data', 'content' => array('application/json' => array(
                         'schema' => self::output_schema($operation['outputs']),
                     ))),
+                    '429' => array(
+                        'description' => 'Shared public API and MCP request limit reached. Wait before retrying.',
+                        'headers' => array('Retry-After' => array('description' => 'Seconds until retry.', 'schema' => array('type' => 'integer'))),
+                        'content' => array('application/json' => array('schema' => $error)),
+                    ),
                     'default' => array('description' => 'Request error and correction', 'content' => array('application/json' => array('schema' => $error))),
                 ),
             );
@@ -230,6 +297,7 @@ final class AISEO_Public_API {
         } elseif (strtolower(trim(explode(';', $mime)[0])) !== 'application/json') {
             list($status, $body) = self::rpc_error(-32600, 'Use Content-Type application/json.', null, 415);
         } else {
+            AISEO_Public_Rate_Limit::enforce(true);
             // Read one bounded JSON-RPC message. No files, sessions, writes or privileged operations.
             $input = file_get_contents('php://input', false, null, 0, self::MAX_BODY + 1);
             list($status, $body) = self::rpc($input);
@@ -347,6 +415,13 @@ curl -i "$site/api/praison-seo/v1/posts?limit=3"</code></pre>
                 <p>Read the JSON <code>code</code>, <code>message</code> and <code>hint</code>.
                     Check the limit for HTTP 400, path for 404 and request method for 405.</p>
             </details>
+            <h2 id="rate-limits">Rate limits</h2>
+            <p>The JSON API and MCP tools share a limit of 60 requests per minute per network address or IPv6 prefix.
+                On HTTP 429, wait the number of seconds shown in <code>Retry-After</code> before retrying.</p>
+            <h2 id="deprecation-policy">Versioning and deprecation policy</h2>
+            <p>Use the <code>/v1/</code> routes and ignore unfamiliar response fields. Breaking changes use a new major path.
+                Check this guide for retirement notices and migration instructions before switching versions.
+                No retirement date is set for v1.</p>
             <h2>Connect an MCP client</h2>
             <p>Choose Streamable HTTP and use <code><?php echo esc_url(home_url(self::MCP)); ?></code>.
                 Send one JSON-RPC message per POST (maximum 16 KiB). Replies use JSON. No sessions or standalone event streams.</p>
