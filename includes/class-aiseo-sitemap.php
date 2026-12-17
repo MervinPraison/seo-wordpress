@@ -18,7 +18,7 @@ class AISEO_Sitemap {
     /**
      * Sitemap cache key
      */
-    const CACHE_KEY = 'aiseo_sitemap_cache_v3';
+    const CACHE_KEY = 'aiseo_sitemap_cache_v4';
     
     /**
      * Cache duration (12 hours)
@@ -244,8 +244,8 @@ class AISEO_Sitemap {
         header('Content-Type: application/xml; charset=utf-8');
         header('X-Robots-Tag: noindex, follow');
         
-        echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
-        echo '<?xml-stylesheet type="text/xsl" href="' . esc_url(AISEO_PLUGIN_URL . 'assets/sitemap.xsl') . '"?>' . "\n";
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The stylesheet URL is escaped in xml_prolog().
+        echo $this->xml_prolog();
         echo '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
         
         // Get enabled post types
@@ -315,13 +315,7 @@ class AISEO_Sitemap {
         header('Content-Type: application/xml; charset=utf-8');
         header('X-Robots-Tag: noindex, follow');
 
-        $language = get_option('aiseo_news_language', '');
-        if (!is_string($language) || $language === '') {
-            $language = get_bloginfo('language');
-        }
-        if (! is_string($language) || $language === '') {
-            $language = 'en';
-        }
+        $language = self::normalize_news_language(get_option('aiseo_news_language')) ?: self::default_news_language();
         $publication = get_option('aiseo_news_publication', '');
         if (!is_string($publication) || $publication === '') {
             $publication = wp_strip_all_tags(get_bloginfo('name'));
@@ -329,7 +323,8 @@ class AISEO_Sitemap {
             $publication = wp_strip_all_tags($publication);
         }
 
-        echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The stylesheet URL is escaped in xml_prolog().
+        echo $this->xml_prolog();
         echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">' . "\n";
         foreach ($this->get_news_posts($page) as $post) {
             $loc = AISEO_Meta::local_canonical_url($post);
@@ -352,6 +347,30 @@ class AISEO_Sitemap {
             echo "\t</url>\n";
         }
         echo '</urlset>';
+    }
+
+    /**
+     * Normalize a WordPress locale or a saved language to Google's news format.
+     * Return an empty string when the input is not language-code shaped.
+     */
+    public static function normalize_news_language($locale) {
+        $locale = is_string($locale) ? strtolower(str_replace('_', '-', trim($locale))) : '';
+        if (!preg_match('/^([a-z]{2,3})(?:-[a-z0-9]{2,8})*$/D', $locale, $match)) {
+            return '';
+        }
+        if ($match[1] !== 'zh') {
+            return $match[1];
+        }
+        $subtags = array_slice(explode('-', $locale), 1);
+        // An explicit script takes precedence over the locale's region.
+        if (in_array('hans', $subtags, true)) {
+            return 'zh-cn';
+        }
+        return array_intersect($subtags, array('hant', 'tw', 'hk', 'mo')) ? 'zh-tw' : 'zh-cn';
+    }
+
+    public static function default_news_language() {
+        return self::normalize_news_language(get_bloginfo('language')) ?: 'en';
     }
 
     /**
@@ -390,7 +409,8 @@ class AISEO_Sitemap {
     private function output_video_sitemap($page = 1) {
         header('Content-Type: application/xml; charset=utf-8');
         header('X-Robots-Tag: noindex, follow');
-        echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The stylesheet URL is escaped in xml_prolog().
+        echo $this->xml_prolog();
         echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">' . "\n";
         $schema = class_exists('AISEO_Schema') ? new AISEO_Schema() : null;
         foreach ($this->get_video_posts($page) as $post) {
@@ -429,7 +449,8 @@ class AISEO_Sitemap {
     private function output_image_sitemap($page = 1) {
         header('Content-Type: application/xml; charset=utf-8');
         header('X-Robots-Tag: noindex, follow');
-        echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The stylesheet URL is escaped in xml_prolog().
+        echo $this->xml_prolog();
         echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
         $types = $this->get_enabled_post_types();
         if ($types) {
@@ -803,8 +824,14 @@ class AISEO_Sitemap {
         return $xml . $this->alternate_xml($alternates) . "\t</url>\n";
     }
 
+    /** Shared XML declaration and browser stylesheet for every sitemap. */
+    private function xml_prolog() {
+        return '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+            . '<?xml-stylesheet type="text/css" href="' . esc_url(AISEO_PLUGIN_URL . 'assets/sitemap.css') . '"?>' . "\n";
+    }
+
     private function urlset_open() {
-        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        $xml = $this->xml_prolog();
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' . "\n";
         return $xml;
     }
@@ -861,8 +888,7 @@ class AISEO_Sitemap {
      * @return string Sitemap XML
      */
     public function generate_sitemap($post_type, $page = 1) {
-        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
-        $xml .= '<?xml-stylesheet type="text/xsl" href="' . esc_url(AISEO_PLUGIN_URL . 'assets/sitemap.xsl') . '"?>' . "\n";
+        $xml = $this->xml_prolog();
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"';
         $xml .= ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
         

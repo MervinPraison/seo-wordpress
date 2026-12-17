@@ -38,6 +38,11 @@ Open **AISEO → Settings → Search Appearance**. Choose the noindex switch for
 Save the settings and inspect the public robots tag of an affected URL. Compare it with an eligible page outside that group.
 
 <AccordionGroup>
+<Accordion title="Why do search URLs still show noindex with the switch off?">
+
+Check **Settings → Reading → Search engine visibility**. WordPress still applies its site-wide directive when **Discourage search engines from indexing this site** is checked. Independent rules, such as your paginated archive setting, can also apply.
+
+</Accordion>
 <Accordion title="How do I test a change to paginated archives?">
 
 Open the first page of the archive and then page two. Inspect the robots tag on both URLs to see where the paginated-archive rule applies.

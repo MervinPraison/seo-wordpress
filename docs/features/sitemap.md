@@ -31,7 +31,7 @@ Open **AISEO → Technical SEO → XML Sitemap** and follow the link to `/sitema
 </Step>
 <Step title="Inspect a child file">
 
-Open the posts sitemap and look for the address of a published, public post. Larger collections have numbered files with up to 1,000 candidate entries per page.
+Copy the posts sitemap URL from the index and open it in a new tab. Look for the address of a published, public post. Larger collections have numbered files with up to 1,000 candidate entries per page.
 
 </Step>
 <Step title="Submit the index">
@@ -44,6 +44,13 @@ In your site's **Google Search Console → Sitemaps**, submit the index URL. The
 
 
 <AccordionGroup>
+<Accordion title="What if the browser displays raw XML?">
+
+Find the `loc` values in the source. The sitemap index lists child files. Each child file lists the URLs in that collection.
+
+If the source is valid and you expected the styled view, open **AISEO → Technical SEO → XML Sitemap** and use **Regenerate Sitemap**. Refresh the browser and purge any CDN cache serving older XML.
+
+</Accordion>
 <Accordion title="Why is my public page missing?">
 
 Start in **AISEO → Advanced → Custom Post Types** and confirm the post type is selected. Then check the post itself.

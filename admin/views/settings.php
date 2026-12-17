@@ -316,9 +316,7 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         update_option('aiseo_news_publication', $news_name);
     }
     $news_lang = isset($_POST['aiseo_news_language']) ? sanitize_text_field(wp_unslash($_POST['aiseo_news_language'])) : '';
-    if (!preg_match('/^[A-Za-z]{2,3}(-[A-Za-z]{2,3})?$/', $news_lang)) {
-        $news_lang = '';
-    }
+    $news_lang = AISEO_Sitemap::normalize_news_language($news_lang);
     if ($news_lang === '') {
         delete_option('aiseo_news_language');
     } else {
@@ -786,8 +784,8 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 </div>
                 <div class="aiseo-form-group">
                     <label class="aiseo-form-label" for="aiseo_news_language"><?php esc_html_e('Google News language', 'seo-wordpress'); ?></label>
-                    <input type="text" name="aiseo_news_language" id="aiseo_news_language" class="small-text" value="<?php echo esc_attr((string) get_option('aiseo_news_language', '')); ?>" placeholder="<?php echo esc_attr((string) get_bloginfo('language')); ?>" />
-                    <p class="description"><?php esc_html_e('ISO language such as en or en-GB. Leave empty to use the site language.', 'seo-wordpress'); ?></p>
+                    <input type="text" name="aiseo_news_language" id="aiseo_news_language" class="small-text" value="<?php echo esc_attr(AISEO_Sitemap::normalize_news_language(get_option('aiseo_news_language'))); ?>" placeholder="<?php echo esc_attr(AISEO_Sitemap::default_news_language()); ?>" />
+                    <p class="description"><?php esc_html_e('Use a language code such as en or pt. For Chinese, use zh-cn or zh-tw. Leave empty to use the site language.', 'seo-wordpress'); ?></p>
                 </div>
             </div>
 

@@ -170,10 +170,10 @@ function aiseo_render_technical_seo_view() {
                         <div class="aiseo-stat-label"><?php esc_html_e('Auto-generated', 'seo-wordpress'); ?></div>
                     </div>
                     <div class="aiseo-stat-item">
-                        <div class="aiseo-stat-label"><?php esc_html_e('Cached 24hrs', 'seo-wordpress'); ?></div>
+                        <div class="aiseo-stat-label"><?php esc_html_e('Cache up to 12 hours', 'seo-wordpress'); ?></div>
                     </div>
                     <div class="aiseo-stat-item">
-                        <div class="aiseo-stat-label"><?php esc_html_e('All post types', 'seo-wordpress'); ?></div>
+                        <div class="aiseo-stat-label"><?php esc_html_e('Selected post types', 'seo-wordpress'); ?></div>
                     </div>
                 </div>
 

@@ -56,6 +56,10 @@ class AISEO_Robots {
      * Initialize robots settings
      */
     public function init() {
+        // Control the core search-specific rule without removing other directives.
+        if (remove_filter('wp_robots', 'wp_robots_noindex_search')) {
+            add_filter('wp_robots', array($this, 'filter_core_search_robots'));
+        }
         add_filter('wp_robots', array($this, 'filter_wp_robots'), 20);
         add_filter('robots_txt', array($this, 'block_ai_crawlers'), 15, 2);
         add_filter('robots_txt', array($this, 'woocommerce_paths'), 16, 2);
@@ -101,6 +105,14 @@ class AISEO_Robots {
         return update_option(self::OPTION_KEY, $current);
     }
     
+    /** Apply the core search rule only when search results are set to noindex. */
+    public function filter_core_search_robots($robots) {
+        if (function_exists('wp_robots_noindex_search') && is_search() && $this->get_settings()['noindex_search_results']) {
+            return wp_robots_noindex_search($robots);
+        }
+        return $robots;
+    }
+
     /**
      * Output robots meta tag
      */
@@ -181,12 +193,8 @@ class AISEO_Robots {
             }
         }
         
-        if (is_search()) {
-            if ($settings['noindex_search_results']) {
-                $directives[] = 'noindex';
-            } else {
-                unset($robots['noindex']);
-            }
+        if (is_search() && $settings['noindex_search_results']) {
+            $directives[] = 'noindex';
         }
         
         if (is_attachment()) {

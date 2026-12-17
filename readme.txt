@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.6.0
+Stable tag: 5.6.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -64,7 +64,7 @@ Every plugin feature is free, including WooCommerce product schema, redirects, a
 
 = Get your first result =
 
-* **Starting a site?** Open **AISEO → Setup wizard**, choose **Easy Mode**, and write your homepage search title and description. Visit `/sitemap_index.xml` and follow the posts sitemap to see which URLs it lists.
+* **Starting a site?** Open **AISEO → Setup wizard**, choose **Easy Mode**, and write your homepage search title and description. Visit `/sitemap_index.xml`, then copy and open the posts sitemap URL to see which pages it lists.
 * **Improving an established site?** Open **AISEO → Dashboard → Content Health Audit** and pick a post under **Quick wins — add meta descriptions**. Write a description, check its mobile preview, and update the post. To work through several posts, select them in **Posts → All Posts** and apply **Fill empty SEO descriptions from page text**.
 * **Choosing what to improve next?** Connect Google Search Console and look at your top pages and queries. If a page earns impressions for a relevant query but few clicks, revisit its title and description, then follow its performance over time.
 
@@ -116,6 +116,11 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 10. Choose individual crawl cleanup settings, shown here with shortlink removal enabled.
 
 == Changelog ==
+
+= 5.6.1 =
+* Preserve the site-wide search visibility setting and other noindex directives when the internal search-results switch is off.
+* Display XML sitemap indexes and child maps in current browsers using CSS.
+* Use Google News language codes for saved settings and WordPress locales, including Simplified and Traditional Chinese.
 
 = 5.6.0 =
 * Help AI clients find and cite recent public posts with a checksummed Agent Skills guide when the read-only API is enabled.

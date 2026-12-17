@@ -23,7 +23,7 @@ Publish a story in the public `news` post type, or choose **News article** as th
 </Step>
 <Step title="Check publication details">
 
-In **AISEO → Settings → General & AI**, review the news publication and language fields beside the XML sitemap control. Empty values use the WordPress site name and language.
+In **AISEO → Settings → General & AI**, review the news publication and language fields beside the XML sitemap control. Empty values use the WordPress site name and language. The sitemap uses the base language code for most locales.
 
 </Step>
 <Step title="Inspect the news file">
@@ -34,6 +34,16 @@ Open `/google-news-sitemap.xml`. Locate the article's canonical URL and verify t
 </Steps>
 
 <AccordionGroup>
+<Accordion title="Which language code should I use?">
+
+- **English (United Kingdom)** uses `en`.
+- **Portuguese (Brazil)** uses `pt`.
+- **Simplified Chinese** uses `zh-cn`.
+- **Traditional Chinese** uses `zh-tw`.
+
+Check the `news:language` value in the sitemap. If your publication uses a different language from the WordPress site, enter its code in the Google News language field.
+
+</Accordion>
 <Accordion title="Why is a new blog post missing from the news file?">
 
 Check the story against these conditions.

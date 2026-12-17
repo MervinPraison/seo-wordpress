@@ -1,0 +1,89 @@
+@namespace sitemap url("http://www.sitemaps.org/schemas/sitemap/0.9");
+@namespace image url("http://www.google.com/schemas/sitemap-image/1.1");
+@namespace video url("http://www.google.com/schemas/sitemap-video/1.1");
+@namespace news url("http://www.google.com/schemas/sitemap-news/0.9");
+
+:root {
+    color-scheme: light dark;
+    background: Canvas;
+    color: CanvasText;
+    font: 1rem/1.6 system-ui, sans-serif;
+    margin: 0;
+    padding: clamp(1rem, 4vw, 3rem);
+}
+
+sitemap|sitemapindex,
+sitemap|urlset {
+    display: block;
+    box-sizing: border-box;
+    max-width: 72rem;
+    margin-inline: auto;
+}
+
+sitemap|sitemapindex::before,
+sitemap|urlset::before {
+    display: block;
+    margin-block-end: 1rem;
+    font-size: clamp(1.5rem, 4vw, 2rem);
+    font-weight: 700;
+}
+
+sitemap|sitemapindex::before {
+    content: "XML sitemap index";
+}
+
+sitemap|urlset::before {
+    content: "XML sitemap";
+}
+
+sitemap|sitemapindex:not(:has(sitemap|sitemap))::after,
+sitemap|urlset:not(:has(sitemap|url))::after {
+    content: "No entries";
+}
+
+sitemap|sitemap,
+sitemap|url {
+    display: block;
+    border-block-start: 1px solid GrayText;
+    padding-block: .75rem;
+    overflow-wrap: anywhere;
+}
+
+sitemap|loc {
+    display: block;
+    font-weight: 600;
+}
+
+sitemap|lastmod,
+news|publication_date {
+    display: block;
+    font-size: .875em;
+}
+
+sitemap|lastmod::before {
+    content: "Last modified · ";
+}
+
+sitemap|changefreq,
+sitemap|priority {
+    display: none;
+}
+
+image|image,
+video|video,
+news|news {
+    display: block;
+    margin-block-start: .5rem;
+    padding-inline-start: 1rem;
+    border-inline-start: 2px solid GrayText;
+}
+
+image|image > *,
+video|video > *,
+news|news > * {
+    display: block;
+}
+
+news|language::before {
+    content: " · ";
+}
