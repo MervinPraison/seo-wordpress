@@ -533,11 +533,8 @@ class AISEO_Meta {
         if (!$post instanceof WP_Post) {
             return '';
         }
-        $custom = get_post_meta($post->ID, '_aiseo_canonical_url', true);
-        if (!is_string($custom) || $custom === '') {
-            $custom = get_post_meta($post->ID, '_aiseo_canonical', true);
-        }
-        $permalink = is_string($custom) && $custom !== '' ? $custom : get_permalink($post);
+        $custom = self::saved_canonical_url($post->ID);
+        $permalink = $custom !== '' ? $custom : get_permalink($post);
         if (!is_string($permalink) || $permalink === '') {
             return '';
         }
@@ -557,6 +554,15 @@ class AISEO_Meta {
             return esc_url_raw(trailingslashit($base) . user_trailingslashit($suffix, 'single_paged') . ($query ? '?' . $query : ''));
         }
         return esc_url_raw($permalink);
+    }
+
+    /** Read the current canonical field before falling back to the legacy field. */
+    public static function saved_canonical_url($post_id) {
+        $custom = get_post_meta($post_id, '_aiseo_canonical_url', true);
+        if (!is_string($custom) || $custom === '') {
+            $custom = get_post_meta($post_id, '_aiseo_canonical', true);
+        }
+        return is_string($custom) ? $custom : '';
     }
 
     /** Local discovery files should only advertise URLs belonging to this site. */

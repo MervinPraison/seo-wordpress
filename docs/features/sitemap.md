@@ -57,9 +57,14 @@ Start in **AISEO → Advanced → Custom Post Types** and confirm the post type 
 
 - Turn off **Exclude from XML sitemap** for a post you want listed.
 - Check that the post permits indexing.
-- Inspect the canonical URL. An off-site canonical leaves the post out.
+- Inspect the canonical URL. A post that points to another page stays out of XML. The destination can appear from its own record if it meets the sitemap rules.
 
 Reopen the XML. Clear any page or CDN cache that still serves the previous response.
+
+</Accordion>
+<Accordion title="Why does a numbered file have fewer entries than expected?">
+
+Each file covers up to 1,000 candidates. The sitemap checks canonical URLs as it reads each batch, so a file can have fewer entries or be empty. Omitting a candidate does not pull entries forward from the next file.
 
 </Accordion>
 <Accordion title="Can a post hidden from the blog still appear in XML?">

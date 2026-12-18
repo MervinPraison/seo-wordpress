@@ -38,7 +38,7 @@ Publish an eligible post assigned to the term. Public, queryable taxonomies are 
 </Step>
 <Step title="Find the archive URL">
 
-Open `/sitemap_index.xml`, follow the taxonomy file, and look for the archive's canonical URL. Each term must have eligible content from a selected post type.
+Open `/sitemap_index.xml`, copy the taxonomy file URL, and look for the archive’s own address. An archive can appear when it points to itself and has eligible content from a selected post type.
 
 </Step>
 </Steps>

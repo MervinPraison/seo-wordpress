@@ -34,6 +34,11 @@ Follow one image URL as a signed-out visitor and confirm it opens.
 </Steps>
 
 <AccordionGroup>
+<Accordion title="What if this page points to a different canonical URL?">
+
+The page stays out of the XML sitemap. Check the preferred page separately for its own entries.
+
+</Accordion>
 <Accordion title="Why is an image visible on the page but absent from the sitemap?">
 
 - Check the featured image, WooCommerce gallery or an image tag in stored post content. A photo added only by a theme script can be absent.

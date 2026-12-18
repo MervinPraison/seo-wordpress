@@ -18,7 +18,7 @@ class AISEO_Sitemap {
     /**
      * Sitemap cache key
      */
-    const CACHE_KEY = 'aiseo_sitemap_cache_v4';
+    const CACHE_KEY = 'aiseo_sitemap_cache_v5';
     
     /**
      * Cache duration (12 hours)
@@ -254,8 +254,9 @@ class AISEO_Sitemap {
         foreach ($post_types as $post_type) {
             $query = $this->post_summary($post_type);
             if ($query->posts) {
-                $this->index_pages($this->first_map_path('posts', $post_type), 'wp-sitemap-posts-' . $post_type,
-                    $query->found_posts, get_post_modified_time('c', true, $query->posts[0]));
+                $newest = get_post($query->posts[0]);
+                $lastmod = $newest && $this->post_sitemap_url($newest) !== '' ? get_post_modified_time('c', true, $newest) : '';
+                $this->index_pages($this->first_map_path('posts', $post_type), 'wp-sitemap-posts-' . $post_type, $query->found_posts, $lastmod);
             }
         }
 
@@ -327,7 +328,7 @@ class AISEO_Sitemap {
         echo $this->xml_prolog();
         echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">' . "\n";
         foreach ($this->get_news_posts($page) as $post) {
-            $loc = AISEO_Meta::local_canonical_url($post);
+            $loc = $this->post_sitemap_url($post);
             if (! is_string($loc) || $loc === '') {
                 continue;
             }
@@ -414,7 +415,7 @@ class AISEO_Sitemap {
         echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">' . "\n";
         $schema = class_exists('AISEO_Schema') ? new AISEO_Schema() : null;
         foreach ($this->get_video_posts($page) as $post) {
-            $loc = AISEO_Meta::local_canonical_url($post);
+            $loc = $this->post_sitemap_url($post);
             $video_url = $schema ? $schema->video_url_for_post($post) : '';
             if (!is_string($loc) || $loc === '' || $video_url === '') {
                 continue;
@@ -464,7 +465,7 @@ class AISEO_Sitemap {
                 if (!$images) {
                     continue;
                 }
-                $loc = AISEO_Meta::local_canonical_url($post);
+                $loc = $this->post_sitemap_url($post);
                 if (!is_string($loc) || $loc === '') {
                     continue;
                 }
@@ -684,7 +685,7 @@ class AISEO_Sitemap {
             ));
             if (!is_wp_error($terms)) {
                 foreach ($terms as $term) {
-                    $entry = $this->term_entry($term);
+                    $entry = $this->term_entry($term, true);
                     if ($entry) {
                         $xml .= $this->sitemap_url_entry($entry['url'], $entry['lastmod'], $this->languages()->term_alternates($term));
                     }
@@ -707,7 +708,7 @@ class AISEO_Sitemap {
                 'offset' => ($page - 1) * self::URLS_PER_PAGE,
             )));
             foreach ($users as $user) {
-                $entry = $this->author_entry($user->ID);
+                $entry = $this->author_entry($user->ID, true);
                 if ($entry) {
                     $xml .= $this->sitemap_url_entry($entry['url'], $entry['lastmod']);
                 }
@@ -743,11 +744,16 @@ class AISEO_Sitemap {
         return false;
     }
 
-    /** Resolve the same visible term archive for the XML and HTML sitemaps. */
-    public function term_entry($term) {
+    /** Resolve a visible term archive. XML lists the archive only at its own URL. */
+    public function term_entry($term, $xml = false) {
         $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $term->taxonomy);
-        $url = $meta['canonical'] !== '' ? $meta['canonical'] : get_term_link($term);
-        if (!empty($meta['noindex']) || $this->taxonomy_is_noindex($term->taxonomy) || !AISEO_Meta::is_site_url($url)) {
+        if (!empty($meta['noindex']) || $this->taxonomy_is_noindex($term->taxonomy)) {
+            return array();
+        }
+        $url = $xml
+            ? $this->sitemap_entry_url(get_term_link($term), $meta['canonical'])
+            : ($meta['canonical'] !== '' ? $meta['canonical'] : get_term_link($term));
+        if (!AISEO_Meta::is_site_url($url)) {
             return array();
         }
         $types = array_intersect(get_taxonomy($term->taxonomy)->object_type, $this->get_enabled_post_types());
@@ -762,12 +768,15 @@ class AISEO_Sitemap {
         return $lastmod ? array('url' => $url, 'lastmod' => $lastmod) : array();
     }
 
-    public function author_entry($id) {
+    public function author_entry($id, $xml = false) {
         $robots = (new AISEO_Robots())->get_settings();
         if ($robots['noindex_author_archives'] || in_array(get_user_meta($id, '_aiseo_noindex', true), array(true, 1, '1'), true)) {
             return array();
         }
         $url = AISEO_Meta::author_url($id);
+        if ($xml) {
+            $url = $this->sitemap_entry_url(get_author_posts_url($id), $url);
+        }
         if (!AISEO_Meta::is_site_url($url)) {
             return array();
         }
@@ -905,6 +914,37 @@ class AISEO_Sitemap {
         return $xml;
     }
     
+    private function post_sitemap_url($post) {
+        return $this->sitemap_entry_url(get_permalink($post), AISEO_Meta::saved_canonical_url($post->ID));
+    }
+
+    /** Only the record that owns a URL can list it in XML. */
+    private function sitemap_entry_url($url, $canonical) {
+        $url = is_string($url) ? esc_url_raw($url) : '';
+        if (!AISEO_Meta::is_site_url($url)) {
+            return '';
+        }
+        if ($canonical === '') {
+            return $url;
+        }
+        if (!is_string($canonical)) {
+            return '';
+        }
+        $canonical = esc_url_raw($canonical);
+        return $this->url_identity($url) === $this->url_identity($canonical) ? $url : '';
+    }
+
+    /** Compare equivalent origins without collapsing distinct paths, queries or fragments. */
+    private function url_identity($url) {
+        $parts = wp_parse_url($url);
+        if (empty($parts['scheme']) || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
+            return array();
+        }
+        $scheme = strtolower($parts['scheme']);
+        return array($scheme, strtolower($parts['host']), $parts['port'] ?? ($scheme === 'https' ? 443 : 80),
+            $parts['path'] ?? '/', $parts['query'] ?? null, $parts['fragment'] ?? null);
+    }
+
     /**
      * Generate URL entry for post
      *
@@ -914,7 +954,7 @@ class AISEO_Sitemap {
     private function generate_url_entry($post) {
         $xml = "\t<url>\n";
         
-        $url = AISEO_Meta::local_canonical_url($post);
+        $url = $this->post_sitemap_url($post);
         if ($url === '' || $this->post_is_noindex($post->ID)) {
             return '';
         }

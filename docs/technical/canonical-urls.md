@@ -15,10 +15,10 @@ nodes:
     description: Clearing the override lets the ordinary WordPress permalink identify the post.
   - id: another-local-url
     title: Another local URL
-    description: An eligible local canonical can be used in this plugin's sitemap.
+    description: The duplicate stays out of XML. The preferred page can appear through its own record.
   - id: another-website
     title: Another website
-    description: The post is omitted from this plugin's sitemap when its selected canonical is off-site.
+    description: The post stays out of XML when its canonical points to another site.
 edges:
   - from: preferred-url
     to: its-own-permalink
@@ -53,7 +53,8 @@ A visitor can still open the duplicate URL. To send visitors directly to the mai
 
 | Canonical points to | Effect on the [sitemap](../features/sitemap.md) |
 | --- | --- |
-| Another page on this site | The sitemap can use the eligible local canonical. |
+| The page’s own URL | The page can appear if it meets the sitemap rules. |
+| Another page on this site | The duplicate stays out. Check the destination’s own sitemap entry. |
 | Another website | The post is omitted. |
 
 </Accordion>

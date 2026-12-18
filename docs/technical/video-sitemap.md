@@ -39,6 +39,11 @@ Open `/video-sitemap.xml` and compare the XML fields.
 </Steps>
 
 <AccordionGroup>
+<Accordion title="What if this page points to a different canonical URL?">
+
+The page stays out of the XML sitemap. Check the preferred page separately for its own entries.
+
+</Accordion>
 <Accordion title="Why is a playable video missing from the XML?">
 
 - Check the thumbnail and description.

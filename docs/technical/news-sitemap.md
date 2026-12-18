@@ -34,6 +34,11 @@ Open `/google-news-sitemap.xml`. Locate the article's canonical URL and verify t
 </Steps>
 
 <AccordionGroup>
+<Accordion title="What if this page points to a different canonical URL?">
+
+The page stays out of the XML sitemap. Check the preferred page separately for its own entries.
+
+</Accordion>
 <Accordion title="Which language code should I use?">
 
 - **English (United Kingdom)** uses `en`.

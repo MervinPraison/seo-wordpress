@@ -23,6 +23,7 @@ register_post_type($type, array('public' => true));
 $ids = array();
 $users = array();
 $previous_user = get_current_user_id();
+$fixture_permalink = null;
 $key = '_aiseo_meta_description';
 $create = static function ($title, $extra = array()) use ($type, &$ids) {
     $id = wp_insert_post(array_merge(array('post_type' => $type, 'post_status' => 'publish', 'post_title' => $title), $extra), true);
@@ -45,6 +46,10 @@ try {
     $outside = $create('Offsite');
     update_post_meta($outside, '_aiseo_canonical_url', 'https://example.invalid/external');
     $canonical = home_url('/qa-canonical/?x=1&y=2');
+    $fixture_permalink = static function ($url, $post) use ($first, $canonical) {
+        return $post->ID === $first ? $canonical : $url;
+    };
+    add_filter('post_type_link', $fixture_permalink, 10, 2);
     update_post_meta($first, '_aiseo_canonical_url', $canonical);
 
     $excluded = $create('Excluded');
@@ -128,7 +133,7 @@ try {
 
     $xml = simplexml_load_string($map->generate_sitemap($type));
     $urls = array_map('strval', $xml->xpath('//*[local-name()="loc"]'));
-    $check(count($urls) === 2 && in_array($canonical, $urls, true), 'XML contains the on-site canonical and only public indexable entries');
+    $check(count($urls) === 2 && in_array($canonical, $urls, true), 'XML contains the query-based self-canonical and only public indexable entries');
     $check(strpos($map->generate_sitemap($type, 2), '<url>') === false, 'An out-of-range sitemap page never repeats the first page');
     $check(strpos($map->generate_sitemap('any'), '<url>') === false, 'Unconfigured sitemap types cannot enumerate content');
     $shortcode = '[aiseo_html_sitemap limit="1" post_types="' . $type . '"]';
@@ -335,6 +340,9 @@ try {
     require_once ABSPATH . 'wp-admin/includes/user.php';
     foreach ($users as $id) {
         wp_delete_user($id);
+    }
+    if ($fixture_permalink) {
+        remove_filter('post_type_link', $fixture_permalink);
     }
     remove_filter('pre_option_aiseo_enable_indexnow', '__return_zero');
     remove_filter('pre_option_aiseo_sitemap_post_types', $enabled_types);
