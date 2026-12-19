@@ -191,15 +191,11 @@ class AISEO_Redirects {
      * Per-post redirect from the editor Advanced tab.
      */
     public function maybe_redirect_singular() {
-        $post_id = get_queried_object_id();
-        if (!$post_id) {
+        $rule = self::resolve_post_redirect(get_queried_object_id());
+        if (!$rule) {
             return;
         }
-        $type = get_post_meta($post_id, '_aiseo_redirect_type', true);
-        if (!in_array($type, array('301', '302', '307', '308', '410'), true)) {
-            return;
-        }
-        if ($type === '410') {
+        if ($rule['status'] === 410) {
             status_header(410);
             nocache_headers();
             $template = get_query_template('404');
@@ -208,20 +204,43 @@ class AISEO_Redirects {
             }
             exit;
         }
+        wp_safe_redirect($rule['target'], $rule['status']);
+        exit;
+    }
+
+    /**
+     * Resolve a post's editor redirect without sending a response.
+     *
+     * @param int               $post_id   Post ID.
+     * @param string|false|null $permalink Current permalink when already available.
+     * @return array{status: int, target: string}|array
+     */
+    public static function resolve_post_redirect($post_id, $permalink = null) {
+        if (!$post_id) {
+            return array();
+        }
+        $type = get_post_meta($post_id, '_aiseo_redirect_type', true);
+        if (!in_array($type, array('301', '302', '307', '308', '410'), true)) {
+            return array();
+        }
+        if ($type === '410') {
+            return array('status' => 410, 'target' => '');
+        }
         $target = get_post_meta($post_id, '_aiseo_redirect_to', true);
         $target = is_string($target) ? self::sanitize_target($target) : '';
         if ($target === '') {
-            return;
+            return array();
         }
-        if (isset($target[0]) && $target[0] === '/') {
+        if ($target[0] === '/') {
             $target = home_url($target);
         }
-        $current = get_permalink($post_id);
-        if (is_string($current) && untrailingslashit($current) === untrailingslashit($target)) {
-            return;
+        if ($permalink === null) {
+            $permalink = get_permalink($post_id);
         }
-        wp_safe_redirect($target, (int) $type);
-        exit;
+        if (is_string($permalink) && untrailingslashit($permalink) === untrailingslashit($target)) {
+            return array();
+        }
+        return array('status' => (int) $type, 'target' => $target);
     }
 
     /**

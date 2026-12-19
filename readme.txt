@@ -118,6 +118,7 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 == Changelog ==
 
 = 5.6.1 =
+* Remove URLs with permanent redirects or 410 responses set in the post editor from post, image, video and news XML sitemaps. Temporary redirects preserve eligibility.
 * Keep duplicate URLs out of XML sitemaps when their canonical points elsewhere. Each eligible URL supplies its own timestamps and media entries.
 * Preserve the site-wide search visibility setting and other noindex directives when the internal search-results switch is off.
 * Display XML sitemap indexes and child maps in current browsers using CSS.

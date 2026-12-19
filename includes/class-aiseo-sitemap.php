@@ -18,7 +18,7 @@ class AISEO_Sitemap {
     /**
      * Sitemap cache key
      */
-    const CACHE_KEY = 'aiseo_sitemap_cache_v5';
+    const CACHE_KEY = 'aiseo_sitemap_cache_v6';
     
     /**
      * Cache duration (12 hours)
@@ -915,7 +915,12 @@ class AISEO_Sitemap {
     }
     
     private function post_sitemap_url($post) {
-        return $this->sitemap_entry_url(get_permalink($post), AISEO_Meta::saved_canonical_url($post->ID));
+        $permalink = get_permalink($post);
+        $redirect = AISEO_Redirects::resolve_post_redirect($post->ID, $permalink);
+        if ($redirect && in_array($redirect['status'], array(301, 308, 410), true)) {
+            return '';
+        }
+        return $this->sitemap_entry_url($permalink, AISEO_Meta::saved_canonical_url($post->ID));
     }
 
     /** Only the record that owns a URL can list it in XML. */

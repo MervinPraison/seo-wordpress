@@ -13,6 +13,8 @@ steps:
     description: Select a temporary or permanent redirect and a safe same-site replacement, or use 410 for retired content.
   - title: Original URL
     description: Inspect the first response at the old address and verify that its replacement loads when applicable.
+  - title: XML sitemap
+    description: Check that a permanently moved or deleted URL has left the sitemap. A temporary redirect preserves eligibility.
 ```
 
 <Steps>
@@ -34,6 +36,18 @@ Update the post. Load its original URL while signed out and check the first resp
 </Steps>
 
 <AccordionGroup>
+<Accordion title="What happens in the XML sitemaps?">
+
+| Editor response | Sitemap eligibility |
+| --- | --- |
+| **301** or **308** permanent move | The original URL leaves the post and media XML sitemaps. The replacement can appear through its own eligible post. |
+| **410** deleted | The original URL and its media entries leave the XML sitemaps. |
+| **302** or **307** temporary move | The original URL remains eligible. |
+| **None** | The regular visibility and canonical rules apply. |
+
+After saving, open the relevant child file from the [XML sitemap index](../features/sitemap.md). Clear any CDN cache still serving the previous response.
+
+</Accordion>
 <Accordion title="How do I retire the page or remove its redirect?">
 
 | What you want | Editor setting |

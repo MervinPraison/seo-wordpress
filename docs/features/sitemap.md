@@ -11,8 +11,8 @@ steps:
     note: Public post
     description: Save a public post in a selected post type.
   - title: Check eligibility
-    note: Visibility and canonical
-    description: Passwords, indexing directives, sitemap exclusions and canonical choices affect inclusion.
+    note: Visibility, canonical and redirects
+    description: Check public access, indexing directives, sitemap exclusions, canonical choices and redirects set in the editor.
   - title: Find the URL
     note: Child sitemap
     description: Follow the sitemap index to the child file containing the canonical URL.
@@ -58,13 +58,14 @@ Start in **AISEO → Advanced → Custom Post Types** and confirm the post type 
 - Turn off **Exclude from XML sitemap** for a post you want listed.
 - Check that the post permits indexing.
 - Inspect the canonical URL. A post that points to another page stays out of XML. The destination can appear from its own record if it meets the sitemap rules.
+- Check the [redirect in the post editor](../technical/post-redirect.md). A permanent redirect or a 410 response removes the post from XML.
 
 Reopen the XML. Clear any page or CDN cache that still serves the previous response.
 
 </Accordion>
 <Accordion title="Why does a numbered file have fewer entries than expected?">
 
-Each file covers up to 1,000 candidates. The sitemap checks canonical URLs as it reads each batch, so a file can have fewer entries or be empty. Omitting a candidate does not pull entries forward from the next file.
+Each file covers up to 1,000 candidates. Canonical and editor redirect checks can leave a file with fewer entries or an empty batch. The next file retains its own entries.
 
 </Accordion>
 <Accordion title="Can a post hidden from the blog still appear in XML?">
