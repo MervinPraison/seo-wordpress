@@ -123,12 +123,13 @@ class AISEO_Agent_Discovery {
     }
 
     /**
-     * Enforce all 9 guardrails determining whether a post may be exposed to AI agents.
+     * Determine whether a post may be exposed to AI agents.
      *
-     * @param mixed $post Post object.
+     * @param mixed $post       Post object.
+     * @param bool  $allow_gone Allow a retired URL to be submitted to IndexNow.
      * @return bool
      */
-    public static function is_post_publicly_exposable($post) {
+    public static function is_post_publicly_exposable($post, $allow_gone = false) {
         // 1. Site visibility.
         if (!self::is_site_public()) {
             return false;
@@ -136,6 +137,10 @@ class AISEO_Agent_Discovery {
 
         // 2. Valid published WP_Post.
         if (!$post instanceof WP_Post || $post->post_status !== 'publish') {
+            return false;
+        }
+
+        if (!$allow_gone && (AISEO_Redirects::resolve_post_redirect($post->ID)['status'] ?? 0) === 410) {
             return false;
         }
 

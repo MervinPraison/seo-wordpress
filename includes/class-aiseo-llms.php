@@ -14,8 +14,8 @@ class AISEO_Llms {
     /**
      * Transient keys for cached llms documents.
      */
-    const CACHE_KEY_SHORT = 'aiseo_llms_doc_v4';
-    const CACHE_KEY_FULL = 'aiseo_llms_full_doc_v4';
+    const CACHE_KEY_SHORT = 'aiseo_llms_doc_v5';
+    const CACHE_KEY_FULL = 'aiseo_llms_full_doc_v5';
 
     /**
      * Register the front-end endpoints, robots.txt pointer, and cache invalidation hooks.
@@ -31,6 +31,7 @@ class AISEO_Llms {
         $options = array(
             'aiseo_agent_settings', 'aiseo_llms_extra', 'aiseo_llms_types', 'aiseo_llms_limit',
             'aiseo_enable_llms_full', 'aiseo_enable_schema_aggregation', 'wp_page_for_privacy_policy',
+            'show_on_front', 'page_on_front',
         );
         foreach (array('add_option_', 'update_option_', 'delete_option_') as $hook) {
             foreach ($options as $option) {
@@ -440,7 +441,10 @@ class AISEO_Llms {
         }
 
         if (isset($agent_settings['markdown_twins']) && $agent_settings['markdown_twins'] === '1') {
-            $refs[] = '- [Markdown Index](' . esc_url_raw(home_url('/index.md')) . '): Machine-readable Markdown representation of the homepage (append .md to any public post URL)';
+            $front_id = get_option('show_on_front') === 'page' ? absint(get_option('page_on_front')) : 0;
+            if (!$front_id || $this->is_post_exposable(get_post($front_id))) {
+                $refs[] = '- [Markdown Index](' . esc_url_raw(home_url('/index.md')) . '): Machine-readable Markdown representation of the homepage';
+            }
         }
 
         if (

@@ -65,4 +65,10 @@ For custom visibility rules, use the `aiseo_markdown_can_expose_post` filter to 
 
 </Accordion>
 
+<Accordion title="What happens when I retire a post?">
+
+Set [410 (Deleted)](../technical/post-redirect.md) in the SEO editor. The permalink returns 410 in HTML or when requested with `?aiseo_format=markdown`. Separate `.md` addresses return 404, including `/index.md` for a retired static front page.
+
+</Accordion>
+
 For clients that inspect HTML response metadata, see [discovery headers](/docs/integrations/discovery-headers).

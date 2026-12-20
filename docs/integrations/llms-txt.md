@@ -42,6 +42,7 @@ Save and open `/llms.txt` relative to your site's home URL. Check the **When to 
 
 - **Post visibility.** Drafts, password-protected pages, noindexed posts, and posts marked `nosnippet` are filtered out.
 - **Site exclusions.** Sitemap exclusions and WooCommerce transactional pages are also filtered out.
+- **Retired content.** URLs set to [410 (Deleted)](../technical/post-redirect.md) are omitted from both llms files. A retired static front page also removes the generated link to its Markdown index.
 - **Item limits.** The query applies its per-type limit before filtering, so a section can contain fewer entries than the configured maximum.
 
 </Accordion>

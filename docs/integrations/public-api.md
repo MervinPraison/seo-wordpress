@@ -87,7 +87,7 @@ Clients should use the versioned `/v1/` paths and tolerate new fields. Breaking 
 
 | Result | What to check |
 | --- | --- |
-| Fewer posts than requested | The service checks the newest 30 candidates and skips ineligible posts. |
+| Fewer posts than requested | The service checks the newest 30 candidates and skips ineligible posts, including [posts marked 410](../technical/post-redirect.md). |
 | HTTP 400 | Choose a whole number from 1 to 10. The default is 5. |
 | HTTP 404 | Check the route, site visibility and switch. A JSON error includes a correction hint. |
 | HTTP 405 at the MCP URL | Use a Streamable HTTP client. This server accepts JSON-RPC POST requests and offers no persistent event stream. |

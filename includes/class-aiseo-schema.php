@@ -14,6 +14,7 @@ if (!defined('ABSPATH')) {
 }
 
 class AISEO_Schema {
+    private const VISITOR_PROJECTION_VERSION = 2;
 
     /**
      * Per-request memoized organization/person schema.
@@ -163,7 +164,7 @@ class AISEO_Schema {
             if ($cacheable && !$bypass) {
                 $cached = get_transient('aiseo_schema_aggregation_doc');
                 // Reject older projections and stale publisher details after an identity change.
-                if (is_array($cached) && !empty($cached['_visitor_projection']) && isset($cached['@context'], $cached['@graph'][1])
+                if (is_array($cached) && ($cached['_visitor_projection'] ?? null) === self::VISITOR_PROJECTION_VERSION && isset($cached['@context'], $cached['@graph'][1])
                     && $cached['@graph'][1] === $graph[1]) {
                     unset($cached['_visitor_projection']);
                     return $cached;
@@ -174,7 +175,7 @@ class AISEO_Schema {
             $types = array_filter($types, 'is_post_type_viewable');
             $document = $this->build_aggregation($graph, $types);
             if ($cacheable) {
-                set_transient('aiseo_schema_aggregation_doc', $document + array('_visitor_projection' => true), HOUR_IN_SECONDS);
+                set_transient('aiseo_schema_aggregation_doc', $document + array('_visitor_projection' => self::VISITOR_PROJECTION_VERSION), HOUR_IN_SECONDS);
             }
             return $document;
         } finally {

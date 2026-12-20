@@ -58,4 +58,16 @@ After saving, open the relevant child file from the [XML sitemap index](../featu
 Request the original URL again after saving the change.
 
 </Accordion>
+<Accordion title="Where does a 410 post stop appearing?">
+
+| Surface | After saving **410 (Deleted)** |
+| --- | --- |
+| Original permalink | Returns HTTP 410. |
+| Markdown twin | The separate `.md` address becomes unavailable. |
+| `llms.txt`, public posts API and schema map | Omit the retired post. |
+| IndexNow | A queued change notification for an eligible URL can still be delivered. |
+
+To restore an eligible post, select **None**, save, and reopen its [Markdown twin](../integrations/markdown-twins.md) or [llms.txt entry](../integrations/llms-txt.md).
+
+</Accordion>
 </AccordionGroup>

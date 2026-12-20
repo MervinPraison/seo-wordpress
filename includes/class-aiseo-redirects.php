@@ -196,6 +196,7 @@ class AISEO_Redirects {
             return;
         }
         if ($rule['status'] === 410) {
+            $GLOBALS['wp_query']->set_404();
             status_header(410);
             nocache_headers();
             $template = get_query_template('404');

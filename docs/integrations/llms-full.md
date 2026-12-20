@@ -38,7 +38,7 @@ Open `/llms-full.txt` below the site's home URL. Search for **Full excerpts**, f
 
 <Accordion title="Why does the file contain so little text?">
 
-The extended document is off by default. It uses the short index’s post types, item limits, and visibility checks.
+The extended document is off by default. It uses the short index’s post types, item limits, and visibility checks, including the exclusion of [retired posts](../technical/post-redirect.md) set to 410.
 
 If a sample is unexpectedly short, compare the article body with its excerpt and check its indexing settings.
 

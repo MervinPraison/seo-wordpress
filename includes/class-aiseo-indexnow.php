@@ -85,7 +85,8 @@ class AISEO_IndexNow {
         if (!$this->is_enabled() || $new_status !== 'publish' || !($post instanceof WP_Post)) {
             return;
         }
-        if (!AISEO_Agent_Discovery::is_post_publicly_exposable($post) || AISEO_Meta::post_is_noindex($post->ID)) {
+        // IndexNow also accepts URL change notices for retired posts.
+        if (!AISEO_Agent_Discovery::is_post_publicly_exposable($post, true) || AISEO_Meta::post_is_noindex($post->ID)) {
             return;
         }
         $this->queue_url(AISEO_Meta::local_canonical_url($post));
@@ -154,7 +155,7 @@ class AISEO_IndexNow {
         if ($post_id) {
             $post = get_post($post_id);
             $noindex = class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post_id);
-            if (!AISEO_Agent_Discovery::is_post_publicly_exposable($post) || $noindex) {
+            if (!AISEO_Agent_Discovery::is_post_publicly_exposable($post, true) || $noindex) {
                 return new WP_Error('aiseo_indexnow_hidden', 'This URL is not indexable.');
             }
         }
