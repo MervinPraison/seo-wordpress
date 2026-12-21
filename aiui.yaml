@@ -193,6 +193,7 @@ navigation:
       icon: chart-line
       pages:
       - monitoring/search-console
+      - monitoring/inspection-watchlist
       - monitoring/google-ai-search
       - monitoring/search-opportunities
       - monitoring/search-console-csv

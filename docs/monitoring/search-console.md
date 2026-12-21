@@ -2,6 +2,8 @@
 
 See how Google Search users found your site. The dashboard shows clicks, impressions, average click-through rate, and average position.
 
+[Schedule URL Inspection for selected posts or pages](inspection-watchlist.md).
+
 ```diagram
 type: flow
 label: Read search performance

@@ -38,7 +38,7 @@ Every plugin feature is free, including WooCommerce product schema, redirects, a
 * **AI search and agent discovery.** Give AI tools a readable index of your eligible public content at `/llms.txt`, longer excerpts at `/llms-full.txt`, and Markdown versions of individual pages. Set robots.txt rules for individual AI crawlers and publish your preferences for search, AI input, and training.
 * **WooCommerce product SEO.** Sell a shirt in several sizes? Product schema can describe its variants, prices, availability, and GTINs using your WooCommerce data. Add shipping details when you have them. Choose how out-of-stock products are indexed.
 * **XML sitemaps, redirects, and 404 monitoring.** Help crawlers find articles, images, videos, and news. See which old URLs still get traffic and send visitors to the right replacement.
-* **Google Search Console in WordPress.** Compare 28- or 90-day results to see which pages and search queries gained or lost clicks and impressions. Filter by device, country, or page, and save the filtered results as CSV. Check submitted sitemaps, schedule Google index status checks for priority pages, or open **Pages to review** to find pages with high impressions and few clicks.
+* **Google Search Console in WordPress.** Compare 28- or 90-day results to see which pages and search queries gained or lost clicks and impressions. Filter by device, country, or page, and save the filtered results as CSV. Check submitted sitemaps, add several posts at once to the URL Inspection watchlist, or open **Pages to review** to find pages with high impressions and few clicks.
 
 = Tools for publishers and content teams =
 
@@ -118,6 +118,7 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 == Changelog ==
 
 = 5.6.1 =
+* Select published posts or pages in WordPress and add them to the Search Console URL Inspection watchlist with one bulk action. Checks run in the background under existing quotas.
 * Keep posts marked 410 (Deleted) out of public Markdown, llms listings, the public posts API and the site-wide schema map. IndexNow can still report a removed URL.
 * Remove URLs with permanent redirects or 410 responses set in the post editor from post, image, video and news XML sitemaps. Temporary redirects preserve eligibility.
 * Keep duplicate URLs out of XML sitemaps when their canonical points elsewhere. Each eligible URL supplies its own timestamps and media entries.

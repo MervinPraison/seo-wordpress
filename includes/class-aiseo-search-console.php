@@ -664,31 +664,74 @@ class AISEO_Search_Console {
                 $watch['posts'][$post->ID] = $user;
                 $watch['priority'][$post->ID] = (bool) $priority;
             }
-            if (!$this->generation_is_current($generation)) {
-                return new WP_Error('watch_failed', __('The Search Console connection changed. Try again.', 'seo-wordpress'));
-            }
-            if (!$watch['posts']) {
-                if ($existing && !delete_option(self::WATCH_OPTION)) {
-                    return new WP_Error('watch_failed', __('WordPress could not save the scheduled URL checks.', 'seo-wordpress'));
-                }
-                wp_clear_scheduled_hook(self::WATCH_HOOK);
-            } else {
-                $schedule = !wp_next_scheduled(self::WATCH_HOOK);
-                if ($schedule && !wp_schedule_event(time() + MINUTE_IN_SECONDS, 'hourly', self::WATCH_HOOK)) {
-                    return new WP_Error('watch_failed', __('WordPress could not schedule URL Inspection.', 'seo-wordpress'));
-                }
-                if ($existing !== $watch && !update_option(self::WATCH_OPTION, $watch, false)) {
-                    if ($schedule) {
-                        wp_clear_scheduled_hook(self::WATCH_HOOK);
-                    }
-                    return new WP_Error('watch_failed', __('WordPress could not save the scheduled URL checks.', 'seo-wordpress'));
-                }
-            }
-            if ($removed_key !== '') {
+            $saved = $this->save_watch($existing, $watch, $generation);
+            if ($saved === true && $removed_key !== '') {
                 delete_transient($removed_key);
             }
-            return true;
+            return $saved;
         });
+    }
+
+    /** Add selected post IDs to the recurring watchlist without calling Google. */
+    public function add_watch_posts(array $ids) {
+        if (!current_user_can('manage_options') || !$this->is_connected()) {
+            return new WP_Error('watch_failed', __('Connect Search Console as an administrator to schedule checks.', 'seo-wordpress'));
+        }
+        $ids = array_values(array_unique(array_filter(array_map('absint', $ids))));
+        return $this->with_inspection_lock(function () use ($ids) {
+            $generation = $this->connection_generation();
+            $existing = $this->get_watch();
+            $watch = $existing ?: array(
+                'property' => $this->property_url(),
+                'connection' => $this->connection_id(),
+                'posts' => array(),
+            );
+            $user = get_current_user_id();
+            $added = 0;
+            foreach ($ids as $id) {
+                if (count($watch['posts']) >= self::WATCH_LIMIT) {
+                    break;
+                }
+                if (isset($watch['posts'][$id]) || $this->inspectable_permalink(get_post($id), $user) === '') {
+                    continue;
+                }
+                $watch['posts'][$id] = $user;
+                $watch['priority'][$id] = false;
+                ++$added;
+            }
+            if ($added) {
+                $saved = $this->save_watch($existing, $watch, $generation);
+                if (is_wp_error($saved)) {
+                    return $saved;
+                }
+            }
+            return array('added' => $added, 'skipped' => count($ids) - $added);
+        });
+    }
+
+    /** Persist one watchlist update under the inspection lock. */
+    private function save_watch($existing, $watch, $generation) {
+        if (!$this->generation_is_current($generation)) {
+            return new WP_Error('watch_failed', __('The Search Console connection changed. Try again.', 'seo-wordpress'));
+        }
+        if (!$watch['posts']) {
+            if ($existing && !delete_option(self::WATCH_OPTION)) {
+                return new WP_Error('watch_failed', __('WordPress could not save the scheduled URL checks.', 'seo-wordpress'));
+            }
+            wp_clear_scheduled_hook(self::WATCH_HOOK);
+            return true;
+        }
+        $schedule = !wp_next_scheduled(self::WATCH_HOOK);
+        if ($schedule && !wp_schedule_event(time() + MINUTE_IN_SECONDS, 'hourly', self::WATCH_HOOK)) {
+            return new WP_Error('watch_failed', __('WordPress could not schedule URL Inspection.', 'seo-wordpress'));
+        }
+        if ($existing !== $watch && !update_option(self::WATCH_OPTION, $watch, false)) {
+            if ($schedule) {
+                wp_clear_scheduled_hook(self::WATCH_HOOK);
+            }
+            return new WP_Error('watch_failed', __('WordPress could not save the scheduled URL checks.', 'seo-wordpress'));
+        }
+        return true;
     }
 
     private function get_watch() {

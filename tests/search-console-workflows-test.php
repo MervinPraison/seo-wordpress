@@ -275,6 +275,32 @@ try {
     $check(isset($cached_token['token']) && AISEO_Helpers::decrypt_api_key($cached_token['token'], false) === 'bearer-' . $refresh,
         'Only authenticated ciphertext is stored in the access token cache.');
 
+    $columns = new AISEO_Admin_Columns();
+    $check(isset($columns->bulk_actions(array())['aiseo_watch_inspection']), 'A connected administrator sees the inspection action on the post list.');
+    add_option($lock_option, array('owner' => $nonce, 'expires' => time() + MINUTE_IN_SECONDS), '', false);
+    $busy = $gsc->add_watch_posts(array($gain));
+    $check(is_wp_error($busy) && $busy->get_error_code() === 'watch_busy' && !$gsc->watched_pages(), 'Bulk scheduling respects the shared inspection lock.');
+    delete_option($lock_option);
+    $bulk = $gsc->add_watch_posts(array($gain, $gain, $loss, $protected));
+    $watch = get_option($watch_option);
+    $check($bulk === array('added' => 2, 'skipped' => 1) && array_keys($watch['posts']) === array($gain, $loss)
+        && !$watch['priority'][$gain] && wp_next_scheduled($hook) && !$inspections, 'Bulk scheduling deduplicates, skips protected pages, and defers Google requests.');
+    $check($gsc->add_watch_posts(array($gain)) === array('added' => 0, 'skipped' => 1)
+        && $gsc->change_watch('', $gain) && $gsc->change_watch('', $loss) && !wp_next_scheduled($hook), 'Re-adding a watched page leaves it alone and bulk additions can be removed.');
+    $missing_ids = range(1000000, 1000000 + AISEO_Search_Console::WATCH_LIMIT - 1);
+    $check($gsc->add_watch_posts(array_merge($missing_ids, array($gain))) === array('added' => 1, 'skipped' => count($missing_ids))
+        && $gsc->change_watch('', $gain), 'Ineligible selections do not consume slots ahead of an eligible post.');
+    $old_request = $_REQUEST;
+    try {
+        $_REQUEST['_wpnonce'] = wp_create_nonce('bulk-posts');
+        $redirect = $columns->handle_bulk_actions(admin_url('edit.php?aiseo_watch_error=watch_busy'), 'aiseo_watch_inspection', array($gain, $protected));
+        parse_str((string) wp_parse_url($redirect, PHP_URL_QUERY), $notice);
+        $check(($notice['aiseo_watch_added'] ?? '') === '1' && ($notice['aiseo_watch_skipped'] ?? '') === '1'
+            && !isset($notice['aiseo_watch_error']) && $gsc->change_watch('', $gain), 'The nonce-checked WordPress bulk handler replaces stale feedback with both counts.');
+    } finally {
+        $_REQUEST = $old_request;
+    }
+
     $check(is_wp_error($gsc->change_watch(get_permalink($protected))) && $gsc->change_watch(get_permalink($gain))
         && $gsc->change_watch(get_permalink($loss)) && $gsc->change_watch(get_permalink($only_current))
         && $gsc->change_watch(get_permalink($only_prior)) && wp_next_scheduled($hook) && !$inspections,
@@ -345,6 +371,10 @@ try {
     $check($gsc->change_watch(get_permalink($gain)) === true, 'A separate administrator can authorize recurring checks.');
     wp_set_current_user($admin);
     (new WP_User($editor))->set_role('subscriber');
+    wp_set_current_user($editor);
+    $check(!isset($columns->bulk_actions(array())['aiseo_watch_inspection'])
+        && is_wp_error($gsc->add_watch_posts(array($loss))), 'Subscribers cannot see or run bulk watch scheduling.');
+    wp_set_current_user($admin);
     do_action($hook);
     $check(count($inspections) === 8 && ($gsc->watched_pages()[0]['url'] ?? null) === '', 'Cron skips a page when the authorizer loses access.');
     $check($gsc->change_watch('', $gain) && !wp_next_scheduled($hook) && !$gsc->watched_pages(), 'Removing the last page stops the scheduled job.');
@@ -362,12 +392,17 @@ try {
     $before_draft = count($inspections);
     do_action($hook);
     $check(count($inspections) === $before_draft && $gsc->watched_pages()[0]['url'] === '', 'A page that becomes a draft is ineligible for future checks.');
-    for ($i = 1; $i < AISEO_Search_Console::WATCH_LIMIT; $i++) {
+    for ($i = 1; $i < AISEO_Search_Console::WATCH_LIMIT - 1; $i++) {
         if (is_wp_error($gsc->change_watch(get_permalink($create('cap ' . $i))))) {
             throw new RuntimeException('The watchlist rejected a page below its limit.');
         }
     }
-    $overflow = $gsc->change_watch(get_permalink($create('overflow')));
+    $last_slot = $create('last slot');
+    $beyond_cap = $create('beyond cap');
+    $check($gsc->add_watch_posts(array($protected, $last_slot, $beyond_cap)) === array('added' => 1, 'skipped' => 2)
+        && isset(get_option($watch_option)['posts'][$last_slot])
+        && !isset(get_option($watch_option)['posts'][$beyond_cap]), 'The bulk action fills only the remaining watchlist slots.');
+    $overflow = $gsc->change_watch(get_permalink($beyond_cap));
     $check(count($gsc->watched_pages()) === AISEO_Search_Console::WATCH_LIMIT && is_wp_error($overflow)
         && $overflow->get_error_code() === 'watch_limit' && count($inspections) === $before_draft, 'The watchlist caps the number of entries without contacting Google.');
 } finally {
