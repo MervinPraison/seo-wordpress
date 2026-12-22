@@ -2,6 +2,8 @@
 
 Schedule Google URL Inspection checks for several published posts at once. See how Google reports their index status and canonical URL after a site migration or a large edit.
 
+For a single pass across your selection, use [one-time URL Inspection checks](one-time-inspection.md).
+
 ```diagram
 type: flow
 label: Inspect selected pages in the background

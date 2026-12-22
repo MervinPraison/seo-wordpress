@@ -1,6 +1,6 @@
 <?php
 /**
- * Search Console movement, query drill-down, and recurring URL Inspection.
+ * Search Console movement, query drill-down, and background URL Inspection.
  *
  * Run with WP-CLI eval-file on a disposable WordPress installation as an administrator.
  * Google requests are intercepted before the WordPress HTTP client uses the network.
@@ -405,6 +405,93 @@ try {
     $overflow = $gsc->change_watch(get_permalink($beyond_cap));
     $check(count($gsc->watched_pages()) === AISEO_Search_Console::WATCH_LIMIT && is_wp_error($overflow)
         && $overflow->get_error_code() === 'watch_limit' && count($inspections) === $before_draft, 'The watchlist caps the number of entries without contacting Google.');
+
+    delete_option($watch_option);
+    wp_clear_scheduled_hook($hook);
+    delete_transient($hour);
+    $before_once = count($inspections);
+    $check(isset($columns->bulk_actions(array())['aiseo_check_inspection_once']), 'A connected administrator sees the one-time bulk action.');
+    $old_request = $_REQUEST;
+    try {
+        $_REQUEST['_wpnonce'] = wp_create_nonce('bulk-posts');
+        $redirect = $columns->handle_bulk_actions(admin_url('edit.php'), 'aiseo_check_inspection_once', array($loss, $protected, $gain));
+        parse_str((string) wp_parse_url($redirect, PHP_URL_QUERY), $notice);
+        $once_watch = get_option($watch_option);
+        $check(($notice['aiseo_watch_added'] ?? '') === '1' && ($notice['aiseo_watch_skipped'] ?? '') === '2'
+            && ($notice['aiseo_watch_once'] ?? '') === '1' && count($inspections) === $before_once
+            && empty($once_watch['posts']) && ($once_watch['once'][$loss]['owner'] ?? 0) === $admin,
+            'The nonce-checked action skips drafts and protected pages and never stores a one-time job as a recurring subscription.');
+    } finally {
+        $_REQUEST = $old_request;
+    }
+    wp_clear_scheduled_hook($hook);
+    $check($gsc->add_watch_posts(array($loss), true) === array('added' => 0, 'skipped' => 1)
+        && wp_next_scheduled($hook), 'Reselecting a pending URL repairs a missing cron event without duplicating the check.');
+    set_transient($pause, true, MINUTE_IN_SECONDS);
+    do_action($hook);
+    $check(empty($gsc->watched_pages()[0]['once']['attempted']) && count($inspections) === $before_once,
+        'A quota pause leaves the one-time check pending and makes no request.');
+    delete_transient($pause);
+    $block_save = static function ($new, $old) { return $old; };
+    $prior_budget = (int) get_transient($hour);
+    add_filter('pre_update_option_' . $watch_option, $block_save, 10, 2);
+    do_action($hook);
+    remove_filter('pre_update_option_' . $watch_option, $block_save, 10);
+    $check(empty($gsc->watched_pages()[0]['once']['attempted']) && count($inspections) === $before_once
+        && (int) get_transient($hour) === $prior_budget,
+        'A failed claim sends nothing and leaves both the one-time job and the request budget available.');
+    do_action($hook);
+    $once_watch = get_option($watch_option);
+    $once_key = 'aiseo_gsc_watch_' . hash('sha256', implode("\n", array($once_watch['connection'], $property, $loss, get_permalink($loss))));
+    $checked_keys[] = $once_key;
+    $check(count($inspections) === $before_once + 1 && $gsc->watched_pages()[0]['saved']['report']['url'] === get_permalink($loss)
+        && !wp_next_scheduled($hook), 'A one-time check retains the shared inspection result and stops an idle cron.');
+    delete_transient($once_key);
+    do_action($hook);
+    $check(count($inspections) === $before_once + 1 && !empty($gsc->watched_pages()[0]['once']['attempted']),
+        'Losing the cached result does not cause a completed one-time check to run again.');
+    $check($gsc->add_watch_posts(array($loss), true) === array('added' => 1, 'skipped' => 0) && wp_next_scheduled($hook),
+        'An explicit selection can queue another check after a completed attempt.');
+    $failure = 'rate';
+    do_action($hook);
+    $failure = '';
+    do_action($hook);
+    $check(count($inspections) === $before_once + 2 && !empty($gsc->watched_pages()[0]['saved']['failed'])
+        && get_transient($pause) && !wp_next_scheduled($hook), 'Google rate limiting records an attempted one-time check without automatic reruns.');
+    delete_transient($pause);
+    $check($gsc->add_watch_posts(array($loss)) === array('added' => 1, 'skipped' => 0)
+        && $gsc->watched_pages()[0]['once'] === null, 'A user can promote a one-time check to the recurring watchlist.');
+    $check($gsc->add_watch_posts(array($loss), true) === array('added' => 0, 'skipped' => 1)
+        && $gsc->watched_pages()[0]['once'] === null, 'A one-time selection preserves an existing recurring schedule.');
+
+    $check($gsc->add_watch_posts(array($only_current), true) === array('added' => 1, 'skipped' => 0), 'A one-time check can coexist with recurring schedules.');
+    wp_update_post(array('ID' => $only_current, 'post_status' => 'draft'));
+    do_action($hook);
+    $check(count($inspections) === $before_once + 2 && $gsc->watched_pages()[1]['url'] === '',
+        'A page that becomes a draft after booking is no longer sent to Google.');
+    $expired_watch = get_option($watch_option);
+    $expired_watch['once'][$only_current]['queued'] = time() - WEEK_IN_SECONDS - 1;
+    update_option($watch_option, $expired_watch, false);
+    do_action($hook);
+    $check(count($gsc->watched_pages()) === 1 && !isset(get_option($watch_option)['once'][$only_current]) && wp_next_scheduled($hook),
+        'An expired one-time check frees its slot without interrupting recurring inspections.');
+
+    (new WP_User($editor))->set_role('administrator');
+    wp_set_current_user($editor);
+    $check($gsc->add_watch_posts(array($only_prior), true) === array('added' => 1, 'skipped' => 0),
+        'A one-time check retains the administrator who authorized it.');
+    wp_set_current_user($admin);
+    (new WP_User($editor))->set_role('subscriber');
+    wp_set_current_user($editor);
+    $check(!isset($columns->bulk_actions(array())['aiseo_check_inspection_once'])
+        && is_wp_error($gsc->add_watch_posts(array($beyond_cap), true)), 'Subscribers cannot see or use the one-time action.');
+    wp_set_current_user($admin);
+    do_action($hook);
+    $check(count($inspections) === $before_once + 2 && $gsc->watched_pages()[1]['url'] === '',
+        'Losing administrator authority prevents an already queued one-time request.');
+    AISEO_Search_Console::invalidate_connection();
+    $check(!$gsc->watched_pages() && !get_option($watch_option) && !wp_next_scheduled($hook),
+        'A connection change also removes one-time requests and stops the background job.');
 } finally {
     delete_transient($oauth_key);
     if ($saved_cookie === null) {

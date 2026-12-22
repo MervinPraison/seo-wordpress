@@ -539,7 +539,7 @@ class AISEO_Search_Console {
     }
 
     /** Request an indexed URL after the caller's authority and URL have been checked. */
-    private function request_inspection($url, $generation) {
+    private function request_inspection($url, $generation, $before_dispatch = null) {
         $property = $this->property_url();
         $connection = $this->connection_id();
         if (!$this->generation_is_current($generation)) {
@@ -566,6 +566,15 @@ class AISEO_Search_Console {
         }
         if (!set_transient($hour_key, $attempts + 1, HOUR_IN_SECONDS)) {
             return new WP_Error('aiseo_gsc_inspection_quota', __('The URL Inspection limit could not be updated. Try again later.', 'seo-wordpress'));
+        }
+        if ($before_dispatch && !$before_dispatch()) {
+            if ($this->generation_is_current($generation)) {
+                set_transient($hour_key, $attempts, HOUR_IN_SECONDS);
+            }
+            return new WP_Error('watch_failed', __('WordPress could not start this scheduled check.', 'seo-wordpress'));
+        }
+        if (!$this->generation_is_current($generation)) {
+            return $this->changed_connection_error();
         }
         $response = $this->google_json($access, 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect', array(
             'inspectionUrl' => $url,
@@ -645,24 +654,26 @@ class AISEO_Search_Console {
         return $this->with_inspection_lock(function () use ($post, $remove, $user, $priority) {
             $generation = $this->connection_generation();
             $existing = $this->get_watch();
-            $watch = $existing ?: array(
+            $watch = $this->active_watch_entries($existing ?: array(
                 'property' => $this->property_url(),
                 'connection' => $this->connection_id(),
                 'posts' => array(),
-            );
+            ));
             $removed_key = '';
             if ($remove) {
-                if (isset($watch['posts'][$remove])) {
+                if (isset($watch['posts'][$remove]) || isset($watch['once'][$remove])) {
                     $permalink = get_permalink($remove);
                     $removed_key = $this->watch_result_key($watch, $remove, $permalink);
-                    unset($watch['posts'][$remove], $watch['priority'][$remove]);
+                    unset($watch['posts'][$remove], $watch['priority'][$remove], $watch['once'][$remove]);
                 }
             } else {
-                if (!isset($watch['posts'][$post->ID]) && count($watch['posts']) >= self::WATCH_LIMIT) {
+                if (!isset($watch['posts'][$post->ID]) && !isset($watch['once'][$post->ID])
+                    && count($this->watch_owners($watch)) >= self::WATCH_LIMIT) {
                     return new WP_Error('watch_limit', __('Remove a page before adding another scheduled check.', 'seo-wordpress'));
                 }
                 $watch['posts'][$post->ID] = $user;
                 $watch['priority'][$post->ID] = (bool) $priority;
+                unset($watch['once'][$post->ID]);
             }
             $saved = $this->save_watch($existing, $watch, $generation);
             if ($saved === true && $removed_key !== '') {
@@ -672,34 +683,46 @@ class AISEO_Search_Console {
         });
     }
 
-    /** Add selected post IDs to the recurring watchlist without calling Google. */
-    public function add_watch_posts(array $ids) {
+    /** Queue selected posts for one-time or recurring checks without calling Google. */
+    public function add_watch_posts(array $ids, $once = false) {
         if (!current_user_can('manage_options') || !$this->is_connected()) {
             return new WP_Error('watch_failed', __('Connect Search Console as an administrator to schedule checks.', 'seo-wordpress'));
         }
         $ids = array_values(array_unique(array_filter(array_map('absint', $ids))));
-        return $this->with_inspection_lock(function () use ($ids) {
+        return $this->with_inspection_lock(function () use ($ids, $once) {
             $generation = $this->connection_generation();
             $existing = $this->get_watch();
-            $watch = $existing ?: array(
+            $watch = $this->active_watch_entries($existing ?: array(
                 'property' => $this->property_url(),
                 'connection' => $this->connection_id(),
                 'posts' => array(),
-            );
+            ));
             $user = get_current_user_id();
             $added = 0;
+            $count = count($this->watch_owners($watch));
             foreach ($ids as $id) {
-                if (count($watch['posts']) >= self::WATCH_LIMIT) {
-                    break;
-                }
-                if (isset($watch['posts'][$id]) || $this->inspectable_permalink(get_post($id), $user) === '') {
+                $previous = $watch['once'][$id] ?? null;
+                if (isset($watch['posts'][$id]) || ($once && $previous && empty($previous['attempted']))
+                    || (!$previous && $count >= self::WATCH_LIMIT)) {
                     continue;
                 }
-                $watch['posts'][$id] = $user;
-                $watch['priority'][$id] = false;
+                if ($this->inspectable_permalink(get_post($id), $user) === '') {
+                    continue;
+                }
+                if ($once) {
+                    // An older plugin version must never treat a one-time job as a recurring subscription.
+                    $watch['once'][$id] = array('owner' => $user, 'queued' => time());
+                } else {
+                    $watch['posts'][$id] = $user;
+                    $watch['priority'][$id] = false;
+                    unset($watch['once'][$id]);
+                }
+                if (!$previous) {
+                    ++$count;
+                }
                 ++$added;
             }
-            if ($added) {
+            if ($added || ($this->has_pending_checks($watch) && !wp_next_scheduled(self::WATCH_HOOK))) {
                 $saved = $this->save_watch($existing, $watch, $generation);
                 if (is_wp_error($saved)) {
                     return $saved;
@@ -714,14 +737,15 @@ class AISEO_Search_Console {
         if (!$this->generation_is_current($generation)) {
             return new WP_Error('watch_failed', __('The Search Console connection changed. Try again.', 'seo-wordpress'));
         }
-        if (!$watch['posts']) {
+        if (!$watch['posts'] && empty($watch['once'])) {
             if ($existing && !delete_option(self::WATCH_OPTION)) {
                 return new WP_Error('watch_failed', __('WordPress could not save the scheduled URL checks.', 'seo-wordpress'));
             }
             wp_clear_scheduled_hook(self::WATCH_HOOK);
             return true;
         }
-        $schedule = !wp_next_scheduled(self::WATCH_HOOK);
+        $pending = $this->has_pending_checks($watch);
+        $schedule = $pending && !wp_next_scheduled(self::WATCH_HOOK);
         if ($schedule && !wp_schedule_event(time() + MINUTE_IN_SECONDS, 'hourly', self::WATCH_HOOK)) {
             return new WP_Error('watch_failed', __('WordPress could not schedule URL Inspection.', 'seo-wordpress'));
         }
@@ -731,12 +755,45 @@ class AISEO_Search_Console {
             }
             return new WP_Error('watch_failed', __('WordPress could not save the scheduled URL checks.', 'seo-wordpress'));
         }
+        if (!$pending) {
+            wp_clear_scheduled_hook(self::WATCH_HOOK);
+        }
         return true;
     }
 
     private function get_watch() {
         $watch = get_option(self::WATCH_OPTION);
-        return $this->matches_connection($watch) && !empty($watch['posts']) && is_array($watch['posts']) ? $watch : null;
+        return $this->matches_connection($watch) && is_array($watch['posts'] ?? null)
+            && ($watch['posts'] || !empty($watch['once'])) ? $watch : null;
+    }
+
+    private function watch_owners($watch) {
+        return ($watch['posts'] ?? array()) + array_map(static function ($entry) {
+            return $entry['owner'];
+        }, $watch['once'] ?? array());
+    }
+
+    /** Expire one-time rows after a week, including jobs WordPress never ran. */
+    private function active_watch_entries($watch) {
+        $cutoff = time() - WEEK_IN_SECONDS;
+        foreach ($watch['once'] ?? array() as $id => $entry) {
+            if (($entry['attempted'] ?? $entry['queued']) <= $cutoff) {
+                unset($watch['once'][$id]);
+            }
+        }
+        return $watch;
+    }
+
+    private function has_pending_checks($watch) {
+        if ($watch['posts']) {
+            return true;
+        }
+        foreach ($watch['once'] ?? array() as $entry) {
+            if (empty($entry['attempted'])) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function watch_result_key($watch, $post_id, $url) {
@@ -748,14 +805,15 @@ class AISEO_Search_Console {
         if (!current_user_can('manage_options') || !$this->is_connected()) {
             return array();
         }
-        $watch = $this->get_watch();
+        $watch = $this->active_watch_entries($this->get_watch() ?: array());
         $rows = array();
-        foreach ($watch['posts'] ?? array() as $post_id => $owner) {
+        foreach ($this->watch_owners($watch) as $post_id => $owner) {
             $post = get_post($post_id);
             $url = $post && user_can($owner, 'manage_options') && user_can($owner, 'edit_post', $post_id)
                 ? $this->inspectable_permalink($post, get_current_user_id()) : '';
             $saved = $url !== '' ? get_transient($this->watch_result_key($watch, $post_id, $url)) : false;
-            $rows[] = array('id' => $post_id, 'priority' => $watch['priority'][$post_id] ?? true, 'url' => $url, 'saved' => is_array($saved) ? $saved : array());
+            $rows[] = array('id' => $post_id, 'priority' => $watch['priority'][$post_id] ?? true,
+                'once' => $watch['once'][$post_id] ?? null, 'url' => $url, 'saved' => is_array($saved) ? $saved : array());
         }
         return $rows;
     }
@@ -764,16 +822,25 @@ class AISEO_Search_Console {
     public function run_watch() {
         $this->with_inspection_lock(function () {
             $generation = $this->connection_generation();
-            $watch = $this->is_connected() ? $this->get_watch() : null;
-            if (!$watch) {
+            $existing = $this->is_connected() ? $this->get_watch() : null;
+            if (!$existing) {
                 if ($this->generation_is_current($generation)) {
                     wp_clear_scheduled_hook(self::WATCH_HOOK);
                 }
                 return;
             }
+            $watch = $this->active_watch_entries($existing);
+            if ($existing !== $watch && $this->generation_is_current($generation)) {
+                if ($watch['posts'] || !empty($watch['once'])) {
+                    update_option(self::WATCH_OPTION, $watch, false);
+                } else {
+                    delete_option(self::WATCH_OPTION);
+                }
+            }
             $due = array();
-            foreach ($watch['posts'] as $post_id => $owner) {
-                if (!user_can($owner, 'manage_options')) {
+            foreach ($this->watch_owners($watch) as $post_id => $owner) {
+                $once = $watch['once'][$post_id] ?? null;
+                if (!empty($once['attempted']) || !user_can($owner, 'manage_options')) {
                     continue;
                 }
                 $url = $this->inspectable_permalink(get_post($post_id), $owner);
@@ -791,22 +858,42 @@ class AISEO_Search_Console {
                 if (!isset($watch['priority'][$post_id]) && empty($saved['failed'])) {
                     $interval = DAY_IN_SECONDS;
                 }
-                if (!$attempted || $attempted <= time() - $interval) {
-                    $due[] = array('key' => $key, 'url' => $url, 'saved' => $saved,
-                        'attempted' => $attempted + $interval);
+                if ($once || !$attempted || $attempted <= time() - $interval) {
+                    $due[] = array('id' => $post_id, 'key' => $key, 'url' => $url, 'saved' => $saved,
+                        'due' => $once['queued'] ?? ($attempted + $interval));
                 }
             }
-            usort($due, static function ($first, $second) { return $first['attempted'] <=> $second['attempted']; });
+            usort($due, static function ($first, $second) { return $first['due'] <=> $second['due']; });
             foreach (array_slice($due, 0, self::WATCH_BATCH) as $item) {
                 if (!$this->generation_is_current($generation) || !$this->matches_connection($watch)) {
                     break;
                 }
-                $report = $this->request_inspection($item['url'], $generation);
+                $post_id = $item['id'];
+                $claim = null;
+                if (isset($watch['once'][$post_id])) {
+                    $claim = function () use (&$watch, $post_id, $item, $generation) {
+                        $owner = $watch['once'][$post_id]['owner'];
+                        if (!$this->generation_is_current($generation) || !user_can($owner, 'manage_options')
+                            || $this->inspectable_permalink(get_post($post_id), $owner) !== $item['url']) {
+                            return false;
+                        }
+                        // Persist the attempt before sending. Result-cache eviction or a worker crash must not send it twice.
+                        $claimed = $watch;
+                        $claimed['once'][$post_id]['attempted'] = time();
+                        if (!update_option(self::WATCH_OPTION, $claimed, false)) {
+                            return false;
+                        }
+                        $watch = $claimed;
+                        return true;
+                    };
+                }
+                $report = $this->request_inspection($item['url'], $generation, $claim);
                 if (!$this->generation_is_current($generation)) {
                     break;
                 }
                 if (is_wp_error($report)) {
-                    if ($report->get_error_code() !== 'aiseo_gsc_inspection_quota') {
+                    if ((!$claim && $report->get_error_code() !== 'aiseo_gsc_inspection_quota')
+                        || ($claim && !empty($watch['once'][$post_id]['attempted']))) {
                         $previous = $item['saved']['report'] ?? null;
                         set_transient($item['key'], array('attempted' => time(), 'report' => $previous, 'failed' => true,
                             'failures' => min(3, 1 + (int) ($item['saved']['failures'] ?? 0)),
@@ -828,6 +915,9 @@ class AISEO_Search_Console {
                     set_transient($item['key'], array('attempted' => time(), 'report' => $report,
                         'failed' => false, 'changes' => array_slice($changes, 0, 10)), WEEK_IN_SECONDS);
                 }
+            }
+            if ($this->generation_is_current($generation) && !$this->has_pending_checks($watch)) {
+                wp_clear_scheduled_hook(self::WATCH_HOOK);
             }
         });
     }

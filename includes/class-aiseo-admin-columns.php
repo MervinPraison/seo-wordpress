@@ -581,6 +581,7 @@ class AISEO_Admin_Columns {
         $actions['aiseo_exclude_sitemap'] = __('Exclude from XML sitemap', 'seo-wordpress');
         $actions['aiseo_include_sitemap'] = __('Include in XML sitemap', 'seo-wordpress');
         if (current_user_can('manage_options') && (new AISEO_Search_Console())->is_connected()) {
+            $actions['aiseo_check_inspection_once'] = __('Check Search Console index status once', 'seo-wordpress');
             $actions['aiseo_watch_inspection'] = __('Add to Search Console inspection watchlist', 'seo-wordpress');
         }
         return $actions;
@@ -595,13 +596,14 @@ class AISEO_Admin_Columns {
      * @return string
      */
     public function handle_bulk_actions($redirect, $action, $ids) {
-        if ($action === 'aiseo_watch_inspection') {
+        if (in_array($action, array('aiseo_watch_inspection', 'aiseo_check_inspection_once'), true)) {
             check_admin_referer('bulk-posts');
-            $redirect = remove_query_arg(array('aiseo_watch_error', 'aiseo_watch_added', 'aiseo_watch_skipped'), $redirect);
-            $result = (new AISEO_Search_Console())->add_watch_posts((array) $ids);
+            $once = $action === 'aiseo_check_inspection_once';
+            $redirect = remove_query_arg(array('aiseo_watch_error', 'aiseo_watch_added', 'aiseo_watch_skipped', 'aiseo_watch_once'), $redirect);
+            $result = (new AISEO_Search_Console())->add_watch_posts((array) $ids, $once);
             return is_wp_error($result)
                 ? add_query_arg('aiseo_watch_error', $result->get_error_code(), $redirect)
-                : add_query_arg(array('aiseo_watch_added' => $result['added'], 'aiseo_watch_skipped' => $result['skipped']), $redirect);
+                : add_query_arg(array('aiseo_watch_added' => $result['added'], 'aiseo_watch_skipped' => $result['skipped'], 'aiseo_watch_once' => (int) $once), $redirect);
         }
         if (!in_array($action, array('aiseo_exclude_sitemap', 'aiseo_include_sitemap', 'aiseo_fill_descriptions'), true)) {
             return $redirect;
@@ -650,7 +652,7 @@ class AISEO_Admin_Columns {
         if (in_array($error, array('watch_busy', 'watch_failed'), true)) {
             $message = $error === 'watch_busy'
                 ? __('Another inspection update is in progress. Try again shortly.', 'seo-wordpress')
-                : __('WordPress could not add posts to the Search Console watchlist.', 'seo-wordpress');
+                : __('WordPress could not schedule the selected Search Console checks.', 'seo-wordpress');
             echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html($message) . '</p></div>';
             return;
         }
@@ -659,11 +661,20 @@ class AISEO_Admin_Columns {
         }
         $added = absint(wp_unslash($_GET['aiseo_watch_added']));
         $skipped = absint(wp_unslash($_GET['aiseo_watch_skipped']));
+        $once = isset($_GET['aiseo_watch_once']) && is_string($_GET['aiseo_watch_once'])
+            && sanitize_text_field(wp_unslash($_GET['aiseo_watch_once'])) === '1';
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
         $watch_url = add_query_arg(array('page' => 'aiseo', 'tab' => 'monitoring'), admin_url('admin.php')) . '#aiseo-gsc-watch';
-        /* translators: 1: number of posts added, 2: number of posts skipped. */
-        $message = sprintf(__('Scheduled inspection watchlist: %1$d added, %2$d skipped.', 'seo-wordpress'), $added, $skipped);
-        echo '<div class="notice notice-info is-dismissible"><p>' . esc_html($message) . ' <a href="' . esc_url($watch_url) . '">' . esc_html__('View the watchlist', 'seo-wordpress') . '</a></p></div>';
+        if ($once) {
+            /* translators: 1: number of posts queued, 2: number of posts skipped. */
+            $message = sprintf(__('One-time Search Console checks: %1$d queued, %2$d skipped.', 'seo-wordpress'), $added, $skipped);
+            $link = __('View scheduled checks', 'seo-wordpress');
+        } else {
+            /* translators: 1: number of posts added, 2: number of posts skipped. */
+            $message = sprintf(__('Scheduled inspection watchlist: %1$d added, %2$d skipped.', 'seo-wordpress'), $added, $skipped);
+            $link = __('View the watchlist', 'seo-wordpress');
+        }
+        echo '<div class="notice notice-info is-dismissible"><p>' . esc_html($message) . ' <a href="' . esc_url($watch_url) . '">' . esc_html($link) . '</a></p></div>';
     }
 
     /**

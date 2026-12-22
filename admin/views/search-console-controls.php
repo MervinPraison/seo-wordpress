@@ -90,7 +90,7 @@ $aiseo_inspection_labels = array(
 ?>
 <details class="aiseo-card aiseo-card-body aiseo-mb-20" id="aiseo-gsc-watch"<?php echo $aiseo_watched_pages || strpos($gsc_notice, 'watch_') === 0 ? ' open' : ''; ?>>
     <summary><?php esc_html_e('Scheduled URL checks', 'seo-wordpress'); ?></summary>
-    <p class="description"><?php esc_html_e('Add up to 100 published pages. WordPress sends up to three due URLs per hour to Google. Priority pages are eligible daily, others every two days. Delayed tasks and quota limits can postpone checks.', 'seo-wordpress'); ?></p>
+    <p class="description"><?php esc_html_e('WordPress sends up to three due URLs per hour to Google. The list holds up to 100 published pages. Priority schedules run daily, and standard schedules every two days when cron and quota allow. One-time checks are available for up to a week.', 'seo-wordpress'); ?></p>
     <form class="aiseo-form" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
         <input type="hidden" name="action" value="aiseo_gsc_watch">
         <input type="hidden" name="detailed" value="<?php echo $show_detailed ? '1' : '0'; ?>">
@@ -110,10 +110,18 @@ $aiseo_inspection_labels = array(
                 </tr></thead>
                 <tbody>
                 <?php foreach ($aiseo_watched_pages as $aiseo_watched_page) : ?>
-                    <?php $aiseo_scheduled_result = $aiseo_watched_page['saved']['report'] ?? null; ?>
+                    <?php
+                    $aiseo_scheduled_result = $aiseo_watched_page['saved']['report'] ?? null;
+                    $aiseo_once = $aiseo_watched_page['once'];
+                    ?>
                     <tr>
                         <th scope="row"><?php echo esc_html($aiseo_watched_page['url'] ?: __('Page is no longer eligible', 'seo-wordpress')); ?>
-                            <?php if ($aiseo_watched_page['priority']) : ?><br><small><?php esc_html_e('Priority', 'seo-wordpress'); ?></small><?php endif; ?></th>
+                            <?php if ($aiseo_once) : ?>
+                                <br><small><?php echo esc_html(empty($aiseo_once['attempted']) ? __('One-time check queued', 'seo-wordpress') : __('One-time check', 'seo-wordpress')); ?></small>
+                            <?php elseif ($aiseo_watched_page['priority']) : ?>
+                                <br><small><?php esc_html_e('Priority', 'seo-wordpress'); ?></small>
+                            <?php endif; ?>
+                        </th>
                         <td>
                             <?php if (is_array($aiseo_scheduled_result)) : ?>
                                 <?php if (time() - $aiseo_scheduled_result['checked'] > 3 * DAY_IN_SECONDS) : ?>
@@ -133,6 +141,8 @@ $aiseo_inspection_labels = array(
                                         <p><?php echo esc_html(wp_date(get_option('date_format'), $aiseo_change['time']) . ' · ' . $aiseo_inspection_labels[$aiseo_change['field']] . ' · ' . ($aiseo_change['from'] ?: '—') . ' → ' . ($aiseo_change['to'] ?: '—')); ?></p>
                                     <?php endforeach; ?>
                                 </details>
+                            <?php elseif ($aiseo_watched_page['url'] !== '' && !empty($aiseo_once['attempted'])) : ?>
+                                <?php esc_html_e('No report available. Use the bulk action to try again.', 'seo-wordpress'); ?>
                             <?php elseif ($aiseo_watched_page['url'] !== '') : ?>
                                 <?php esc_html_e('Waiting for a successful check', 'seo-wordpress'); ?>
                             <?php endif; ?>
