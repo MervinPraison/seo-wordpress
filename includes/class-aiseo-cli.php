@@ -327,65 +327,6 @@ class AISEO_CLI_Command {
     }
 
     /**
-     * Export SEO metadata to JSON
-     *
-     * ## OPTIONS
-     *
-     * [--post-id=<id>]
-     * : Export specific post ID(s). Comma-separated for multiple.
-     *
-     * [--all]
-     * : Export all posts with SEO metadata
-     *
-     * [--file=<file>]
-     * : Output file path. Default: wp-content/uploads/aiseo-export.json
-     *
-     * ## EXAMPLES
-     *
-     *     # Export specific posts
-     *     wp aiseo export --post-id=1,2,3
-     *
-     *     # Export all posts to custom file
-     *     wp aiseo export --all --file=/path/to/export.json
-     *
-     * @when after_wp_load
-     */
-    public function export($args, $assoc_args) {
-        $post_ids = [];
-        
-        if ($id_flag = WP_CLI\Utils\get_flag_value($assoc_args, 'post-id', null)) {
-            $post_ids = array_map('intval', explode(',', $id_flag));
-        } elseif (WP_CLI\Utils\get_flag_value($assoc_args, 'all', false)) {
-            $post_ids = get_posts([
-                'post_type' => ['post', 'page'],
-                'post_status' => 'publish',
-                'numberposts' => -1,
-                'fields' => 'ids',
-            ]);
-        }
-
-        if (empty($post_ids)) {
-            WP_CLI::error('No posts to export');
-        }
-
-        $export_data = $this->prepare_export_data($post_ids);
-        
-        $file = WP_CLI\Utils\get_flag_value(
-            $assoc_args,
-            'file',
-            WP_CONTENT_DIR . '/uploads/aiseo-export.json'
-        );
-
-        $result = file_put_contents($file, json_encode($export_data, JSON_PRETTY_PRINT));
-
-        if ($result === false) {
-            WP_CLI::error("Failed to write to {$file}");
-        }
-
-        WP_CLI::success("Exported " . count($post_ids) . " posts to {$file}");
-    }
-
-    /**
      * Get post IDs from arguments
      *
      * @param array $args Positional arguments
@@ -769,62 +710,6 @@ class AISEO_CLI_Command {
         }
     }
 
-    /**
-     * Prepare export data
-     *
-     * @param array $post_ids Post IDs to export
-     * @return array Export data
-     */
-    private function prepare_export_data($post_ids) {
-        $export = [
-            'version' => '1.0.0',
-            'exported_at' => current_time('mysql'),
-            'posts' => []
-        ];
-
-        foreach ($post_ids as $post_id) {
-            $post = get_post($post_id);
-            if (!$post) {
-                continue;
-            }
-
-            $meta_keys = [
-                '_aiseo_focus_keyword',
-                '_aiseo_meta_title',
-                '_aiseo_meta_description',
-                '_aiseo_canonical_url',
-                '_aiseo_robots_index',
-                '_aiseo_robots_follow',
-                '_aiseo_og_title',
-                '_aiseo_og_description',
-                '_aiseo_twitter_title',
-                '_aiseo_twitter_description',
-                '_aiseo_schema_type',
-                '_aiseo_seo_score',
-            ];
-
-            $post_data = [
-                'id' => $post_id,
-                'title' => $post->post_title,
-                'slug' => $post->post_name,
-                'post_type' => $post->post_type,
-                'metadata' => []
-            ];
-
-            foreach ($meta_keys as $key) {
-                $value = get_post_meta($post_id, $key, true);
-                if (!empty($value)) {
-                    $post_data['metadata'][$key] = $value;
-                }
-            }
-
-            if (!empty($post_data['metadata'])) {
-                $export['posts'][] = $post_data;
-            }
-        }
-
-        return $export;
-    }
 
     /**
      * Check if AI backend (WordPress 7.0+ Connector or OpenAI API key) is configured

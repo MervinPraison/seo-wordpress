@@ -18,7 +18,17 @@ class AISEO_Meta {
     /**
      * Initialize meta tags handler
      */
-    public function init() {
+    public function init($public_output = true) {
+        add_action('show_user_profile', array($this, 'render_author_seo_fields'));
+        add_action('edit_user_profile', array($this, 'render_author_seo_fields'));
+        add_action('personal_options_update', array($this, 'save_author_seo_fields'));
+        add_action('edit_user_profile_update', array($this, 'save_author_seo_fields'));
+        add_action('init', array($this, 'register_editor_meta'), 20);
+
+        if (!$public_output) {
+            return;
+        }
+
         // Hook into wp_head to inject meta tags
         add_action('wp_head', array($this, 'inject_meta_tags'), 1);
         add_action('wp_head', array($this, 'output_author_description'), 2);
@@ -26,15 +36,13 @@ class AISEO_Meta {
         add_action('wp_head', array($this, 'output_date_description'), 2);
         add_action('wp_head', array($this, 'output_archive_canonical'), 2);
         add_filter('wp_robots', array($this, 'filter_post_robots'), 20);
-        add_action('show_user_profile', array($this, 'render_author_seo_fields'));
-        add_action('edit_user_profile', array($this, 'render_author_seo_fields'));
-        add_action('personal_options_update', array($this, 'save_author_seo_fields'));
-        add_action('edit_user_profile_update', array($this, 'save_author_seo_fields'));
-        add_action('init', array($this, 'register_editor_meta'), 20);
-        
         // Filter document title
         add_filter('pre_get_document_title', array($this, 'filter_document_title'), 10, 1);
         add_filter('wp_title', array($this, 'filter_wp_title'), 10, 3);
+        add_filter('pre_get_document_title', array($this, 'filter_saved_seo_title'), PHP_INT_MAX);
+        add_filter('document_title_parts', array($this, 'filter_generated_seo_title'), PHP_INT_MAX);
+        add_filter('wp_title', array($this, 'filter_saved_seo_title'), PHP_INT_MAX);
+        add_action('wp_head', array($this, 'output_virtual_description'), 2);
         
         // Replace the core canonical. WordPress handles robots output starting with 5.7.
         remove_action('wp_head', 'rel_canonical');
@@ -381,7 +389,7 @@ class AISEO_Meta {
      * @param WP_Post $post Post object
      */
     private function output_meta_description($post) {
-        $description = $this->get_meta_description($post);
+        $description = self::filter_public_description($this->get_meta_description($post), $post);
         
         if ($description === '') {
             return;
@@ -394,6 +402,27 @@ class AISEO_Meta {
     public static function author_url($id) {
         $url = get_user_meta($id, 'aiseo_author_canonical', true);
         return is_string($url) && $url !== '' ? $url : get_author_posts_url($id);
+    }
+
+    public static function filter_public_description($description, $context) {
+        $filtered = apply_filters('aiseo_metadesc', $description, $context);
+        return is_string($filtered) ? trim(wp_strip_all_tags($filtered, true)) : $description;
+    }
+
+    /** Virtual routes can opt into metadata without competing with native archive emitters. */
+    public function output_virtual_description() {
+        if (!has_filter('aiseo_metadesc') || is_singular() || is_home() || is_front_page() || is_archive() || is_search() || is_404()) {
+            return;
+        }
+        $description = self::filter_public_description('', get_queried_object());
+        if ($description !== '') {
+            echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+        }
+    }
+
+    public static function filter_public_canonical($url, $context) {
+        $filtered = apply_filters('aiseo_canonical', $url, $context);
+        return is_string($filtered) ? esc_url_raw($filtered, array('http', 'https')) : $url;
     }
 
     /** Keep saved first-page copy intact. Distinguish subsequent archive pages. */
@@ -427,8 +456,10 @@ class AISEO_Meta {
             /* translators: 1: author display name, 2: site name. */
             $bio = sprintf(__('Browse posts by %1$s on %2$s.', 'seo-wordpress'), $user->display_name, get_bloginfo('name'));
         }
-        $description = self::archive_description(get_user_meta($user->ID, '_aiseo_description', true), $bio);
-        echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+        $description = self::filter_public_description(self::archive_description(get_user_meta($user->ID, '_aiseo_description', true), $bio), $user);
+        if ($description !== '') {
+            echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+        }
     }
 
     /** Prefer saved post type metadata over the description used at registration. */
@@ -440,14 +471,22 @@ class AISEO_Meta {
         if (!$post_type instanceof WP_Post_Type) {
             return;
         }
-        $settings = (new AISEO_CPT())->get_archive_seo($post_type->name);
-        $fallback = $post_type->description;
-        if (!is_string($fallback) || wp_strip_all_tags($fallback, true) === '') {
-            /* translators: 1: plural content type label, 2: site name. */
-            $fallback = sprintf(__('Browse %1$s on %2$s.', 'seo-wordpress'), $post_type->labels->name, get_bloginfo('name'));
+        $description = self::filter_public_description(self::archive_description(self::post_type_archive_description($post_type)), $post_type);
+        if ($description !== '') {
+            echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
         }
-        $description = self::archive_description($settings['meta_description'], $fallback);
-        echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+    }
+
+    public static function post_type_archive_description($post_type) {
+        $settings = (new AISEO_CPT())->get_archive_seo($post_type->name);
+        foreach (array($settings['meta_description'], (new AISEO_Title_Templates())->format_post_type_archive_description($post_type), $post_type->description) as $description) {
+            $description = is_string($description) ? trim(wp_strip_all_tags($description, true)) : '';
+            if ($description !== '') {
+                return $description;
+            }
+        }
+        /* translators: 1: plural content type label, 2: site name. */
+        return sprintf(__('Browse %1$s on %2$s.', 'seo-wordpress'), $post_type->labels->name, get_bloginfo('name'));
     }
 
     /** Use the archive query date, even on an empty archive with no loop post. */
@@ -469,7 +508,10 @@ class AISEO_Meta {
         }
         /* translators: 1: calendar day, month or year, 2: site name. */
         $description = self::archive_description('', sprintf(__('Browse posts from %1$s on %2$s.', 'seo-wordpress'), $period, get_bloginfo('name')));
-        echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+        $description = self::filter_public_description($description, get_queried_object());
+        if ($description !== '') {
+            echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+        }
     }
 
     /**
@@ -480,7 +522,7 @@ class AISEO_Meta {
         if (is_singular() || is_category() || is_tag() || is_tax() || is_search() || is_404()) {
             return;
         }
-        if (!is_author() && !is_date() && !is_home() && !is_post_type_archive()) {
+        if (!is_author() && !is_date() && !is_home() && !is_post_type_archive() && !has_filter('aiseo_canonical')) {
             return;
         }
 
@@ -491,15 +533,15 @@ class AISEO_Meta {
             if (!$user instanceof WP_User) {
                 return;
             }
-            $url = $paged > 1 ? get_pagenum_link($paged) : self::author_url($user->ID);
+            $url = $paged > 1 ? get_pagenum_link($paged, false) : self::author_url($user->ID);
         } elseif (is_home()) {
             $posts_page = (int) get_option('page_for_posts');
-            $url = $paged > 1 ? get_pagenum_link($paged) : ($posts_page ? get_permalink($posts_page) : home_url('/'));
-        } else {
-            $url = get_pagenum_link($paged);
+            $url = $paged > 1 ? get_pagenum_link($paged, false) : ($posts_page ? get_permalink($posts_page) : home_url('/'));
+        } elseif (is_date() || is_post_type_archive()) {
+            $url = get_pagenum_link($paged, false);
         }
 
-        $url = esc_url($url);
+        $url = esc_url(self::filter_public_canonical($url, get_queried_object()));
         if ($url === '') {
             return;
         }
@@ -598,8 +640,7 @@ class AISEO_Meta {
      * @return string
      */
     public static function canonical_url($post) {
-        $raw = self::canonical_url_raw($post);
-        return $raw !== '' ? esc_url($raw) : '';
+        return esc_url(self::filter_public_canonical(self::canonical_url_raw($post), $post));
     }
     
     /** Render the filtered directives on WordPress versions before 5.7. */
@@ -687,7 +728,11 @@ class AISEO_Meta {
         if (get_post_meta($post_id, '_aiseo_robots_index', true) === 'noindex') {
             return true;
         }
-        if (get_post_type($post_id) === 'product' && taxonomy_exists('product_visibility') && has_term('exclude-from-catalog', 'product_visibility', $post_id)) {
+        $type = get_post_type($post_id);
+        if ($type && AISEO_Robots::singular_type_is_noindex($type)) {
+            return true;
+        }
+        if ($type === 'product' && taxonomy_exists('product_visibility') && has_term('exclude-from-catalog', 'product_visibility', $post_id)) {
             return true;
         }
         return self::product_is_out_of_stock_noindex($post_id);
@@ -745,22 +790,10 @@ class AISEO_Meta {
             echo '<meta name="author" content="' . esc_attr($author->display_name) . '">' . "\n";
         }
         
-        // Published time
-        echo '<meta property="article:published_time" content="' . esc_attr(get_the_date('c', $post->ID)) . '">' . "\n";
-        
-        // Modified time
-        echo '<meta property="article:modified_time" content="' . esc_attr(get_the_modified_date('c', $post->ID)) . '">' . "\n";
-        
         // Keywords (if set)
         $keywords = get_post_meta($post->ID, '_aiseo_meta_keywords', true);
         if (!empty($keywords)) {
             echo '<meta name="keywords" content="' . esc_attr($keywords) . '">' . "\n";
-        }
-        
-        // Focus keyword as primary keyword
-        $focus_keyword = get_post_meta($post->ID, '_aiseo_focus_keyword', true);
-        if (!empty($focus_keyword)) {
-            echo '<meta name="news_keywords" content="' . esc_attr($focus_keyword) . '">' . "\n";
         }
     }
     
@@ -815,6 +848,27 @@ class AISEO_Meta {
         return $title;
     }
     
+    /** Run on saved titles only. An empty core value falls through to generated title parts. */
+    public function filter_saved_seo_title($title) {
+        if ($title === '' || !has_filter('aiseo_title')) {
+            return $title;
+        }
+        $filtered = apply_filters('aiseo_title', html_entity_decode($title, ENT_QUOTES | ENT_HTML5, 'UTF-8'), get_queried_object());
+        return is_string($filtered) && $filtered !== '' ? esc_html($filtered) : $title;
+    }
+
+    /** Filter generated titles, including archives, on both legacy and current WordPress. */
+    public function filter_generated_seo_title($parts) {
+        if (!has_filter('aiseo_title')) {
+            return $parts;
+        }
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Use the same separator as WordPress when joining title parts.
+        $separator = apply_filters('document_title_separator', '-');
+        $raw = implode(" $separator ", array_filter($parts));
+        $filtered = $this->filter_saved_seo_title($raw);
+        return $filtered !== $raw ? array('title' => $filtered) : $parts;
+    }
+
     /**
      * Get meta title for post
      *

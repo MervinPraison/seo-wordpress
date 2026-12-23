@@ -47,6 +47,9 @@ $date = static function ($time) {
 $unknown = __('Unavailable', 'seo-wordpress');
 ?>
 <div class="wrap">
+    <?php if (class_exists('AISEO_Admin')) : ?>
+        <?php AISEO_Admin::render_shell_header('visibility'); ?>
+    <?php endif; ?>
 <h1><?php esc_html_e('AI visibility & results', 'seo-wordpress'); ?></h1>
 <?php if ($notice) : ?>
     <div class="notice notice-<?php echo esc_attr($notice[0]); ?>"><p><?php echo esc_html($notice[1]); ?></p></div>
@@ -82,6 +85,18 @@ $unknown = __('Unavailable', 'seo-wordpress');
         })) :
             ?>
             <p class="notice notice-warning inline"><?php esc_html_e('Check for exposed content. A discovery file includes this page despite an exclusion, preview restriction or disabled setting. Review excerpts and clear any server or CDN cache before retesting.', 'seo-wordpress'); ?></p>
+        <?php endif; ?>
+        <?php if (!empty($audit['well_known'])) : ?>
+            <h3><?php esc_html_e('Well-known endpoints', 'seo-wordpress'); ?></h3>
+            <?php
+            $table(array(__('Endpoint', 'seo-wordpress'), __('Enabled', 'seo-wordpress'), 'HTTP', __('Expected JSON', 'seo-wordpress')));
+            $names = array('mcp' => __('MCP Server Card', 'seo-wordpress'), 'skills' => __('Agent Skills index', 'seo-wordpress'));
+            foreach ($audit['well_known'] as $name => $endpoint) {
+                $row(array($names[$name] ?? $name, $endpoint['enabled'] ? __('Yes', 'seo-wordpress') : __('No', 'seo-wordpress'),
+                    $endpoint['status'] ?: $unknown, $endpoint['valid'] === null ? $unknown : ($endpoint['valid'] ? __('Yes', 'seo-wordpress') : __('No', 'seo-wordpress'))));
+            }
+            $end();
+            ?>
         <?php endif; ?>
         <h3><?php esc_html_e('Rules for this path', 'seo-wordpress'); ?></h3>
         <p><?php esc_html_e('A difference may come from wildcard rules, manual edits or a CDN. The request tests public instructions, not each crawler’s network access. User-triggered fetches may ignore these rules.', 'seo-wordpress'); ?></p>

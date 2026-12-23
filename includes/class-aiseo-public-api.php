@@ -67,6 +67,7 @@ final class AISEO_Public_API {
                 return;
             }
         }
+        AISEO_Agent_Discovery::prevent_page_cache();
         nocache_headers();
         if ($kind === 'guide') {
             if (wp_safe_redirect(home_url(self::DOCS), 302)) {
@@ -136,6 +137,7 @@ final class AISEO_Public_API {
         if (is_user_logged_in()) {
             wp_set_current_user(0);
         }
+        AISEO_Agent_Discovery::prevent_page_cache();
         nocache_headers();
         header('Cache-Control: no-store, private, max-age=0');
         header('X-Content-Type-Options: nosniff');

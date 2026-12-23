@@ -327,6 +327,7 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         $breadcrumb_settings = new AISEO_Breadcrumbs();
         $breadcrumb_update = array(
             'show_in_content' => isset($_POST['aiseo_breadcrumbs_in_content']),
+            'yoast_compat' => isset($_POST['aiseo_breadcrumbs_yoast_compat']),
         );
         if (isset($_POST['aiseo_breadcrumb_separator'])) {
             $breadcrumb_separator = sanitize_text_field(wp_unslash($_POST['aiseo_breadcrumb_separator']));
@@ -352,9 +353,11 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
                 $title_update['separator'] = $separator;
             }
         }
-        foreach (array('post_title', 'page_title', 'category_title', 'tag_title', 'taxonomy_title', 'author_title', 'search_title', 'archive_title', 'date_title', '404_title', 'post_description', 'page_description', 'category_description', 'tag_description', 'taxonomy_description', 'author_description') as $template_key) {
+        $template_keys = array('post_title', 'page_title', 'category_title', 'tag_title', 'taxonomy_title', 'author_title', 'search_title', 'archive_title', 'date_title', '404_title', 'post_description', 'page_description', 'category_description', 'tag_description', 'taxonomy_description', 'author_description');
+        $template_keys = array_merge($template_keys, array_keys($title_templates->scoped_formats('title') + $title_templates->scoped_formats('description')));
+        foreach ($template_keys as $template_key) {
             if (isset($_POST['aiseo_template_' . $template_key])) {
-                $title_update[$template_key] = sanitize_text_field(wp_unslash($_POST['aiseo_template_' . $template_key]));
+                $title_update[$template_key] = AISEO_Title_Templates::sanitize_template(wp_unslash($_POST['aiseo_template_' . $template_key]));
             }
         }
         $title_templates->update_templates($title_update);
@@ -405,6 +408,13 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
             'noindex_out_of_stock',
         ) as $robots_key) {
             $robots_update[$robots_key] = isset($_POST['aiseo_robots_' . $robots_key]);
+        }
+        foreach (array('noindex_post_types', 'noindex_singular_post_types', 'noindex_taxonomies') as $scope) {
+            if (isset($_POST['aiseo_robots_scope_' . $scope])) {
+                $field = 'aiseo_robots_' . $scope;
+                $robots_update[$scope] = isset($_POST[$field]) && is_array($_POST[$field])
+                    ? array_filter(map_deep(wp_unslash($_POST[$field]), 'sanitize_key'), 'is_string') : array();
+            }
         }
         $robots_update['external_link_exceptions'] = isset($_POST['aiseo_external_link_exceptions']) && is_string($_POST['aiseo_external_link_exceptions'])
             ? sanitize_textarea_field(wp_unslash($_POST['aiseo_external_link_exceptions'])) : '';
@@ -459,7 +469,7 @@ $enable_schema = get_option('aiseo_enable_schema', '1');
 $schema_enabled = !in_array($enable_schema, array(false, 0, '0', ''), true);
 $enable_sitemap = get_option('aiseo_enable_sitemap', '1');
 $sitemap_enabled = !in_array($enable_sitemap, array(false, 0, '0', ''), true);
-$llms_enabled = !in_array(get_option('aiseo_enable_llms', '1'), array(false, 0, '0', ''), true);
+$llms_enabled = AISEO_Llms::enabled();
 $llms_full_enabled = !in_array(get_option('aiseo_enable_llms_full', '0'), array(false, 0, '0', ''), true);
 $schema_aggregation_enabled = !in_array(get_option('aiseo_enable_schema_aggregation', '0'), array(false, 0, '0', ''), true);
 $social_tags_enabled = !in_array(get_option('aiseo_enable_social_tags', '1'), array(false, 0, '0', ''), true);
@@ -795,8 +805,8 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 __('Publish llms.txt for AI assistants', 'seo-wordpress'),
                 $llms_enabled
             );
-            $llms_types_saved = get_option('aiseo_llms_types', null);
-            $llms_type_objects = get_post_types(array('public' => true), 'objects');
+            $llms_types_saved = (new AISEO_Llms())->included_post_types();
+            $llms_type_objects = array_filter(get_post_types(array('public' => true), 'objects'), 'is_post_type_viewable');
             unset($llms_type_objects['attachment']);
             $llms_limit = absint(get_option('aiseo_llms_limit', 100));
             if ($llms_limit < 1) {
@@ -812,7 +822,7 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                     <p class="aiseo-form-label"><?php esc_html_e('Include in llms.txt', 'seo-wordpress'); ?></p>
                     <?php foreach ($llms_type_objects as $llms_type => $llms_object) : ?>
                         <label class="aiseo-checkbox-stack">
-                            <input type="checkbox" name="aiseo_llms_types[]" value="<?php echo esc_attr($llms_type); ?>" <?php checked(!is_array($llms_types_saved) || in_array($llms_type, $llms_types_saved, true)); ?> />
+                            <input type="checkbox" name="aiseo_llms_types[]" value="<?php echo esc_attr($llms_type); ?>" <?php checked(in_array($llms_type, $llms_types_saved, true)); ?> />
                             <?php echo esc_html($llms_object->labels->name); ?>
                         </label>
                     <?php endforeach; ?>
@@ -875,8 +885,32 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
             </div>
 
             <input type="hidden" name="aiseo_agent_settings_form" value="1" />
-            <details class="aiseo-cli-hint aiseo-advanced-only" id="aiseo-agent-discovery-settings" open>
+            <details class="aiseo-cli-hint" id="aiseo-agent-discovery-settings" open>
                 <summary><?php esc_html_e('AI Agent Discovery & Dual-Surface Markdown', 'seo-wordpress'); ?></summary>
+                <p><a href="<?php echo esc_url('https://seo.praison.ai/docs/integrations/agent-discovery-setup'); ?>"><?php esc_html_e('Agent discovery setup and cache checks', 'seo-wordpress'); ?></a></p>
+                <?php if (AISEO_Agent_Discovery::has_unmapped_membership_rules()) : ?>
+                    <p class="description"><?php esc_html_e('A membership plugin is active. Public agent tools omit post content unless a site-specific integration verifies access for signed-out visitors.', 'seo-wordpress'); ?></p>
+                <?php endif; ?>
+                <?php
+                $aiseo_home_dir = get_home_path();
+                $aiseo_shadowing = array();
+                foreach (array('llms.txt', 'robots.txt') as $aiseo_static_file) {
+                    if (is_file(trailingslashit($aiseo_home_dir) . $aiseo_static_file)) {
+                        $aiseo_shadowing[] = $aiseo_static_file;
+                    }
+                }
+                if ($aiseo_shadowing) :
+                    ?>
+                    <p class="description"><?php echo esc_html(sprintf(
+                        /* translators: %s: names of existing static files. */
+                        __('The site directory contains %s. Check whether your web server serves these files before WordPress can generate their responses.', 'seo-wordpress'),
+                        implode(', ', $aiseo_shadowing)
+                    )); ?></p>
+                <?php endif; ?>
+                <?php if ((defined('WP_CACHE') && WP_CACHE && is_file(WP_CONTENT_DIR . '/advanced-cache.php')) || isset($_SERVER['HTTP_CF_RAY'])) : ?>
+                    <p class="description"><?php esc_html_e('A page-cache or proxy signal was detected. Verify the signed-out responses through your public hostname before enabling same-URL Markdown.', 'seo-wordpress'); ?></p>
+                <?php endif; ?>
+
                 <?php
                 $render_switch(
                     'aiseo_agent_link_headers',
@@ -944,7 +978,7 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 );
                 ?>
                 <div class="aiseo-alert aiseo-alert-warning aiseo-notice-warn">
-                    <p><?php esc_html_e('Only enable if your host/CDN does not cache HTML without Vary: Accept. If you use Cloudflare Pro+, use Cloudflare Markdown for Agents at the edge instead. For cached WordPress sites, prefer Per-post Markdown twins (/*.md) above.', 'seo-wordpress'); ?></p>
+                    <p><?php esc_html_e('Use separate Markdown URLs when your cache cannot vary by Accept. For same-URL Markdown, bypass the cache on requests that accept text/markdown and confirm both formats through the public hostname.', 'seo-wordpress'); ?></p>
                 </div>
             </details>
         </div>
@@ -1010,7 +1044,7 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
         <div class="aiseo-form-section" id="aiseo-settings-appearance" data-section-group="appearance" role="tabpanel" aria-labelledby="aiseo-settings-tab-appearance">
             <h2 class="aiseo-section-title"><?php esc_html_e('Search appearance', 'seo-wordpress'); ?></h2>
             <input type="hidden" name="aiseo_robots_form" value="1" />
-            <p class="description"><?php esc_html_e('Search results and date archives stay out of the index unless you change that here. A category or tag can still override this on its own edit screen.', 'seo-wordpress'); ?></p>
+            <p class="description"><?php esc_html_e('Search results and date archives stay out of the index unless you change that here. Individual entries can also be marked noindex from their edit screens.', 'seo-wordpress'); ?></p>
             <?php
             $robots_choices = array(
                 'noindex_search_results' => __('Noindex search results', 'seo-wordpress'),
@@ -1019,7 +1053,7 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 'noindex_categories' => __('Noindex category archives', 'seo-wordpress'),
                 'noindex_tags' => __('Noindex tag archives', 'seo-wordpress'),
                 'noindex_attachment_pages' => __('Redirect attachment pages to the parent post, or to the file', 'seo-wordpress'),
-                'noindex_empty_taxonomies' => __('Noindex empty categories and tags', 'seo-wordpress'),
+                'noindex_empty_taxonomies' => __('Noindex empty taxonomy archives', 'seo-wordpress'),
                 'noindex_paginated' => __('Noindex paginated archives', 'seo-wordpress'),
                 'nofollow_external_links' => __('Add nofollow to external links in content', 'seo-wordpress'),
                 'external_links_sponsored' => __('Mark external links as sponsored', 'seo-wordpress'),
@@ -1036,6 +1070,25 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 );
             }
             ?>
+            <?php foreach (array(
+                'noindex_post_types' => __('Content types and their archives to noindex', 'seo-wordpress'),
+                'noindex_singular_post_types' => __('Individual items to noindex by content type', 'seo-wordpress'),
+                'noindex_taxonomies' => __('Taxonomy archives to noindex', 'seo-wordpress'),
+            ) as $scope => $scope_label) : ?>
+                <?php $choices = AISEO_Robots::indexing_choices($scope); ?>
+                <?php if ($choices) : ?>
+                    <fieldset class="aiseo-form-group">
+                        <legend class="aiseo-form-label"><?php echo esc_html($scope_label); ?></legend>
+                        <input type="hidden" name="<?php echo esc_attr('aiseo_robots_scope_' . $scope); ?>" value="1" />
+                        <?php foreach ($choices as $slug => $label) : ?>
+                            <label>
+                                <input type="checkbox" name="<?php echo esc_attr('aiseo_robots_' . $scope); ?>[]" value="<?php echo esc_attr($slug); ?>" <?php checked(in_array($slug, (array) $robots_settings[$scope], true)); ?> />
+                                <?php echo esc_html($label); ?>
+                            </label>
+                        <?php endforeach; ?>
+                    </fieldset>
+                <?php endif; ?>
+            <?php endforeach; ?>
             <label for="aiseo_external_link_exceptions"><?php esc_html_e('Domains excluded from external link settings (one per line)', 'seo-wordpress'); ?></label>
             <textarea class="large-text" id="aiseo_external_link_exceptions" name="aiseo_external_link_exceptions" rows="2"><?php echo esc_textarea($robots_settings['external_link_exceptions']); ?></textarea>
             <div class="aiseo-conditional-group" data-depends-on="aiseo_robots_block_ai_crawlers"<?php echo empty($robots_settings['block_ai_crawlers']) ? ' hidden' : ''; ?>>
@@ -1362,6 +1415,8 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 'tokens' => array('%author_bio%', '%author%', '%sep%', '%sitename%'),
             ),
         );
+        $title_fields += $template_manager->scoped_formats('title');
+        $description_fields += $template_manager->scoped_formats('description');
         ?>
         <div class="aiseo-form-section" id="aiseo-settings-titles" data-section-group="appearance" role="tabpanel" aria-labelledby="aiseo-settings-tab-appearance" data-sitename="<?php echo esc_attr($sample_tokens['%sitename%']); ?>" data-tagline="<?php echo esc_attr($sample_tokens['%tagline%']); ?>" data-field-samples="<?php echo esc_attr(wp_json_encode((object) $public_field_samples)); ?>">
             <h2 class="aiseo-section-title"><?php esc_html_e('Title formats', 'seo-wordpress'); ?></h2>
@@ -1396,7 +1451,7 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 <?php
                 $input_id = 'aiseo_template_' . $template_key;
                 $field_val = isset($title_templates[$template_key]) ? (string) $title_templates[$template_key] : '';
-                $allow_fields = in_array($template_key, array('post_title', 'page_title'), true);
+                $allow_fields = !empty($field_meta['allow_fields']) || in_array($template_key, array('post_title', 'page_title'), true);
                 $tokens = $allow_fields ? array_merge($field_meta['tokens'], array_keys($public_field_samples)) : $field_meta['tokens'];
                 ?>
                 <div class="aiseo-form-group">
@@ -1419,7 +1474,7 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 <?php
                 $input_id = 'aiseo_template_' . $template_key;
                 $field_val = isset($title_templates[$template_key]) ? (string) $title_templates[$template_key] : '';
-                $allow_fields = in_array($template_key, array('post_description', 'page_description'), true);
+                $allow_fields = !empty($field_meta['allow_fields']) || in_array($template_key, array('post_description', 'page_description'), true);
                 $tokens = $allow_fields ? array_merge($field_meta['tokens'], array_keys($public_field_samples)) : $field_meta['tokens'];
                 ?>
                 <div class="aiseo-form-group">
@@ -1448,6 +1503,12 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 __('Show the breadcrumb trail at the start of each post and page', 'seo-wordpress'),
                 !empty($breadcrumb_settings['show_in_content']),
                 __('Leave this off if the theme already prints breadcrumbs. The shortcode [aiseo_breadcrumbs] still works either way.', 'seo-wordpress')
+            );
+            $render_switch(
+                'aiseo_breadcrumbs_yoast_compat',
+                __('Keep Yoast breadcrumb placements after switching', 'seo-wordpress'),
+                !empty($breadcrumb_settings['yoast_compat']),
+                __('Uses the Praison trail for the Yoast shortcode or theme call once the source plugin is inactive.', 'seo-wordpress')
             );
             ?>
             <div class="aiseo-form-group">

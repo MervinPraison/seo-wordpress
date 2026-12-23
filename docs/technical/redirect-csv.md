@@ -80,7 +80,7 @@ curl -I 'https://example.org/old-guide?source=sample'
 <AccordionGroup>
 <Accordion title="Why was a rule skipped?">
 
-Praison stores one rule per indexed source path. Keep-or-replace decisions for duplicate paths must happen in the [Redirects Manager](redirects.md). Review vendor regex, login or other conditional rules manually. Source paths with stored query parameters, encoded source paths, and unusual URL patterns may need a new rule. Use the case option only with a case-insensitive WordPress database collation.
+Praison stores one rule per indexed source path. Keep-or-replace decisions for duplicate paths must happen in the [Redirects Manager](redirects.md). Review vendor regex, login or other conditional rules manually. Exact UTF-8 paths, including percent-encoded multilingual slugs, can import. Review source paths with stored query parameters or encoded URL separators before switching. Use the case option only with a case-insensitive WordPress database collation.
 
 </Accordion>
 <Accordion title="What should I check when a query is forwarded?">

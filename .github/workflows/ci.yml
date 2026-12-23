@@ -18,6 +18,9 @@ permissions:
   contents: read
 
 jobs:
+  migration-tests:
+    uses: ./.github/workflows/migration-tests.yml
+
   lint-and-check:
     name: PHP Lint, Metadata & Staged Plugin Check
     runs-on: ubuntu-latest

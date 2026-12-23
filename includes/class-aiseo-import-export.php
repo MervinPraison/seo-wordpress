@@ -13,6 +13,9 @@ if (!defined('ABSPATH')) {
 }
 
 class AISEO_Import_Export {
+
+    const SOURCE_COUNTS_CACHE = 'aiseo_migration_source_counts';
+    const MAX_MIGRATION_BATCH = 250;
     
     /**
      * Get all public non-attachment post types as default scope for import/export.
@@ -45,7 +48,7 @@ class AISEO_Import_Export {
      *   )
      *
      * @param string $format Export format ('json' or 'csv').
-     * @param array  $args   Optional query arguments (post_type, post_status, posts_per_page, include_posts).
+     * @param array  $args   Export query arguments, including batch_size and after_id for JSON pagination.
      * @return array|WP_Error Structured export payload or WP_Error.
      */
     public function export_to($format = 'json', $args = array()) {
@@ -59,6 +62,9 @@ class AISEO_Import_Export {
         }
 
         if ($format === 'csv') {
+            if (isset($args['batch_size']) || isset($args['after_id'])) {
+                return new WP_Error('aiseo_export_batch', __('Paginated backups are available in JSON format.', 'seo-wordpress'));
+            }
             $json_data = $this->export_to_json($args);
             if (is_wp_error($json_data)) {
                 return $json_data;
@@ -79,44 +85,47 @@ class AISEO_Import_Export {
      *
      * Post metadata sources use a grouped query. AIOSEO can also use its own table.
      *
+     * @param bool $cached Reuse recent counts for passive admin page loads.
      * @return array<string,int>
      */
-    public function get_source_counts() {
+    public function get_source_counts($cached = false) {
         global $wpdb;
 
-        $counts = array(
-            'yoast' => 0,
-            'rankmath' => 0,
-            'aioseo' => 0,
-            'seopress' => 0,
-            'praison' => 0,
-        );
+        if ($cached) {
+            $stored = get_transient(self::SOURCE_COUNTS_CACHE);
+            if (is_array($stored)) {
+                return $stored;
+            }
+        }
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lightweight single grouped count of competitor SEO meta keys for admin import screen.
-        $rows = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT
-                    CASE
-                        WHEN meta_key IN (%s, %s, %s, %s, %s, %s) THEN 'yoast'
-                        WHEN meta_key IN (%s, %s, %s, %s) THEN 'rankmath'
-                        WHEN meta_key IN (%s, %s, %s, %s) THEN 'seopress'
-                        WHEN meta_key IN (%s, %s, %s, %s) THEN 'praison'
-                    END AS source,
-                    COUNT(DISTINCT post_id) AS post_count
-                FROM {$wpdb->postmeta}
-                WHERE meta_value <> ''
-                    AND meta_key IN (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                GROUP BY source",
-                '_yoast_wpseo_title', '_yoast_wpseo_metadesc', '_yoast_wpseo_focuskw', '_yoast_wpseo_canonical', '_yoast_wpseo_primary_category', '_yoast_wpseo_primary_topic',
-                'rank_math_title', 'rank_math_description', 'rank_math_focus_keyword', 'rank_math_canonical_url',
-                '_seopress_titles_title', '_seopress_titles_desc', '_seopress_analysis_target_kw', '_seopress_robots_canonical',
-                '_praison_seo_title', '_praison_seo_description', '_praison_seo_keywords', '_praison_seo_canonical',
-                '_yoast_wpseo_title', '_yoast_wpseo_metadesc', '_yoast_wpseo_focuskw', '_yoast_wpseo_canonical', '_yoast_wpseo_primary_category', '_yoast_wpseo_primary_topic',
-                'rank_math_title', 'rank_math_description', 'rank_math_focus_keyword', 'rank_math_canonical_url',
-                '_seopress_titles_title', '_seopress_titles_desc', '_seopress_analysis_target_kw', '_seopress_robots_canonical',
-                '_praison_seo_title', '_praison_seo_description', '_praison_seo_keywords', '_praison_seo_canonical'
-            )
-        );
+        $counts = array('yoast' => 0, 'rankmath' => 0, 'aioseo' => 0, 'seopress' => 0, 'praison' => 0);
+        $sets = self::established_source_fields();
+        $sets['praison'] = array('_praison_seo_title', '_praison_seo_description', '_praison_seo_keywords', '_praison_seo_canonical');
+        $cases = array();
+        $values = array();
+        $all_keys = array();
+        foreach ($sets as $source => $mapping) {
+            $keys = self::mapped_source_keys($mapping);
+            $cases[] = 'WHEN pm.meta_key IN (' . implode(', ', array_fill(0, count($keys), '%s')) . ') THEN %s';
+            $values = array_merge($values, $keys, array($source));
+            $all_keys = array_merge($all_keys, $keys);
+        }
+        $post_types = $this->get_default_post_types();
+        $statuses = $this->migration_post_statuses();
+        $case_sql = implode(' ', $cases);
+        $keys_sql = implode(', ', array_fill(0, count($all_keys), '%s'));
+        $types_sql = implode(', ', array_fill(0, count($post_types), '%s'));
+        $statuses_sql = implode(', ', array_fill(0, count($statuses), '%s'));
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Only fixed SQL fragments and bound keys, statuses, and types are used.
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT CASE {$case_sql} END AS source, COUNT(DISTINCT pm.post_id) AS post_count
+            FROM {$wpdb->postmeta} AS pm INNER JOIN {$wpdb->posts} AS p ON p.ID = pm.post_id
+            WHERE pm.meta_value <> '' AND pm.meta_key IN ({$keys_sql})
+                AND p.post_type IN ({$types_sql}) AND p.post_status IN ({$statuses_sql})
+            GROUP BY source",
+            array_merge($values, $all_keys, $post_types, $statuses)
+        ));
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
 
         if (is_array($rows)) {
             foreach ($rows as $row) {
@@ -129,6 +138,10 @@ class AISEO_Import_Export {
         $counts['aioseo'] = iterator_count($this->get_aioseo_source_posts($this->get_default_post_types()));
         foreach (self::additional_sources() as $source => $settings) {
             $counts[$source] = iterator_count($this->get_mapped_source_posts($settings['fields'], 'any', $source));
+        }
+
+        if ($cached) {
+            set_transient(self::SOURCE_COUNTS_CACHE, $counts, MINUTE_IN_SECONDS);
         }
 
         return $counts;
@@ -202,16 +215,21 @@ class AISEO_Import_Export {
         return array_merge(array('yoast', 'rankmath', 'aioseo', 'seopress'), array_keys(self::additional_sources()));
     }
 
+    /** Include editorial statuses independently of their search visibility. */
+    private function migration_post_statuses($published_only = false) {
+        return $published_only ? array('publish') : array_values(get_post_stati(array('internal' => false)));
+    }
+
     /**
      * Front-end category and language filters can alter WP_Query even with suppress_filters.
      * Walk eligible IDs directly. apply_source_posts checks edit_post for each candidate.
      *
-     * @return Generator<int,int[],void,WP_Error|null>
+     * @return Generator<int,int[],void,array|WP_Error|null>
      */
-    private function source_id_batches($post_types, $keys, $published_only, $has_aioseo_table = false) {
+    private function source_id_batches($post_types, $keys, $published_only, $has_aioseo_table = false, $page = null) {
         global $wpdb;
 
-        $statuses = $published_only ? array('publish') : array_values(get_post_stati(array('exclude_from_search' => false)));
+        $statuses = $this->migration_post_statuses($published_only);
         if (!$post_types || !$keys || !$statuses) {
             return;
         }
@@ -235,7 +253,9 @@ class AISEO_Import_Export {
             }
         }
         $modern_sql = $has_aioseo_table ? " OR EXISTS (SELECT 1 FROM `{$table}` AS a WHERE a.post_id = p.ID)" : '';
-        $cursor = 0;
+        $cursor = $page['after_id'] ?? 0;
+        $batch_size = $page['batch_size'] ?? 100;
+        $query_limit = $page ? $batch_size + 1 : $batch_size;
         do {
             // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- The optional EXISTS clause contains only the fixed expression and the WordPress table identifier.
             $post_ids = $wpdb->get_col($wpdb->prepare(
@@ -243,18 +263,28 @@ class AISEO_Import_Export {
                 WHERE p.ID > %d AND p.post_type IN ({$types_sql}) AND p.post_status IN ({$statuses_sql})
                     AND (EXISTS (SELECT 1 FROM {$wpdb->postmeta} AS pm WHERE pm.post_id = p.ID
                         AND pm.meta_key IN ({$keys_sql}) AND pm.meta_value <> ''){$modern_sql})
-                ORDER BY p.ID LIMIT 100",
-                array_merge(array($cursor), $post_types, $statuses, $keys)
+                ORDER BY p.ID LIMIT %d",
+                array_merge(array($cursor), $post_types, $statuses, $keys, array($query_limit))
             ));
             if ($wpdb->last_error) {
                 return new WP_Error('aiseo_import_read', __('Could not read source metadata.', 'seo-wordpress'));
+            }
+            if ($page) {
+                $ids = array_slice($post_ids, 0, $batch_size);
+                if ($ids) {
+                    yield array_map('intval', $ids);
+                }
+                return array(
+                    'next_after_id' => $ids ? (int) end($ids) : $cursor,
+                    'has_more' => count($post_ids) > $batch_size,
+                );
             }
             if (!$post_ids) {
                 return;
             }
             $cursor = (int) end($post_ids);
             yield array_map('intval', $post_ids);
-        } while (count($post_ids) === 100);
+        } while (count($post_ids) === $batch_size);
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
     }
 
@@ -265,15 +295,15 @@ class AISEO_Import_Export {
      * @param string|string[] $scope    Public post types to scan.
      * @return Generator<int,array<string,string>>
      */
-    private function get_mapped_source_posts($mapping, $scope, $source = '', $report = false, $published_only = false) {
+    private function get_mapped_source_posts($mapping, $scope, $source = '', $report = false, $published_only = false, $page = null) {
         $types = $this->get_default_post_types();
         $types = in_array('any', (array) $scope, true) ? $types : array_values(array_intersect($types, (array) $scope));
         if (!$types) {
             return;
         }
-        $keys = array_unique(array_map(static function ($key) { return is_array($key) ? $key[0] : $key; }, $mapping));
+        $keys = self::mapped_source_keys($mapping);
         $sure_rank_settings = $source === 'surerank' ? get_option('surerank_settings', array()) : array();
-        $batches = $this->source_id_batches($types, $keys, $published_only);
+        $batches = $this->source_id_batches($types, $keys, $published_only, false, $page);
         foreach ($batches as $ids) {
             update_meta_cache('post', $ids);
             foreach ($ids as $id) {
@@ -281,10 +311,23 @@ class AISEO_Import_Export {
                 foreach ($mapping as $field => $location) {
                     $location = (array) $location;
                     $value = get_post_meta($id, $location[0], true);
-                    if ($location[0] === 'rank_math_robots') {
+                    if (isset($location['fallback'])) {
+                        $fallback = get_post_meta($id, $location['fallback'], true);
+                        if ($field === 'og_image' || $field === 'twitter_image') {
+                            $value = $this->source_image($value, $fallback);
+                        } elseif ($value === '' && ($source !== 'seopress'
+                            || ($field === 'primary_product_category') === (get_post_type($id) === 'product'))) {
+                            $value = $fallback;
+                        }
+                    }
+                    if (in_array($location[0], array('rank_math_robots', '_yoast_wpseo_meta-robots-adv'), true)) {
+                        if ($source === 'yoast') {
+                            $value = explode(',', (string) $value);
+                        }
+                        $affirmative = array('robots_index' => 'index', 'robots_follow' => 'follow');
                         if (is_array($value) && in_array($location[1], $value, true)) {
                             $value = '1';
-                        } elseif (is_array($value) && in_array($field === 'robots_index' ? 'index' : 'follow', $value, true)) {
+                        } elseif (isset($affirmative[$field]) && is_array($value) && in_array($affirmative[$field], $value, true)) {
                             $value = '0';
                         } else {
                             $value = '';
@@ -297,13 +340,19 @@ class AISEO_Import_Export {
                         }
                         $value = is_array($value) && empty($value['disabled']) ? ($value[$location[1]] ?? '') : '';
                     }
+                    if ($value === null) {
+                        if ($report) {
+                            $fields[$field] = null;
+                        }
+                        continue;
+                    }
                     if (!is_scalar($value) || (string) $value === '') {
                         continue;
                     }
-                    if (in_array($field, array('robots_index', 'robots_follow', 'robots_archive'), true)) {
+                    if (in_array($field, self::robot_import_fields(), true)) {
                         if ($source === 'yoast' && $field === 'robots_index' && (string) $value === '2') {
                             $value = '0';
-                        } elseif ($source === 'seopress' && $value === 'yes') {
+                        } elseif (($source === 'seopress' && $value === 'yes') || ($field === 'cornerstone' && $source === 'rankmath' && $value === 'on')) {
                             $value = '1';
                         } elseif ($source === 'surerank') {
                             if (!in_array($value, array('yes', 'no'), true)) {
@@ -324,15 +373,27 @@ class AISEO_Import_Export {
                         }
                         continue;
                     }
-                    if (($field === 'primary_category' && (!ctype_digit($value) || (int) $value < 1 || !has_category((int) $value, $id)))
-                        || ($field === 'primary_topic' && !AISEO_Breadcrumbs::assigned_topic($id, $value))) {
+                    if ($source === 'seopress' && in_array($field, array('primary_category', 'primary_product_category'), true)
+                        && in_array($value, array('0', 'none'), true)) {
+                        continue;
+                    }
+                    if (($field === 'primary_category' && (!ctype_digit($value) || (int) $value < 1 || !has_category((int) $value, $id)
+                            || (get_post_type($id) === 'product' && is_object_in_taxonomy('product', 'product_cat'))))
+                        || ($field === 'primary_topic' && !AISEO_Breadcrumbs::assigned_topic($id, $value))
+                        || ($field === 'primary_product_category' && !AISEO_Breadcrumbs::assigned_product_category($id, $value))) {
                         if ($report) {
                             $fields[$field] = null;
                         }
                         continue;
                     }
                     if ($field === 'focus_keyword') {
-                        $value = explode(',', (string) $value, 2)[0];
+                        $value = explode(',', $value, 2)[0];
+                    } elseif ($field === 'additional_keywords') {
+                        $terms = explode(',', $value, 2);
+                        $value = implode(', ', AISEO_Helpers::parse_additional_keywords($terms[1] ?? '', $terms[0]));
+                        if ($value === '') {
+                            continue;
+                        }
                     }
                     $value = $field === 'canonical_url' ? $this->source_canonical($value) : $this->sanitize_import_meta_value($field, $value);
                     if ($value !== '') {
@@ -345,8 +406,36 @@ class AISEO_Import_Export {
                     yield (int) $id => $fields;
                 }
             }
+            $this->release_post_batch_cache($ids);
         }
         return $batches->getReturn();
+    }
+
+    /** Flatten source locations into the bounded scan query's allowlist. */
+    private static function mapped_source_keys($mapping) {
+        $keys = array();
+        foreach ($mapping as $location) {
+            $location = (array) $location;
+            $keys[] = $location[0];
+            if (isset($location['fallback'])) {
+                $keys[] = $location['fallback'];
+            }
+        }
+        return array_values(array_unique($keys));
+    }
+
+    /** Release this batch's local objects without flushing caches shared by other requests. */
+    private function release_post_batch_cache($ids) {
+        if (wp_using_ext_object_cache()) {
+            if (function_exists('wp_cache_supports') && wp_cache_supports('flush_runtime')) {
+                wp_cache_flush_runtime();
+            }
+            return;
+        }
+        foreach ($ids as $id) {
+            wp_cache_delete($id, 'posts');
+            wp_cache_delete($id, 'post_meta');
+        }
     }
 
     /** Saved field keys shared by preview and the explicit bulk migration workflow. */
@@ -355,11 +444,18 @@ class AISEO_Import_Export {
             'yoast' => array(
                 'primary_category' => '_yoast_wpseo_primary_category',
                 'primary_topic' => '_yoast_wpseo_primary_topic',
+                'primary_product_category' => '_yoast_wpseo_primary_product_cat',
                 'meta_title' => '_yoast_wpseo_title', 'meta_description' => '_yoast_wpseo_metadesc',
                 'focus_keyword' => '_yoast_wpseo_focuskw', 'canonical_url' => '_yoast_wpseo_canonical',
                 'robots_index' => '_yoast_wpseo_meta-robots-noindex', 'robots_follow' => '_yoast_wpseo_meta-robots-nofollow',
                 'og_title' => '_yoast_wpseo_opengraph-title', 'og_description' => '_yoast_wpseo_opengraph-description',
                 'twitter_title' => '_yoast_wpseo_twitter-title', 'twitter_description' => '_yoast_wpseo_twitter-description',
+                'og_image' => array('_yoast_wpseo_opengraph-image-id', 'fallback' => '_yoast_wpseo_opengraph-image'),
+                'twitter_image' => array('_yoast_wpseo_twitter-image-id', 'fallback' => '_yoast_wpseo_twitter-image'),
+                'robots_archive' => array('_yoast_wpseo_meta-robots-adv', 'noarchive'),
+                'robots_snippet' => array('_yoast_wpseo_meta-robots-adv', 'nosnippet'),
+                'robots_imageindex' => array('_yoast_wpseo_meta-robots-adv', 'noimageindex'),
+                'breadcrumb_title' => '_yoast_wpseo_bctitle', 'cornerstone' => '_yoast_wpseo_is_cornerstone',
             ),
             'rankmath' => array(
                 'meta_title' => 'rank_math_title', 'meta_description' => 'rank_math_description',
@@ -367,6 +463,18 @@ class AISEO_Import_Export {
                 'robots_index' => array('rank_math_robots', 'noindex'), 'robots_follow' => array('rank_math_robots', 'nofollow'),
                 'og_title' => 'rank_math_facebook_title', 'og_description' => 'rank_math_facebook_description',
                 'twitter_title' => 'rank_math_twitter_title', 'twitter_description' => 'rank_math_twitter_description',
+                'og_image' => array('rank_math_facebook_image_id', 'fallback' => 'rank_math_facebook_image'),
+                'twitter_image' => array('rank_math_twitter_image_id', 'fallback' => 'rank_math_twitter_image'),
+                'robots_archive' => array('rank_math_robots', 'noarchive'),
+                'robots_snippet' => array('rank_math_robots', 'nosnippet'),
+                'robots_imageindex' => array('rank_math_robots', 'noimageindex'),
+                'max_snippet' => array('rank_math_advanced_robots', 'max-snippet'),
+                'max_image_preview' => array('rank_math_advanced_robots', 'max-image-preview'),
+                'max_video_preview' => array('rank_math_advanced_robots', 'max-video-preview'),
+                'primary_category' => 'rank_math_primary_category', 'primary_topic' => 'rank_math_primary_topic',
+                'primary_product_category' => 'rank_math_primary_product_cat',
+                'breadcrumb_title' => 'rank_math_breadcrumb_title', 'cornerstone' => 'rank_math_pillar_content',
+                'additional_keywords' => 'rank_math_focus_keyword',
             ),
             'seopress' => array(
                 'meta_title' => '_seopress_titles_title', 'meta_description' => '_seopress_titles_desc',
@@ -374,12 +482,20 @@ class AISEO_Import_Export {
                 'robots_index' => '_seopress_robots_index', 'robots_follow' => '_seopress_robots_follow',
                 'og_title' => '_seopress_social_fb_title', 'og_description' => '_seopress_social_fb_desc',
                 'twitter_title' => '_seopress_social_twitter_title', 'twitter_description' => '_seopress_social_twitter_desc',
+                'og_image' => array('_seopress_social_fb_img_attachment_id', 'fallback' => '_seopress_social_fb_img'),
+                'twitter_image' => array('_seopress_social_twitter_img_attachment_id', 'fallback' => '_seopress_social_twitter_img'),
+                'robots_snippet' => '_seopress_robots_snippet', 'robots_imageindex' => '_seopress_robots_imageindex',
+                'primary_category' => array('_seopress_robots_primary_term_category', 'fallback' => '_seopress_robots_primary_cat'),
+                'primary_topic' => '_seopress_robots_primary_term_topic',
+                'breadcrumb_title' => '_seopress_robots_breadcrumbs',
+                'primary_product_category' => array('_seopress_robots_primary_term_product_cat', 'fallback' => '_seopress_robots_primary_cat'),
+                'additional_keywords' => '_seopress_analysis_target_kw',
             ),
         );
     }
 
     private function expand_import_text($source, $value, $post_id) {
-        $converted = $this->convert_migration_template($source, $value, false, $has_variables);
+        $converted = $this->convert_migration_template($source, $value, false, $has_variables, true);
         if ($converted === null || !$has_variables) {
             return $converted;
         }
@@ -387,35 +503,89 @@ class AISEO_Import_Export {
         if (!$post instanceof WP_Post) {
             return null;
         }
-        if ($post->post_password !== '' && strpos($converted, '%excerpt%') !== false) {
-            return null;
+        $content_tokens = array('%excerpt%', '%excerpt_only%', '%content%');
+        foreach ($content_tokens as $token) {
+            if ($post->post_password !== '' && strpos($converted, $token) !== false) {
+                return null;
+            }
         }
-        return strtr($converted, array(
+
+        $replacements = array(
             '%title%' => $post->post_title,
             '%sitename%' => get_bloginfo('name'),
             '%tagline%' => get_bloginfo('description'),
-            '%excerpt%' => $post->post_excerpt !== '' ? $post->post_excerpt : wp_trim_words(wp_strip_all_tags(strip_shortcodes($post->post_content)), 30, ''),
             '%sep%' => $this->migration_separator($source),
-        ));
+            '%page_number%' => '1',
+            '%currentyear%' => wp_date('Y'),
+        );
+        if (strpos($converted, '%excerpt%') !== false || strpos($converted, '%content%') !== false) {
+            $text = wp_strip_all_tags(strip_shortcodes($post->post_content));
+            $replacements['%content%'] = AISEO_Helpers::truncate_text($text, 160);
+            $replacements['%excerpt%'] = $post->post_excerpt !== '' ? $post->post_excerpt
+                : ($source === 'aioseo' ? $replacements['%content%'] : wp_trim_words($text, 30, ''));
+        }
+        if (strpos($converted, '%excerpt_only%') !== false) {
+            $replacements['%excerpt_only%'] = $post->post_excerpt;
+        }
+        if (strpos($converted, '%date%') !== false) {
+            $replacements['%date%'] = get_the_date('', $post);
+        }
+        if (strpos($converted, '%author%') !== false) {
+            $replacements['%author%'] = get_the_author_meta('display_name', (int) $post->post_author);
+        }
+        if (strpos($converted, '%categories%') !== false || strpos($converted, '%category%') !== false) {
+            $categories = wp_get_post_categories($post_id, array('fields' => 'names'));
+            $categories = is_wp_error($categories) ? array() : $categories;
+            $replacements['%categories%'] = implode(', ', $categories);
+            $replacements['%category%'] = reset($categories) ?: '';
+        }
+        if (strpos($converted, '%primary_category%') !== false) {
+            $mappings = self::established_source_fields();
+            $location = (array) ($mappings[$source]['primary_category'] ?? array());
+            $primary_id = $location ? (int) get_post_meta($post_id, $location[0], true) : 0;
+            $term = $primary_id && has_category($primary_id, $post_id) ? get_term($primary_id, 'category') : null;
+            $replacements['%primary_category%'] = $term instanceof WP_Term ? $term->name : '';
+        }
+
+        // A saved post field represents the first page. Global titles retain runtime pagination.
+        $converted = preg_replace('/[ \t]*%page%[ \t]*/', ' ', $converted);
+        return trim(strtr($converted, $replacements));
     }
 
     /** Only translate variables with a known equivalent in the destination context. */
-    private function convert_migration_template($source, $value, $term, &$has_variables = false) {
+    private function convert_migration_template($source, $value, $term, &$has_variables = false, $post_context = false, $template_context = '') {
         $has_variables = false;
         $known = array(
             'sep' => '%sep%', 'sitename' => '%sitename%', 'sitetitle' => '%sitename%',
-            'site_title' => '%sitename%', 'separator_sa' => '%sep%', 'tagline' => '%tagline%',
-            'sitedesc' => '%tagline%', 'site_tagline' => '%tagline%',
+            'site_title' => '%sitename%', 'blog_title' => '%sitename%', 'separator_sa' => '%sep%', 'tagline' => '%tagline%',
+            'sitedesc' => '%tagline%', 'site_tagline' => '%tagline%', 'site_description' => '%tagline%', 'blog_description' => '%tagline%',
+            'page' => '%page%', 'paged' => '%page%',
         );
         $known += $term
             ? array('term_title' => '%term%', 'term' => '%term%', 'term_description' => '%term_description%',
                 'taxonomy_title' => '%term%', 'taxonomy_description' => '%term_description%')
             : array('title' => '%title%', 'post_title' => '%title%', 'excerpt' => '%excerpt%', 'post_excerpt' => '%excerpt%');
+        if ($post_context) {
+            $known += array(
+                'excerpt_only' => '%excerpt_only%', 'post_excerpt_only' => '%excerpt_only%', 'post_content' => '%content%',
+                'currentyear' => '%currentyear%', 'current_year' => '%currentyear%', 'category' => $source === 'yoast' ? '%categories%' : '%category%',
+                'categories' => '%categories%', 'primary_category' => '%primary_category%', 'author' => '%author%', 'name' => '%author%',
+                'author_name' => '%author%', 'date' => '%date%', 'post_date' => '%date%',
+                'page_number' => '%page_number%', 'pagenumber' => '%page_number%',
+            );
+        }
+        $template_variables = array(
+            'author' => array('name' => '%author%', 'author' => '%author%', 'author_name' => '%author%', 'author_bio' => '%author_bio%', 'user_description' => '%author_bio%'),
+            'date' => array('date' => '%date%', 'archive_date' => '%date%'),
+            'search' => array('searchphrase' => '%search%', 'search_query' => '%search%', 'search_term' => '%search%', 'search_keywords' => '%search%'),
+            'archive' => array('archive_title' => '%archive_type%', 'cpt_plural' => '%archive_type%'),
+        );
+        $known += $template_variables[$template_context] ?? array();
         $patterns = array(
             'yoast' => '/%%([^%]+)%%/',
             'rankmath' => '/%([a-z][a-z0-9_]*(?:[(][^%]*[)])?)%/i',
             'seopress' => '/%%([^%]+)%%/',
-            'aioseo' => '/(?<![\w#])#([a-z][a-z0-9_]*)\b/i',
+            'aioseo' => '/(?<![\w#])#([a-z][a-z0-9_]*)\b/',
             'smartcrawl' => '/%%([^%]+)%%/',
             'surerank' => '/%([^%\s]+)%/',
         );
@@ -429,8 +599,28 @@ class AISEO_Import_Export {
         if (!isset($patterns[$source])) {
             return preg_match('/%%[^%]+%%|\{\{[^}]+\}\}/', $value) ? null : $value;
         }
+        if ($source === 'aioseo') {
+            // Only documented smart tags are special. Ordinary prose hashtags remain literal.
+            $tags = array(
+                'alt_tag', 'archive_date', 'archive_title', 'attachment_caption', 'attachment_description',
+                'author_link', 'author_link_alt', 'author_bio', 'author_name', 'author_first_name',
+                'author_last_name', 'author_url', 'blog_description', 'blog_link', 'blog_title',
+                'category', 'categories', 'category_link', 'category_link_alt', 'current_date', 'current_day',
+                'current_month', 'current_year', 'custom_field', 'description', 'event_start_date', 'event_end_date',
+                'featured_image', 'featured_image_url', 'page_number', 'parent_title', 'permalink',
+                'post_content', 'post_date', 'post_date_w3c', 'post_modified_date', 'post_modified_date_w3c',
+                'post_day', 'post_excerpt', 'post_excerpt_only', 'post_month', 'post_year', 'post_link', 'post_link_alt', 'post_title',
+                'search_term', 'separator_sa', 'site_description', 'site_link', 'site_link_alt', 'site_title',
+                'tagline', 'tax_name', 'tax_parent_name', 'taxonomy_description', 'taxonomy_title',
+            );
+        } else {
+            $tags = null;
+        }
         $unsupported = false;
-        $converted = preg_replace_callback($patterns[$source], static function ($match) use ($known, &$unsupported, &$has_variables) {
+        $converted = preg_replace_callback($patterns[$source], static function ($match) use ($known, $tags, &$unsupported, &$has_variables) {
+            if ($tags !== null && !in_array($match[1], $tags, true)) {
+                return $match[0];
+            }
             $has_variables = true;
             if (!isset($known[$match[1]])) {
                 $unsupported = true;
@@ -501,9 +691,19 @@ class AISEO_Import_Export {
             $query_args['post__in'] = $args['include_posts'];
         }
         
-        $post_ids = get_posts($query_args);
-        
-        if (empty($post_ids)) {
+        $batch = null;
+        if (isset($args['batch_size']) || isset($args['after_id'])) {
+            $batch = $this->export_id_batch($args);
+            if (is_wp_error($batch)) {
+                return $batch;
+            }
+            $post_ids = $batch['ids'];
+            unset($batch['ids']);
+        } else {
+            $post_ids = get_posts($query_args);
+        }
+
+        if (!$batch && empty($post_ids)) {
             return new WP_Error('no_posts', __('No posts found to export', 'seo-wordpress'));
         }
         
@@ -539,17 +739,79 @@ class AISEO_Import_Export {
                     'og_description' => get_post_meta($post_id, '_aiseo_og_description', true),
                     'twitter_title' => get_post_meta($post_id, '_aiseo_twitter_title', true),
                     'twitter_description' => get_post_meta($post_id, '_aiseo_twitter_description', true),
-                ]
+                ] + $this->export_migrated_post_fields($post)
             ];
         }
 
-        if (empty($export_data['posts'])) {
+        if (!$batch && empty($export_data['posts'])) {
             return new WP_Error('no_posts', __('No posts found to export', 'seo-wordpress'));
         }
 
         $export_data['post_count'] = count($export_data['posts']);
-        
-        return $export_data;
+        return $export_data + ($batch ?? array());
+    }
+
+    /** Include optional migrated fields only when they were stored on the post. */
+    private function export_migrated_post_fields($post) {
+        $fields = array(
+            'additional_keywords', 'primary_topic', 'breadcrumb_title', 'cornerstone', 'og_image', 'twitter_image',
+            'robots_archive', 'robots_snippet', 'robots_imageindex', 'max_snippet', 'max_image_preview', 'max_video_preview',
+        );
+        $fields[] = $post->post_type === 'product' && is_object_in_taxonomy('product', 'product_cat')
+            ? 'primary_product_category' : 'primary_category';
+        $saved = array();
+        foreach ($fields as $field) {
+            $key = $this->allowed_import_meta_key($field);
+            if (metadata_exists('post', $post->ID, $key)) {
+                $saved[$field] = get_post_meta($post->ID, $key, true);
+            }
+        }
+        return $saved;
+    }
+
+    /** Read one ordered page of IDs without front-end query filters or offset drift. */
+    private function export_id_batch($args) {
+        global $wpdb;
+
+        // The cursor can cross posts the actor cannot edit. Limit this paginated view to site administrators.
+        if (!current_user_can('manage_options')) {
+            return new WP_Error('aiseo_export_permission', __('Paginated SEO backups require a site administrator.', 'seo-wordpress'));
+        }
+        $batch_size = filter_var($args['batch_size'] ?? null, FILTER_VALIDATE_INT, array('options' => array(
+            'min_range' => 1, 'max_range' => self::MAX_MIGRATION_BATCH,
+        )));
+        $after_id = filter_var($args['after_id'] ?? 0, FILTER_VALIDATE_INT, array('options' => array('min_range' => 0)));
+        if ($batch_size === false || $after_id === false || !empty($args['include_posts']) || (int) $args['posts_per_page'] !== -1) {
+            return new WP_Error('aiseo_export_batch', __('Supply a batch size from 1 to 250 and a nonnegative cursor without another post limit.', 'seo-wordpress'));
+        }
+
+        $types = $args['post_type'] === 'any' ? $this->get_default_post_types() : (array) $args['post_type'];
+        $statuses = $args['post_status'] === 'any' ? $this->migration_post_statuses() : (array) $args['post_status'];
+        if (!$types || !$statuses) {
+            return new WP_Error('aiseo_export_scope', __('Select a post type and status to export.', 'seo-wordpress'));
+        }
+
+        $types_sql = implode(', ', array_fill(0, count($types), '%s'));
+        $statuses_sql = implode(', ', array_fill(0, count($statuses), '%s'));
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Bounded export scan with prepared ID, type and status parameters.
+        $ids = $wpdb->get_col($wpdb->prepare(
+            "SELECT ID FROM {$wpdb->posts}
+            WHERE ID > %d AND post_type IN ({$types_sql}) AND post_status IN ({$statuses_sql})
+            ORDER BY ID LIMIT %d",
+            array_merge(array($after_id), $types, $statuses, array($batch_size + 1))
+        ));
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        if ($wpdb->last_error) {
+            return new WP_Error('aiseo_export_read', __('Could not read posts for the SEO backup.', 'seo-wordpress'));
+        }
+        $has_more = count($ids) > $batch_size;
+        $ids = array_map('intval', array_slice($ids, 0, $batch_size));
+
+        return array(
+            'ids' => $ids,
+            'next_after_id' => $ids ? (int) end($ids) : $after_id,
+            'has_more' => $has_more,
+        );
     }
     
     /**
@@ -614,14 +876,21 @@ class AISEO_Import_Export {
             return new WP_Error('invalid_data', __('Invalid import data format', 'seo-wordpress'));
         }
         
-        $results = [
+        $apply = function () use ($import_data, $options) {
+            return $this->restore_import_rows($import_data['posts'], $options);
+        };
+        return class_exists('AISEO_Core') ? AISEO_Core::with_migration_cache_flush($apply) : $apply();
+    }
+
+    private function restore_import_rows($posts, $options) {
+        $results = array(
             'success' => 0,
             'skipped' => 0,
             'failed' => 0,
-            'errors' => []
-        ];
-        
-        foreach ($import_data['posts'] as $post_data) {
+            'errors' => array(),
+        );
+        $any_update = false;
+        foreach ($posts as $post_data) {
             if (!is_array($post_data)) {
                 $results['failed']++;
                 $results['errors'][] = __('Invalid post entry in import data', 'seo-wordpress');
@@ -633,9 +902,14 @@ class AISEO_Import_Export {
                 continue;
             }
             
-            $post_id = absint($post_data['post_id']);
+            $post_id = filter_var($post_data['post_id'], FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+            if ($post_id === false) {
+                $results['failed']++;
+                $results['errors'][] = __('A backup entry must have a positive post ID.', 'seo-wordpress');
+                continue;
+            }
             $post = get_post($post_id);
-            
+
             if (!$post || !current_user_can('edit_post', $post_id)) {
                 $results['failed']++;
                 $results['errors'][] = sprintf(
@@ -645,184 +919,107 @@ class AISEO_Import_Export {
                 );
                 continue;
             }
-            
+            if (isset($post_data['post_type']) && $post_data['post_type'] !== $post->post_type) {
+                $results['failed']++;
+                $results['errors'][] = sprintf(
+                    /* translators: %d: post ID */
+                    __('The backup post type does not match post %d.', 'seo-wordpress'),
+                    $post_id
+                );
+                continue;
+            }
+
             $metadata = $post_data['metadata'];
             $updated = false;
-            
+            $failed = false;
+
+            $product = $post->post_type === 'product' && is_object_in_taxonomy('product', 'product_cat');
             foreach ($metadata as $key => $value) {
+                $key = sanitize_key($key);
                 $meta_key = $this->allowed_import_meta_key($key);
                 if (!$meta_key) {
                     continue;
                 }
 
-                $value = $this->sanitize_import_meta_value($key, $value);
-                if ($value === '' && !$options['overwrite']) {
+                if (!is_scalar($value)) {
                     continue;
                 }
-                
+                $raw_value = is_bool($value) ? (string) (int) $value : (string) $value;
+                $value = $this->sanitize_import_meta_value($key, $raw_value);
+                if ($value === '' && ($raw_value !== '' || !$options['overwrite'])) {
+                    continue;
+                }
+                if (($key === 'primary_product_category' && !$product) || ($key === 'primary_category' && $product
+                    && array_key_exists('primary_product_category', $metadata))) {
+                    continue;
+                }
+                if ($value !== '' && $value !== '0') {
+                    if (in_array($key, array('primary_category', 'primary_product_category'), true)
+                        && ($product ? !AISEO_Breadcrumbs::assigned_product_category($post_id, $value)
+                            : (!ctype_digit($value) || !has_category((int) $value, $post_id)))) {
+                        continue;
+                    }
+                    if ($key === 'primary_topic' && !AISEO_Breadcrumbs::assigned_topic($post_id, $value)) {
+                        continue;
+                    }
+                }
                 $existing = get_post_meta($post_id, $meta_key, true);
-                
-                if (!empty($existing) && $options['skip_existing']) {
+                if ($existing === $value || ((!$options['overwrite'] || $options['skip_existing'])
+                    && metadata_exists('post', $post_id, $meta_key))) {
                     continue;
                 }
-                
-                update_post_meta($post_id, $meta_key, $value);
-                $updated = true;
+                if (update_post_meta($post_id, $meta_key, wp_slash($value))) {
+                    $updated = true;
+                } else {
+                    $failed = true;
+                }
             }
             
-            if ($updated) {
-                $results['success']++;
-            } else {
-                $results['skipped']++;
-            }
+            $any_update = $any_update || $updated;
+            $results[$failed ? 'failed' : ($updated ? 'success' : 'skipped')]++;
         }
 
+        if ($any_update) {
+            $this->invalidate_dashboard();
+        }
         $results['imported'] = $results['success'];
         $results['count'] = $results['success'];
         
         return $results;
     }
     
-    /**
-     * Import from Yoast SEO
-     *
-     * @param array $options Import options
-     * @return array Import results
-     */
-    public function import_from_yoast($options = []) {
-        // Keep the legacy command's scope, including topic-only custom posts.
-        // Reuse the same sanitization, edit permissions and assignment checks as previews.
-        if (!isset($options['only_fields'])) {
-            $options['only_fields'] = array('meta_title', 'meta_description', 'focus_keyword',
-                'canonical_url', 'robots_index', 'robots_follow', 'primary_topic');
-        }
-        if (!isset($options['post_type'])) {
-            $options['post_type'] = 'any';
-        }
+    /** Import saved Yoast search and social metadata. */
+    public function import_from_yoast($options = array()) {
         return $this->migrate_metadata('yoast', $options);
     }
 
-    /**
-     * Import from Rank Math
-     *
-     * @param array $options Import options
-     * @return array Import results
-     */
-    public function import_from_rankmath($options = []) {
-        $defaults = [
-            'post_type' => $this->get_default_post_types(),
-            'limit' => -1,
-            'overwrite' => false
-        ];
-        
-        $options = wp_parse_args($options, $defaults);
-        
-        $posts = get_posts([
-            'post_type' => $options['post_type'],
-            'posts_per_page' => $options['limit'],
-            'post_status' => 'any',
-            'fields' => 'ids'
-        ]);
-        
-        if (empty($posts)) {
-            return new WP_Error('no_posts', __('No posts found', 'seo-wordpress'));
-        }
-        
-        $results = [
-            'success' => 0,
-            'skipped' => 0,
-            'failed' => 0
-        ];
-        
-        foreach ($posts as $post_id) {
-            if (!current_user_can('edit_post', $post_id)) {
-                $results['failed']++;
-                continue;
-            }
-
-            $imported = false;
-            
-            // Import meta title
-            $rm_title = get_post_meta($post_id, 'rank_math_title', true);
-            if (!empty($rm_title)) {
-                $existing = get_post_meta($post_id, '_aiseo_meta_title', true);
-                if (empty($existing) || $options['overwrite']) {
-                    update_post_meta($post_id, '_aiseo_meta_title', $rm_title);
-                    $imported = true;
-                }
-            }
-            
-            // Import meta description
-            $rm_desc = get_post_meta($post_id, 'rank_math_description', true);
-            if (!empty($rm_desc)) {
-                $existing = get_post_meta($post_id, '_aiseo_meta_description', true);
-                if (empty($existing) || $options['overwrite']) {
-                    update_post_meta($post_id, '_aiseo_meta_description', $rm_desc);
-                    $imported = true;
-                }
-            }
-            
-            // Import focus keyword
-            $rm_keyword = get_post_meta($post_id, 'rank_math_focus_keyword', true);
-            if (!empty($rm_keyword)) {
-                $existing = get_post_meta($post_id, '_aiseo_focus_keyword', true);
-                if (empty($existing) || $options['overwrite']) {
-                    update_post_meta($post_id, '_aiseo_focus_keyword', $rm_keyword);
-                    $imported = true;
-                }
-            }
-            
-            // Import canonical URL
-            $rm_canonical = get_post_meta($post_id, 'rank_math_canonical_url', true);
-            if (!empty($rm_canonical)) {
-                $existing = get_post_meta($post_id, '_aiseo_canonical_url', true);
-                if (empty($existing) || $options['overwrite']) {
-                    update_post_meta($post_id, '_aiseo_canonical_url', $rm_canonical);
-                    $imported = true;
-                }
-            }
-            
-            $rm_robots = get_post_meta($post_id, 'rank_math_robots', true);
-            if (is_array($rm_robots) && $this->import_robot_flags(
-                $post_id,
-                in_array('noindex', $rm_robots, true),
-                in_array('nofollow', $rm_robots, true),
-                $options['overwrite']
-            )) {
-                $imported = true;
-            }
-            
-            if ($imported) {
-                $results['success']++;
-            } else {
-                $results['skipped']++;
-            }
-        }
-        
-        return $results;
+    /** Import saved Rank Math search and social metadata. */
+    public function import_from_rankmath($options = array()) {
+        return $this->migrate_metadata('rankmath', $options);
     }
-    
-    /**
-     * Import supported post fields from All in One SEO 4+ or its older post metadata.
-     * A modern row takes precedence over stale metadata left behind by an upgrade.
-     *
-     * @param array $options Import options.
-     * @return array|WP_Error Import results.
-     */
-    public function import_from_aioseo($options = []) {
-        $options = wp_parse_args($options, array(
-            'post_type' => $this->get_default_post_types(),
-            'limit' => -1,
-            'overwrite' => false,
-        ));
-        return $this->apply_source_posts($this->get_aioseo_source_posts($options['post_type']), $options);
+
+    /** Import saved All in One SEO search and social metadata. */
+    public function import_from_aioseo($options = array()) {
+        return $this->migrate_metadata('aioseo', $options);
     }
 
     /** Apply normalized fields from a source generator using the same overwrite and capability checks. */
     private function apply_source_posts($posts, $options) {
+        if (!empty($options['dry_run']) || !class_exists('AISEO_Core')) {
+            return $this->process_source_posts($posts, $options);
+        }
+        return AISEO_Core::with_migration_cache_flush(function () use ($posts, $options) {
+            return $this->process_source_posts($posts, $options);
+        });
+    }
+
+    private function process_source_posts($posts, $options) {
         $limit = (int) $options['limit'];
         $results = array('success' => 0, 'skipped' => 0, 'failed' => 0, 'imported_fields' => array());
         $preview = !empty($options['dry_run']);
+        if (isset($options['batch_size'])) {
+            $results['review_items'] = array();
+        }
         $processed = 0;
         foreach ($posts as $post_id => $fields) {
             $processed++;
@@ -830,18 +1027,25 @@ class AISEO_Import_Export {
                 $changed = false;
                 $failed = false;
                 foreach ($fields as $key => $value) {
-                    $meta_key = in_array($key, array('primary_category', 'primary_topic'), true) ? '_aiseo_' . $key : $this->allowed_import_meta_key($key);
+                    if (isset($options['only_fields']) && !isset($options['only_fields'][$key])) {
+                        continue;
+                    }
+                    $meta_key = $this->allowed_import_meta_key($key);
                     if (!$meta_key) {
+                        if ($value === null && !empty($options['report'])) {
+                            $this->record_import_outcome($results, 'post', $post_id, $key, 'review');
+                        }
                         continue;
                     }
                     $existing = get_post_meta($post_id, $meta_key, true);
-                    $protected = in_array($key, array('primary_category', 'primary_topic', 'robots_index', 'robots_follow', 'robots_archive'), true)
+                    $protected = in_array($key, array_merge(array('primary_category', 'primary_product_category', 'primary_topic'), self::robot_import_fields()), true)
                         ? metadata_exists('post', $post_id, $meta_key)
                         : $existing !== '';
                     $outcome = self::import_field_outcome($value, $existing, $protected, $options['overwrite']);
                     if ($outcome === 'changed') {
                         if ($preview || update_post_meta($post_id, $meta_key, wp_slash($value))) {
                             $changed = true;
+                            $results['imported_fields'][$key] = ($results['imported_fields'][$key] ?? 0) + 1;
                         } else {
                             $failed = true;
                             $outcome = 'failed';
@@ -862,10 +1066,20 @@ class AISEO_Import_Export {
                 break;
             }
         }
-        if (!$posts->valid() && is_wp_error($posts->getReturn())) {
-            return $posts->getReturn();
+        if (!$preview && $results['imported_fields']) {
+            $this->invalidate_dashboard();
         }
-        return $results;
+        $scan = $posts->valid() ? null : $posts->getReturn();
+        if (is_wp_error($scan)) {
+            return $scan;
+        }
+        return $results + ($scan ?? array());
+    }
+
+    /** Refresh content health and counts after imports from any entry point. */
+    private function invalidate_dashboard() {
+        delete_transient('aiseo_dashboard_counts');
+        delete_transient('aiseo_dashboard_audit');
     }
 
     private static function import_field_outcome($value, $existing, $protected, $overwrite) {
@@ -881,6 +1095,9 @@ class AISEO_Import_Export {
     private function record_import_outcome(&$results, $kind, $id, $field, $outcome) {
         $key = $kind . '.' . $field;
         $results['fields'][$key][$outcome] = ($results['fields'][$key][$outcome] ?? 0) + 1;
+        if (isset($results['review_items']) && $field !== 'permissions' && in_array($outcome, array('review', 'failed'), true)) {
+            $results['review_items'][] = array('kind' => $kind, 'id' => $id, 'field' => $field, 'outcome' => $outcome);
+        }
         if (count($results['examples'][$outcome] ?? array()) < 3) {
             $results['examples'][$outcome][] = array('kind' => $kind, 'id' => $id, 'field' => $field);
         }
@@ -892,19 +1109,19 @@ class AISEO_Import_Export {
             'yoast' => array(
                 'title' => 'wpseo_title', 'description' => 'wpseo_desc', 'canonical' => 'wpseo_canonical',
                 'og_title' => 'wpseo_opengraph-title', 'og_description' => 'wpseo_opengraph-description',
-                'og_image' => 'wpseo_opengraph-image-id', 'noindex' => 'wpseo_noindex',
+                'og_image' => array('wpseo_opengraph-image-id', 'fallback' => 'wpseo_opengraph-image'), 'noindex' => 'wpseo_noindex',
             ),
             'rankmath' => array(
                 'title' => 'rank_math_title', 'description' => 'rank_math_description', 'canonical' => 'rank_math_canonical_url',
                 'og_title' => 'rank_math_facebook_title', 'og_description' => 'rank_math_facebook_description',
-                'og_image' => 'rank_math_facebook_image_id', 'noindex' => 'rank_math_robots',
+                'og_image' => array('rank_math_facebook_image_id', 'fallback' => 'rank_math_facebook_image'), 'noindex' => 'rank_math_robots',
                 'nofollow' => 'rank_math_robots', 'noarchive' => 'rank_math_robots',
                 'nosnippet' => 'rank_math_robots', 'noimageindex' => 'rank_math_robots',
             ),
             'seopress' => array(
                 'title' => '_seopress_titles_title', 'description' => '_seopress_titles_desc', 'canonical' => '_seopress_robots_canonical',
                 'og_title' => '_seopress_social_fb_title', 'og_description' => '_seopress_social_fb_desc',
-                'og_image' => '_seopress_social_fb_img_attachment_id', 'noindex' => '_seopress_robots_index',
+                'og_image' => array('_seopress_social_fb_img_attachment_id', 'fallback' => '_seopress_social_fb_img'), 'noindex' => '_seopress_robots_index',
                 'nofollow' => '_seopress_robots_follow', 'noarchive' => '_seopress_robots_archive',
                 'nosnippet' => '_seopress_robots_snippet', 'noimageindex' => '_seopress_robots_imageindex',
             ),
@@ -948,7 +1165,7 @@ class AISEO_Import_Export {
             }
             return;
         }
-        $keys = array_unique(array_map(static function ($key) { return is_array($key) ? $key[0] : $key; }, $mapping));
+        $keys = self::mapped_source_keys($mapping);
         $offset = 0;
         do {
             $terms = get_terms(array(
@@ -1047,6 +1264,7 @@ class AISEO_Import_Export {
         if ($value === null) {
             return null;
         }
+        $value = preg_replace('/[ \t]*%page%[ \t]*/', ' ', $value);
         $value = strtr($value, array(
             '%term%' => $term->name,
             '%term_description%' => wp_strip_all_tags($term->description),
@@ -1062,6 +1280,7 @@ class AISEO_Import_Export {
         $terms = $this->collect_source_terms($source, $mapping);
         $stored = (array) get_option(AISEO_Taxonomy_SEO::OPTION_KEY, array());
         $separator = $this->migration_separator($source);
+        $pending = array();
         foreach ($terms as list($term, $source_fields)) {
             $id = $term->term_id;
             if (!current_user_can('edit_term', $id)) {
@@ -1076,7 +1295,12 @@ class AISEO_Import_Export {
                 if (isset($location[1])) {
                     $value = is_array($value) ? ($value[$location[1]] ?? '') : '';
                 }
-                $value = $this->normalize_term_source_field($source, $field, $value, $term, $separator);
+                if (isset($location['fallback'])) {
+                    $image = $this->source_image($value, $source_fields[$location['fallback']] ?? '');
+                    $value = $image !== null && $image !== '' ? (int) $image : $image;
+                } else {
+                    $value = $this->normalize_term_source_field($source, $field, $value, $term, $separator);
+                }
                 if ($value === '') {
                     continue;
                 }
@@ -1088,63 +1312,126 @@ class AISEO_Import_Export {
                 }
             }
             if ($changed) {
-                $saved = $options['dry_run'] || $taxonomy_seo->update_term_meta($id, $term->taxonomy, $changed);
-                foreach (array_keys($changed) as $field) {
-                    $this->record_import_outcome($results, 'term', $id, $field, $saved ? 'changed' : 'failed');
+                $pending[] = array($id, $term->taxonomy, $changed);
+                if (count($pending) === 100) {
+                    $this->save_term_batch($taxonomy_seo, $pending, $options['dry_run'], $results);
+                    $pending = array();
                 }
-                $results['terms'] += (int) $saved;
             }
+        }
+        if ($pending) {
+            $this->save_term_batch($taxonomy_seo, $pending, $options['dry_run'], $results);
         }
         if (is_wp_error($terms->getReturn())) {
             $this->record_import_outcome($results, 'term', 0, 'source', 'failed');
         }
     }
 
+    private function save_term_batch($taxonomy_seo, $pending, $dry_run, &$results) {
+        $saved = $dry_run || $taxonomy_seo->update_term_meta_batch($pending);
+        foreach ($pending as list($id, , $fields)) {
+            foreach (array_keys($fields) as $field) {
+                $this->record_import_outcome($results, 'term', $id, $field, $saved ? 'changed' : 'failed');
+            }
+        }
+        $results['terms'] += $saved ? count($pending) : 0;
+    }
+
+    /** Read source title options consistently across template and indexing previews. */
+    private function migration_title_options($source) {
+        $source_options = array(
+            'yoast' => 'wpseo_titles', 'rankmath' => 'rank-math-options-titles',
+            'seopress' => 'seopress_titles_option_name', 'aioseo' => 'aioseo_options_dynamic',
+        );
+        $saved = get_option($source_options[$source], array());
+        if ($source === 'aioseo') {
+            $saved = is_string($saved) ? json_decode($saved, true) : $saved;
+        }
+        return is_array($saved) ? $saved : array();
+    }
+
+    /** Registered public scopes, keyed by destination template prefix. */
+    private function migration_template_scopes() {
+        $scopes = array();
+        foreach (AISEO_Robots::indexing_choices('noindex_post_types') as $type => $label) {
+            $prefix = in_array($type, array('post', 'page'), true) ? $type : 'post_type_' . $type;
+            $scopes[$prefix] = array('post', $type);
+            $object = get_post_type_object($type);
+            if ($object && $object->has_archive) {
+                $scopes['archive_' . $type] = array('archive', $type);
+            }
+        }
+        foreach (array_merge(array('category', 'post_tag'), array_keys(AISEO_Robots::indexing_choices('noindex_taxonomies'))) as $tax) {
+            $aliases = array('category' => 'category', 'post_tag' => 'tag');
+            $scopes[$aliases[$tax] ?? 'taxonomy_' . $tax] = array('term', $tax);
+        }
+        return $scopes;
+    }
+
+    private function aioseo_title_scope($saved, $kind, $slug) {
+        $groups = array('term' => 'taxonomies', 'post' => 'postTypes', 'archive' => 'archives');
+        $scope = $saved['searchAppearance'][$groups[$kind]][$slug] ?? array();
+        return is_array($scope) ? $scope : array();
+    }
+
+    /** Read a verified title or description slot from a source's saved settings. */
+    private function source_template_value($source, $saved, $kind, $slug, $field) {
+        if ($source === 'yoast') {
+            $meta_key = $field === 'description' ? 'metadesc' : 'title';
+            $prefixes = array('term' => 'tax-', 'post' => '', 'archive' => 'ptarchive-');
+            return $saved[$meta_key . '-' . $prefixes[$kind] . $slug] ?? '';
+        }
+        if ($source === 'rankmath') {
+            $prefix = $kind === 'term' ? 'tax_' : 'pt_';
+            return $saved[$prefix . $slug . ($kind === 'archive' ? '_archive_' : '_') . $field] ?? '';
+        }
+        if ($source === 'aioseo') {
+            $scope = $this->aioseo_title_scope($saved, $kind, $slug);
+            return $scope[$field === 'description' ? 'metaDescription' : 'title'] ?? '';
+        }
+        $groups = array('term' => 'seopress_titles_tax_titles', 'post' => 'seopress_titles_single_titles', 'archive' => 'seopress_titles_archive_titles');
+        return $saved[$groups[$kind]][$slug][$field] ?? '';
+    }
+
     private function migrate_templates($source, $options, &$results) {
-        $source_options = array('yoast' => 'wpseo_titles', 'rankmath' => 'rank-math-options-titles', 'seopress' => 'seopress_titles_option_name', 'aioseo' => 'aioseo_options_dynamic');
-        $saved_source = get_option($source_options[$source], array());
-        $saved_source = is_string($saved_source) && $source === 'aioseo' ? json_decode($saved_source, true) : $saved_source;
-        $saved_source = is_array($saved_source) ? $saved_source : array();
+        $saved_source = $this->migration_title_options($source);
         $destination = AISEO_Title_Templates::OPTION_KEY;
         $existing = (array) get_option($destination, array());
         $separator = $this->migration_separator($source);
         $changed = array();
-        foreach (array('post' => 'post', 'page' => 'page', 'category' => 'category', 'post_tag' => 'tag') as $slug => $target) {
-            $term = $slug === 'category' || $slug === 'post_tag';
-            $aioseo_scope = $saved_source['searchAppearance'][$term ? 'taxonomies' : 'postTypes'][$slug] ?? array();
-            if ($source === 'aioseo' && (in_array($aioseo_scope['show'] ?? true, array(false, 0, '0'), true)
-                || !empty($aioseo_scope['advanced']['robotsMeta']['noindex']))) {
+        $candidates = array();
+        foreach ($this->migration_template_scopes() as $target => list($kind, $slug)) {
+            if (!$options['include_settings'] && $this->source_scope_is_noindex($source, $saved_source, $kind, $slug)) {
                 $this->record_import_outcome($results, 'template', 0, $target . '_indexing', 'review');
             }
-            foreach (array('title' => 'title', 'description' => 'metadesc') as $field => $yoast_key) {
-                $key = $target . '_' . $field;
-                if ($source === 'yoast') {
-                    $value = $saved_source[$yoast_key . '-' . ($term ? 'tax-' : '') . $slug] ?? '';
-                    if ($field === 'title' && is_string($value)) {
-                        $value = str_replace('%%page%%', '%page%', $value);
-                    }
-                } elseif ($source === 'rankmath') {
-                    $value = $saved_source[($term ? 'tax_' : 'pt_') . $slug . '_' . $field] ?? '';
-                } elseif ($source === 'aioseo') {
-                    $value = $aioseo_scope[$field === 'description' ? 'metaDescription' : 'title'] ?? '';
-                } else {
-                    $group = $term ? 'seopress_titles_tax_titles' : 'seopress_titles_single_titles';
-                    $value = $saved_source[$group][$slug][$field] ?? '';
+            foreach (array('title', 'description') as $field) {
+                $candidates[$target . '_' . $field] = array(
+                    $this->source_template_value($source, $saved_source, $kind, $slug, $field), $kind, $field,
+                );
+            }
+        }
+        foreach ($this->source_core_archive_templates($source, $saved_source) as $key => $saved) {
+            $candidates[$key] = $saved;
+        }
+        foreach ($candidates as $key => list($value, $kind, $field)) {
+            if (!is_string($value) || trim($value) === '') {
+                continue;
+            }
+
+            $value = $this->convert_migration_template($source, $value, $kind === 'term', $variables, false, $kind);
+            if ($value !== null) {
+                if ($field === 'description') {
+                    // Pagination labels are only available in the document title renderer.
+                    $value = preg_replace('/[ \t]*%page%[ \t]*/', ' ', $value);
                 }
-                if (!is_string($value) || trim($value) === '') {
-                    continue;
-                }
-                $value = $this->convert_migration_template($source, $value, $term);
-                if ($value !== null) {
-                    $value = sanitize_text_field(str_replace('%sep%', $separator, $value));
-                    $value = $value === '' ? null : $value;
-                }
-                $outcome = self::import_field_outcome($value, $existing[$key] ?? null, array_key_exists($key, $existing), $options['overwrite']);
-                if ($outcome === 'changed') {
-                    $changed[$key] = $value;
-                } else {
-                    $this->record_import_outcome($results, 'template', 0, $key, $outcome);
-                }
+                $value = AISEO_Title_Templates::sanitize_template(str_replace('%sep%', $separator, $value));
+                $value = $value === '' ? null : $value;
+            }
+            $outcome = self::import_field_outcome($value, $existing[$key] ?? null, array_key_exists($key, $existing), $options['overwrite']);
+            if ($outcome === 'changed') {
+                $changed[$key] = $value;
+            } else {
+                $this->record_import_outcome($results, 'template', 0, $key, $outcome);
             }
         }
         if ($changed) {
@@ -1157,14 +1444,176 @@ class AISEO_Import_Export {
         }
     }
 
+    /** Core archive title or author-description slots already rendered by Praison. */
+    private function source_core_archive_templates($source, $saved) {
+        $slots = array(
+            'yoast' => array('title-author-wpseo', 'metadesc-author-wpseo', 'title-archive-wpseo', 'title-search-wpseo', 'title-404-wpseo'),
+            'rankmath' => array('author_archive_title', 'author_archive_description', 'date_archive_title', 'search_title', '404_title'),
+            'seopress' => array('seopress_titles_archives_author_title', 'seopress_titles_archives_author_desc', 'seopress_titles_archives_date_title',
+                'seopress_titles_archives_search_title', 'seopress_titles_archives_404_title'),
+        );
+        if (!isset($slots[$source])) {
+            return array();
+        }
+        $fields = array(
+            'author_title' => array('author', 'title'), 'author_description' => array('author', 'description'),
+            'date_title' => array('date', 'title'), 'search_title' => array('search', 'title'), '404_title' => array('error', 'title'),
+        );
+        $result = array();
+        foreach (array_combine(array_keys($fields), $slots[$source]) as $key => $source_key) {
+            $result[$key] = array_merge(array($saved[$source_key] ?? ''), $fields[$key]);
+        }
+        return $result;
+    }
+
+    /** Recognize explicit source exclusions. The absence of a flag never broadens indexing. */
+    private function source_scope_is_noindex($source, $saved, $kind, $slug) {
+        if ($source === 'yoast') {
+            $prefixes = array('term' => 'tax-', 'post' => '', 'archive' => 'ptarchive-');
+            return in_array($saved['noindex-' . $prefixes[$kind] . $slug] ?? false, array(true, 1, '1'), true);
+        }
+        if ($source === 'rankmath') {
+            // Rank Math applies the post type's robots settings to its archive as well.
+            $key = ($kind === 'term' ? 'tax_' : 'pt_') . $slug;
+            return in_array($saved[$key . '_custom_robots'] ?? '', array('on', true, 1, '1'), true)
+                && in_array('noindex', (array) ($saved[$key . '_robots'] ?? array()), true);
+        }
+        if ($source === 'aioseo') {
+            $scope = $this->aioseo_title_scope($saved, $kind, $slug);
+            return in_array($scope['show'] ?? true, array(false, 0, '0'), true)
+                || (empty($scope['advanced']['robotsMeta']['default'])
+                    && in_array($scope['advanced']['robotsMeta']['noindex'] ?? false, array(true, 1, '1'), true));
+        }
+        if ($source === 'seopress') {
+            $groups = array('term' => 'seopress_titles_tax_titles', 'post' => 'seopress_titles_single_titles', 'archive' => 'seopress_titles_archive_titles');
+            return in_array($saved[$groups[$kind]][$slug]['noindex'] ?? false, array(true, 1, '1'), true);
+        }
+        return false;
+    }
+
+    /** Return true if a source explicitly indexes an item in an otherwise noindex scope. */
+    private function source_scope_has_index_exception($source, $kind, $slug) {
+        if ($kind === 'term') {
+            if ($source === 'yoast') {
+                $terms = (array) get_option('wpseo_taxonomy_meta', array());
+                foreach ((array) ($terms[$slug] ?? array()) as $id => $fields) {
+                    if (($fields['wpseo_noindex'] ?? '') === 'index' && get_term((int) $id, $slug) instanceof WP_Term) {
+                        return true;
+                    }
+                }
+            } elseif ($source === 'rankmath') {
+                $terms = get_terms(array(
+                    'taxonomy' => $slug, 'hide_empty' => false, 'fields' => 'ids', 'number' => 1,
+                    // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- One explicit source value during opt-in indexing migration.
+                    'meta_query' => array(array('key' => 'rank_math_robots', 'value' => 's:5:"index";', 'compare' => 'LIKE')),
+                ));
+                return is_wp_error($terms) ? null : (bool) $terms;
+            }
+            return false;
+        }
+
+        global $wpdb;
+        $statuses = $this->migration_post_statuses();
+        $status_sql = implode(', ', array_fill(0, count($statuses), '%s'));
+        $args = array_merge(array($slug), $statuses);
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- One source exception with a fixed table identifier and bound values during an explicit migration.
+        if ($source === 'aioseo') {
+            $table = esc_sql($wpdb->prefix . 'aioseo_posts');
+            if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) !== $table) {
+                return $wpdb->last_error ? null : false;
+            }
+            $columns = $wpdb->get_col("SHOW COLUMNS FROM `{$table}`");
+            if (array_diff(array('post_id', 'robots_default', 'robots_noindex'), $columns)) {
+                return null;
+            }
+            $found = $wpdb->get_var($wpdb->prepare(
+                "SELECT 1 FROM `{$table}` AS a INNER JOIN {$wpdb->posts} AS p ON p.ID = a.post_id
+                WHERE p.post_type = %s AND p.post_status IN ({$status_sql}) AND a.robots_default = 0 AND a.robots_noindex = 0 LIMIT 1",
+                $args
+            ));
+        } else {
+            $sources = array(
+                'yoast' => array('_yoast_wpseo_meta-robots-noindex', '2'),
+                'rankmath' => array('rank_math_robots', '%' . $wpdb->esc_like('s:5:"index";') . '%'),
+                'seopress' => array('_seopress_robots_index', 'index'),
+            );
+            $compare = $source === 'rankmath' ? 'LIKE' : '=';
+            $found = $wpdb->get_var($wpdb->prepare(
+                "SELECT 1 FROM {$wpdb->postmeta} AS m INNER JOIN {$wpdb->posts} AS p ON p.ID = m.post_id
+                WHERE p.post_type = %s AND p.post_status IN ({$status_sql}) AND m.meta_key = %s AND m.meta_value {$compare} %s LIMIT 1",
+                array_merge($args, $sources[$source])
+            ));
+        }
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        return $wpdb->last_error ? null : (bool) $found;
+    }
+
+    /** Merge explicit noindex settings into compatible public WordPress scopes. */
+    private function migrate_indexing_settings($source, $options, &$results) {
+        $saved = $this->migration_title_options($source);
+        $stored = (array) get_option(AISEO_Robots::OPTION_KEY, array());
+        $update = array();
+        $pending = array();
+        foreach ($this->migration_template_scopes() as $target => list($kind, $slug)) {
+            if (!$this->source_scope_is_noindex($source, $saved, $kind, $slug)) {
+                continue;
+            }
+            if ($kind === 'archive') {
+                $archive_key = 'aiseo_archive_' . $slug;
+                $archive = (array) get_option($archive_key, array());
+                $outcome = self::import_field_outcome('noindex', $archive['robots_index'] ?? null, array_key_exists('robots_index', $archive), $options['overwrite']);
+                if ($outcome === 'changed') {
+                    $archive['robots_index'] = 'noindex';
+                    $stored_archive = $options['dry_run'] || (new AISEO_CPT())->update_archive_seo($slug, $archive);
+                    $outcome = $stored_archive ? 'changed' : 'failed';
+                    $results['settings'] += (int) $stored_archive;
+                }
+                $this->record_import_outcome($results, 'setting', 0, $target . '_indexing', $outcome);
+                continue;
+            }
+            $aliases = $kind === 'term' ? array('category' => 'noindex_categories', 'post_tag' => 'noindex_tags') : array();
+            // Source singular defaults do not control the corresponding archive.
+            $key = $aliases[$slug] ?? ($kind === 'post' ? 'noindex_singular_post_types' : 'noindex_taxonomies');
+            $is_list = !isset($aliases[$slug]);
+            $existing = $is_list ? in_array($slug, (array) ($stored[$key] ?? array()), true) : (bool) ($stored[$key] ?? false);
+            if ($kind === 'post' && in_array($slug, (array) ($stored['noindex_post_types'] ?? array()), true)) {
+                $outcome = 'unchanged';
+            } else {
+                $outcome = self::import_field_outcome(true, $existing, array_key_exists($key, $stored), $options['overwrite']);
+            }
+            if ($outcome === 'changed') {
+                $exception = $this->source_scope_has_index_exception($source, $kind, $slug);
+                if ($exception !== false) {
+                    $this->record_import_outcome($results, 'setting', 0, $target . '_indexing_exceptions', $exception ? 'review' : 'failed');
+                    continue;
+                }
+                $pending[] = $target . '_indexing';
+                if ($is_list) {
+                    $update[$key] = array_merge((array) ($update[$key] ?? $stored[$key] ?? array()), array($slug));
+                } else {
+                    $update[$key] = true;
+                }
+            } else {
+                $this->record_import_outcome($results, 'setting', 0, $target . '_indexing', $outcome);
+            }
+        }
+        if ($pending) {
+            $updated = $options['dry_run'] || (new AISEO_Robots())->update_settings($update);
+            foreach ($pending as $field) {
+                $this->record_import_outcome($results, 'setting', 0, $field, $updated ? 'changed' : 'failed');
+            }
+            $results['settings'] += $updated ? count($pending) : 0;
+        }
+    }
+
     /**
      * Read importable source posts in bounded batches, including inactive installations.
      * Used by setup and Bulk Operations to count the same records the importer uses.
      *
      * @param string|string[] $post_types WordPress post types to include.
-     * @return Generator<int,array<string,string>,void,WP_Error|null>
+     * @return Generator<int,array<string,string>,void,array|WP_Error|null>
      */
-    private function get_aioseo_source_posts($post_types, $report = false, $published_only = false) {
+    private function get_aioseo_source_posts($post_types, $report = false, $published_only = false, $page = null, $selection = null) {
         global $wpdb;
 
         $public_types = $this->get_default_post_types();
@@ -1181,9 +1630,11 @@ class AISEO_Import_Export {
                 return new WP_Error('aiseo_aioseo_read', __('Could not read the All in One SEO posts table.', 'seo-wordpress'));
             }
             $import_columns = array(
-                'post_id', 'title', 'description', 'canonical_url', 'focus_keyword', 'keyphrases',
-                'robots_default', 'robots_noindex', 'robots_nofollow',
-                'og_title', 'og_description', 'twitter_title', 'twitter_description', 'twitter_use_og',
+                'post_id', 'title', 'description', 'canonical_url', 'focus_keyword', 'additional_keywords', 'keyphrases',
+                'robots_default', 'robots_noindex', 'robots_nofollow', 'robots_noarchive', 'robots_nosnippet', 'robots_noimageindex',
+                'robots_max_snippet', 'robots_max_imagepreview', 'robots_max_videopreview', 'primary_term', 'pillar_content',
+                'og_title', 'og_description', 'og_image_type', 'og_image_custom_url',
+                'twitter_title', 'twitter_description', 'twitter_image_type', 'twitter_image_custom_url', 'twitter_use_og',
             );
             $columns_sql = '`' . implode('`, `', array_intersect($import_columns, $available)) . '`';
         }
@@ -1192,7 +1643,7 @@ class AISEO_Import_Export {
             '_aioseop_title', '_aioseop_description', '_aioseop_keywords',
             '_aioseop_custom_link', '_aioseop_noindex', '_aioseop_nofollow',
         );
-        $batches = $this->source_id_batches($post_types, $legacy_keys, $published_only, $has_table);
+        $batches = $this->source_id_batches($post_types, $legacy_keys, $published_only, $has_table, $page);
         foreach ($batches as $post_ids) {
             $rows = array();
             if ($has_table) {
@@ -1216,13 +1667,27 @@ class AISEO_Import_Export {
             }
             foreach ($post_ids as $post_id) {
                 $fields = $this->get_aioseo_source_fields((int) $post_id, $rows[$post_id] ?? null, $report);
+                if ($selection) {
+                    $fields = array_intersect_key($fields, $selection);
+                }
                 if ($fields) {
                     yield (int) $post_id => $fields;
                 }
             }
+            $this->release_post_batch_cache($post_ids);
         }
         return $batches->getReturn();
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+    }
+
+    /** Fields supported by the modern or legacy All in One SEO readers. */
+    private static function aioseo_post_fields() {
+        return array(
+            'meta_title', 'meta_description', 'canonical_url', 'focus_keyword', 'additional_keywords',
+            'og_title', 'og_description', 'og_image', 'twitter_title', 'twitter_description', 'twitter_image',
+            'robots_index', 'robots_follow', 'robots_archive', 'robots_snippet', 'robots_imageindex',
+            'max_snippet', 'max_image_preview', 'max_video_preview', 'cornerstone', 'primary_terms',
+        );
     }
 
     /** @return array<string,string> */
@@ -1232,19 +1697,40 @@ class AISEO_Import_Export {
             $keyphrases = json_decode((string) ($row['keyphrases'] ?? ''), true);
             // In newer versions a saved empty focus_keyword overrides the older JSON value.
             $focus = $row['focus_keyword'] ?? ($keyphrases['focus']['keyphrase'] ?? '');
+            $has_new_keywords = isset($row['additional_keywords']);
+            $extra = $has_new_keywords ? json_decode((string) $row['additional_keywords'], true) : ($keyphrases['additional'] ?? array());
+            $extra = is_array($extra) ? array_column($extra, $has_new_keywords ? 'word' : 'keyphrase') : array();
             $fields = array(
                 'meta_title' => $row['title'] ?? '',
                 'meta_description' => $row['description'] ?? '',
                 'canonical_url' => $row['canonical_url'] ?? '',
                 'focus_keyword' => $focus,
+                'additional_keywords' => implode(', ', AISEO_Helpers::parse_additional_keywords(array_filter($extra, 'is_string'), $focus)),
                 'og_title' => $row['og_title'] ?? '',
                 'og_description' => $row['og_description'] ?? '',
                 'twitter_title' => !empty($row['twitter_use_og']) ? ($row['og_title'] ?? '') : ($row['twitter_title'] ?? ''),
                 'twitter_description' => !empty($row['twitter_use_og']) ? ($row['og_description'] ?? '') : ($row['twitter_description'] ?? ''),
+                'cornerstone' => (string) ($row['pillar_content'] ?? '') === '1' ? '1' : '',
             );
+            if (($row['og_image_type'] ?? '') === 'custom_image') {
+                $fields['og_image'] = $this->source_image(0, $row['og_image_custom_url'] ?? '');
+            }
+            if (!empty($row['twitter_use_og'])) {
+                $fields['twitter_image'] = array_key_exists('og_image', $fields) ? $fields['og_image'] : '';
+            } elseif (($row['twitter_image_type'] ?? '') === 'custom_image') {
+                $fields['twitter_image'] = $this->source_image(0, $row['twitter_image_custom_url'] ?? '');
+            }
+            if (!empty(json_decode((string) ($row['primary_term'] ?? ''), true))) {
+                $fields['primary_terms'] = null;
+            }
             if (isset($row['robots_default']) && (string) $row['robots_default'] === '0') {
-                $fields['robots_index'] = (string) ($row['robots_noindex'] ?? '') === '1' ? '1' : '';
-                $fields['robots_follow'] = (string) ($row['robots_nofollow'] ?? '') === '1' ? '1' : '';
+                foreach (array(
+                    'robots_noindex' => 'robots_index', 'robots_nofollow' => 'robots_follow',
+                    'robots_noarchive' => 'robots_archive', 'robots_nosnippet' => 'robots_snippet', 'robots_noimageindex' => 'robots_imageindex',
+                    'robots_max_snippet' => 'max_snippet', 'robots_max_imagepreview' => 'max_image_preview', 'robots_max_videopreview' => 'max_video_preview',
+                ) as $column => $field) {
+                    $fields[$field] = $row[$column] ?? '';
+                }
             }
         } else {
             foreach (array('title' => 'meta_title', 'description' => 'meta_description', 'keywords' => 'focus_keyword') as $source => $target) {
@@ -1252,19 +1738,28 @@ class AISEO_Import_Export {
                 if ($value === '') {
                     $value = get_post_meta($post_id, '_aioseop_' . $source, true);
                 }
-                $fields[$target] = $source === 'keywords' && is_string($value) ? explode(',', $value, 2)[0] : $value;
+                if ($source === 'keywords' && is_string($value)) {
+                    $terms = explode(',', $value, 2);
+                    $fields[$target] = $terms[0];
+                    $fields['additional_keywords'] = implode(', ', AISEO_Helpers::parse_additional_keywords($terms[1] ?? '', $terms[0]));
+                } else {
+                    $fields[$target] = $value;
+                }
             }
             $fields['canonical_url'] = get_post_meta($post_id, '_aioseop_custom_link', true);
             $fields['robots_index'] = in_array(get_post_meta($post_id, '_aioseop_noindex', true), array('on', '1'), true) ? '1' : '';
             $fields['robots_follow'] = in_array(get_post_meta($post_id, '_aioseop_nofollow', true), array('on', '1'), true) ? '1' : '';
         }
         foreach ($fields as $key => $value) {
+            if ($value === null && $report) {
+                continue;
+            }
             if (!is_scalar($value) || (string) $value === '') {
                 unset($fields[$key]);
                 continue;
             }
             if (strpos($key, 'title') !== false || strpos($key, 'description') !== false) {
-                $value = $this->expand_aioseo_tags((string) $value, $post_id);
+                $value = $this->expand_import_text('aioseo', (string) $value, $post_id) ?? '';
             }
             if ($key === 'canonical_url') {
                 $value = $this->source_canonical($value);
@@ -1293,41 +1788,6 @@ class AISEO_Import_Export {
             ? esc_url_raw($value, array('http', 'https')) : '';
     }
 
-    /** Resolve common AIOSEO tags without rendering shortcodes or private post content. */
-    private function expand_aioseo_tags($text, $post_id) {
-        if (strpos($text, '#') === false) {
-            return $text;
-        }
-        $post = get_post($post_id);
-        $excerpt = $post && $post->post_password === '' ? $post->post_excerpt : '';
-        $content = '';
-        if ($post && $post->post_password === '' && preg_match('/#post_(?:content|excerpt)\b/', $text)) {
-            $content = AISEO_Helpers::truncate_text(wp_strip_all_tags(strip_shortcodes($post->post_content)), 160);
-        }
-        $tags = array(
-            'post_title' => $post ? $post->post_title : '',
-            'site_title' => get_bloginfo('name'),
-            'blog_title' => get_bloginfo('name'),
-            'tagline' => get_bloginfo('description'),
-            'site_description' => get_bloginfo('description'),
-            'blog_description' => get_bloginfo('description'),
-            'separator_sa' => $this->migration_separator('aioseo'),
-            'post_content' => $content,
-            'post_excerpt' => $excerpt !== '' ? $excerpt : $content,
-            'post_excerpt_only' => $excerpt,
-        );
-        $unsupported = false;
-        $pattern = '/(?<![\w#])#((?:post|site|blog|parent|author|current|archive|attachment|category|featured|tax|taxonomy|event)_[a-z0-9_]+|separator_sa|tagline|description|custom_field|page_number|permalink|alt_tag|search_term|categor(?:y|ies)|tag)\b/u';
-        $text = preg_replace_callback($pattern, static function ($match) use ($tags, &$unsupported) {
-            if (!array_key_exists($match[1], $tags)) {
-                $unsupported = true;
-                return $match[0];
-            }
-            return $tags[$match[1]];
-        }, $text);
-        return $unsupported ? '' : (string) $text;
-    }
-
     /**
      * Dispatch by plugin slug used in Bulk Operations.
      *
@@ -1337,51 +1797,31 @@ class AISEO_Import_Export {
      */
     public function import_from($source, $options = array()) {
         $source = sanitize_key($source);
-        if (!empty($options['published_only']) || isset($options['only_fields']) || !empty($options['report']) || !empty($options['dry_run']) || !empty($options['include_terms']) || !empty($options['include_templates'])) {
+        if ($source !== 'praison' || isset($options['only_fields']) || isset($options['batch_size']) || isset($options['after_id'])
+            || !empty($options['skip_posts']) || !empty($options['published_only']) || !empty($options['report']) || !empty($options['dry_run'])
+            || !empty($options['include_terms']) || !empty($options['include_templates']) || !empty($options['include_authors']) || !empty($options['include_settings'])) {
             return $this->migrate_metadata($source, $options);
         }
-        switch ($source) {
-            case 'yoast':
-                $result = $this->import_from_yoast($options);
-                break;
-            case 'rankmath':
-                $result = $this->import_from_rankmath($options);
-                break;
-            case 'aioseo':
-                $result = $this->import_from_aioseo($options);
-                break;
-            case 'seopress':
-                $result = $this->import_from_seopress($options);
-                break;
-            case 'praison':
-                if (!class_exists('AISEO_Importer')) {
-                    return new WP_Error('aiseo_importer_missing', __('Legacy Praison SEO importer is not available.', 'seo-wordpress'));
-                }
-                $importer = new AISEO_Importer();
-                $overwrite = !empty($options['overwrite']);
-                $raw = $importer->import_all($overwrite);
-                $imported_total = (int) (isset($raw['posts_imported']) ? $raw['posts_imported'] : 0)
-                    + (int) (isset($raw['options_imported']) ? $raw['options_imported'] : 0)
-                    + (int) (isset($raw['taxonomies_imported']) ? $raw['taxonomies_imported'] : 0);
-                $result = array(
-                    'imported' => $imported_total,
-                    'success' => $imported_total,
-                    'count' => $imported_total,
-                    'skipped' => $raw['skipped'],
-                    'errors' => isset($raw['errors']) && is_array($raw['errors']) ? $raw['errors'] : array(),
-                    'details' => $raw,
-                );
-                break;
-            default:
-                $sources = self::additional_sources();
-                if (!isset($sources[$source])) {
-                    return new WP_Error('aiseo_import_source', __('Unknown import source.', 'seo-wordpress'));
-                }
-                $options = wp_parse_args($options, array('post_type' => 'any', 'limit' => -1, 'overwrite' => false));
-                $result = $this->apply_source_posts($this->get_mapped_source_posts($sources[$source]['fields'], $options['post_type'], $source), $options);
+
+        if (!class_exists('AISEO_Importer')) {
+            return new WP_Error('aiseo_importer_missing', __('Legacy Praison SEO importer is not available.', 'seo-wordpress'));
         }
-        if (is_array($result) && !isset($result['count']) && isset($result['success'])) {
-            $result['count'] = $result['success'];
+        $importer = new AISEO_Importer();
+        $overwrite = !empty($options['overwrite']);
+        $raw = $importer->import_all($overwrite);
+        $imported_total = (int) (isset($raw['posts_imported']) ? $raw['posts_imported'] : 0)
+            + (int) (isset($raw['options_imported']) ? $raw['options_imported'] : 0)
+            + (int) (isset($raw['taxonomies_imported']) ? $raw['taxonomies_imported'] : 0);
+        $result = array(
+            'imported' => $imported_total,
+            'success' => $imported_total,
+            'count' => $imported_total,
+            'skipped' => $raw['skipped'],
+            'errors' => isset($raw['errors']) && is_array($raw['errors']) ? $raw['errors'] : array(),
+            'details' => $raw,
+        );
+        if ($result['count'] > 0) {
+            $this->invalidate_dashboard();
         }
         return $result;
     }
@@ -1389,39 +1829,73 @@ class AISEO_Import_Export {
     /** Reported post, term, and template transfer for the explicit migration workflow. */
     private function migrate_metadata($source, $options) {
         $mappings = self::established_source_fields();
-        foreach (self::additional_sources() as $slug => $settings) {
+        $additional_sources = self::additional_sources();
+        foreach ($additional_sources as $slug => $settings) {
             $mappings[$slug] = $settings['fields'];
         }
+        $show_review = !isset($additional_sources[$source]) || array_intersect_key($options, array_flip(array(
+            'batch_size', 'only_fields',
+        ))) || !empty($options['dry_run']) || !empty($options['report']) || !empty($options['include_terms'])
+            || !empty($options['include_templates']) || !empty($options['published_only']);
         if (!isset($mappings[$source]) && $source !== 'aioseo') {
             return new WP_Error('aiseo_import_source', __('This source does not support a metadata preview.', 'seo-wordpress'));
         }
         $options = wp_parse_args($options, array(
             'post_type' => 'any', 'limit' => -1, 'overwrite' => false, 'dry_run' => false,
-            'include_terms' => false, 'include_templates' => false, 'published_only' => false,
+            'include_terms' => false, 'include_templates' => false, 'include_authors' => false, 'include_settings' => false,
+            'published_only' => false,
         ));
-        if ($options['published_only'] && ($options['include_terms'] || $options['include_templates'])) {
-            return new WP_Error('aiseo_import_scope', __('Import terms and templates separately from published posts.', 'seo-wordpress'));
+        $global_scope = $options['include_terms'] || $options['include_templates'] || $options['include_authors'] || $options['include_settings'];
+        if ($options['published_only'] && $global_scope) {
+            return new WP_Error('aiseo_import_scope', __('Import authors, terms, templates, and settings separately from published posts.', 'seo-wordpress'));
+        }
+        $page = null;
+        if (isset($options['batch_size']) || isset($options['after_id'])) {
+            $batch_size = filter_var($options['batch_size'] ?? null, FILTER_VALIDATE_INT, array(
+                'options' => array('min_range' => 1, 'max_range' => self::MAX_MIGRATION_BATCH),
+            ));
+            $after_id = filter_var($options['after_id'] ?? 0, FILTER_VALIDATE_INT, array('options' => array('min_range' => 0)));
+            if ($batch_size === false || $after_id === false || $global_scope || !empty($options['skip_posts']) || (int) $options['limit'] > 0) {
+                return new WP_Error('aiseo_import_batch', __('Use a batch size from 1 to 250 and a nonnegative cursor. Batch only posts without an overall limit.', 'seo-wordpress'));
+            }
+            $page = array('batch_size' => $batch_size, 'after_id' => $after_id);
+        }
+        if (!empty($options['skip_posts']) && !$global_scope) {
+            return new WP_Error('aiseo_import_scope', __('Select authors, taxonomy metadata, global templates, or settings when skipping posts.', 'seo-wordpress'));
         }
         if (isset($options['only_fields'])) {
-            $selection = array_fill_keys((array) $options['only_fields'], true);
-            if (!$selection || empty($mappings[$source]) || array_diff_key($selection, $mappings[$source]) || $options['include_terms'] || $options['include_templates']) {
-                return new WP_Error('aiseo_import_selection', __('Select supported post fields only. Omit term and template switches for selective imports.', 'seo-wordpress'));
+            $selected = (array) $options['only_fields'];
+            $selection = array_fill_keys(array_filter($selected, 'is_string'), true);
+            $allowed = $source === 'aioseo' ? self::aioseo_post_fields() : array_keys($mappings[$source]);
+            if (!$selection || count(array_filter($selected, 'is_string')) !== count($selected)
+                || array_diff_key($selection, array_fill_keys($allowed, true)) || $global_scope) {
+                return new WP_Error('aiseo_import_selection', __('Select supported post fields only. Omit author, term, template, and settings switches for selective imports.', 'seo-wordpress'));
             }
-            $mappings[$source] = array_intersect_key($mappings[$source], $selection);
+            $options['only_fields'] = $selection;
+            if ($source !== 'aioseo') {
+                $mappings[$source] = array_intersect_key($mappings[$source], $selection);
+            }
         }
         $options['report'] = true;
         $term_fields = self::term_source_fields();
-        if ((!empty($options['include_terms']) || !empty($options['include_templates'])) && !current_user_can('manage_options')) {
-            return new WP_Error('aiseo_import_permission', __('Only site administrators may include taxonomy and global settings.', 'seo-wordpress'), array('status' => 403));
+        if ($global_scope && !current_user_can('manage_options')) {
+            return new WP_Error('aiseo_import_permission', __('Only site administrators may include author, taxonomy, template, or site settings.', 'seo-wordpress'), array('status' => 403));
         }
-        $posts = $source === 'aioseo'
-            ? $this->get_aioseo_source_posts($options['post_type'], true, $options['published_only'])
-            : $this->get_mapped_source_posts($mappings[$source], $options['post_type'], $source, true, $options['published_only']);
-        $result = $this->apply_source_posts($posts, $options);
-        if (is_wp_error($result)) {
-            return $result;
+        if (!empty($options['skip_posts'])) {
+            $result = array('success' => 0, 'skipped' => 0, 'failed' => 0, 'imported_fields' => array());
+        } else {
+            $posts = $source === 'aioseo'
+                ? $this->get_aioseo_source_posts($options['post_type'], true, $options['published_only'], $page, $options['only_fields'] ?? null)
+                : $this->get_mapped_source_posts($mappings[$source], $options['post_type'], $source, $show_review, $options['published_only'], $page);
+            $result = $this->apply_source_posts($posts, $options);
+            if (is_wp_error($result)) {
+                return $result;
+            }
         }
-        $result += array('fields' => array(), 'examples' => array(), 'terms' => 0, 'templates' => 0, 'unsupported' => array());
+        if ($page) {
+            $result += array('next_after_id' => $page['after_id'], 'has_more' => false);
+        }
+        $result += array('fields' => array(), 'examples' => array(), 'terms' => 0, 'templates' => 0, 'authors' => 0, 'settings' => 0, 'unsupported' => array());
         $result['count'] = $result['success'];
         $result['dry_run'] = (bool) $options['dry_run'];
         if ($options['include_terms']) {
@@ -1438,91 +1912,168 @@ class AISEO_Import_Export {
                 $result['unsupported'][] = 'templates';
             }
         }
+        if ($options['include_authors']) {
+            if (!is_multisite() && in_array($source, array('yoast', 'rankmath'), true)) {
+                $this->migrate_authors($source, $options, $result);
+            } else {
+                $result['unsupported'][] = 'authors';
+            }
+        }
+        if ($options['include_settings']) {
+            if (in_array($source, array('yoast', 'rankmath', 'aioseo', 'seopress'), true)) {
+                $this->migrate_verification_settings($source, $options, $result);
+                $this->migrate_indexing_settings($source, $options, $result);
+            } else {
+                $result['unsupported'][] = 'settings';
+            }
+        }
+        if (!$options['dry_run'] && ($result['terms'] || $result['templates'] || $result['authors'] || $result['settings'])) {
+            $this->invalidate_dashboard();
+        }
         return $result;
     }
 
-    /**
-     * Import from SEOPress post meta.
-     *
-     * @param array $options Import options.
-     * @return array|WP_Error
-     */
-    public function import_from_seopress($options = array()) {
-        $defaults = array(
-            'post_type' => $this->get_default_post_types(),
-            'limit' => -1,
-            'overwrite' => false,
+    /** Migrate verified per-user archive values without changing users or their site roles. */
+    private function migrate_authors($source, $options, &$results) {
+        $source_keys = $source === 'yoast'
+            ? array('title' => 'wpseo_title', 'description' => 'wpseo_metadesc', 'noindex' => 'wpseo_noindex_author')
+            : array('title' => 'rank_math_title', 'description' => 'rank_math_description', 'noindex' => 'rank_math_robots',
+                'canonical' => 'rank_math_canonical_url');
+        $destinations = array(
+            'title' => '_aiseo_title', 'description' => '_aiseo_description',
+            'noindex' => '_aiseo_noindex', 'canonical' => 'aiseo_author_canonical',
         );
-        $options = wp_parse_args($options, $defaults);
-        $posts = get_posts(array(
-            'post_type' => $options['post_type'],
-            'posts_per_page' => $options['limit'],
-            'post_status' => 'any',
-            'fields' => 'ids',
-        ));
-        if (empty($posts)) {
-            return new WP_Error('no_posts', __('No posts found', 'seo-wordpress'));
+        $offset = 0;
+        do {
+            $authors = get_users(array(
+                'number' => 100, 'offset' => $offset, 'orderby' => 'ID', 'order' => 'ASC', 'count_total' => false,
+                // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Only users with source archive settings, in bounded batches.
+                'meta_query' => array('relation' => 'OR', array('key' => array_values($source_keys), 'compare_key' => 'IN')),
+            ));
+            foreach ($authors as $author) {
+                $id = (int) $author->ID;
+                if (!current_user_can('edit_user', $id)) {
+                    $this->record_import_outcome($results, 'author', $id, 'permissions', 'failed');
+                    continue;
+                }
+                $changed = false;
+                foreach ($source_keys as $field => $key) {
+                    $raw = get_user_meta($id, $key, true);
+                    if ($raw === '') {
+                        continue;
+                    }
+                    $value = $this->author_source_value($source, $field, $raw, $author);
+                    if ($value === '') {
+                        continue;
+                    }
+                    $destination = $destinations[$field];
+                    $existing = get_user_meta($id, $destination, true);
+                    $outcome = self::import_field_outcome($value, $existing, metadata_exists('user', $id, $destination), $options['overwrite']);
+                    if ($outcome === 'changed') {
+                        if ($options['dry_run'] || update_user_meta($id, $destination, wp_slash($value))) {
+                            $changed = true;
+                        } else {
+                            $outcome = 'failed';
+                        }
+                    }
+                    $this->record_import_outcome($results, 'author', $id, $field, $outcome);
+                }
+                $results['authors'] += (int) $changed;
+            }
+            $offset += count($authors);
+        } while (count($authors) === 100);
+    }
+
+    private function author_source_value($source, $field, $raw, $author) {
+        if ($field === 'noindex') {
+            if ($source === 'yoast') {
+                return in_array($raw, array('on', '1', true), true) ? '1' : '';
+            }
+            if (!is_array($raw)) {
+                return null;
+            }
+            return in_array('noindex', $raw, true) ? '1' : (in_array('index', $raw, true) ? '0' : '');
         }
-        $results = array(
-            'success' => 0,
-            'skipped' => 0,
-            'failed' => 0,
-            'count' => 0,
+        if (!is_string($raw)) {
+            return null;
+        }
+        if ($field === 'canonical') {
+            return $this->source_canonical($raw) ?: null;
+        }
+        $variables = array(
+            'name' => $author->display_name,
+            'author' => $author->display_name,
+            'sep' => $this->migration_separator($source),
+            'sitename' => get_bloginfo('name'),
+            'sitedesc' => get_bloginfo('description'),
         );
-        foreach ($posts as $post_id) {
-            if (!current_user_can('edit_post', $post_id)) {
-                $results['failed']++;
+        $unknown = false;
+        $pattern = $source === 'yoast' ? '/%%([^%]+)%%/' : '/%([a-z][a-z0-9_]*(?:[(][^%]*[)])?)%/i';
+        $value = preg_replace_callback($pattern, static function ($match) use ($variables, &$unknown) {
+            if (!array_key_exists($match[1], $variables)) {
+                $unknown = true;
+                return $match[0];
+            }
+            return $variables[$match[1]];
+        }, $raw);
+        if ($unknown) {
+            return null;
+        }
+        $value = $field === 'title' ? sanitize_text_field($value) : sanitize_textarea_field($value);
+        return $value === '' ? null : $value;
+    }
+
+    /** Transfer published verification tokens only as an explicit administrator opt-in. */
+    private function migrate_verification_settings($source, $options, &$results) {
+        $providers = array(
+            'google' => AISEO_Webmaster::OPTION_GOOGLE, 'bing' => AISEO_Webmaster::OPTION_BING,
+            'yandex' => AISEO_Webmaster::OPTION_YANDEX, 'pinterest' => AISEO_Webmaster::OPTION_PINTEREST,
+            'baidu' => AISEO_Webmaster::OPTION_BAIDU,
+        );
+        $source_options = array(
+            'yoast' => 'wpseo', 'rankmath' => 'rank-math-options-general',
+            'seopress' => 'seopress_advanced_option_name', 'aioseo' => 'aioseo_options',
+        );
+        $yoast_keys = array('google' => 'googleverify', 'bing' => 'msverify', 'yandex' => 'yandexverify', 'baidu' => 'baiduverify');
+        $stored = get_option($source_options[$source], array());
+        if ($source === 'aioseo') {
+            $stored = is_string($stored) ? json_decode($stored, true) : $stored;
+            $stored = $stored['webmasterTools'] ?? array();
+        }
+        foreach ($providers as $name => $destination) {
+            if ($source === 'yoast' && !isset($yoast_keys[$name])) {
                 continue;
             }
-            $imported = false;
-            $title = get_post_meta($post_id, '_seopress_titles_title', true);
-            if (is_string($title) && $title !== '') {
-                $existing = get_post_meta($post_id, '_aiseo_meta_title', true);
-                if ($existing === '' || $options['overwrite']) {
-                    update_post_meta($post_id, '_aiseo_meta_title', sanitize_text_field($title));
-                    $imported = true;
+            $source_key = array(
+                'yoast' => $yoast_keys[$name] ?? '',
+                'rankmath' => $name . '_verify',
+                'seopress' => 'seopress_advanced_advanced_' . $name,
+                'aioseo' => $name,
+            )[$source];
+            $raw = $stored[$source_key] ?? '';
+            if ($raw === '') {
+                continue;
+            }
+            $value = is_string($raw) ? trim($raw) : '';
+            $value = preg_match('/^[A-Za-z0-9_-]{1,256}$/D', $value) ? $value : null;
+            $existing = get_option($destination, false);
+            $outcome = self::import_field_outcome($value, $existing, is_string($existing) && $existing !== '', $options['overwrite']);
+            if ($outcome === 'changed') {
+                if ($options['dry_run'] || update_option($destination, $value, false)) {
+                    $results['settings']++;
+                } else {
+                    $outcome = 'failed';
                 }
             }
-            $desc = get_post_meta($post_id, '_seopress_titles_desc', true);
-            if (is_string($desc) && $desc !== '') {
-                $existing = get_post_meta($post_id, '_aiseo_meta_description', true);
-                if ($existing === '' || $options['overwrite']) {
-                    update_post_meta($post_id, '_aiseo_meta_description', sanitize_textarea_field($desc));
-                    $imported = true;
-                }
-            }
-            $keyword = get_post_meta($post_id, '_seopress_analysis_target_kw', true);
-            if (is_string($keyword) && $keyword !== '') {
-                $existing = get_post_meta($post_id, '_aiseo_focus_keyword', true);
-                if ($existing === '' || $options['overwrite']) {
-                    $first = trim(explode(',', $keyword)[0]);
-                    update_post_meta($post_id, '_aiseo_focus_keyword', sanitize_text_field($first));
-                    $imported = true;
-                }
-            }
-            $canonical = get_post_meta($post_id, '_seopress_robots_canonical', true);
-            if (is_string($canonical) && $canonical !== '') {
-                $existing = get_post_meta($post_id, '_aiseo_canonical_url', true);
-                if ($existing === '' || $options['overwrite']) {
-                    update_post_meta($post_id, '_aiseo_canonical_url', esc_url_raw($canonical));
-                    $imported = true;
-                }
-            }
-            $noindex = get_post_meta($post_id, '_seopress_robots_index', true) === 'yes';
-            $nofollow = get_post_meta($post_id, '_seopress_robots_follow', true) === 'yes';
-            if ($this->import_robot_flags($post_id, $noindex, $nofollow, $options['overwrite'])) {
-                $imported = true;
-            }
-            if ($imported) {
-                $results['success']++;
-            } else {
-                $results['skipped']++;
-            }
+            $this->record_import_outcome($results, 'setting', 0, 'verification_' . $name, $outcome);
         }
-        $results['count'] = $results['success'];
-        return $results;
     }
-    
+
+    /** Import saved SEOPress search and social metadata. */
+    public function import_from_seopress($options = array()) {
+        return $this->migrate_metadata('seopress', $options);
+    }
+
     /**
      * Create backup of all AISEO metadata
      *
@@ -1560,10 +2111,23 @@ class AISEO_Import_Export {
             'meta_title' => '_aiseo_meta_title',
             'meta_description' => '_aiseo_meta_description',
             'focus_keyword' => '_aiseo_focus_keyword',
+            'additional_keywords' => '_aiseo_additional_keywords',
+            'primary_category' => '_aiseo_primary_category',
+            'primary_product_category' => '_aiseo_primary_category',
+            'primary_topic' => '_aiseo_primary_topic',
+            'breadcrumb_title' => '_aiseo_breadcrumb_title',
+            'cornerstone' => '_aiseo_cornerstone',
+            'og_image' => '_aiseo_og_image',
+            'twitter_image' => '_aiseo_twitter_image',
+            'max_snippet' => '_aiseo_max_snippet',
+            'max_image_preview' => '_aiseo_max_image_preview',
+            'max_video_preview' => '_aiseo_max_video_preview',
             'canonical_url' => '_aiseo_canonical_url',
             'robots_index' => '_aiseo_noindex',
             'robots_follow' => '_aiseo_nofollow',
             'robots_archive' => '_aiseo_noarchive',
+            'robots_snippet' => '_aiseo_nosnippet',
+            'robots_imageindex' => '_aiseo_noimageindex',
             'og_title' => '_aiseo_og_title',
             'og_description' => '_aiseo_og_description',
             'twitter_title' => '_aiseo_twitter_title',
@@ -1573,6 +2137,30 @@ class AISEO_Import_Export {
         $key = sanitize_key($key);
 
         return isset($allowed[$key]) ? $allowed[$key] : '';
+    }
+
+    /** Boolean flags use explicit zeroes to preserve deliberate destination settings. */
+    private static function robot_import_fields() {
+        return array('robots_index', 'robots_follow', 'robots_archive', 'robots_snippet', 'robots_imageindex', 'cornerstone');
+    }
+
+    /**
+     * Link an existing local attachment without downloading media or saving an external URL.
+     *
+     * @return string|null The image ID, blank if unset, or null when manual review is needed.
+     */
+    private function source_image($id, $url = '') {
+        $id = is_scalar($id) && ctype_digit((string) $id) ? (int) $id : 0;
+        if ($id && wp_attachment_is_image($id)) {
+            return (string) $id;
+        }
+        $url = is_string($url) ? trim($url) : '';
+        if ($url !== '') {
+            $url = $this->source_canonical($url);
+            $attachment = $url === '' ? 0 : attachment_url_to_postid($url);
+            return $attachment && wp_attachment_is_image($attachment) ? (string) $attachment : null;
+        }
+        return $id ? null : '';
     }
 
     /**
@@ -1587,18 +2175,30 @@ class AISEO_Import_Export {
         $value = is_scalar($value) ? (string) $value : '';
 
         if ($key === 'canonical_url') {
-            return esc_url_raw($value);
+            return $this->source_canonical($value);
         }
 
-        if ($key === 'robots_index') {
-            return in_array($value, array('noindex', '1', 'true'), true) ? '1' : '0';
+        $flag_names = array(
+            'robots_index' => 'noindex', 'robots_follow' => 'nofollow', 'robots_archive' => 'noarchive',
+            'robots_snippet' => 'nosnippet', 'robots_imageindex' => 'noimageindex', 'cornerstone' => 'on',
+        );
+        if (isset($flag_names[$key])) {
+            if (in_array($value, array($flag_names[$key], '1', 'true'), true)) {
+                return '1';
+            }
+            $permissive = array('robots_index' => 'index', 'robots_follow' => 'follow', 'robots_archive' => 'archive',
+                'robots_snippet' => 'snippet', 'robots_imageindex' => 'imageindex');
+            return in_array($value, array('0', 'false', 'off', $permissive[$key] ?? 'off'), true) ? '0' : '';
         }
-
-        if ($key === 'robots_follow') {
-            return in_array($value, array('nofollow', '1', 'true'), true) ? '1' : '0';
+        if (in_array($key, array('og_image', 'twitter_image'), true)) {
+            return $this->source_image($value) ?? '';
         }
-        if ($key === 'robots_archive') {
-            return in_array($value, array('noarchive', '1', 'true'), true) ? '1' : '0';
+        if (in_array($key, array('max_snippet', 'max_image_preview', 'max_video_preview'), true)) {
+            $meta = new AISEO_Meta();
+            return $key === 'max_image_preview' ? $meta->sanitize_max_image_preview_meta($value) : $meta->sanitize_max_number_meta($value);
+        }
+        if ($key === 'additional_keywords') {
+            return implode(', ', AISEO_Helpers::parse_additional_keywords($value));
         }
 
         if ($key === 'meta_description' || $key === 'og_description' || $key === 'twitter_description') {
@@ -1608,31 +2208,4 @@ class AISEO_Import_Export {
         return sanitize_text_field($value);
     }
 
-    /**
-     * Write runtime noindex/nofollow keys used by meta tags and sitemaps.
-     *
-     * @param int  $post_id   Post ID.
-     * @param bool $noindex   Whether the source plugin marked the post noindex.
-     * @param bool $nofollow  Whether the source plugin marked the post nofollow.
-     * @param bool $overwrite Replace existing AISEO robots flags.
-     * @return bool True when at least one flag was written.
-     */
-    private function import_robot_flags($post_id, $noindex, $nofollow, $overwrite) {
-        $imported = false;
-        if ($noindex) {
-            $existing = get_post_meta($post_id, '_aiseo_noindex', true);
-            if ($overwrite || !in_array($existing, array(true, 1, '1'), true)) {
-                update_post_meta($post_id, '_aiseo_noindex', '1');
-                $imported = true;
-            }
-        }
-        if ($nofollow) {
-            $existing = get_post_meta($post_id, '_aiseo_nofollow', true);
-            if ($overwrite || !in_array($existing, array(true, 1, '1'), true)) {
-                update_post_meta($post_id, '_aiseo_nofollow', '1');
-                $imported = true;
-            }
-        }
-        return $imported;
-    }
 }

@@ -38,6 +38,9 @@ function aiseo_render_setup_view($step) {
     $home_title = isset($home['home_title']) ? (string) $home['home_title'] : '';
     $home_desc = isset($home['home_description']) ? (string) $home['home_description'] : '';
     $feature_on = static function ($option) {
+        if ($option === 'aiseo_enable_llms') {
+            return AISEO_Llms::enabled();
+        }
         return !in_array(get_option($option, '1'), array(false, 0, '0', ''), true);
     };
     $site_is_public = (get_option('blog_public') !== '0');
@@ -123,7 +126,7 @@ function aiseo_render_setup_view($step) {
                         <div class="aiseo-setup-migration aiseo-setup-migration-list">
                             <div>
                                 <strong><?php esc_html_e('Existing SEO data detected', 'seo-wordpress'); ?></strong>
-                                <p><?php esc_html_e('Migrate titles, descriptions, and focus keywords in one click without leaving setup.', 'seo-wordpress'); ?></p>
+                                <p><?php esc_html_e('Preview the fields you can bring over before applying the migration.', 'seo-wordpress'); ?></p>
                             </div>
                             <ul class="aiseo-wizard-import-list">
                                 <?php foreach ($detected_plugins as $detected_plugin) : ?>
@@ -147,20 +150,11 @@ function aiseo_render_setup_view($step) {
                                                 </span>
                                             <?php endif; ?>
                                         </div>
-                                        <button type="button" class="button button-secondary aiseo-wizard-import-btn" data-source="<?php echo esc_attr($plug_slug); ?>">
-                                            <span class="dashicons dashicons-download" aria-hidden="true"></span>
-                                            <?php
-                                            echo esc_html(sprintf(
-                                                /* translators: %s: plugin name */
-                                                __('Import from %s', 'seo-wordpress'),
-                                                $plug_label
-                                            ));
-                                            ?>
-                                        </button>
                                     </li>
                                 <?php endforeach; ?>
                             </ul>
-                            <div id="aiseo-wizard-import-status" class="aiseo-wizard-import-status" aria-live="polite" hidden></div>
+                            <p><a class="button button-secondary" href="<?php echo esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations#aiseo-migration')); ?>"><?php esc_html_e('Open migration preview', 'seo-wordpress'); ?></a>
+                            <a href="<?php echo esc_url('https://seo.praison.ai/docs/management/migration'); ?>"><?php esc_html_e('Migration guide', 'seo-wordpress'); ?></a></p>
                         </div>
                     <?php endif; ?>
 

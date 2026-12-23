@@ -32,6 +32,8 @@ class AISEO_Admin {
         $this->define_tabs();
 
         add_action('admin_menu', array($this, 'add_admin_menu'));
+        add_action('current_screen', array($this, 'add_migration_help'));
+        add_filter('plugin_row_meta', array($this, 'add_docs_link'), 10, 2);
         add_action('admin_enqueue_scripts', array($this, 'enqueue_admin_assets'));
         add_action('enqueue_block_editor_assets', array($this, 'enqueue_gutenberg_assets'));
         add_action('wp_ajax_aiseo_admin_action', array($this, 'handle_ajax_request'));
@@ -80,6 +82,7 @@ class AISEO_Admin {
         
         // Bulk Operations
         add_action('wp_ajax_aiseo_import_seo', array($this, 'ajax_import_seo'));
+        add_action('admin_post_aiseo_migration_standby', array($this, 'save_migration_standby'));
         add_action('wp_ajax_aiseo_import_json', array($this, 'ajax_import_json'));
         add_action('wp_ajax_aiseo_export_seo', array($this, 'ajax_export_seo'));
         add_action('wp_ajax_aiseo_save_title', array($this, 'ajax_save_title'));
@@ -458,6 +461,14 @@ class AISEO_Admin {
             ),
         );
 
+        if (current_user_can('manage_options') || current_user_can('aiseo_manage_settings')) {
+            $shortcuts[] = array(
+                'title' => __('Migration', 'seo-wordpress'),
+                'cap' => current_user_can('manage_options') ? 'manage_options' : 'aiseo_manage_settings',
+                'slug' => 'admin.php?page=aiseo&tab=bulk-operations#aiseo-migration',
+            );
+        }
+
         foreach ($shortcuts as $shortcut) {
             add_submenu_page(
                 'aiseo',
@@ -582,9 +593,19 @@ class AISEO_Admin {
                     'importPreviewReady' => __('Preview ready. No data was written.', 'seo-wordpress'),
                     'importApply' => __('Apply this import', 'seo-wordpress'),
                     'importComplete' => __('Import finished.', 'seo-wordpress'),
+                    'importBatch' => __('Post batches completed:', 'seo-wordpress'),
+                    'importResume' => __('Retry current batch', 'seo-wordpress'),
+                    'importPause' => __('Pause after this batch', 'seo-wordpress'),
+                    'importPaused' => __('Paused. Resume from the last completed batch.', 'seo-wordpress'),
+                    'importResumePaused' => __('Resume migration', 'seo-wordpress'),
+                    'importInterrupted' => __('This step did not finish. Completed batches are kept.', 'seo-wordpress'),
+                    'importSettingsStage' => __('Processing author, taxonomy, template and site settings selections…', 'seo-wordpress'),
                     'importPostCount' => __('Posts', 'seo-wordpress'),
                     'importTermCount' => __('Taxonomy terms', 'seo-wordpress'),
                     'importTemplateCount' => __('Default templates', 'seo-wordpress'),
+                    'importAuthorCount' => __('Authors', 'seo-wordpress'),
+                    'importSettingCount' => __('Site settings', 'seo-wordpress'),
+                    'importReviewDownload' => __('Download post review CSV', 'seo-wordpress'),
                     'importFieldReport' => __('Field report', 'seo-wordpress'),
                     'importExamples' => __('Example records', 'seo-wordpress'),
                     'importChanged' => __('Changed', 'seo-wordpress'),
@@ -1045,6 +1066,12 @@ class AISEO_Admin {
                 'icon' => 'dashicons-chart-line',
                 'cap' => 'aiseo_manage_settings',
                 'url' => admin_url('admin.php?page=aiseo&tab=monitoring'),
+            ),
+            'visibility' => array(
+                'title' => __('AI visibility & results', 'seo-wordpress'),
+                'icon' => 'dashicons-visibility',
+                'cap' => 'aiseo_manage_settings',
+                'url' => admin_url('admin.php?page=aiseo-visibility'),
             ),
             'advanced' => array(
                 'title' => __('Advanced', 'seo-wordpress'),
@@ -2495,6 +2522,39 @@ class AISEO_Admin {
         wp_send_json_success($rows);
     }
     
+    public function save_migration_standby() {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('Only a site administrator can change migration standby.', 'seo-wordpress'), '', array('response' => 403));
+        }
+        check_admin_referer('aiseo_migration_standby');
+        $enabled = isset($_POST['standby']) && is_string($_POST['standby']) && sanitize_key(wp_unslash($_POST['standby'])) === '1';
+        update_option(AISEO_Migration_Standby::OPTION, $enabled ? '1' : '0', true);
+        delete_option('rewrite_rules');
+        wp_safe_redirect(admin_url('admin.php?page=aiseo&tab=bulk-operations#aiseo-migration'));
+        exit;
+    }
+
+    public function add_docs_link($links, $file) {
+        if ($file === plugin_basename(AISEO_PLUGIN_FILE)) {
+            $links[] = '<a href="' . esc_url('https://seo.praison.ai/') . '">' .
+                esc_html__('Documentation', 'seo-wordpress') . '</a>';
+        }
+        return $links;
+    }
+
+    public function add_migration_help($screen) {
+        if (!$screen || $screen->id !== 'toplevel_page_aiseo'
+            || (!current_user_can('manage_options') && !current_user_can('aiseo_manage_settings'))) {
+            return;
+        }
+        $screen->add_help_tab(array(
+            'id' => 'aiseo-migration',
+            'title' => __('Migration', 'seo-wordpress'),
+            'content' => '<p><a href="' . esc_url('https://seo.praison.ai/docs/management/migration') . '">' .
+                esc_html__('Preview your import and verify SEO after switching.', 'seo-wordpress') . '</a></p>',
+        ));
+    }
+
     /**
      * AJAX: Import SEO data (Bulk Operations tab)
      */
@@ -2518,14 +2578,24 @@ class AISEO_Admin {
         
         $importer = new AISEO_Import_Export();
         $dry_run = isset($_POST['dry_run']) && sanitize_key(wp_unslash($_POST['dry_run'])) === '1';
-        $result = $importer->import_from($source, array(
+        $options = array(
             'overwrite' => $overwrite,
             'dry_run' => $dry_run,
             'report' => isset($_POST['report']) && sanitize_key(wp_unslash($_POST['report'])) === '1',
             'include_terms' => isset($_POST['include_terms']) && sanitize_key(wp_unslash($_POST['include_terms'])) === '1',
             'include_templates' => isset($_POST['include_templates']) && sanitize_key(wp_unslash($_POST['include_templates'])) === '1',
-        ));
-        
+            'include_authors' => isset($_POST['include_authors']) && sanitize_key(wp_unslash($_POST['include_authors'])) === '1',
+            'include_settings' => isset($_POST['include_settings']) && sanitize_key(wp_unslash($_POST['include_settings'])) === '1',
+            'post_type' => isset($_POST['post_type']) && is_string($_POST['post_type']) ? sanitize_key(wp_unslash($_POST['post_type'])) : 'any',
+            'published_only' => isset($_POST['published_only']) && sanitize_key(wp_unslash($_POST['published_only'])) === '1',
+            'skip_posts' => isset($_POST['skip_posts']) && sanitize_key(wp_unslash($_POST['skip_posts'])) === '1',
+        );
+        if (isset($_POST['batch_size'], $_POST['after_id'])) {
+            $options['batch_size'] = absint($_POST['batch_size']);
+            $options['after_id'] = absint($_POST['after_id']);
+        }
+
+        $result = $importer->import_from($source, $options);
         if (is_wp_error($result)) {
             wp_send_json_error($result->get_error_message());
         }

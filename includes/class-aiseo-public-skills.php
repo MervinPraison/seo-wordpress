@@ -116,6 +116,7 @@ final class AISEO_Public_Skills {
             $status = 405;
         }
         status_header($status);
+        AISEO_Agent_Discovery::prevent_page_cache();
         nocache_headers();
         header('Cache-Control: no-store, private, max-age=0');
         header('X-Content-Type-Options: nosniff');

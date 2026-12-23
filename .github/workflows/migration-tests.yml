@@ -1,0 +1,72 @@
+name: WordPress migration tests
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+          MARIADB_DATABASE: aiseo_test
+          MARIADB_USER: aiseo_test
+          MARIADB_PASSWORD: disposable-test-password
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli
+          coverage: none
+          tools: wp-cli
+
+      - name: Install disposable WordPress site and test migration
+        env:
+          DB_HOST: 127.0.0.1:${{ job.services.mariadb.ports['3306'] }}
+        run: |
+          set -euo pipefail
+          wp_path="$(mktemp -d)"
+          wp --path="$wp_path" core download
+          wp --path="$wp_path" config create --dbname=aiseo_test --dbuser=aiseo_test \
+            --dbpass=disposable-test-password --dbhost="$DB_HOST"
+          wp --path="$wp_path" config set WP_HTTP_BLOCK_EXTERNAL true --raw
+          wp --path="$wp_path" core install --url=http://migration.test --title="Migration fixture" \
+            --admin_user=reviewer --admin_password=disposable-test-password \
+            --admin_email=reviewer@example.test --skip-email
+          ln -s "$GITHUB_WORKSPACE" "$wp_path/wp-content/plugins/seo-wordpress"
+          wp --path="$wp_path" plugin activate seo-wordpress
+          wp --path="$wp_path" rewrite structure "/%postname%/"
+
+          for test in "$GITHUB_WORKSPACE"/tests/migration-*-test.php; do
+            wp --path="$wp_path" --user=reviewer eval-file "$test"
+          done
+
+          wp --path="$wp_path" plugin deactivate seo-wordpress
+          wp --path="$wp_path" core multisite-convert --skip-config
+          wp --path="$wp_path" config set MULTISITE true --raw
+          wp --path="$wp_path" config set SUBDOMAIN_INSTALL false --raw
+          wp --path="$wp_path" config set DOMAIN_CURRENT_SITE migration.test
+          wp --path="$wp_path" config set PATH_CURRENT_SITE /
+          wp --path="$wp_path" plugin activate seo-wordpress --network
+          wp --path="$wp_path" --user=reviewer site create --slug=subsite --title=Subsite
+          fixture_wp=(wp --path="$wp_path" --url=http://migration.test/subsite)
+          test "$("${fixture_wp[@]}" option get aiseo_migration_standby)" = 1
+          test "$("${fixture_wp[@]}" option get aiseo_enable_llms)" = 0
+          test "$("${fixture_wp[@]}" option pluck aiseo_agent_settings link_headers)" = 0

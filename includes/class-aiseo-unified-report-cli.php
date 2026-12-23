@@ -27,49 +27,39 @@ class AISEO_Unified_Report_CLI {
      * : Force refresh (bypass cache)
      * 
      * [--format=<format>]
-     * : Output format (json, table, yaml, csv)
+     * : Output format (json or table)
      * ---
      * default: table
      * options:
      *   - json
      *   - table
-     *   - yaml
-     *   - csv
      * ---
      * 
      * ## EXAMPLES
      * 
      *     # Generate report for post ID 1
-     *     wp aiseo report unified 1
+     *     wp aiseo report unified 1 --user=admin
      * 
      *     # Force refresh
-     *     wp aiseo report unified 1 --force-refresh
+     *     wp aiseo report unified 1 --user=admin --force-refresh
      * 
      *     # Get JSON output
-     *     wp aiseo report unified 1 --format=json
+     *     wp aiseo report unified 1 --user=admin --format=json
      * 
      * @param array $args Positional arguments
      * @param array $assoc_args Associative arguments
      */
     public function unified($args, $assoc_args) {
-        list($post_id) = $args;
-        $post_id = absint($post_id);
+        $post_id = $this->get_editable_post_id($args[0]);
         
         if (!class_exists('AISEO_Unified_Report')) {
             WP_CLI::error('Unified Report class not found');
             return;
         }
         
-        $options = [];
-        if (isset($assoc_args['force-refresh'])) {
-            $options['force_refresh'] = true;
-            WP_CLI::log('Force refresh enabled - bypassing cache...');
-        }
-        
-        WP_CLI::log("Generating unified SEO report for post ID {$post_id}...");
-        
-        $report = AISEO_Unified_Report::generate_report($post_id, $options);
-        
+        $report = AISEO_Unified_Report::generate_report($post_id, array(
+            'force_refresh' => !empty($assoc_args['force-refresh']),
+        ));
         if (isset($report['error'])) {
             WP_CLI::error($report['error']);
             return;
@@ -78,7 +68,7 @@ class AISEO_Unified_Report_CLI {
         $format = $assoc_args['format'] ?? 'table';
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($report, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($report, JSON_PRETTY_PRINT));
             return;
         }
         
@@ -151,33 +141,30 @@ class AISEO_Unified_Report_CLI {
      * ---
      * 
      * [--format=<format>]
-     * : Output format (json, table, yaml, csv)
+     * : Output format (json or table)
      * ---
      * default: table
      * options:
      *   - json
      *   - table
-     *   - yaml
-     *   - csv
      * ---
      * 
      * ## EXAMPLES
      * 
      *     # Get last 10 reports
-     *     wp aiseo report history 1
+     *     wp aiseo report history 1 --user=admin
      * 
      *     # Get last 5 reports
-     *     wp aiseo report history 1 --limit=5
+     *     wp aiseo report history 1 --user=admin --limit=5
      * 
      *     # Get JSON output
-     *     wp aiseo report history 1 --format=json
+     *     wp aiseo report history 1 --user=admin --format=json
      * 
      * @param array $args Positional arguments
      * @param array $assoc_args Associative arguments
      */
     public function history($args, $assoc_args) {
-        list($post_id) = $args;
-        $post_id = absint($post_id);
+        $post_id = $this->get_editable_post_id($args[0]);
         $limit = isset($assoc_args['limit']) ? absint($assoc_args['limit']) : 10;
         
         if (!class_exists('AISEO_Unified_Report')) {
@@ -185,22 +172,17 @@ class AISEO_Unified_Report_CLI {
             return;
         }
         
-        WP_CLI::log("Retrieving historical reports for post ID {$post_id}...");
-        
         $history = AISEO_Unified_Report::get_history($post_id, $limit);
-        
-        if (empty($history)) {
+        $format = $assoc_args['format'] ?? 'table';
+        if ($format === 'json') {
+            WP_CLI::line(wp_json_encode($history, JSON_PRETTY_PRINT));
+            return;
+        }
+        if (!$history) {
             WP_CLI::warning('No historical reports found for this post');
             return;
         }
-        
-        $format = $assoc_args['format'] ?? 'table';
-        
-        if ($format === 'json') {
-            WP_CLI::log(json_encode($history, JSON_PRETTY_PRINT));
-            return;
-        }
-        
+
         WP_CLI::success("Found " . count($history) . " historical reports");
         WP_CLI::log('');
         
@@ -229,14 +211,13 @@ class AISEO_Unified_Report_CLI {
      * ## EXAMPLES
      * 
      *     # Clear cache for post ID 1
-     *     wp aiseo report clear-cache 1
+     *     wp aiseo report clear-cache 1 --user=admin
      * 
      * @param array $args Positional arguments
      * @param array $assoc_args Associative arguments
      */
     public function clear_cache($args, $assoc_args) {
-        list($post_id) = $args;
-        $post_id = absint($post_id);
+        $post_id = $this->get_editable_post_id($args[0]);
         
         if (!class_exists('AISEO_Unified_Report')) {
             WP_CLI::error('Unified Report class not found');
@@ -246,6 +227,14 @@ class AISEO_Unified_Report_CLI {
         AISEO_Unified_Report::clear_cache($post_id);
         
         WP_CLI::success("Cache cleared for post ID {$post_id}");
+    }
+    /** Reports and report cache changes require edit access to the requested post. */
+    private function get_editable_post_id($arg) {
+        $post_id = filter_var($arg, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+        if (!$post_id || !get_post($post_id) || !current_user_can('edit_post', $post_id)) {
+            WP_CLI::error('Supply an existing post ID and --user=<id|login|email> for a WordPress user who can edit that post.');
+        }
+        return $post_id;
     }
 }
 

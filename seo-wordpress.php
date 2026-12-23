@@ -9,7 +9,6 @@
  * License: GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: seo-wordpress
- * Domain Path: /languages
  * Requires at least: 5.4
  * Requires PHP: 7.4
  */
@@ -114,6 +113,22 @@ function aiseo_activate($network_wide = false) {
 }
 register_activation_hook(__FILE__, 'aiseo_activate');
 
+/** Initialize newly created sites when AISEO is active on their network. */
+function aiseo_initialize_network_site($site) {
+    $network_plugins = (array) get_network_option((int) $site->site_id, 'active_sitewide_plugins', array());
+    if (!isset($network_plugins[plugin_basename(__FILE__)]) || !wp_is_site_initialized($site)) {
+        return;
+    }
+
+    switch_to_blog((int) $site->blog_id);
+    try {
+        aiseo_activate_site();
+    } finally {
+        restore_current_blog();
+    }
+}
+add_action('wp_initialize_site', 'aiseo_initialize_network_site', 100);
+
 /**
  * Run activation routines for the current site.
  */
@@ -149,11 +164,11 @@ function aiseo_activate_site() {
         'aiseo_title_templates' => array(),
         'aiseo_robots_settings' => array(),
         'aiseo_breadcrumbs_settings' => array(),
-        'aiseo_enable_llms' => '1',
+        'aiseo_enable_llms' => $aiseo_had_version ? '1' : '0',
         'aiseo_enable_llms_full' => '0',
         'aiseo_enable_schema_aggregation' => '0',
         'aiseo_agent_settings' => array(
-            'link_headers' => '1',
+            'link_headers' => $aiseo_had_version ? '1' : '0',
             'markdown_twins' => '0',
             'accept_markdown' => '0',
             'public_api' => '0',
@@ -169,6 +184,7 @@ function aiseo_activate_site() {
     
     if (!$aiseo_had_version) {
         $defaults['aiseo_enable_indexnow'] = '0';
+        $defaults[AISEO_Migration_Standby::OPTION] = '1';
     }
     foreach ($defaults as $key => $value) {
         if (get_option($key) === false) {
@@ -330,6 +346,7 @@ if (defined('WP_CLI') && WP_CLI) {
     require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-advanced-cli.php';
     require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-bulk-cli.php';
     require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-import-export-cli.php';
+    require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-unified-report-cli.php';
     require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-multilingual-cli.php';
     require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-cpt-cli.php';
     require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-competitor-cli.php';

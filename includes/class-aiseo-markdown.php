@@ -149,7 +149,7 @@ class AISEO_Markdown {
             '',
             '- [' . __('Home', 'seo-wordpress') . '](' . esc_url_raw(home_url('/')) . ')',
         );
-        if (!in_array(get_option('aiseo_enable_llms', '1'), array(false, 0, '0', ''), true)) {
+        if (AISEO_Llms::enabled()) {
             $lines[] = '- [llms.txt](' . esc_url_raw(home_url('/llms.txt')) . ')';
         }
         if (!in_array(get_option('aiseo_enable_sitemap', '1'), array(false, 0, '0', ''), true)) {

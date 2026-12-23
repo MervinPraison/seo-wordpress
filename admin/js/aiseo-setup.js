@@ -1,5 +1,5 @@
 /**
- * Praison AI SEO — Setup Wizard live preview, inline migration & media picker.
+ * Praison AI SEO — Setup Wizard live preview and media picker.
  *
  * Loaded exclusively on admin.php?page=aiseo-setup. Zero external dependencies.
  *
@@ -29,86 +29,6 @@
             group.querySelectorAll('.aiseo-choice-card').forEach(function (card) {
                 var input = card.querySelector('input[type="radio"]');
                 card.classList.toggle('is-selected', Boolean(input && input.checked));
-            });
-        });
-    });
-
-    // Step 1: Inline 1-click AJAX SEO migration without leaving the wizard
-    document.querySelectorAll('.aiseo-wizard-import-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            var source = btn.getAttribute('data-source') || '';
-            if (!source || !cfg.ajaxUrl || !cfg.nonce) {
-                return;
-            }
-            var originalLabel = btn.textContent;
-            btn.disabled = true;
-            btn.textContent = text('importing', 'Importing...');
-
-            var row = btn.closest('.aiseo-wizard-import-row') || btn.parentNode;
-            var existingBadge = row ? row.querySelector('.aiseo-wizard-row-status') : null;
-            if (existingBadge) {
-                existingBadge.remove();
-            }
-            var liveStatus = document.getElementById('aiseo-wizard-import-status');
-
-            var body = new URLSearchParams();
-            body.append('action', 'aiseo_import_seo');
-            body.append('source', source);
-            body.append('nonce', cfg.nonce);
-
-            window.fetch(cfg.ajaxUrl, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
-                },
-                body: body.toString()
-            }).then(function (res) {
-                return res.json();
-            }).then(function (response) {
-                var badge = document.createElement('span');
-                badge.className = 'aiseo-wizard-row-status aiseo-badge';
-                if (response && response.success) {
-                    var data = response.data || {};
-                    var count = typeof data.imported !== 'undefined'
-                        ? data.imported
-                        : (typeof data.count !== 'undefined' ? data.count : 0);
-                    badge.classList.add('aiseo-badge-success');
-                    var okText = text('imported', 'Imported') + ' ' + String(count) + ' ' + text('posts', 'posts');
-                    badge.textContent = okText;
-                    btn.textContent = text('imported', 'Imported');
-                    if (liveStatus) {
-                        liveStatus.textContent = okText;
-                        liveStatus.hidden = false;
-                    }
-                } else {
-                    badge.classList.add('aiseo-badge-error');
-                    var errMsg = (response && response.data) ? String(response.data) : text('importError', 'Import failed. Please try again.');
-                    badge.textContent = errMsg;
-                    btn.disabled = false;
-                    btn.textContent = originalLabel;
-                    if (liveStatus) {
-                        liveStatus.textContent = errMsg;
-                        liveStatus.hidden = false;
-                    }
-                }
-                if (btn.parentNode) {
-                    btn.parentNode.insertBefore(badge, btn.nextSibling);
-                }
-            }).catch(function () {
-                var badge = document.createElement('span');
-                badge.className = 'aiseo-wizard-row-status aiseo-badge aiseo-badge-error';
-                var failMsg = text('importError', 'Import failed. Please try again.');
-                badge.textContent = failMsg;
-                if (btn.parentNode) {
-                    btn.parentNode.insertBefore(badge, btn.nextSibling);
-                }
-                if (liveStatus) {
-                    liveStatus.textContent = failMsg;
-                    liveStatus.hidden = false;
-                }
-                btn.disabled = false;
-                btn.textContent = originalLabel;
             });
         });
     });

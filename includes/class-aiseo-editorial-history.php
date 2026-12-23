@@ -76,14 +76,18 @@ class AISEO_Editorial_History {
                 continue;
             }
             // For legacy keys without a registered auth callback use the same allowlist and edit_post gate as the importer.
-            $registered = get_registered_meta_keys('post', get_post_type($id)) + get_registered_meta_keys('post');
+            $post_type = get_post_type($id);
+            $registered = get_registered_meta_keys('post', $post_type) + get_registered_meta_keys('post');
             if (isset($seen[$key]) || !self::tracked($key) || (isset($registered[$key]) && !current_user_can('edit_post_meta', $id, $key))) {
                 return false;
             }
             $current = metadata_exists('post', $id, $key) ? get_post_meta($id, $key, true) : null;
             if ($current !== $entry['after']
                 || ($key === '_aiseo_primary_topic' && $entry['before'] && !AISEO_Breadcrumbs::assigned_topic($id, $entry['before']))
-                || ($key === '_aiseo_primary_category' && $entry['before'] && !has_category((int) $entry['before'], $id))) {
+                || ($key === '_aiseo_primary_category' && $entry['before']
+                    && !($post_type === 'product' && is_object_in_taxonomy('product', 'product_cat')
+                        ? AISEO_Breadcrumbs::assigned_product_category($id, $entry['before'])
+                        : has_category((int) $entry['before'], $id)))) {
                 return false;
             }
             self::$reason = 'Restore';

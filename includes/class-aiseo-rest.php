@@ -810,6 +810,11 @@ class AISEO_REST {
         
         $post_meta_sources = implode('|', array_keys(AISEO_Import_Export::additional_sources()));
         $metadata_sources = implode('|', AISEO_Import_Export::metadata_sources());
+        register_rest_route(self::NAMESPACE, '/import/sources', array(
+            'methods' => WP_REST_Server::READABLE,
+            'callback' => array($this, 'get_import_sources'),
+            'permission_callback' => array($this, 'check_admin_permission'),
+        ));
         register_rest_route(self::NAMESPACE, '/import/metadata/(?P<source>' . $metadata_sources . ')', array(
             'methods' => WP_REST_Server::CREATABLE,
             'callback' => array($this, 'import_mapped_metadata'),
@@ -820,6 +825,17 @@ class AISEO_REST {
                 'dry_run' => array('type' => 'boolean', 'default' => true),
                 'include_terms' => array('type' => 'boolean', 'default' => false),
                 'include_templates' => array('type' => 'boolean', 'default' => false),
+                'include_authors' => array('type' => 'boolean', 'default' => false),
+                'include_settings' => array('type' => 'boolean', 'default' => false),
+                'published_only' => array('type' => 'boolean', 'default' => false),
+                'skip_posts' => array('type' => 'boolean', 'default' => false),
+                'only_fields' => array(
+                    'type' => 'array',
+                    'minItems' => 1,
+                    'items' => array('type' => 'string', 'pattern' => '^[a-z][a-z0-9_]*$'),
+                ),
+                'batch_size' => array('type' => 'integer', 'minimum' => 1, 'maximum' => 250),
+                'after_id' => array('type' => 'integer', 'minimum' => 0),
                 'limit' => array('type' => 'integer', 'minimum' => -1, 'default' => -1),
             ),
         ));
@@ -2954,18 +2970,36 @@ class AISEO_REST {
         ], 200);
     }
 
+    /** Detect saved source metadata for migration preflight. */
+    public function get_import_sources() {
+        return rest_ensure_response(array(
+            'success' => true,
+            'data' => (new AISEO_Import_Export())->get_source_counts(),
+        ));
+    }
+
     /** Import saved metadata from a supported post meta source. */
     public function import_mapped_metadata($request) {
         $source = $request->get_url_params()['source'];
-        $result = (new AISEO_Import_Export())->import_from($source, array(
+        $options = array(
             'post_type' => $request->get_param('post_type'),
             'overwrite' => $request->get_param('overwrite'),
             'dry_run' => $request->get_param('dry_run'),
             'report' => $request->has_param('dry_run'),
             'include_terms' => $request->get_param('include_terms'),
             'include_templates' => $request->get_param('include_templates'),
+            'include_authors' => $request->get_param('include_authors'),
+            'include_settings' => $request->get_param('include_settings'),
             'limit' => $request->get_param('limit') ?? -1,
-        ));
+            'published_only' => $request->get_param('published_only'),
+            'skip_posts' => $request->get_param('skip_posts'),
+        );
+        foreach (array('only_fields', 'batch_size', 'after_id') as $key) {
+            if ($request->has_param($key)) {
+                $options[$key] = $request->get_param($key);
+            }
+        }
+        $result = (new AISEO_Import_Export())->import_from($source, $options);
         if (is_wp_error($result)) {
             return new WP_REST_Response(array('success' => false, 'error' => $result->get_error_message()), $result->get_error_data()['status'] ?? 400);
         }

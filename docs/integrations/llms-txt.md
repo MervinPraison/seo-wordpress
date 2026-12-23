@@ -48,3 +48,5 @@ Save and open `/llms.txt` relative to your site's home URL. Check the **When to 
 </Accordion>
 
 To include a sample of each article's body, enable [longer excerpts](/docs/integrations/llms-full).
+
+Use the [agent discovery setup and cache guide](/docs/integrations/agent-discovery-setup) to verify these settings through your public hostname.

@@ -32,7 +32,9 @@ Open **AISEO → Settings → Search Appearance**. Choose the noindex switch for
 
 - Internal search results and date archives.
 - Author archives.
-- Category and tag archives, including a separate setting for empty categories and tags.
+- Category, tag, and custom taxonomy archives, including a separate setting for empty taxonomy archives.
+- Whole post types under **Content types and their archives to noindex**. This applies to individual items and their post type archive.
+- **Individual items to noindex by content type** applies to single pages within the selected content types and leaves each archive under its own policy. Both content type settings omit affected items from XML sitemaps and public agent discovery.
 - Paginated archives, such as the second page of a category.
 
 Save the settings and inspect the public robots tag of an affected URL. Compare it with an eligible page outside that group.

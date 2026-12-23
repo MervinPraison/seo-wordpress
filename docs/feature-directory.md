@@ -247,6 +247,7 @@ root:
 **Publish plain-text alternatives**
 
 - [Publish llms.txt](integrations/llms-txt.md)
+- [Agent discovery setup and cache checks](integrations/agent-discovery-setup.md)
 - [Extended excerpts at llms-full.txt](integrations/llms-full.md)
 - [Per-post Markdown twins](integrations/markdown-twins.md)
 - [Request Markdown at the article URL](integrations/markdown-negotiation.md)

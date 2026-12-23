@@ -68,6 +68,11 @@ Reopen the XML. Clear any page or CDN cache that still serves the previous respo
 Each file covers up to 1,000 candidates. Canonical and editor redirect checks can leave a file with fewer entries or an empty batch. The next file retains its own entries.
 
 </Accordion>
+<Accordion title="What happens to numbered sitemaps after switching SEO plugins?">
+
+Existing addresses such as `post-sitemap2.xml` continue to resolve. Use `sitemap_index.xml` when submitting the plugin's sitemap in Search Console. Each provider paginates the eligible URLs it finds, so compare the complete set when validating a migration.
+
+</Accordion>
 <Accordion title="Can a post hidden from the blog still appear in XML?">
 
 Yes. A category filter can hide posts from the blog or an archive while leaving their direct URLs public. Open the posts sitemap and check the canonical URL.

@@ -100,12 +100,12 @@ final class AISEO_Visibility_Access {
         return $allow;
     }
 
-    private static function get($url) {
+    private static function get($url, $timeout = 4) {
         if (!self::same_origin($url)) {
             return array(0, '', '', '');
         }
         $response = wp_safe_remote_get($url, array(
-            'redirection' => 0, 'timeout' => 4, 'limit_response_size' => 512001,
+            'redirection' => 0, 'timeout' => $timeout, 'limit_response_size' => 512001,
             'headers' => array('Cache-Control' => 'no-cache'),
         ));
         if (is_wp_error($response)) {
@@ -157,11 +157,12 @@ final class AISEO_Visibility_Access {
         }
         $llms = new AISEO_LLMS();
         $markdown = $target['post'] ? AISEO_Agent_Discovery::markdown_url_for_post($target['post']) : home_url('/index.md');
+        $discovery = AISEO_Agent_Discovery::get_settings();
         $files = array();
         foreach (array(
             'llms.txt' => array(home_url('/llms.txt'), $llms->is_enabled()),
             'llms-full.txt' => array(home_url('/llms-full.txt'), $llms->full_is_enabled()),
-            'Markdown' => array($markdown, AISEO_Agent_Discovery::get_settings()['markdown_twins'] === '1'),
+            'Markdown' => array($markdown, $discovery['markdown_twins'] === '1'),
         ) as $name => list($link, $enabled)) {
             list($status, $data, $file_type) = self::get($link);
             $readable = $status === 200 && $data !== null && preg_match('~^text/(plain|markdown)~', $file_type);
@@ -172,10 +173,27 @@ final class AISEO_Visibility_Access {
             }
             $files[$name] = array('enabled' => $enabled, 'status' => $status, 'present' => $present);
         }
+        $well_known = array();
+        foreach (array(
+            'mcp' => array('/.well-known/mcp/server-card.json', 'serverInfo',
+                $discovery['mcp_server_card'] === '1' && AISEO_Agent_Discovery::is_site_public()
+                && AISEO_Agent_Discovery::active_mcp_endpoint($discovery) !== ''),
+            'skills' => array(AISEO_Public_Skills::BASE, 'skills', AISEO_Public_Skills::enabled()),
+        ) as $name => list($endpoint, $required_key, $enabled)) {
+            list($status, $data, $type) = self::get(home_url($endpoint), 2);
+            $document = $status === 200 && is_string($data) && trim(explode(';', $type, 2)[0]) === 'application/json'
+                ? json_decode($data, true)
+                : null;
+            $well_known[$name] = array(
+                'enabled' => $enabled,
+                'status' => $status,
+                'valid' => $status > 0 ? isset($document[$required_key]) && is_array($document[$required_key]) : null,
+            );
+        }
         return array(
             'url' => $url, 'time' => time(), 'http' => $http, 'robots' => $code, 'agents' => $agents,
             'directives' => substr(implode(' · ', $directives), 0, 1000), 'header' => substr(sanitize_text_field($header), 0, 500),
-            'files' => $files, 'eligible' => $target['exposable'],
+            'files' => $files, 'well_known' => $well_known, 'eligible' => $target['exposable'],
         );
     }
 }

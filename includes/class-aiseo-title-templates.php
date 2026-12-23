@@ -95,11 +95,19 @@ class AISEO_Title_Templates {
     public function update_templates($templates, $include_defaults = true) {
         $current = $include_defaults ? $this->get_templates() : (array) get_option(self::OPTION_KEY, array());
         
-        // Sanitize and merge
+        $scoped = null;
         foreach ($templates as $key => $value) {
-            if (array_key_exists($key, $this->defaults)) {
-                $current[$key] = sanitize_text_field($value);
+            if (!is_string($value)) {
+                continue;
             }
+            if (!array_key_exists($key, $this->defaults)) {
+                $scoped = $scoped ?? ($this->scoped_formats('title') + $this->scoped_formats('description'));
+                if (!isset($scoped[$key])) {
+                    continue;
+                }
+            }
+            $current[$key] = ($key === 'separator' || $key === 'separator_position')
+                ? sanitize_text_field($value) : self::sanitize_template($value);
         }
         
         $updated = update_option(self::OPTION_KEY, $current);
@@ -109,6 +117,83 @@ class AISEO_Title_Templates {
         return $updated;
     }
     
+    /** Preserve recognized template variables when sanitizing percent-encoded text. */
+    public static function sanitize_template($value) {
+        if (!is_string($value)) {
+            return '';
+        }
+        $tokens = array_keys((new self())->get_placeholders());
+        $tokens = array_map(static function ($token) {
+            return preg_quote($token, '/');
+        }, $tokens);
+        $pattern = '/(?:' . implode('|', $tokens) . '|%field_[A-Za-z][A-Za-z0-9_-]{0,63}%)/';
+        $prefix = 'aiseo-format-token-';
+        while (strpos($value, $prefix) !== false) {
+            $prefix .= '_';
+        }
+        $restore = array();
+        $masked = preg_replace_callback($pattern, static function ($match) use ($prefix, &$restore) {
+            $marker = $prefix . count($restore) . '-end';
+            $restore[$marker] = $match[0];
+            return $marker;
+        }, $value);
+        return strtr(sanitize_text_field($masked), $restore);
+    }
+
+    /** Registered public content types and taxonomies that can have their own formats. */
+    public function scoped_formats($field) {
+        $formats = array();
+        $title = $field === 'title';
+        $base_tokens = array('%sep%', '%sitename%', '%tagline%');
+        foreach (get_post_types(array('public' => true, '_builtin' => false), 'objects') as $type) {
+            if (!is_post_type_viewable($type)) {
+                continue;
+            }
+            $tokens = array_merge(array('%title%', '%author%'), $title ? array('%page%') : array('%excerpt%', '%content%'));
+            $formats['post_type_' . $type->name . '_' . $field] = array(
+                'label' => $type->labels->singular_name,
+                'tokens' => array_merge($tokens, $base_tokens),
+                'allow_fields' => true,
+            );
+            if ($type->has_archive) {
+                $formats['archive_' . $type->name . '_' . $field] = array(
+                    /* translators: %s: Plural public post type label. */
+                    'label' => sprintf(__('%s archive', 'seo-wordpress'), $type->labels->name),
+                    'tokens' => array_merge(array('%archive_type%', '%page%'), $base_tokens),
+                );
+            }
+        }
+        foreach (get_taxonomies(array('public' => true, '_builtin' => false), 'objects') as $taxonomy) {
+            if (is_taxonomy_viewable($taxonomy)) {
+                $formats['taxonomy_' . $taxonomy->name . '_' . $field] = array(
+                    'label' => $taxonomy->labels->name,
+                    'tokens' => array_merge(array('%term%', $title ? '%page%' : '%term_description%'), $base_tokens),
+                );
+            }
+        }
+        return $formats;
+    }
+
+    /** Use a per-type format only when it has been set. */
+    private function post_format($post, $templates, $field) {
+        $key = $post->post_type === 'page' ? 'page' : 'post';
+        $specific = $templates['post_type_' . $post->post_type . '_' . $field] ?? '';
+        return $specific !== '' ? $specific : $templates[$key . '_' . $field];
+    }
+
+    /** Use a per-taxonomy format only when it has been set. */
+    private function term_format($term, $templates, $field) {
+        $key = array('category' => 'category', 'post_tag' => 'tag')[$term->taxonomy] ?? 'taxonomy';
+        $specific = $templates['taxonomy_' . $term->taxonomy . '_' . $field] ?? '';
+        return $specific !== '' ? $specific : $templates[$key . '_' . $field];
+    }
+
+    public function format_post_type_archive_description($type) {
+        $templates = $this->get_templates();
+        $format = $templates['archive_' . $type->name . '_description'] ?? '';
+        return $format !== '' ? $this->parse_template($format, array('title' => $type->labels->name), $templates) : '';
+    }
+
     /**
      * Get available placeholders
      *
@@ -153,9 +238,7 @@ class AISEO_Title_Templates {
 
     /** Whether saving a generated snapshot would pin a dynamic field value. */
     public function post_format_uses_public_fields($post, $field) {
-        $context = $post->post_type === 'page' ? 'page' : 'post';
-        $templates = $this->get_templates();
-        return (bool) preg_match(self::FIELD_TOKEN, $templates[$context . '_' . $field]);
+        return (bool) preg_match(self::FIELD_TOKEN, $this->post_format($post, $this->get_templates(), $field));
     }
     
     /**
@@ -180,8 +263,7 @@ class AISEO_Title_Templates {
             return '';
         }
         $templates = $this->get_templates();
-        $key = ($post->post_type === 'page') ? 'page_title' : 'post_title';
-        return $this->parse_template($templates[$key], array('title' => $post->post_title), $templates, array(), $post);
+        return $this->parse_template($this->post_format($post, $templates, 'title'), array('title' => $post->post_title), $templates, array(), $post);
     }
 
     /**
@@ -195,17 +277,17 @@ class AISEO_Title_Templates {
             return '';
         }
         $templates = $this->get_templates();
-        $key = ($post->post_type === 'page') ? 'page_description' : 'post_description';
+        $format = $this->post_format($post, $templates, 'description');
         $content = AISEO_Helpers::strip_shortcodes_and_tags((string) $post->post_content);
         $excerpt = AISEO_Helpers::strip_shortcodes_and_tags((string) $post->post_excerpt);
         if ($excerpt === '') {
             $excerpt = $content;
         }
-        if (trim($excerpt) === '' && strpos($templates[$key], '%excerpt%') !== false) {
+        if (trim($excerpt) === '' && strpos($format, '%excerpt%') !== false) {
             $excerpt = $this->bricks_text($post->ID);
         }
         $parsed = $this->parse_template(
-            $templates[$key],
+            $format,
             array('title' => $post->post_title),
             $templates,
             array(
@@ -273,16 +355,9 @@ class AISEO_Title_Templates {
             return '';
         }
         $templates = $this->get_templates();
-        if ($term->taxonomy === 'category') {
-            $key = 'category_description';
-        } elseif ($term->taxonomy === 'post_tag') {
-            $key = 'tag_description';
-        } else {
-            $key = 'taxonomy_description';
-        }
         $term_desc = is_string($term->description) ? wp_strip_all_tags($term->description) : '';
         $parsed = $this->parse_template(
-            $templates[$key],
+            $this->term_format($term, $templates, 'description'),
             array('title' => $term->name),
             $templates,
             array(
@@ -304,6 +379,16 @@ class AISEO_Title_Templates {
      * @return array Modified title parts
      */
     public function filter_title_parts($title_parts) {
+        if (is_post_type_archive() && !is_search() && !is_404()) {
+            $type = get_queried_object();
+            if ($type instanceof WP_Post_Type) {
+                $settings = (new AISEO_CPT())->get_archive_seo($type->name);
+                if (is_string($settings['meta_title']) && $settings['meta_title'] !== '') {
+                    return array('title' => esc_html($settings['meta_title']));
+                }
+            }
+        }
+
         if (is_author()) {
             $author = get_queried_object();
             if ($author instanceof WP_User) {
@@ -342,26 +427,20 @@ class AISEO_Title_Templates {
      * @return string Template string
      */
     private function get_current_template($templates) {
-        if (is_singular('post')) {
-            return $templates['post_title'];
-        }
-        
-        if (is_page()) {
-            return $templates['page_title'];
-        }
-        
-        if (is_category()) {
-            return $templates['category_title'];
-        }
-        
-        if (is_tag()) {
-            return $templates['tag_title'];
+        if (is_singular() && !is_attachment()) {
+            $post = get_queried_object();
+            if ($post instanceof WP_Post && is_post_type_viewable($post->post_type)) {
+                return $this->post_format($post, $templates, 'title');
+            }
         }
 
-        if (is_tax()) {
-            return $templates['taxonomy_title'];
+        if (is_category() || is_tag() || is_tax()) {
+            $term = get_queried_object();
+            if ($term instanceof WP_Term) {
+                return $this->term_format($term, $templates, 'title');
+            }
         }
-        
+
         if (is_author()) {
             return $templates['author_title'];
         }
@@ -378,6 +457,13 @@ class AISEO_Title_Templates {
             return $templates['date_title'];
         }
         
+        if (is_post_type_archive()) {
+            $type = get_queried_object();
+            if ($type instanceof WP_Post_Type && !empty($templates['archive_' . $type->name . '_title'])) {
+                return $templates['archive_' . $type->name . '_title'];
+            }
+        }
+
         if (is_archive()) {
             return $templates['archive_title'];
         }
@@ -418,6 +504,10 @@ class AISEO_Title_Templates {
             }
         }
         
+        if ($post instanceof WP_Post && strpos($template, '%author%') !== false) {
+            $replacements['%author%'] = get_the_author_meta('display_name', $post->post_author);
+        }
+
         // Author name
         if (is_author()) {
             $author = get_queried_object();

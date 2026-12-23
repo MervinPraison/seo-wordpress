@@ -222,6 +222,7 @@ navigation:
       - integrations/llms-txt
       - integrations/llms-full
       - integrations/markdown-twins
+      - integrations/agent-discovery-setup
       - integrations/markdown-negotiation
       - integrations/ai-crawler-rules
       - integrations/content-signal
@@ -246,6 +247,7 @@ navigation:
       pages:
       - integrations/rest-api
       - integrations/head-api
+      - integrations/seo-output-hooks
       - integrations/wp-cli
       - integrations/permalink-optimization
 navbar:

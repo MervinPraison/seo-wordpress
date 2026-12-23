@@ -56,6 +56,13 @@ $mock = static function ($pre, $args, $url) use (&$calls, &$mode) {
         if (substr($url, -11) === '/robots.txt') {
             $mime = 'text/plain';
             $data = "User-agent: GPTBot\nDisallow: /";
+        } elseif ($url === home_url('/.well-known/mcp/server-card.json')) {
+            $mime = 'application/json';
+            $data = array('serverInfo' => array('name' => 'Test server'));
+        } elseif ($url === home_url(AISEO_Public_Skills::BASE)) {
+            $mime = 'text/html';
+            $status = 403;
+            $data = '<p>Host blocked this path.</p>';
         } elseif (substr($url, -4) === '.txt') {
             $mime = 'text/plain';
             $data = '[Example](' . home_url('/') . ')';
@@ -91,6 +98,8 @@ try {
     $audit = AISEO_Visibility_Access::inspect($target);
     $check($audit['agents']['GPTBot']['allowed'] === false && $audit['agents']['Googlebot']['allowed'] === true, 'CDN robots override identified independently of saved settings.');
     $check($audit['header'] === 'noindex' && strpos($audit['directives'], 'data-nosnippet') !== false && $audit['files']['llms.txt']['present'], 'Header and HTML conflicts with served discovery files detected.');
+    $check($audit['well_known']['mcp']['valid'] === true && $audit['well_known']['skills']['status'] === 403
+        && $audit['well_known']['skills']['valid'] === false, 'Well-known checks distinguish a valid MCP card from an upstream Agent Skills block.');
     $mode = 'fail';
     $check(AISEO_Visibility_Access::inspect($target)['agents']['GPTBot']['allowed'] === null, 'Unavailable robots.txt stays unknown.');
     $mode = '';

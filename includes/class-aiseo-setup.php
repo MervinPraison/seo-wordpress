@@ -97,11 +97,6 @@ class AISEO_Setup {
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('aiseo_admin_nonce'),
             'i18n' => array(
-                'importing' => __('Importing...', 'seo-wordpress'),
-                'imported' => __('Imported', 'seo-wordpress'),
-                'posts' => __('posts', 'seo-wordpress'),
-                'importSuccess' => __('SEO data imported successfully.', 'seo-wordpress'),
-                'importError' => __('Import failed. Please try again.', 'seo-wordpress'),
                 'chooseImage' => __('Choose image', 'seo-wordpress'),
                 'useImage' => __('Use this image', 'seo-wordpress'),
                 'noImage' => __('No image selected', 'seo-wordpress'),
@@ -111,7 +106,7 @@ class AISEO_Setup {
     }
 
     /**
-     * Detect if SEO metadata from another plugin is present for 1-click migration.
+     * Detect if SEO metadata from another plugin is present for the migration preview.
      *
      * @return array<int,array{slug:string,label:string,count:int}>
      */
@@ -212,7 +207,7 @@ class AISEO_Setup {
             $step = 3;
         } elseif ($action === 'save_features') {
             $prev_sitemap = (string) get_option('aiseo_enable_sitemap', '1');
-            $prev_llms = (string) get_option('aiseo_enable_llms', '1');
+            $prev_llms = AISEO_Llms::enabled() ? '1' : '0';
             $new_sitemap = isset($_POST['aiseo_enable_sitemap']) ? '1' : '0';
             $new_llms = isset($_POST['aiseo_enable_llms']) ? '1' : '0';
             update_option('aiseo_enable_schema', isset($_POST['aiseo_enable_schema']) ? '1' : '0');

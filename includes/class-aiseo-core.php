@@ -14,6 +14,14 @@ if (!defined('ABSPATH')) {
 }
 
 class AISEO_Core {
+    private const IMPORT_PRESENTATION_META = array(
+        '_aiseo_meta_title', '_aiseo_meta_description', '_aiseo_og_title', '_aiseo_og_description',
+        '_aiseo_og_image', '_aiseo_twitter_title', '_aiseo_twitter_description', '_aiseo_twitter_image',
+        '_aiseo_breadcrumb_title',
+    );
+    private static $import_cache_scope = false;
+    private static $import_cache_dirty = false;
+
     
     /**
      * Plugin components
@@ -78,78 +86,31 @@ class AISEO_Core {
         $this->sitemap = new AISEO_Sitemap();
         $this->schema = new AISEO_Schema();
         
-        // Initialize meta tags handler
-        $this->meta->init();
-        (new AISEO_Builder_Editor())->init();
-        
-        $this->social->init_embeds();
-        if (!in_array(get_option('aiseo_enable_social_tags', '1'), array(false, 0, '0', ''), true)) {
-            $this->social->init();
-        }
-        
-        // Initialize sitemap generator
+        $standby = AISEO_Migration_Standby::active();
+        $this->meta->init(!$standby);
         $this->sitemap->init();
-
-        // JSON-LD on public singular pages when schema is enabled.
-        $this->schema->init();
+        $this->taxonomy_seo = new AISEO_Taxonomy_SEO();
+        $this->taxonomy_seo->init(!$standby);
+        $this->breadcrumbs = new AISEO_Breadcrumbs();
+        $this->breadcrumbs->init(!$standby);
+        (new AISEO_Builder_Editor())->init();
 
         $this->redirects = new AISEO_Redirects();
         $this->redirects->init();
-        
-        // Initialize homepage SEO
-        $this->homepage_seo = new AISEO_Homepage_SEO();
-        $this->homepage_seo->init();
-        
-        // Initialize taxonomy SEO
-        $this->taxonomy_seo = new AISEO_Taxonomy_SEO();
-        $this->taxonomy_seo->init();
-        (new AISEO_Taxonomy_Base())->init();
-        (new AISEO_Crawl())->init();
-        
-        // Initialize webmaster verification
-        $this->webmaster = new AISEO_Webmaster();
-        $this->webmaster->init();
-        
-        // Initialize analytics
         $this->analytics = new AISEO_Analytics();
         $this->analytics->init();
-        
-        // Initialize title templates
-        $this->title_templates = new AISEO_Title_Templates();
-        $this->title_templates->init();
-        
-        // Initialize robots settings
-        $this->robots = new AISEO_Robots();
-        $this->robots->init();
 
         $this->llms = new AISEO_Llms();
-        $this->llms->init();
-
-        if (class_exists('AISEO_Agent_Discovery')) {
-            $this->agent_discovery = new AISEO_Agent_Discovery();
-            $this->agent_discovery->init();
-            if (AISEO_Public_API::enabled()) {
-                (new AISEO_Public_API())->init();
-                AISEO_Public_Skills::init();
-            }
-        }
-
         $this->indexnow = new AISEO_IndexNow();
-        $this->indexnow->init();
-
         $this->html_sitemap = new AISEO_Html_Sitemap();
         $this->html_sitemap->init();
 
-        $this->multilingual = new AISEO_Multilingual();
-        $this->multilingual->init();
-        
-        // Initialize breadcrumbs
-        $this->breadcrumbs = new AISEO_Breadcrumbs();
-        $this->breadcrumbs->init();
-        
-        // Initialize RSS customization
-        $this->rss = new AISEO_RSS();
-        $this->rss->init();
+        if (!$standby) {
+            $this->init_public_output();
+        }
+        if (is_admin() && AISEO_Migration_Standby::sources()) {
+            add_action('admin_notices', array($this, 'show_migration_standby'));
+        }
 
         $this->abilities = new AISEO_Abilities();
         $this->abilities->init();
@@ -181,6 +142,53 @@ class AISEO_Core {
         }
     }
     
+    /** Register components that affect the public output of an SEO plugin. */
+    private function init_public_output() {
+        $this->social->init_embeds();
+        if (!in_array(get_option('aiseo_enable_social_tags', '1'), array(false, 0, '0', ''), true)) {
+            $this->social->init();
+        }
+        $this->schema->init();
+        $this->homepage_seo = new AISEO_Homepage_SEO();
+        $this->homepage_seo->init();
+        (new AISEO_Taxonomy_Base())->init();
+        (new AISEO_Crawl())->init();
+
+        $this->webmaster = new AISEO_Webmaster();
+        $this->webmaster->init();
+        $this->title_templates = new AISEO_Title_Templates();
+        $this->title_templates->init();
+        $this->robots = new AISEO_Robots();
+        $this->robots->init();
+        $this->llms->init();
+        $this->agent_discovery = new AISEO_Agent_Discovery();
+        $this->agent_discovery->init();
+        if (AISEO_Public_API::enabled()) {
+            (new AISEO_Public_API())->init();
+            AISEO_Public_Skills::init();
+        }
+        $this->indexnow->init();
+        $this->multilingual = new AISEO_Multilingual();
+        $this->multilingual->init();
+        $this->rss = new AISEO_RSS();
+        $this->rss->init();
+    }
+
+    public function show_migration_standby() {
+        if (!current_user_can('manage_options') && !current_user_can('aiseo_manage_settings')) {
+            return;
+        }
+        $message = AISEO_Migration_Standby::active()
+            /* translators: %s: comma-separated list of active SEO plugins. */
+            ? __('Praison AI SEO is in migration standby while %s is active. You can preview and import its settings.', 'seo-wordpress')
+            /* translators: %s: comma-separated list of active SEO plugins. */
+            : __('%s and Praison AI SEO are both active. Enable migration standby in Migration to pause overlapping Praison SEO output.', 'seo-wordpress');
+        echo '<div class="notice notice-warning"><p>' . esc_html(sprintf(
+            $message, implode(', ', AISEO_Migration_Standby::sources())
+        )) . ' <a href="' . esc_url(admin_url('admin.php?page=aiseo&tab=bulk-operations#aiseo-migration')) . '">' .
+            esc_html__('Open migration', 'seo-wordpress') . '</a></p></div>';
+    }
+
     /**
      * Register WordPress hooks
      */
@@ -230,6 +238,8 @@ class AISEO_Core {
         add_action('set_object_terms', array($this, 'invalidate_discovery_caches'));
 
         add_action('admin_bar_menu', array($this, 'admin_bar_menu'), 95);
+        add_action('activated_plugin', array($this, 'reset_migration_rewrites'), 10, 2);
+        add_action('deactivated_plugin', array($this, 'reset_migration_rewrites'), 10, 2);
     }
 
     /**
@@ -279,26 +289,53 @@ class AISEO_Core {
         if ($post_id && (wp_is_post_revision($post_id) || wp_is_post_autosave($post_id))) {
             return;
         }
-        $this->clear_discovery_transients();
+        self::clear_discovery_transients();
     }
 
     /**
      * Invalidate cached llms.txt and schema aggregation documents when site visibility changes.
      */
     public function invalidate_discovery_caches_on_option() {
-        $this->clear_discovery_transients();
+        self::clear_discovery_transients();
     }
 
     public function invalidate_discovery_meta($meta_id, $post_id, $key) {
+        if (self::$import_cache_scope && in_array($key, self::IMPORT_PRESENTATION_META, true)) {
+            if (!self::$import_cache_dirty) {
+                self::$import_cache_dirty = true;
+                self::clear_discovery_transients();
+            }
+            return;
+        }
         if (strpos($key, '_aiseo_') === 0 || in_array($key, array('_thumbnail_id', '_stock_status', '_wp_attachment_image_alt'), true)) {
             $this->invalidate_discovery_caches($post_id);
         }
     }
 
     /**
+     * Coalesce display-field invalidation during an import. Visibility fields still invalidate immediately.
+     */
+    public static function with_migration_cache_flush(callable $apply) {
+        if (self::$import_cache_scope) {
+            return $apply();
+        }
+
+        self::$import_cache_scope = true;
+        try {
+            return $apply();
+        } finally {
+            self::$import_cache_scope = false;
+            if (self::$import_cache_dirty) {
+                self::$import_cache_dirty = false;
+                self::clear_discovery_transients();
+            }
+        }
+    }
+
+    /**
      * Delete cached discovery document transients.
      */
-    private function clear_discovery_transients() {
+    private static function clear_discovery_transients() {
         AISEO_Llms::clear_cache();
         delete_transient('aiseo_schema_aggregation_doc');
     }
@@ -348,7 +385,7 @@ class AISEO_Core {
                     'meta' => array('target' => '_blank', 'rel' => 'noopener noreferrer'),
                 ));
             }
-            if (!in_array(get_option('aiseo_enable_llms', '1'), array(false, 0, '0', ''), true)) {
+            if (AISEO_Llms::enabled()) {
                 $wp_admin_bar->add_node(array(
                     'parent' => 'aiseo',
                     'id' => 'aiseo-llms',
@@ -404,11 +441,24 @@ class AISEO_Core {
         add_action('admin_init', array($this, 'maybe_upgrade_db_and_crons'));
     }
     
+    public function reset_migration_rewrites($file, $network_wide = false) {
+        if (!isset(AISEO_Migration_Standby::SOURCES[$file])) {
+            return;
+        }
+        if ($network_wide && is_multisite()) {
+            foreach (get_sites(array('fields' => 'ids', 'number' => 0)) as $site_id) {
+                delete_blog_option((int) $site_id, 'rewrite_rules');
+            }
+            return;
+        }
+        delete_option('rewrite_rules');
+    }
+
     /**
      * Define public-facing hooks
      */
     private function define_public_hooks() {
-        if (is_admin()) {
+        if (is_admin() || AISEO_Migration_Standby::active()) {
             return;
         }
 

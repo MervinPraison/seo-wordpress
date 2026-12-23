@@ -77,12 +77,26 @@ WordPress CLI commands can run without a signed-in user. Listings, exports and b
 
 </Accordion>
 
+## Migrate SEO data
+
+```sh
+wp aiseo migrate preflight --user=admin
+wp aiseo migrate run yoast --user=admin
+wp aiseo migrate verify yoast --user=admin
+wp aiseo migrate run rankmath --batch-size=200 --after-id=0 --format=json --user=admin
+wp aiseo export json --output=aiseo-backup.json --user=admin
+wp aiseo export csv --output=aiseo-review.csv --user=admin
+wp help aiseo redirects
+```
+
+Run the commands with the account that can edit the destination posts. Preflight, preview and verify inspect stored metadata without saving SEO data. To resume a batch, pass the returned `next_after_id` with the same source and scope. Add `--apply` to `migrate run` only after you have reviewed the preview. Use `--skip-posts` with the available term, template, author and verification options to apply those scopes independently. Batch JSON includes review records for that page. See [field coverage and switch verification](/docs/management/migration).
+
 ## Start with a small task
 
 | Goal | Example |
 | --- | --- |
 | Preview a shorter post slug | `wp aiseo permalink optimize 123` |
-| Generate a detailed post report | `wp aiseo report unified 123 --format=json` |
+| Generate a detailed post report | `wp aiseo report unified 123 --format=json --user=admin` |
 | Read available rank records | `wp aiseo rank list` |
 
 Use a post ID from the target site for `123`.

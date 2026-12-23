@@ -29,9 +29,21 @@ edges:
 2. Choose **Export to JSON** or **Export to CSV**.
 3. Open the file and verify the ID and SEO fields of one known post.
 
+### Large sites
+
+Export separate JSON parts from the command line as a site administrator.
+
+```sh
+wp aiseo export json --user=admin --post-type=any --batch-size=200 --output=aiseo-part-001.json
+```
+
+When `has_more` is true, repeat with the same post type and batch size. Pass the `next_after_id` in that JSON as `--after-id` and choose a new output filename. The cursor follows post IDs. For a consistent site-wide snapshot, take a database backup before editing or moving posts.
+
 ## Restore
 
 **Before uploading**, confirm that the posts exist and you can edit them. The admin accepts Praison AI SEO JSON exports up to 5 MiB.
+
+To restore a larger file, use `wp aiseo import json aiseo-backup.json --user=admin`. If you exported several smaller parts, restore each one separately. The command preserves existing populated fields unless you pass `--overwrite`.
 
 <Steps>
 <Step title="Match destination IDs">
@@ -58,5 +70,7 @@ Review the result counts and open a restored post to check its fields.
 Duplicate or mismatched IDs on a different installation can point to unrelated posts. Compare IDs with the destination before restoring.
 
 </Accordion>
+
+Deleting Praison AI SEO removes its saved data. Deactivate it if you want to pause it and keep the data. A full database backup covers configuration, history and plugin tables as well as post metadata.
 
 For other plugins' native fields use [migration](/docs/management/migration).

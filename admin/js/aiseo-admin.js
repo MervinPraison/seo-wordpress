@@ -499,7 +499,7 @@
             '%term_description%': 'In-depth tutorials and best practices for search optimization.',
             '%author_bio%': 'WordPress engineer and technical SEO specialist.'
         };
-        var fields = /^aiseo_template_(post|page)_(title|description)$/.test(inputId)
+        var fields = /^aiseo_template_(post|page|post_type_[a-z0-9_-]+)_(title|description)$/.test(inputId)
             ? ($titlesSection.data('field-samples') || {})
             : {};
         var out = String(template || '').replace(/%(?:field_[^%\s]*|[a-z_]+)%/g, function (token) {

@@ -151,13 +151,17 @@ class AISEO_Social {
             }
             $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
             if ($paged > 1) {
-                $url = get_pagenum_link($paged);
+                $url = get_pagenum_link($paged, false);
             }
             $this->output_website_social_tags($title, $description, $url);
             return;
         }
 
-        if (!is_category() && !is_tag() && !is_tax() && !is_author() && !is_post_type_archive()) {
+        if (is_search() || is_404()) {
+            return;
+        }
+        if (!is_category() && !is_tag() && !is_tax() && !is_author() && !is_post_type_archive()
+            && !has_filter('aiseo_opengraph_url') && !has_filter('aiseo_canonical')) {
             return;
         }
 
@@ -169,7 +173,7 @@ class AISEO_Social {
         if (is_post_type_archive()) {
             $post_type = get_queried_object();
             if ($post_type instanceof WP_Post_Type) {
-                $description = $post_type->description;
+                $description = AISEO_Meta::post_type_archive_description($post_type);
                 $archive = get_post_type_archive_link($post_type->name);
                 $url = is_string($archive) ? $archive : '';
             }
@@ -228,7 +232,7 @@ class AISEO_Social {
 
         $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
         if ($paged > 1 && $url !== '') {
-            $url = get_pagenum_link($paged);
+            $url = get_pagenum_link($paged, false);
         }
         $this->output_website_social_tags($title, $description, $url, $image);
     }
@@ -243,8 +247,12 @@ class AISEO_Social {
      */
     private function output_website_social_tags($title, $description, $url, $image = null) {
         $description = is_string($description) ? AISEO_Helpers::truncate_text(wp_strip_all_tags($description), 160) : '';
-        $url = esc_url($url);
-        if ($title === '' || $url === '') {
+        $context = get_queried_object();
+        $canonical = AISEO_Meta::filter_public_canonical($url, $context);
+        $og_url = esc_url($this->share_string('aiseo_opengraph_url', $canonical, $context));
+        $og_title = $this->share_string('aiseo_opengraph_title', $title, $context);
+        $og_description = $this->share_string('aiseo_opengraph_desc', $description, $context);
+        if ($og_title === '' || $og_url === '') {
             return;
         }
 
@@ -252,41 +260,61 @@ class AISEO_Social {
         add_filter('jetpack_disable_twitter_cards', '__return_true', 99);
         echo "\n<!-- Archive social tags -->\n";
         echo '<meta property="og:type" content="website">' . "\n";
-        echo '<meta property="og:title" content="' . esc_attr($title) . '">' . "\n";
-        if ($description !== '') {
-            echo '<meta property="og:description" content="' . esc_attr($description) . '">' . "\n";
+        echo '<meta property="og:title" content="' . esc_attr($og_title) . '">' . "\n";
+        if ($og_description !== '') {
+            echo '<meta property="og:description" content="' . esc_attr($og_description) . '">' . "\n";
         }
-        echo '<meta property="og:url" content="' . esc_url($url) . '">' . "\n";
+        echo '<meta property="og:url" content="' . esc_url($og_url) . '">' . "\n";
         echo '<meta property="og:site_name" content="' . esc_attr(get_bloginfo('name')) . '">' . "\n";
         if (!$image) {
             $image = $this->get_site_logo_image();
         }
-        if ($image) {
-            echo '<meta property="og:image" content="' . esc_url($image['url']) . '">' . "\n";
-            if (!empty($image['width'])) {
-                echo '<meta property="og:image:width" content="' . esc_attr($image['width']) . '">' . "\n";
+        $og_image = $this->share_image('aiseo_opengraph_image', $image, $context);
+        if ($og_image) {
+            echo '<meta property="og:image" content="' . esc_url($og_image['url']) . '">' . "\n";
+            if (!empty($og_image['width'])) {
+                echo '<meta property="og:image:width" content="' . esc_attr($og_image['width']) . '">' . "\n";
             }
-            if (!empty($image['height'])) {
-                echo '<meta property="og:image:height" content="' . esc_attr($image['height']) . '">' . "\n";
+            if (!empty($og_image['height'])) {
+                echo '<meta property="og:image:height" content="' . esc_attr($og_image['height']) . '">' . "\n";
             }
-            if (isset($image['alt']) && $image['alt'] !== '') {
-                echo '<meta property="og:image:alt" content="' . esc_attr($image['alt']) . '">' . "\n";
+            if (isset($og_image['alt']) && $og_image['alt'] !== '') {
+                echo '<meta property="og:image:alt" content="' . esc_attr($og_image['alt']) . '">' . "\n";
             }
         }
-        echo '<meta name="twitter:card" content="' . esc_attr($image ? 'summary_large_image' : 'summary') . '">' . "\n";
+        $twitter_title = $this->share_string('aiseo_twitter_title', $title, $context);
+        $twitter_description = $this->share_string('aiseo_twitter_description', $description, $context);
+        $twitter_image = $this->share_image('aiseo_twitter_image', $image, $context);
+        echo '<meta name="twitter:card" content="' . esc_attr($twitter_image ? 'summary_large_image' : 'summary') . '">' . "\n";
         $twitter_site = get_option('aiseo_twitter_site');
         if (is_string($twitter_site) && preg_match('/^@[A-Za-z0-9_]{1,15}$/', $twitter_site)) {
             echo '<meta name="twitter:site" content="' . esc_attr($twitter_site) . '">' . "\n";
         }
-        echo '<meta name="twitter:title" content="' . esc_attr($title) . '">' . "\n";
-        if ($image) {
-            echo '<meta name="twitter:image" content="' . esc_url($image['url']) . '">' . "\n";
+        echo '<meta name="twitter:title" content="' . esc_attr($twitter_title) . '">' . "\n";
+        if ($twitter_image) {
+            echo '<meta name="twitter:image" content="' . esc_url($twitter_image['url']) . '">' . "\n";
         }
-        if ($description !== '') {
-            echo '<meta name="twitter:description" content="' . esc_attr($description) . '">' . "\n";
+        if ($twitter_description !== '') {
+            echo '<meta name="twitter:description" content="' . esc_attr($twitter_description) . '">' . "\n";
         }
     }
     
+    private function share_string($hook, $value, $context) {
+        $filtered = apply_filters($hook, $value, $context);
+        return is_string($filtered) ? $filtered : $value;
+    }
+
+    /** Share image hooks receive URLs and can replace or suppress the chosen image. */
+    private function share_image($hook, $image, $context) {
+        $url = $image['url'] ?? '';
+        $filtered = $this->share_string($hook, $url, $context);
+        if ($filtered === $url) {
+            return $image;
+        }
+        $filtered = esc_url_raw($filtered, array('http', 'https'));
+        return $filtered !== '' ? array('url' => $filtered) : null;
+    }
+
     /**
      * Output Open Graph tags
      *
@@ -300,24 +328,27 @@ class AISEO_Social {
         echo '<meta property="og:type" content="' . esc_attr($og_type) . '">' . "\n";
         
         // og:title
-        $og_title = $this->get_og_title($post);
+        $og_title = $this->share_string('aiseo_opengraph_title', $this->get_og_title($post), $post);
         echo '<meta property="og:title" content="' . esc_attr($og_title) . '">' . "\n";
         
         // og:description
-        $og_description = $this->get_og_description($post);
+        $og_description = $this->share_string('aiseo_opengraph_desc', $this->get_og_description($post), $post);
         if (is_string($og_description) && $og_description !== '') {
             echo '<meta property="og:description" content="' . esc_attr($og_description) . '">' . "\n";
         }
         
-        $og_url = class_exists('AISEO_Meta') ? AISEO_Meta::canonical_url($post) : get_permalink($post->ID);
-        echo '<meta property="og:url" content="' . esc_url($og_url) . '">' . "\n";
+        $canonical = AISEO_Meta::filter_public_canonical(AISEO_Meta::canonical_url_raw($post), $post);
+        $og_url = $this->share_string('aiseo_opengraph_url', $canonical, $post);
+        if ($og_url !== '') {
+            echo '<meta property="og:url" content="' . esc_url($og_url) . '">' . "\n";
+        }
         
         // og:site_name
         $site_name = get_bloginfo('name');
         echo '<meta property="og:site_name" content="' . esc_attr($site_name) . '">' . "\n";
         
         // og:image
-        $og_image = $this->get_og_image($post);
+        $og_image = $this->share_image('aiseo_opengraph_image', $this->get_og_image($post), $post);
         if ($og_image) {
             echo '<meta property="og:image" content="' . esc_url($og_image['url']) . '">' . "\n";
             
@@ -396,23 +427,26 @@ class AISEO_Social {
     private function output_twitter_card_tags($post) {
         echo "\n<!-- Twitter Card Meta Tags -->\n";
         
-        echo '<meta name="twitter:url" content="' . esc_url(AISEO_Meta::canonical_url_raw($post)) . '">' . "\n";
+        $canonical = AISEO_Meta::filter_public_canonical(AISEO_Meta::canonical_url_raw($post), $post);
+        if ($canonical !== '') {
+            echo '<meta name="twitter:url" content="' . esc_url($canonical) . '">' . "\n";
+        }
         // twitter:card
         $card_type = $this->get_twitter_card_type($post);
         echo '<meta name="twitter:card" content="' . esc_attr($card_type) . '">' . "\n";
         
         // twitter:title
-        $twitter_title = $this->get_twitter_title($post);
+        $twitter_title = $this->share_string('aiseo_twitter_title', $this->get_twitter_title($post), $post);
         echo '<meta name="twitter:title" content="' . esc_attr($twitter_title) . '">' . "\n";
         
         // twitter:description
-        $twitter_description = $this->get_twitter_description($post);
+        $twitter_description = $this->share_string('aiseo_twitter_description', $this->get_twitter_description($post), $post);
         if (is_string($twitter_description) && $twitter_description !== '') {
             echo '<meta name="twitter:description" content="' . esc_attr($twitter_description) . '">' . "\n";
         }
         
         // twitter:image
-        $twitter_image = $this->get_twitter_image($post);
+        $twitter_image = $this->share_image('aiseo_twitter_image', $this->get_twitter_image($post), $post);
         if ($twitter_image) {
             echo '<meta name="twitter:image" content="' . esc_url($twitter_image['url']) . '">' . "\n";
             

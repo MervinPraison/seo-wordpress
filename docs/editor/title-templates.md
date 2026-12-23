@@ -37,7 +37,7 @@ edges:
 
 ## Build and test a format
 
-Open **AISEO → Settings → Search Appearance → Title formats**. Choose a separator and the format for your content type.
+Open **AISEO → Settings → Search Appearance → Title formats**. Choose a separator and the format for your content type. Registered public custom post types, their archives, and public custom taxonomies have their own fields. Leave a custom field blank to use the general format.
 
 For a site called Field Notes, `%title% %sep% %sitename%` with a vertical bar produces “Spring wildflowers | Field Notes”.
 

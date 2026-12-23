@@ -533,7 +533,7 @@ class AISEO_Abilities {
             return !in_array(get_option($option, $default), array(false, 0, '0', ''), true);
         };
         $gsc_connected = class_exists('AISEO_Search_Console') && (new AISEO_Search_Console())->is_connected();
-        $llms_on = $feature_on('aiseo_enable_llms');
+        $llms_on = AISEO_Llms::enabled();
         $llms_full_on = $llms_on && $feature_on('aiseo_enable_llms_full', '0');
         $agent_defaults = array(
             'link_headers' => '1',
@@ -642,7 +642,7 @@ class AISEO_Abilities {
      */
     public function get_llms_resource($input = array()) {
         unset($input);
-        $on = !in_array(get_option('aiseo_enable_llms', '1'), array(false, 0, '0', ''), true);
+        $on = AISEO_Llms::enabled();
         return array(
             'url' => home_url('/llms.txt'),
             'enabled' => $on,

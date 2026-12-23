@@ -43,10 +43,14 @@ class AISEO_Taxonomy_SEO {
     /**
      * Initialize taxonomy SEO.
      */
-    public function init() {
+    public function init($public_output = true) {
         add_action('wp_ajax_aiseo_generate_term_seo', array($this, 'ajax_generate_term_seo'));
         if (is_admin()) {
             add_action('wp_loaded', array($this, 'register_taxonomy_fields'));
+        }
+
+        if (!$public_output) {
+            return;
         }
 
         // Hook into wp_head for taxonomy meta tags.
@@ -486,17 +490,26 @@ class AISEO_Taxonomy_SEO {
      * @return bool Success.
      */
     public function update_term_meta($term_id, $taxonomy, $meta) {
+        return $this->update_term_meta_batch(array(array($term_id, $taxonomy, $meta)));
+    }
+
+    /** Save a group of authorized term updates with one write to the shared option. */
+    public function update_term_meta_batch($updates) {
         $all_meta = get_option(self::OPTION_KEY, array());
         if (!is_array($all_meta)) {
             $all_meta = array();
         }
-        if (!isset($all_meta[$taxonomy]) || !is_array($all_meta[$taxonomy])) {
-            $all_meta[$taxonomy] = array();
+        foreach ($updates as list($term_id, $taxonomy, $meta)) {
+            if (!isset($all_meta[$taxonomy]) || !is_array($all_meta[$taxonomy])) {
+                $all_meta[$taxonomy] = array();
+            }
+            $existing = $all_meta[$taxonomy][$term_id] ?? array();
+            $all_meta[$taxonomy][$term_id] = $this->merge_term_meta($meta, is_array($existing) ? $existing : array());
         }
+        return update_option(self::OPTION_KEY, $all_meta);
+    }
 
-        $existing = isset($all_meta[$taxonomy][$term_id]) && is_array($all_meta[$taxonomy][$term_id])
-            ? $all_meta[$taxonomy][$term_id]
-            : array();
+    private function merge_term_meta($meta, $existing) {
         $meta = array_intersect_key((array) $meta, array_flip($this->meta_fields));
         $updated = wp_parse_args($meta, $existing);
 
@@ -527,9 +540,7 @@ class AISEO_Taxonomy_SEO {
             }
         }
 
-        $all_meta[$taxonomy][$term_id] = $updated;
-
-        return update_option(self::OPTION_KEY, $all_meta);
+        return $updated;
     }
 
     /**
@@ -558,7 +569,7 @@ class AISEO_Taxonomy_SEO {
         }
         /* translators: 1: taxonomy term name, 2: site name. */
         $fallback = sprintf(__('Browse posts filed under %1$s on %2$s.', 'seo-wordpress'), $term->name, get_bloginfo('name'));
-        $description = AISEO_Meta::archive_description($description, $fallback);
+        $description = AISEO_Meta::filter_public_description(AISEO_Meta::archive_description($description, $fallback), $term);
         if (!empty($description)) {
             echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
         }
@@ -580,16 +591,17 @@ class AISEO_Taxonomy_SEO {
         }
 
         // Canonical URL
-        $canonical = !empty($meta['canonical']) ? esc_url($meta['canonical']) : '';
+        $canonical = !empty($meta['canonical']) ? $meta['canonical'] : '';
         if ($canonical === '') {
             $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
             if ($paged > 1) {
-                $canonical = esc_url(get_pagenum_link($paged));
+                $canonical = get_pagenum_link($paged, false);
             } else {
                 $term_link = get_term_link($term);
-                $canonical = is_wp_error($term_link) ? '' : esc_url($term_link);
+                $canonical = is_wp_error($term_link) ? '' : $term_link;
             }
         }
+        $canonical = AISEO_Meta::filter_public_canonical($canonical, $term);
         if ($canonical !== '') {
             echo '<link rel="canonical" href="' . esc_url($canonical) . '">' . "\n";
         }

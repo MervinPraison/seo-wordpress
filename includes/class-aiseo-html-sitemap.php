@@ -84,8 +84,9 @@ class AISEO_Html_Sitemap {
             }
             $html .= $this->section(get_taxonomy($taxonomy)->labels->name, $items);
         }
-        if ((string) $atts['authors'] === '1') {
-            $users = get_users(array_merge($map->author_args(), array(
+        $author_args = $map->author_args();
+        if ((string) $atts['authors'] === '1' && $author_args['has_published_posts']) {
+            $users = get_users(array_merge($author_args, array(
                 'number' => $limit + 1, 'offset' => $offset, 'fields' => array('ID', 'display_name'),
             )));
             $more = $more || count($users) > $limit;

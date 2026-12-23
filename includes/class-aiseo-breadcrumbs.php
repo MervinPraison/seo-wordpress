@@ -32,6 +32,7 @@ class AISEO_Breadcrumbs {
         'bold_current' => true,
         'show_on_home' => false,
         'show_in_content' => false,
+        'yoast_compat' => false,
         'wrapper_class' => 'aiseo-breadcrumbs',
         'schema_enabled' => true,
     );
@@ -60,11 +61,20 @@ class AISEO_Breadcrumbs {
 
     /** Resolve an explicitly assigned public topic, never an arbitrary term ID. */
     public static function assigned_topic($post_id, $value) {
+        return self::assigned_term($post_id, $value, 'topic');
+    }
+
+    /** Resolve a preferred WooCommerce category without changing product URLs. */
+    public static function assigned_product_category($post_id, $value) {
+        return get_post_type($post_id) === 'product' ? self::assigned_term($post_id, $value, 'product_cat') : null;
+    }
+
+    private static function assigned_term($post_id, $value, $taxonomy) {
         if (!is_scalar($value) || !ctype_digit((string) $value) || (int) $value < 1
-            || !is_object_in_taxonomy(get_post_type($post_id), 'topic') || !is_taxonomy_viewable('topic')) {
+            || !is_object_in_taxonomy(get_post_type($post_id), $taxonomy) || !is_taxonomy_viewable($taxonomy)) {
             return null;
         }
-        $terms = get_the_terms($post_id, 'topic');
+        $terms = get_the_terms($post_id, $taxonomy);
         if (is_array($terms)) {
             foreach ($terms as $term) {
                 if ((string) $term->term_id === (string) $value) {
@@ -118,13 +128,29 @@ class AISEO_Breadcrumbs {
         return get_the_title($post_id);
     }
 
-    public function init() {
-        add_filter('post_link_category', array($this, 'prefer_primary_category'), 10, 3);
+    public function init($public_output = true) {
         add_shortcode('aiseo_breadcrumbs', array($this, 'shortcode'));
         add_action('aiseo_breadcrumbs', array($this, 'display'));
-        add_filter('the_content', array($this, 'prepend_to_content'), 12);
         add_action('init', array($this, 'register_block'));
         add_action('enqueue_block_editor_assets', array($this, 'enqueue_block_editor'));
+        if ($public_output) {
+            add_filter('post_link_category', array($this, 'prefer_primary_category'), 10, 3);
+            add_filter('the_content', array($this, 'prepend_to_content'), 12);
+            add_action('init', array($this, 'register_yoast_compatibility'), 20);
+        }
+    }
+
+    /** Preserve existing theme breadcrumb placements when the owner explicitly enables it. */
+    public function register_yoast_compatibility() {
+        $settings = $this->get_settings();
+        if (empty($settings['yoast_compat']) || AISEO_Migration_Standby::active()
+            || function_exists('yoast_breadcrumb') || shortcode_exists('wpseo_breadcrumb')) {
+            return;
+        }
+        require_once AISEO_PLUGIN_DIR . 'includes/yoast-breadcrumb-compat.php';
+        add_shortcode('wpseo_breadcrumb', function () {
+            return $this->render();
+        });
     }
 
     public function prefer_primary_category($category, $categories, $post) {
@@ -233,7 +259,7 @@ class AISEO_Breadcrumbs {
         if (empty($settings['show_in_content']) || empty($settings['enabled'])) {
             return $content;
         }
-        if (strpos($content, 'aiseo-breadcrumbs') !== false || strpos($content, '[aiseo_breadcrumbs') !== false) {
+        if (strpos($content, 'aiseo-breadcrumbs') !== false || strpos($content, '[aiseo_breadcrumbs') !== false || (shortcode_exists('wpseo_breadcrumb') && has_shortcode($content, 'wpseo_breadcrumb'))) {
             return $content;
         }
         $html = $this->render();
@@ -469,17 +495,14 @@ class AISEO_Breadcrumbs {
                 }
             }
             $product_id = get_queried_object_id();
-            $terms = array();
-            if ($product_id && function_exists('wc_get_product_terms')) {
+            $term = self::assigned_product_category($product_id, get_post_meta($product_id, '_aiseo_primary_category', true));
+            if (!$term && $product_id && function_exists('wc_get_product_terms')) {
                 $terms = wc_get_product_terms($product_id, 'product_cat', array(
                     'orderby' => 'parent',
                     'order' => 'DESC',
                 ));
+                $term = is_array($terms) && $terms ? reset($terms) : null;
             }
-            if (is_wp_error($terms) || !is_array($terms)) {
-                $terms = array();
-            }
-            $term = $terms ? $terms[0] : null;
             if ($term instanceof WP_Term) {
                 $parents = array_reverse(get_ancestors($term->term_id, 'product_cat'));
                 foreach ($parents as $parent_id) {

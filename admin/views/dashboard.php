@@ -297,6 +297,9 @@ $badge_for_status = static function ($status) {
 };
 
 $feature_on = static function ($option) {
+    if ($option === 'aiseo_enable_llms') {
+        return AISEO_Llms::enabled();
+    }
     return !in_array(get_option($option, '1'), array(false, 0, '0', ''), true);
 };
 

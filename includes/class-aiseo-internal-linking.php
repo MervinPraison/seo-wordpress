@@ -576,7 +576,7 @@ class AISEO_Internal_Linking {
         // Extract all internal links
         preg_match_all('/<a[^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)<\/a>/i', $content, $matches);
         
-        $site_url = get_site_url();
+        $base = get_permalink($post);
         $internal_links = [];
         
         for ($i = 0; $i < count($matches[0]); $i++) {
@@ -584,7 +584,7 @@ class AISEO_Internal_Linking {
             $anchor = wp_strip_all_tags($matches[2][$i]);
             
             // Check if it's an internal link
-            if (strpos($url, $site_url) !== false || strpos($url, '/') === 0) {
+            if (AISEO_Link_Index::resolve($url, $base) !== '') {
                 $internal_links[] = [
                     'url' => $url,
                     'anchor_text' => $anchor,

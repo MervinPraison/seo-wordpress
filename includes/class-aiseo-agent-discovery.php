@@ -35,7 +35,7 @@ class AISEO_Agent_Discovery {
      */
     public static function defaults() {
         return array(
-            'link_headers'     => '1',
+            'link_headers'     => '0',
             'markdown_twins'   => '0',
             'accept_markdown'  => '0',
             'public_api'       => '0',
@@ -59,7 +59,11 @@ class AISEO_Agent_Discovery {
         if (!is_array($saved)) {
             $saved = array();
         }
-        return wp_parse_args($saved, self::defaults());
+        $defaults = self::defaults();
+        if (!array_key_exists('link_headers', $saved) && get_option('aiseo_version', false)) {
+            $defaults['link_headers'] = '1';
+        }
+        return wp_parse_args($saved, $defaults);
     }
 
     /**
@@ -155,7 +159,10 @@ class AISEO_Agent_Discovery {
         }
 
         // 5. Honor indexing and excerpt preferences.
-        if (self::is_post_noindex($post->ID) || in_array(get_post_meta($post->ID, '_aiseo_nosnippet', true), array(true, 1, '1'), true)) {
+        if (self::is_post_noindex($post->ID)
+            || in_array(get_post_meta($post->ID, '_aiseo_nosnippet', true), array(true, 1, '1'), true)
+            || in_array(get_post_meta($post->ID, '_aiseo_max_snippet', true), array(0, '0'), true)
+        ) {
             return false;
         }
 
@@ -197,6 +204,11 @@ class AISEO_Agent_Discovery {
             return false;
         }
 
+        // Some membership systems can gate arbitrary public post types without using core restrictions.
+        if (self::has_unmapped_membership_rules() && !apply_filters('aiseo_agent_membership_allows_public_post', false, $post)) {
+            return false;
+        }
+
         // 9. Extensible site-owner filter.
         /**
          * Filter whether a post can be exposed via Markdown endpoints and llms.txt.
@@ -213,7 +225,42 @@ class AISEO_Agent_Discovery {
             || class_exists('MeprRule')
             || function_exists('wc_memberships_is_post_content_restricted')
             || function_exists('pmpro_has_membership_access')
-            || function_exists('rcp_is_restricted_content');
+            || function_exists('rcp_is_restricted_content')
+            || self::has_unmapped_membership_rules();
+    }
+
+    /** Detect membership plugins for which a safe anonymous visibility decision cannot be inferred. */
+    public static function has_unmapped_membership_rules() {
+        if (defined('LEARNDASH_VERSION') || defined('LLMS_VERSION')) {
+            return true;
+        }
+        $paths = (array) get_option('active_plugins', array());
+        if (is_multisite()) {
+            $paths = array_merge($paths, array_keys((array) get_site_option('active_sitewide_plugins', array())));
+        }
+        $memberships = array(
+            'sfwd-lms', 'learndash', 'lifterlms', 'suremembers', 'ultimate-member', 'wishlist-member',
+            'buddyboss-platform', 's2member', 'paid-member-subscriptions', 'paid-member-subscriptions-pro',
+            'content-control', 'content-control-pro',
+        );
+        foreach ($paths as $path) {
+            if (in_array(dirname($path), $memberships, true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Tell cooperative origin page caches not to store a machine-readable response. */
+    public static function prevent_page_cache() {
+        if (!defined('DONOTCACHEPAGE')) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Standard WordPress page-cache bypass constant.
+            define('DONOTCACHEPAGE', true);
+        }
+        if (!defined('LSCACHE_NO_CACHE')) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Standard LiteSpeed cache bypass constant.
+            define('LSCACHE_NO_CACHE', true);
+        }
     }
 
     /**
@@ -345,7 +392,7 @@ class AISEO_Agent_Discovery {
         $endpoint = self::active_mcp_endpoint($settings);
         $site_name = trim(wp_strip_all_tags((string) get_bloginfo('name')));
         $site_desc = trim(wp_strip_all_tags((string) get_bloginfo('description')));
-        $llms_enabled = !in_array(get_option('aiseo_enable_llms', '1'), array(false, 0, '0', ''), true);
+        $llms_enabled = AISEO_Llms::enabled();
 
         $card = array(
             'serverInfo' => array(
@@ -394,23 +441,25 @@ class AISEO_Agent_Discovery {
             return array();
         }
 
+        $post = is_singular() ? get_queried_object() : null;
+        if ($post instanceof WP_Post && !self::is_post_publicly_exposable($post)) {
+            return array();
+        }
+
         $candidates = array();
 
         // 1. /llms.txt when enabled.
-        $llms_enabled = !in_array(get_option('aiseo_enable_llms', '1'), array(false, 0, '0', ''), true);
+        $llms_enabled = AISEO_Llms::enabled();
         if ($llms_enabled) {
             $llms_path = self::relative_home_path('/llms.txt');
             $candidates[] = self::format_link_entry($llms_path, 'describedby', 'text/markdown');
         }
 
         // 2. Post .md twin on singular exposable posts when markdown_twins is enabled.
-        if ($settings['markdown_twins'] === '1' && is_singular()) {
-            $post = get_queried_object();
-            if ($post instanceof WP_Post && self::is_post_publicly_exposable($post)) {
-                $md_url = self::markdown_url_for_post($post);
-                if ($md_url !== '') {
-                    $candidates[] = self::format_link_entry($md_url, 'alternate', 'text/markdown');
-                }
+        if ($settings['markdown_twins'] === '1' && $post instanceof WP_Post) {
+            $md_url = self::markdown_url_for_post($post);
+            if ($md_url !== '') {
+                $candidates[] = self::format_link_entry($md_url, 'alternate', 'text/markdown');
             }
         }
 
@@ -584,6 +633,7 @@ class AISEO_Agent_Discovery {
             return;
         }
 
+        self::prevent_page_cache();
         status_header(200);
         header('Content-Type: application/json; charset=utf-8');
         header('X-Robots-Tag: noindex');
@@ -684,6 +734,7 @@ class AISEO_Agent_Discovery {
         if (trim($markdown) === '') {
             $this->send_not_found();
         }
+        self::prevent_page_cache();
         status_header(200);
         header('X-Content-Type-Options: nosniff');
         header('Content-Type: text/markdown; charset=utf-8');
@@ -723,20 +774,11 @@ class AISEO_Agent_Discovery {
             return;
         }
 
-        // Prevent page/object/LiteSpeed caches from storing negotiated Markdown at the HTML URL.
-        if (!defined('DONOTCACHEPAGE')) {
-            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Standard WordPress page cache bypass constant.
-            define('DONOTCACHEPAGE', true);
-        }
+        self::prevent_page_cache();
         if (!defined('DONOTCACHEOBJECT')) {
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Standard WordPress object cache bypass constant.
             define('DONOTCACHEOBJECT', true);
         }
-        if (!defined('LSCACHE_NO_CACHE')) {
-            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Standard LiteSpeed Cache bypass constant.
-            define('LSCACHE_NO_CACHE', true);
-        }
-
         status_header(is_404() ? 404 : 200);
         header('X-Content-Type-Options: nosniff');
         header('Cache-Control: private, no-store, no-cache, must-revalidate');
@@ -759,6 +801,7 @@ class AISEO_Agent_Discovery {
      * Send a clean 404 response for non-exposable or missing Markdown twin requests.
      */
     private function send_not_found() {
+        self::prevent_page_cache();
         status_header(404);
         nocache_headers();
         header('Content-Type: text/plain; charset=utf-8');

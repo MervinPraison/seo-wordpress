@@ -70,10 +70,10 @@ function aiseo_render_bulk_operations_view() {
         'seopress' => 0,
         'praison' => 0,
     );
-    if (class_exists('AISEO_Import_Export')) {
+    if ((current_user_can('manage_options') || current_user_can('aiseo_manage_settings')) && class_exists('AISEO_Import_Export')) {
         $importer = new AISEO_Import_Export();
         if (method_exists($importer, 'get_source_counts')) {
-            $detected = $importer->get_source_counts();
+            $detected = $importer->get_source_counts(true);
             if (is_array($detected)) {
                 $source_counts = wp_parse_args($detected, $source_counts);
             }
@@ -83,11 +83,11 @@ function aiseo_render_bulk_operations_view() {
     $import_sources = array(
         'yoast' => array(
             'label' => __('Yoast SEO', 'seo-wordpress'),
-            'desc' => __('Titles, meta descriptions, focus keywords, and canonicals.', 'seo-wordpress'),
+            'desc' => __('Saved search and social text, focus keywords, canonical URLs, indexing controls and assigned primary terms.', 'seo-wordpress'),
         ),
         'rankmath' => array(
             'label' => __('Rank Math', 'seo-wordpress'),
-            'desc' => __('Titles, descriptions, focus keywords, and canonicals.', 'seo-wordpress'),
+            'desc' => __('Saved search and social text, focus keywords, canonical URLs and supported indexing controls.', 'seo-wordpress'),
         ),
         'aioseo' => array(
             'label' => __('All in One SEO', 'seo-wordpress'),
@@ -95,7 +95,7 @@ function aiseo_render_bulk_operations_view() {
         ),
         'seopress' => array(
             'label' => __('SEOPress', 'seo-wordpress'),
-            'desc' => __('Titles, descriptions, target keywords, and canonicals.', 'seo-wordpress'),
+            'desc' => __('Saved search and social text, target keywords, canonical URLs and supported indexing controls.', 'seo-wordpress'),
         ),
         'praison' => array(
             'label' => __('Legacy Praison SEO', 'seo-wordpress'),
@@ -128,6 +128,10 @@ function aiseo_render_bulk_operations_view() {
             <strong class="aiseo-kpi-value aiseo-num"><?php echo esc_html(number_format_i18n($kpi_pages)); ?></strong>
         </div>
     </div>
+
+    <?php if (current_user_can('manage_options') || current_user_can('aiseo_manage_settings')) : ?>
+        <p><a class="button button-secondary" href="#aiseo-migration"><?php esc_html_e('Jump to migration and backups', 'seo-wordpress'); ?></a></p>
+    <?php endif; ?>
 
     <!-- Inline Spreadsheet Bulk SEO Editor -->
     <div class="aiseo-form-section">
@@ -366,14 +370,44 @@ function aiseo_render_bulk_operations_view() {
 
     <!-- Import / Export Section -->
     <div class="aiseo-form-section" id="aiseo-import-section">
-        <h2 class="aiseo-section-title"><?php esc_html_e('Import / Export', 'seo-wordpress'); ?></h2>
+        <h2 class="aiseo-section-title" id="aiseo-migration"><?php esc_html_e('Import / Export', 'seo-wordpress'); ?></h2>
 
+        <?php if (current_user_can('manage_options') && AISEO_Migration_Standby::sources()) : ?>
+            <?php $aiseo_standby_enabled = AISEO_Migration_Standby::active(); ?>
+            <form class="aiseo-mb-20" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <input type="hidden" name="action" value="aiseo_migration_standby" />
+                <input type="hidden" name="standby" value="<?php echo $aiseo_standby_enabled ? '0' : '1'; ?>" />
+                <?php wp_nonce_field('aiseo_migration_standby'); ?>
+                <p><?php
+                $aiseo_standby_enabled
+                    ? esc_html_e('The active source SEO plugin controls overlapping public output. Praison AI SEO resumes that output when the source is deactivated.', 'seo-wordpress')
+                    : esc_html_e('Enable standby to pause overlapping Praison AI SEO output while you migrate from the active source.', 'seo-wordpress');
+                ?></p>
+                <button type="submit" class="button button-secondary"><?php
+                    $aiseo_standby_enabled ? esc_html_e('Turn off migration standby', 'seo-wordpress') : esc_html_e('Enable migration standby', 'seo-wordpress');
+                ?></button>
+            </form>
+        <?php endif; ?>
         <div class="aiseo-card">
             <div class="aiseo-card-header">
                 <h3 class="aiseo-card-title"><?php esc_html_e('Import from Other SEO Plugins', 'seo-wordpress'); ?></h3>
             </div>
             <div class="aiseo-card-body">
                 <p class="aiseo-muted aiseo-mb-15"><?php esc_html_e('Preview a source to see which fields are ready to import, which are protected, and which need review.', 'seo-wordpress'); ?></p>
+                <p><a href="<?php echo esc_url('https://seo.praison.ai/docs/management/migration'); ?>"><?php esc_html_e('Migration checklist and supported fields', 'seo-wordpress'); ?></a></p>
+                <p>
+                    <label for="aiseo-import-post-type"><?php esc_html_e('Content type', 'seo-wordpress'); ?></label>
+                    <select id="aiseo-import-post-type">
+                        <option value="any"><?php esc_html_e('All public content types', 'seo-wordpress'); ?></option>
+                        <?php foreach (get_post_types(array('public' => true), 'objects') as $aiseo_post_type) : ?>
+                            <?php if ($aiseo_post_type->name !== 'attachment') : ?>
+                                <option value="<?php echo esc_attr($aiseo_post_type->name); ?>"><?php echo esc_html($aiseo_post_type->labels->singular_name); ?></option>
+                            <?php endif; ?>
+                        <?php endforeach; ?>
+                    </select>
+                </p>
+                <p><label><input type="checkbox" id="aiseo-import-published" /> <?php esc_html_e('Published content only', 'seo-wordpress'); ?></label></p>
+
 
                 <div class="aiseo-form-group aiseo-mb-20">
                     <label class="aiseo-switch-row" for="aiseo-import-overwrite">
@@ -408,6 +442,26 @@ function aiseo_render_bulk_operations_view() {
                             </span>
                             <span class="aiseo-switch">
                                 <input type="checkbox" id="aiseo-import-templates" value="1" />
+                                <span class="aiseo-switch-track" aria-hidden="true"></span>
+                            </span>
+                        </label>
+                        <label class="aiseo-switch-row" for="aiseo-import-authors">
+                            <span class="aiseo-switch-copy">
+                                <strong><?php esc_html_e('Author SEO fields', 'seo-wordpress'); ?></strong>
+                                <span><?php esc_html_e('Supported fields from Yoast SEO and Rank Math.', 'seo-wordpress'); ?></span>
+                            </span>
+                            <span class="aiseo-switch">
+                                <input type="checkbox" id="aiseo-import-authors" value="1" />
+                                <span class="aiseo-switch-track" aria-hidden="true"></span>
+                            </span>
+                        </label>
+                        <label class="aiseo-switch-row" for="aiseo-import-settings">
+                            <span class="aiseo-switch-copy">
+                                <strong><?php esc_html_e('Verification and indexing settings', 'seo-wordpress'); ?></strong>
+                                <span><?php esc_html_e('Copy recognized verification tokens and supported indexing rules for posts, archives and taxonomies. Review these settings before switching.', 'seo-wordpress'); ?></span>
+                            </span>
+                            <span class="aiseo-switch">
+                                <input type="checkbox" id="aiseo-import-settings" value="1" />
                                 <span class="aiseo-switch-track" aria-hidden="true"></span>
                             </span>
                         </label>

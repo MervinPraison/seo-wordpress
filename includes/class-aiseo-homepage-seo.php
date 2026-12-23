@@ -144,7 +144,7 @@ class AISEO_Homepage_SEO {
         if (is_front_page() && trim(get_bloginfo('description')) !== '') {
             $fallback = get_bloginfo('description');
         }
-        $description = AISEO_Meta::archive_description($description, $fallback);
+        $description = AISEO_Meta::filter_public_description(AISEO_Meta::archive_description($description, $fallback), get_queried_object());
         if (!empty($description)) {
             echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
         }

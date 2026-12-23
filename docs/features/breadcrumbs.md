@@ -45,6 +45,8 @@ Insert the plugin's Breadcrumbs block or add the shortcode below to a WordPress 
 
 Place a Shortcode block in the template where supported. Preview a single post and check whether the theme already prints a trail.
 
+If your theme calls `yoast_breadcrumb()` or uses `[wpseo_breadcrumb]`, enable **Keep Yoast breadcrumb placements after switching** in **Search Appearance → Breadcrumbs**. After the source plugin is inactive, the existing placement renders the Praison trail. Preview the template before enabling automatic placement.
+
 </Tab>
 </Tabs>
 

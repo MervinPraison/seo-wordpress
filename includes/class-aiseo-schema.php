@@ -97,6 +97,7 @@ class AISEO_Schema {
         if (!is_string($json) || $json === '') {
             return;
         }
+        AISEO_Agent_Discovery::prevent_page_cache();
         status_header(200);
         header('Content-Type: application/ld+json; charset=utf-8');
         header('X-Content-Type-Options: nosniff');
@@ -298,7 +299,7 @@ class AISEO_Schema {
     private function connected_post_graph($post, $generated) {
         $main = $generated['main'];
         unset($main['@context']);
-        $permalink = AISEO_Meta::canonical_url_raw($post);
+        $permalink = AISEO_Meta::filter_public_canonical(AISEO_Meta::canonical_url_raw($post), $post);
         if (! is_string($permalink) || $permalink === '') {
             return array($main);
         }
@@ -708,10 +709,14 @@ class AISEO_Schema {
      * Output a collection or profile graph for an archive.
      */
     public function print_archive_schema() {
-        if (is_admin() || is_feed() || is_singular() || ! $this->schema_is_enabled()) {
+        if (is_admin() || is_feed() || is_singular() || is_search() || is_404() || ! $this->schema_is_enabled()) {
             return;
         }
-        if (! is_category() && ! is_tag() && ! is_tax() && ! is_author() && ! is_post_type_archive()) {
+        $is_blog = is_home() && ! is_front_page();
+        if (! $is_blog && ! is_date() && ! is_category() && ! is_tag() && ! is_tax() && ! is_author() && ! is_post_type_archive()) {
+            if (! is_front_page() && ! is_preview() && has_filter('aiseo_schema_graph')) {
+                $this->echo_graph(array());
+            }
             return;
         }
 
@@ -719,14 +724,26 @@ class AISEO_Schema {
         $description = '';
         $url = '';
         $type = 'CollectionPage';
+        $profile = null;
 
-        if (is_post_type_archive()) {
+        if ($is_blog) {
+            $posts_page = (int) get_option('page_for_posts');
+            if (! $posts_page) {
+                return;
+            }
+            $name = wp_get_document_title();
+            $description = get_option('aiseo_blog_description', '');
+            $url = get_permalink($posts_page);
+        } elseif (is_date()) {
+            $name = wp_get_document_title();
+            $url = get_pagenum_link(1, false);
+        } elseif (is_post_type_archive()) {
             $post_type = get_queried_object();
             if (! $post_type instanceof WP_Post_Type) {
                 return;
             }
             $name = $post_type->labels->name;
-            $description = $post_type->description;
+            $description = AISEO_Meta::post_type_archive_description($post_type);
             $archive = get_post_type_archive_link($post_type->name);
             if (! is_string($archive)) {
                 return;
@@ -741,6 +758,7 @@ class AISEO_Schema {
             $name = $user->display_name;
             $description = get_user_meta($user->ID, 'description', true);
             $url = AISEO_Meta::author_url($user->ID);
+            $profile = $this->generate_author_schema_for_user($user);
         } else {
             $term = get_queried_object();
             if (! $term instanceof WP_Term) {
@@ -758,9 +776,9 @@ class AISEO_Schema {
 
         $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
         if ($paged > 1) {
-            $url = get_pagenum_link($paged);
+            $url = get_pagenum_link($paged, false);
         }
-        $url = esc_url($url);
+        $url = is_string($url) ? AISEO_Meta::filter_public_canonical($url, get_queried_object()) : '';
         if ($name === '' || $url === '') {
             return;
         }
@@ -769,10 +787,11 @@ class AISEO_Schema {
         $items = array();
         $position = 1;
         global $wp_query;
-        $archive_posts = ($wp_query instanceof WP_Query) ? $wp_query->posts : array();
+        $archive_posts = ($wp_query instanceof WP_Query) ? (array) $wp_query->posts : array();
         foreach ($archive_posts as $archive_post) {
             $permalink = get_permalink($archive_post);
-            if (! $permalink) {
+            $permalink = is_string($permalink) ? esc_url_raw(html_entity_decode($permalink, ENT_QUOTES | ENT_HTML5, 'UTF-8')) : '';
+            if ($permalink === '') {
                 continue;
             }
             $items[] = array(
@@ -789,11 +808,7 @@ class AISEO_Schema {
                 '@type' => $type,
                 'name' => $name,
                 'url' => $url,
-                'isPartOf' => array(
-                    '@type' => 'WebSite',
-                    'name' => get_bloginfo('name'),
-                    'url' => home_url('/'),
-                ),
+                'isPartOf' => array('@id' => home_url('/') . '#website'),
             ),
             array(
                 '@type' => 'BreadcrumbList',
@@ -813,6 +828,9 @@ class AISEO_Schema {
                 ),
             ),
         );
+        if ($profile) {
+            $graph[0]['mainEntity'] = $profile;
+        }
         if ($description !== '') {
             $graph[0]['description'] = $description;
         }
@@ -909,13 +927,23 @@ class AISEO_Schema {
      * @param array $graph Schema nodes.
      */
     private function echo_graph($graph) {
+        $context = get_queried_object();
+        $filtered = apply_filters('aiseo_schema_graph', $graph, $context);
         $clean = array();
-        foreach ($graph as $node) {
+        foreach (is_array($filtered) ? $filtered : $graph as $node) {
             if (! is_array($node)) {
                 continue;
             }
-            unset($node['@context']);
-            $clean[] = $node;
+            $type = $node['@type'] ?? '';
+            if (in_array($type, array('WebPage', 'CollectionPage', 'ProfilePage'), true)) {
+                $node = apply_filters('aiseo_schema_webpage', $node, $context);
+            } elseif ($type === 'BreadcrumbList') {
+                $node = apply_filters('aiseo_schema_breadcrumb', $node, $context);
+            }
+            if (is_array($node) && $node) {
+                unset($node['@context']);
+                $clean[] = $node;
+            }
         }
         if (! $clean) {
             return;
@@ -925,7 +953,7 @@ class AISEO_Schema {
                 '@context' => 'https://schema.org',
                 '@graph' => $clean,
             ),
-            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG
         );
         if (! $json) {
             return;
@@ -2037,9 +2065,11 @@ class AISEO_Schema {
      * @return array Schema data
      */
     private function generate_author_schema($post) {
-        $author_id = $post->post_author;
-        $author = get_userdata($author_id);
-        
+        return $this->generate_author_schema_for_user(get_userdata($post->post_author));
+    }
+
+    /** Public Person data shared by articles and ProfilePage markup. */
+    private function generate_author_schema_for_user($author) {
         if (!$author) {
             return array(
                 '@type' => 'Person',
@@ -2047,6 +2077,7 @@ class AISEO_Schema {
             );
         }
         
+        $author_id = $author->ID;
         $schema = array(
             '@type' => 'Person',
             'name' => $author->display_name,
@@ -2104,7 +2135,7 @@ class AISEO_Schema {
             '@type' => 'ListItem',
             'position' => 1,
             'name' => $this->breadcrumb_home_name(),
-            'item' => get_site_url(),
+            'item' => home_url('/'),
         );
         
         $position = 2;

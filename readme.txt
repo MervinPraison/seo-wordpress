@@ -88,7 +88,13 @@ The preview shows how your wording could appear. Search engines choose the title
 
 = Can I bring over metadata from another SEO plugin? =
 
-The importer supports Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework, Slim SEO, SmartCrawl, and SureRank. Supported fields vary by source. Back up your site first, preview the import in Bulk Operations, and check a few important pages after switching. Use Redirects Manager for compatible redirect exports.
+The importer supports Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework, Slim SEO, SmartCrawl, and SureRank. Supported fields vary by source. Back up your site first, open AISEO → Migration, and check a few important pages after switching. Preview saved metadata while your current SEO plugin remains in control. Apply in batches and review any fields flagged for manual attention. Import compatible files through Redirects Manager.
+
+From the command line, run `wp aiseo migrate preflight --user=admin`, then `wp aiseo migrate run yoast --user=admin` for a preview. Substitute your administrator login and source. Add `--apply` only after reviewing the preview. See the [migration guide](https://seo.praison.ai/docs/management/migration) for scope, backups, and switch verification.
+
+= Does deleting the plugin remove saved SEO data? =
+
+Yes. Deactivate the plugin to pause it. Deleting it invokes WordPress uninstall, which removes Praison AI SEO options, metadata and tables. Download a metadata backup and keep a full database backup before deleting the plugin.
 
 = Can I use the plugin with the Classic Editor or WooCommerce? =
 
@@ -118,6 +124,10 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 == Changelog ==
 
 = 5.6.1 =
+* Preview and apply competitor post metadata in resumable batches. Protect existing fields and keep the active source in charge of overlapping SEO output during migration.
+* Restore WP-CLI reporting, isolate export commands, and add explicit user checks and migration preflight.
+* Preserve more source fields, including assigned WooCommerce primary categories, social images with local media, and supported author and indexing settings.
+* Preserve existing sitemap addresses and tighten public agent discovery, including noindex and zero-snippet rules. Inspect the HTTP status of the MCP Server Card and Agent Skills index from URL access.
 * Recheck publication status, current permalinks and permissions before sending URLs to Google for manual or scheduled index checks.
 * Run a one-time Google index status check on selected posts or pages. Review each result in Scheduled URL checks without setting up a recurring schedule.
 * Select published posts or pages in WordPress and add them to the Search Console URL Inspection watchlist with one bulk action. Checks run in the background under existing quotas.
