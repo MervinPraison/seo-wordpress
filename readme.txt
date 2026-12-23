@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.6.2
+Stable tag: 5.6.3
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -57,7 +57,9 @@ Every plugin feature is free, including WooCommerce product schema, redirects, a
 * **Sitemaps for people and search engines.** Add a paginated HTML sitemap for visitors, control what goes into XML sitemaps, and use IndexNow to notify participating search engines when you publish changes.
 * **Automatic URL changes.** Send old post and category URLs to their replacements with 301 redirects, or return 410 Gone for removed content. Use regex rules for URL patterns and CSV import or export for larger moves.
 * **Caching for busy sites.** The plugin caches generated XML sitemaps and AI discovery indexes so repeated crawler visits can reuse the same output.
-* **Migration and backups.** Open AISEO → Migration to preview supported fields and apply them in batches. Keep existing metadata, review skipped fields, and resume from the same browser tab after an interruption. Import compatible redirects separately from Redirection JSON or vendor CSV files. WP-CLI can save a private database snapshot before applying changes.
+* **Migration and rollback.** Preview metadata from eight SEO plugins, preserve saved values and apply changes in resumable batches. Use WP-CLI to switch SEO output or reactivate the source on a single site, with an optional private database snapshot before applying metadata.
+* **Large metadata backups.** Download SEO metadata in batches and check an entire JSON file before restoring it. Pause or retry a batch from the open browser tab. Supported browsers can save directly to disk for large sites.
+* **Bring over redirects.** Preview compatible rules from installed Yoast SEO Premium and Redirection data. Keep existing rules and review unsupported matching conditions before applying. CSV and Redirection JSON file imports are also available.
 * **Multilingual sites and teams.** Work with WPML, Polylang, or TranslatePress for translated URLs and language annotations. Assign SEO permissions by role. Use Easy or Advanced Mode to choose which controls you see, and jump to SEO screens from the WordPress Command Palette where available.
 * **Developer and AI integrations.** Use WP-CLI to preview shorter permalinks or the REST API to retrieve a per-post report with readability, link, and image analysis. Expose SEO abilities through the WordPress MCP Adapter or configure a supported AI provider under **Settings → Connectors** on WordPress 7.0 or later.
 * **Optional keyword rank checks.** Connect your own DataForSEO account and confirm a single check in Monitoring, WP-CLI or REST. In Monitoring, you can also authorize a limited series of weekly checks. The history records matching results. DataForSEO charges for each check.
@@ -92,6 +94,10 @@ Back up your site and open **AISEO → Migration**. Choose a source and select *
 
 From the command line, run `wp aiseo migrate preflight --user=admin`, then `wp aiseo migrate run yoast --user=admin` for a preview. Substitute your administrator login and source. Add `--apply` only after reviewing the preview. See the [migration guide](https://seo.praison.ai/docs/management/migration) for scope, backups, and switch verification.
 
+= How do I roll back an SEO plugin switch? =
+
+If you switched from WP-CLI, preview with `wp aiseo migrate rollback --user=admin` and add `--apply` when ready. Praison keeps the imported fields and returns public SEO output to the source plugin. A private database snapshot is the recovery point for earlier database values. [See the switching and recovery steps](https://seo.praison.ai/docs/management/migration).
+
 = Does deleting the plugin remove saved SEO data? =
 
 Yes. Deactivate the plugin to pause it. Deleting it invokes WordPress uninstall, which removes Praison AI SEO options, metadata and tables. Download a metadata backup and keep a full database backup before deleting the plugin.
@@ -124,6 +130,14 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 12. See setup detect Yoast SEO and keep its output active while you open the migration preview.
 
 == Changelog ==
+
+= 5.6.3 =
+* Export large SEO backups in browser batches, stream to disk in supported browsers, and validate a complete JSON backup before restoring it.
+* Preview and import supported redirects from Yoast SEO Premium and Redirection without overwriting existing rules.
+* Switch SEO output and roll back to the prior plugin with WP-CLI on a single site. Keep imported metadata and support private database snapshots for data recovery.
+* Migrate supported Yoast homepage formats, public profiles, site identity, and attachment settings. Improve coverage of dynamic title variables.
+* Reduce repeated cache and history writes on bulk import while keeping field undo. Preserve Search Console and rank check schedules on deactivation.
+* Refresh sitemap caches, render title and schema text consistently, and include two migration screenshots in the plugin listing.
 
 = 5.6.2 =
 * Verify private directory permissions and use WordPress filesystem permissions when creating a WP-CLI migration snapshot.
