@@ -337,7 +337,7 @@ try {
     $apply_globals = $importer->import_from('yoast', $globals);
     $templates = get_option(AISEO_Title_Templates::OPTION_KEY);
     $assert($apply_globals['fields'] === $dry_globals['fields']
-        && $templates['post_type_' . $fixture_type . '_title'] === '%title% %page% | %sitename%'
+        && $templates['post_type_' . $fixture_type . '_title'] === '%title% %page% %sep% %sitename%'
         && $templates['archive_' . $fixture_type . '_title'] === 'Custom archive %archive_type%'
         && $templates['taxonomy_' . $fixture_taxonomy . '_title'] === 'Topic %term%'
         && $templates['search_title'] === 'Matches for %search%' && $templates['date_title'] === 'Date %date%'

@@ -63,12 +63,12 @@ class AISEO_Homepage_SEO {
         $updated = false;
         
         if (isset($settings['home_title'])) {
-            update_option(self::OPTION_HOME_TITLE, sanitize_text_field($settings['home_title']));
+            update_option(self::OPTION_HOME_TITLE, AISEO_Title_Templates::sanitize_template($settings['home_title']));
             $updated = true;
         }
         
         if (isset($settings['home_description'])) {
-            update_option(self::OPTION_HOME_DESCRIPTION, sanitize_textarea_field($settings['home_description']));
+            update_option(self::OPTION_HOME_DESCRIPTION, AISEO_Title_Templates::sanitize_template($settings['home_description']));
             $updated = true;
         }
         
@@ -95,6 +95,23 @@ class AISEO_Homepage_SEO {
         return $updated;
     }
     
+    /** Expand supported site-wide variables without looking up post metadata. */
+    public static function format_home_value($format, $with_page = false) {
+        if (!is_string($format) || strpos($format, '%') === false) {
+            return is_string($format) ? $format : '';
+        }
+        $page = $with_page ? max((int) get_query_var('paged'), (int) get_query_var('page')) : 0;
+        /* translators: %d: Page number. */
+        $page_label = $page > 1 ? sprintf(__('Page %d', 'seo-wordpress'), $page) : '';
+        $formatted = strtr($format, array(
+            '%sitename%' => html_entity_decode(get_bloginfo('name'), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+            '%tagline%' => html_entity_decode(get_bloginfo('description'), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+            '%currentyear%' => wp_date('Y'),
+            '%page%' => $page_label,
+        ));
+        return trim(preg_replace('/[ \t]+/', ' ', $formatted));
+    }
+
     /**
      * Output homepage/blog meta tags
      */
@@ -111,7 +128,7 @@ class AISEO_Homepage_SEO {
             // Default homepage (Your latest posts)
             $this->output_meta_tags(
                 $settings['home_title'],
-                $settings['home_description'],
+                self::format_home_value($settings['home_description']),
                 $settings['home_keywords']
             );
         } elseif (is_front_page()) {
@@ -169,7 +186,7 @@ class AISEO_Homepage_SEO {
         // Front page with latest posts
         if (is_front_page() && is_home()) {
             if (!empty($settings['home_title'])) {
-                return $settings['home_title'];
+                return esc_html(self::format_home_value($settings['home_title'], true));
             }
         }
         // Static front page
@@ -178,9 +195,9 @@ class AISEO_Homepage_SEO {
             $page_title = get_post_meta($front_page_id, '_aiseo_meta_title', true);
             
             if (!empty($page_title)) {
-                return $page_title;
+                return esc_html($page_title);
             } elseif (!empty($settings['home_title'])) {
-                return $settings['home_title'];
+                return esc_html(self::format_home_value($settings['home_title'], true));
             }
         }
         // Blog page
@@ -189,9 +206,9 @@ class AISEO_Homepage_SEO {
             $page_title = get_post_meta($blog_page_id, '_aiseo_meta_title', true);
             
             if (!empty($page_title)) {
-                return $page_title;
+                return esc_html($page_title);
             } elseif (!empty($settings['blog_title'])) {
-                return $settings['blog_title'];
+                return esc_html($settings['blog_title']);
             }
         }
         
@@ -214,7 +231,7 @@ class AISEO_Homepage_SEO {
         if (is_front_page() && is_home()) {
             if (!empty($settings['home_title'])) {
                 // Replace entire title
-                return array('title' => $settings['home_title']);
+                return array('title' => self::format_home_value($settings['home_title'], true));
             }
         }
         // Blog page

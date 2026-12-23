@@ -57,7 +57,9 @@ class AISEO_Title_Templates {
         '%term%' => 'Category/Tag name',
         '%author%' => 'Author name',
         '%search%' => 'Search query',
-        '%date%' => 'Archive date',
+        '%date%' => 'Post or archive date',
+        '%currentyear%' => 'Current year',
+        '%categories%' => 'Post categories',
         '%archive_type%' => 'Archive type (e.g., "Archives")',
         '%page%' => 'Page number',
         '%excerpt%' => 'Post excerpt or trimmed content',
@@ -126,7 +128,7 @@ class AISEO_Title_Templates {
         $tokens = array_map(static function ($token) {
             return preg_quote($token, '/');
         }, $tokens);
-        $pattern = '/(?:' . implode('|', $tokens) . '|%field_[A-Za-z][A-Za-z0-9_-]{0,63}%)/';
+        $pattern = '/(?:' . implode('|', $tokens) . '|%field_(?:_sku|[A-Za-z][A-Za-z0-9_-]{0,63})%)/';
         $prefix = 'aiseo-format-token-';
         while (strpos($value, $prefix) !== false) {
             $prefix .= '_';
@@ -226,7 +228,8 @@ class AISEO_Title_Templates {
     private function normalize_public_fields($keys) {
         $fields = array();
         foreach ($keys as $key) {
-            if (is_string($key) && preg_match('/\A[A-Za-z][A-Za-z0-9_-]{0,63}\z/', $key) && !is_protected_meta($key, 'post')) {
+            // WooCommerce publishes SKU as product metadata. Other protected keys stay private.
+            if ($key === '_sku' || (is_string($key) && preg_match('/\A[A-Za-z][A-Za-z0-9_-]{0,63}\z/', $key) && !is_protected_meta($key, 'post'))) {
                 $fields[$key] = $key;
                 if (count($fields) >= 30) {
                     break;
@@ -511,6 +514,17 @@ class AISEO_Title_Templates {
             $replacements['%author%'] = get_the_author_meta('display_name', $post->post_author);
         }
 
+        if (strpos($template, '%currentyear%') !== false) {
+            $replacements['%currentyear%'] = wp_date('Y');
+        }
+        if ($post instanceof WP_Post && strpos($template, '%categories%') !== false) {
+            $categories = wp_get_post_categories($post->ID, array('fields' => 'names'));
+            $replacements['%categories%'] = is_array($categories) ? implode(', ', $categories) : '';
+        }
+        if ($post instanceof WP_Post && strpos($template, '%date%') !== false) {
+            $replacements['%date%'] = get_the_date('', $post);
+        }
+
         // Author name
         if (is_author()) {
             $author = get_queried_object();
@@ -562,7 +576,7 @@ class AISEO_Title_Templates {
                     continue;
                 }
                 $value = '';
-                if (in_array($key, $fields, true)) {
+                if (in_array($key, $fields, true) && ($key !== '_sku' || ($post->post_type === 'product' && function_exists('wc_get_product')))) {
                     $values = get_post_meta($post->ID, $key, false);
                     if (count($values) === 1 && (is_string($values[0]) || is_int($values[0]) || is_float($values[0]))) {
                         $value = sanitize_text_field((string) $values[0]);

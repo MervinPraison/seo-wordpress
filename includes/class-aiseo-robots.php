@@ -49,6 +49,7 @@ class AISEO_Robots {
         // Other settings
         'noindex_empty_taxonomies' => true,
         'noindex_attachment_pages' => true,
+        'attachment_redirect_target' => 'parent',
         'add_noodp' => false,
         'add_noydir' => false,
         'block_ai_crawlers' => false,
@@ -105,6 +106,8 @@ class AISEO_Robots {
                 if (is_array($value)) {
                     $current[$key] = array_values(array_intersect(array_keys(self::indexing_choices($key)), array_filter($value, 'is_string')));
                 }
+            } elseif ($key === 'attachment_redirect_target') {
+                $current[$key] = $value === 'file' ? 'file' : 'parent';
             } elseif (array_key_exists($key, $this->defaults)) {
                 $current[$key] = $key === 'external_link_exceptions' ? sanitize_textarea_field($value) : (bool) $value;
             }
@@ -605,7 +608,7 @@ class AISEO_Robots {
         if (!$attachment_id) {
             return;
         }
-        $parent_id = wp_get_post_parent_id($attachment_id);
+        $parent_id = $settings['attachment_redirect_target'] === 'file' ? 0 : wp_get_post_parent_id($attachment_id);
         $parent = $parent_id ? get_post($parent_id) : null;
         $target = $parent && $parent->post_status === 'publish' && $parent->post_password === '' && is_post_type_viewable($parent->post_type)
             ? get_permalink($parent) : wp_get_attachment_url($attachment_id);

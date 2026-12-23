@@ -891,7 +891,7 @@ class AISEO_Schema {
 
     /** Use the same public summary as the homepage, including the tagline fallback. */
     private function site_description() {
-        $raw = get_option('aiseo_home_description', '');
+        $raw = AISEO_Homepage_SEO::format_home_value(get_option('aiseo_home_description', ''));
         $description = is_string($raw) ? trim(wp_strip_all_tags($raw, true)) : '';
         return $description !== '' ? $description : trim(wp_strip_all_tags(get_bloginfo('description'), true));
     }

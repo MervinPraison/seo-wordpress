@@ -176,10 +176,10 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
     $homepage_seo = new AISEO_Homepage_SEO();
     $homepage_settings = array();
     if (isset($_POST['aiseo_home_title'])) {
-        $homepage_settings['home_title'] = sanitize_text_field(wp_unslash($_POST['aiseo_home_title']));
+        $homepage_settings['home_title'] = AISEO_Title_Templates::sanitize_template(wp_unslash($_POST['aiseo_home_title']));
     }
     if (isset($_POST['aiseo_home_description'])) {
-        $homepage_settings['home_description'] = sanitize_textarea_field(wp_unslash($_POST['aiseo_home_description']));
+        $homepage_settings['home_description'] = AISEO_Title_Templates::sanitize_template(wp_unslash($_POST['aiseo_home_description']));
     }
     if (isset($_POST['aiseo_home_keywords'])) {
         $homepage_settings['home_keywords'] = sanitize_text_field(wp_unslash($_POST['aiseo_home_keywords']));
@@ -273,6 +273,15 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
             $profile_url = esc_url_raw(wp_unslash($_POST['aiseo_profile_' . $profile_key]));
             if (is_string($profile_url) && wp_http_validate_url($profile_url)) {
                 $profiles[$profile_key] = $profile_url;
+            }
+        }
+        if (isset($_POST['aiseo_extra_profiles']) && is_string($_POST['aiseo_extra_profiles'])) {
+            $extra_profiles = preg_split('/\R/', wp_unslash($_POST['aiseo_extra_profiles']), 51);
+            foreach ($extra_profiles as $url) {
+                $url = wp_http_validate_url(esc_url_raw(trim($url)));
+                if ($url) {
+                    $profiles['imported_' . md5($url)] = $url;
+                }
             }
         }
         update_option('aiseo_organization_sameas', $profiles);
@@ -419,6 +428,9 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         }
         $robots_update['external_link_exceptions'] = isset($_POST['aiseo_external_link_exceptions']) && is_string($_POST['aiseo_external_link_exceptions'])
             ? sanitize_textarea_field(wp_unslash($_POST['aiseo_external_link_exceptions'])) : '';
+        if (isset($_POST['aiseo_attachment_redirect_target'])) {
+            $robots_update['attachment_redirect_target'] = sanitize_key(wp_unslash($_POST['aiseo_attachment_redirect_target']));
+        }
         $robots_settings->update_settings($robots_update);
         $posted_agents = isset($_POST['aiseo_robots_ai_agents']) && is_array($_POST['aiseo_robots_ai_agents'])
             ? array_map('sanitize_text_field', wp_unslash($_POST['aiseo_robots_ai_agents']))
@@ -1053,7 +1065,7 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 'noindex_author_archives' => __('Noindex author archives', 'seo-wordpress'),
                 'noindex_categories' => __('Noindex category archives', 'seo-wordpress'),
                 'noindex_tags' => __('Noindex tag archives', 'seo-wordpress'),
-                'noindex_attachment_pages' => __('Redirect attachment pages to the parent post, or to the file', 'seo-wordpress'),
+                'noindex_attachment_pages' => __('Redirect attachment pages', 'seo-wordpress'),
                 'noindex_empty_taxonomies' => __('Noindex empty taxonomy archives', 'seo-wordpress'),
                 'noindex_paginated' => __('Noindex paginated archives', 'seo-wordpress'),
                 'nofollow_external_links' => __('Add nofollow to external links in content', 'seo-wordpress'),
@@ -1071,6 +1083,13 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 );
             }
             ?>
+            <div class="aiseo-form-group" data-depends-on="aiseo_robots_noindex_attachment_pages"<?php echo empty($robots_settings['noindex_attachment_pages']) ? ' hidden' : ''; ?>>
+                <label class="aiseo-form-label" for="aiseo_attachment_redirect_target"><?php esc_html_e('Attachment redirect destination', 'seo-wordpress'); ?></label>
+                <select name="aiseo_attachment_redirect_target" id="aiseo_attachment_redirect_target">
+                    <option value="parent" <?php selected($robots_settings['attachment_redirect_target'], 'parent'); ?>><?php esc_html_e('Parent post, then media file', 'seo-wordpress'); ?></option>
+                    <option value="file" <?php selected($robots_settings['attachment_redirect_target'], 'file'); ?>><?php esc_html_e('Media file', 'seo-wordpress'); ?></option>
+                </select>
+            </div>
             <?php foreach (array(
                 'noindex_post_types' => __('Content types and their archives to noindex', 'seo-wordpress'),
                 'noindex_singular_post_types' => __('Individual items to noindex by content type', 'seo-wordpress'),
@@ -1706,6 +1725,16 @@ if (!in_array($product_condition, array('new', 'used', 'refurbished', 'omit'), t
                     <input type="url" name="<?php echo esc_attr('aiseo_profile_' . $profile_key); ?>" id="<?php echo esc_attr('aiseo_profile_' . $profile_key); ?>" value="<?php echo esc_attr(isset($organization_profiles[$profile_key]) ? $organization_profiles[$profile_key] : ''); ?>" class="regular-text" placeholder="https://" />
                 </div>
             <?php endforeach; ?>
+                <div class="aiseo-form-group">
+                    <label class="aiseo-form-label" for="aiseo_extra_profiles"><?php esc_html_e('Other profile URLs', 'seo-wordpress'); ?></label>
+                    <?php
+                    $aiseo_extra_profiles = array_filter((array) $organization_profiles, static function ($key) {
+                        return strpos((string) $key, 'imported_') === 0;
+                    }, ARRAY_FILTER_USE_KEY);
+                    ?>
+                    <textarea id="aiseo_extra_profiles" name="aiseo_extra_profiles" class="large-text" rows="3"><?php echo esc_textarea(implode("\n", $aiseo_extra_profiles)); ?></textarea>
+                    <p class="description"><?php esc_html_e('Enter one public profile URL per line.', 'seo-wordpress'); ?></p>
+                </div>
         </div>
 
         <div class="aiseo-form-section" id="aiseo-settings-gsc" data-section-group="connections" role="tabpanel" aria-labelledby="aiseo-settings-tab-connections">

@@ -139,7 +139,7 @@ class AISEO_Social {
         if ((is_front_page() && !is_singular()) || (is_home() && !is_front_page())) {
             $title = wp_get_document_title();
             if (is_front_page()) {
-                $description = get_option('aiseo_home_description', '');
+                $description = AISEO_Homepage_SEO::format_home_value(get_option('aiseo_home_description', ''));
                 $url = home_url('/');
             } else {
                 $description = get_option('aiseo_blog_description', '');

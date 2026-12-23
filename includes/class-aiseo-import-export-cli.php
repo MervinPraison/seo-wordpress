@@ -48,7 +48,7 @@ class AISEO_Import_Export_CLI {
      * : Report planned changes without writing.
      *
      * [--published-only]
-     * : Import only posts with publish status. Omit other migration scopes.
+     * : Restrict the post scope to publish status.
      *
      * [--only-fields=<keys>]
      * : Limit the import to comma-separated mapped post fields, e.g. primary_category,primary_topic.
@@ -66,7 +66,7 @@ class AISEO_Import_Export_CLI {
      * : Include supported author archive metadata on a single site (Yoast or Rank Math).
      *
      * [--include-settings]
-     * : Include supported site verification codes and explicit indexing rules.
+     * : Include supported site identity, homepage metadata, verification codes and indexing rules.
      *
      * [--format=<format>]
      * : Format the migration report as table or json.
@@ -212,6 +212,72 @@ class AISEO_Import_Export_CLI {
     }
 
     /**
+     * Switch public SEO output to Praison AI SEO after verifying the migration.
+     *
+     * ## OPTIONS
+     *
+     * <plugin-file>
+     * : Active source plugin path relative to the plugins directory.
+     *
+     * [--apply]
+     * : Perform the switch. Without this flag, preview the operation.
+     *
+     * ## EXAMPLES
+     *
+     *     wp aiseo migrate switch wordpress-seo/wp-seo.php --user=admin
+     *     wp aiseo migrate switch wordpress-seo/wp-seo.php --apply --user=admin
+     */
+    public function switch_output($args, $assoc_args) {
+        $this->cutover('switch', $args[0], !empty($assoc_args['apply']));
+    }
+
+    /**
+     * Return public SEO output to the source recorded by migrate switch.
+     *
+     * ## OPTIONS
+     *
+     * [--apply]
+     * : Reactivate the source and keep Praison AI SEO in standby.
+     *
+     * ## EXAMPLES
+     *
+     *     wp aiseo migrate rollback --apply --user=admin
+     */
+    public function rollback($args, $assoc_args) {
+        $this->cutover('rollback', '', !empty($assoc_args['apply']));
+    }
+
+    /**
+     * Clear the cutover record after restoring the source.
+     *
+     * ## OPTIONS
+     *
+     * [--apply]
+     * : Clear the cutover record. Preserves all plugin SEO data.
+     *
+     * ## EXAMPLES
+     *
+     *     wp aiseo migrate cleanup --apply --user=admin
+     */
+    public function cleanup($args, $assoc_args) {
+        $this->cutover('cleanup', '', !empty($assoc_args['apply']));
+    }
+
+    private function cutover($operation, $source, $apply) {
+        $this->require_user();
+        require_once __DIR__ . '/class-aiseo-migration-cutover.php';
+        $result = AISEO_Migration_Cutover::run($operation, $source, $apply);
+        if (is_wp_error($result)) {
+            WP_CLI::error($result->get_error_message());
+        }
+        $prefix = $apply ? 'Completed' : 'Preview (no changes)';
+        WP_CLI::log(sprintf('%s: %s for %s.', $prefix, $result['status'], $result['source']));
+        if ($operation !== 'cleanup') {
+            WP_CLI::log('Check representative public URLs and clear any site or edge page cache after changing output.');
+        }
+    }
+
+    /**
      * Preview a migration or explicitly apply it.
      *
      * ## OPTIONS
@@ -244,7 +310,7 @@ class AISEO_Import_Export_CLI {
      * : Replace existing values for supported fields.
      *
      * [--published-only]
-     * : Restrict posts to publish status. Omit other migration scopes.
+     * : Restrict the post scope to publish status.
      *
      * [--only-fields=<keys>]
      * : Limit migration to a comma-separated list of supported post fields.
@@ -262,7 +328,7 @@ class AISEO_Import_Export_CLI {
      * : Include supported author archive metadata on a single site (Yoast or Rank Math).
      *
      * [--include-settings]
-     * : Include supported site verification codes and explicit indexing rules.
+     * : Include supported site identity, homepage metadata, verification codes and indexing rules.
      *
      * [--format=<format>]
      * : Output format.
@@ -399,6 +465,11 @@ class AISEO_Import_Export_CLI {
             $options['after_id'] = $this->integer_option($assoc_args, 'after-id', 0);
         }
 
+        if (($assoc_args['format'] ?? 'table') === 'table' && !isset($options['batch_size']) && empty($options['skip_posts'])) {
+            $options['progress'] = static function ($count) {
+                WP_CLI::log(sprintf('Scanned %d source posts.', $count));
+            };
+        }
         $snapshot = isset($assoc_args['snapshot']) ? $this->create_database_snapshot($assoc_args['snapshot']) : null;
         $result = (new AISEO_Import_Export())->import_from($source, $options);
         if (is_wp_error($result)) {
@@ -551,9 +622,9 @@ class AISEO_Import_Export_CLI {
      *
      * ## EXAMPLES
      *
-     *     wp aiseo export json
-     *     wp aiseo export json --post-type=page
-     *     wp aiseo export json --output=aiseo-export.json
+     *     wp aiseo export json --user=admin
+     *     wp aiseo export json --post-type=page --user=admin
+     *     wp aiseo export json --output=aiseo-export.json --user=admin
      *     wp aiseo export json --user=admin --post-type=any --batch-size=200 --output=aiseo-part-001.json
      *
      * @param array $args Positional arguments
@@ -579,9 +650,9 @@ class AISEO_Import_Export_CLI {
      *
      * ## EXAMPLES
      *
-     *     wp aiseo export csv
-     *     wp aiseo export csv --post-type=page
-     *     wp aiseo export csv --output=aiseo-export.csv
+     *     wp aiseo export csv --user=admin
+     *     wp aiseo export csv --post-type=page --user=admin
+     *     wp aiseo export csv --output=aiseo-export.csv --user=admin
      *
      * @param array $args Positional arguments
      * @param array $assoc_args Associative arguments
@@ -651,8 +722,8 @@ class AISEO_Import_Export_CLI {
      *
      * ## EXAMPLES
      *
-     *     wp aiseo import json aiseo-export.json
-     *     wp aiseo import json aiseo-export.json --overwrite
+     *     wp aiseo import json aiseo-export.json --user=admin
+     *     wp aiseo import json aiseo-export.json --overwrite --user=admin
      *
      * @param array $args Positional arguments
      * @param array $assoc_args Associative arguments
@@ -722,9 +793,9 @@ class AISEO_Import_Export_CLI {
      *
      * ## EXAMPLES
      *
-     *     wp aiseo import yoast
-     *     wp aiseo import yoast --post-type=page
-     *     wp aiseo import yoast --limit=100 --overwrite
+     *     wp aiseo import yoast --user=admin
+     *     wp aiseo import yoast --post-type=page --user=admin
+     *     wp aiseo import yoast --limit=100 --overwrite --user=admin
      *
      * @param array $args Positional arguments
      * @param array $assoc_args Associative arguments
@@ -755,9 +826,9 @@ class AISEO_Import_Export_CLI {
      *
      * ## EXAMPLES
      *
-     *     wp aiseo import rankmath
-     *     wp aiseo import rankmath --post-type=page
-     *     wp aiseo import rankmath --limit=100 --overwrite
+     *     wp aiseo import rankmath --user=admin
+     *     wp aiseo import rankmath --post-type=page --user=admin
+     *     wp aiseo import rankmath --limit=100 --overwrite --user=admin
      *
      * @param array $args Positional arguments
      * @param array $assoc_args Associative arguments
@@ -788,9 +859,9 @@ class AISEO_Import_Export_CLI {
      *
      * ## EXAMPLES
      *
-     *     wp aiseo import aioseo
-     *     wp aiseo import aioseo --post-type=page
-     *     wp aiseo import aioseo --limit=100 --overwrite
+     *     wp aiseo import aioseo --user=admin
+     *     wp aiseo import aioseo --post-type=page --user=admin
+     *     wp aiseo import aioseo --limit=100 --overwrite --user=admin
      *
      * @param array $args Positional arguments
      * @param array $assoc_args Associative arguments
@@ -821,7 +892,7 @@ class AISEO_Import_Export_CLI {
      *
      * ## EXAMPLES
      *
-     *     wp aiseo import seopress
+     *     wp aiseo import seopress --user=admin
      *
      * @param array $args Positional arguments
      * @param array $assoc_args Associative arguments
@@ -857,3 +928,6 @@ WP_CLI::add_command('aiseo import metadata', ['AISEO_Import_Export_CLI', 'metada
 WP_CLI::add_command('aiseo migrate preflight', array('AISEO_Import_Export_CLI', 'preflight'));
 WP_CLI::add_command('aiseo migrate run', array('AISEO_Import_Export_CLI', 'run'));
 WP_CLI::add_command('aiseo migrate verify', array('AISEO_Import_Export_CLI', 'verify'));
+WP_CLI::add_command('aiseo migrate switch', array('AISEO_Import_Export_CLI', 'switch_output'));
+WP_CLI::add_command('aiseo migrate rollback', array('AISEO_Import_Export_CLI', 'rollback'));
+WP_CLI::add_command('aiseo migrate cleanup', array('AISEO_Import_Export_CLI', 'cleanup'));

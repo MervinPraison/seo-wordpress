@@ -18,7 +18,7 @@ steps:
 ## Preview and apply
 
 <Steps>
-<Step title="Open Bulk Editor">
+<Step title="Open Migration">
 
 Go to **AISEO → Migration**, or follow **Open migration preview** from setup. Each source card shows a detected post count. A site that relies on default templates may have few saved post fields to detect.
 
@@ -81,6 +81,12 @@ Review source social image references without matching local attachments, custom
 </Tab>
 </Tabs>
 
+### Yoast site settings
+
+Include **Verification and indexing settings** to preview compatible homepage metadata, organization or person settings, public profiles, local social images and the attachment redirect preference. A static homepage uses the SEO fields on that page. Review images that do not match a local attachment and verify all URLs after the switch.
+
+A Yoast format can use an approved public custom field with `%%cf_FIELD_NAME%%`. Approve the field in **AISEO → Settings → Search appearance** before previewing the format. The supported WooCommerce SKU field is `_sku`. Other protected field keys require manual review.
+
 ## Switch and compare
 
 <Steps>
@@ -91,7 +97,7 @@ Compare the home page, a post, a category, a custom post type and an author page
 </Step>
 <Step title="Switch plugins">
 
-On new installations, migration standby keeps a detected source plugin in charge of overlapping public SEO output. If you are upgrading an existing installation with both plugins active, enable standby from **AISEO → Migration** before switching. When you are ready, deactivate the source in **Plugins**. Open the representative URLs again and check their titles, canonical URLs, indexing rules, social previews and structured data. On Bedrock and sites in a subdirectory, use the front-end home URL when comparing paths.
+On new installations, migration standby keeps a detected source plugin in charge of overlapping public SEO output. If you are upgrading an existing installation with both plugins active, enable standby from **AISEO → Migration** before switching. When you are ready, deactivate the source in **Plugins** or use the single-site WP-CLI cutover below. Open the representative URLs again and check their titles, canonical URLs, indexing rules, social previews and structured data. On Bedrock and sites in a subdirectory, use the front-end home URL when comparing paths.
 
 </Step>
 <Step title="Check search tools and redirects">
@@ -101,7 +107,7 @@ Open `/robots.txt`, the sitemap index and a sample sitemap page. In Search Conso
 </Step>
 <Step title="Keep a recovery point">
 
-Keep your source settings and a database backup while you monitor the switch. To restore the old frontend output before uninstalling anything, reactivate the source plugin. Use the database backup for full recovery. Review flagged fields and saved data before deciding what to remove.
+Keep your source settings and a database backup while you monitor the switch. To restore the old frontend output, reactivate the source plugin with migration standby enabled, or use `migrate rollback` if you switched with WP-CLI. Use the database backup for full recovery. Review flagged fields and saved data before deciding what to remove.
 
 </Step>
 </Steps>
@@ -113,6 +119,7 @@ wp aiseo migrate preflight --user=admin
 wp aiseo migrate run yoast --batch-size=200 --format=json --user=admin
 wp aiseo migrate run aioseo --skip-posts --include-terms --include-templates --include-settings --user=admin
 wp aiseo migrate run yoast --skip-posts --include-authors --user=admin
+wp aiseo migrate run yoast --published-only --include-terms --include-settings --user=admin
 wp aiseo migrate verify yoast --published-only --user=admin
 wp aiseo import metadata seopress --dry-run --user=admin
 wp aiseo import metadata yoast --only-fields=primary_category --published-only --dry-run --user=admin
@@ -124,6 +131,19 @@ wp aiseo import metadata surerank --dry-run --include-terms --user=admin
 Preflight lists hooks registered in the CLI process that may need a replacement. `migrate verify` compares saved source and destination metadata. Use the public URL checks above to verify what browsers and search engines see.
 
 For `migrate run`, add `--apply` after reviewing the preview. The older `import metadata` commands apply when you remove `--dry-run`. Use `--overwrite` when you intend to replace saved destination fields. For batch commands, repeat the same scope with `--after-id` set to `next_after_id` until `has_more` is false.
+
+### Switch and roll back from WP-CLI
+
+On a single site with one recognized SEO source active, preview the switch before applying it. The command records which source was deactivated.
+
+```bash
+wp aiseo migrate switch wordpress-seo/wp-seo.php --user=admin
+wp aiseo migrate switch wordpress-seo/wp-seo.php --apply --user=admin
+wp aiseo migrate rollback --user=admin
+wp aiseo migrate rollback --apply --user=admin
+```
+
+Rollback reactivates the source and returns Praison AI SEO to standby. It preserves imported metadata and later edits. Recover earlier database values only from a tested recovery point. After checking the restored output, `wp aiseo migrate cleanup --apply --user=admin` clears the cutover record. It leaves both plugins' stored data intact.
 
 <AccordionGroup>
 <Accordion title="Why does a field need manual review?">

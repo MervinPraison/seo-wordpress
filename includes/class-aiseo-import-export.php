@@ -581,6 +581,17 @@ class AISEO_Import_Export {
             'archive' => array('archive_title' => '%archive_type%', 'cpt_plural' => '%archive_type%'),
         );
         $known += $template_variables[$template_context] ?? array();
+        if ($source === 'yoast' && $template_context !== '') {
+            $known['currentyear'] = '%currentyear%';
+            if ($template_context === 'post') {
+                $known += array('category' => '%categories%', 'author' => '%author%', 'name' => '%author%', 'date' => '%date%');
+                if (strpos($value, '%%cf_') !== false) {
+                    foreach ((new AISEO_Title_Templates())->get_public_fields() as $key) {
+                        $known['cf_' . $key] = '%field_' . $key . '%';
+                    }
+                }
+            }
+        }
         $patterns = array(
             'yoast' => '/%%([^%]+)%%/',
             'rankmath' => '/%([a-z][a-z0-9_]*(?:[(][^%]*[)])?)%/i',
@@ -1034,6 +1045,9 @@ class AISEO_Import_Export {
         $processed = 0;
         foreach ($posts as $post_id => $fields) {
             $processed++;
+            if (isset($options['progress']) && $processed % 1000 === 0) {
+                $options['progress']($processed);
+            }
             if (current_user_can('edit_post', $post_id)) {
                 $process = function () use ($post_id, $fields, $options, $preview, &$results) {
                     return $this->migrate_post_fields($post_id, $fields, $options, $preview, $results);
@@ -1451,7 +1465,11 @@ class AISEO_Import_Export {
                     // Pagination labels are only available in the document title renderer.
                     $value = preg_replace('/[ \t]*%page%[ \t]*/', ' ', $value);
                 }
-                $value = AISEO_Title_Templates::sanitize_template(str_replace('%sep%', $separator, $value));
+                $local_separator = $existing['separator'] ?? '|';
+                if ($local_separator !== $separator || $source !== 'yoast') {
+                    $value = str_replace('%sep%', $separator, $value);
+                }
+                $value = AISEO_Title_Templates::sanitize_template($value);
                 $value = $value === '' ? null : $value;
             }
             $outcome = self::import_field_outcome($value, $existing[$key] ?? null, array_key_exists($key, $existing), $options['overwrite']);
@@ -1575,6 +1593,131 @@ class AISEO_Import_Export {
         }
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
         return $wpdb->last_error ? null : (bool) $found;
+    }
+
+    /** Transfer verified Yoast site settings without replacing unrelated destination values. */
+    private function migrate_yoast_site_settings($options, &$result) {
+        $titles = (array) get_option('wpseo_titles', array());
+        $social = (array) get_option('wpseo_social', array());
+        $scalar = array();
+        $organization = array();
+        $type = $titles['company_or_person'] ?? '';
+        if ($type === 'company') {
+            $scalar['aiseo_site_represents'] = 'organization';
+            if (!empty($titles['company_name']) && is_string($titles['company_name'])) {
+                $organization['name'] = sanitize_text_field($titles['company_name']);
+            }
+            $logo = $this->source_image($titles['company_logo_id'] ?? 0, $titles['company_logo'] ?? '');
+            if ($logo !== '') {
+                $organization['logo_id'] = $logo !== null ? (int) $logo : null;
+            }
+        } elseif ($type === 'person') {
+            $person = isset($titles['company_or_person_user_id']) && is_numeric($titles['company_or_person_user_id'])
+                ? absint($titles['company_or_person_user_id']) : 0;
+            $valid_person = $person && get_userdata($person) && is_user_member_of_blog($person);
+            $scalar['aiseo_site_represents'] = $valid_person ? 'person' : null;
+            if ($valid_person) {
+                $scalar['aiseo_schema_person_id'] = $person;
+            }
+        }
+
+        $image = $this->source_image($social['og_default_image_id'] ?? 0, $social['og_default_image'] ?? '');
+        if ($image !== '') {
+            $scalar['aiseo_default_og_image'] = $image !== null ? (int) $image : null;
+        }
+        if (!empty($social['twitter_site']) && is_string($social['twitter_site'])) {
+            $handle = ltrim($social['twitter_site'], '@');
+            $scalar['aiseo_twitter_site'] = preg_match('/^[A-Za-z0-9_]{1,15}$/D', $handle) ? '@' . $handle : null;
+        }
+
+        if (get_option('show_on_front') === 'posts') {
+            foreach (array(
+                'title-home-wpseo' => AISEO_Homepage_SEO::OPTION_HOME_TITLE,
+                'metadesc-home-wpseo' => AISEO_Homepage_SEO::OPTION_HOME_DESCRIPTION,
+            ) as $source => $destination) {
+                if (!is_string($titles[$source] ?? null) || trim($titles[$source]) === '') {
+                    continue;
+                }
+                $format = $this->convert_migration_template('yoast', $titles[$source], false, $variables, false, 'home');
+                // The latest-posts homepage has no singular title or excerpt.
+                if ($format !== null && preg_match('/%(?:title|excerpt)%/', $format)) {
+                    $format = null;
+                }
+                if ($format !== null && $destination === AISEO_Homepage_SEO::OPTION_HOME_DESCRIPTION) {
+                    $format = str_replace('%page%', '', $format);
+                }
+                $scalar[$destination] = $format === null ? null : AISEO_Title_Templates::sanitize_template(
+                    str_replace('%sep%', $this->migration_separator('yoast'), $format)
+                );
+            }
+        }
+
+        foreach ($scalar as $option => $value) {
+            $existing = get_option($option, null);
+            $outcome = self::import_field_outcome($value, $existing, $existing !== null, $options['overwrite']);
+            if ($outcome === 'changed') {
+                // WordPress serializes scalar option values as strings.
+                if (is_scalar($existing) && (string) $existing === (string) $value) {
+                    $outcome = 'unchanged';
+                } elseif ($options['dry_run'] || update_option($option, $value)) {
+                    $result['settings']++;
+                } else {
+                    $outcome = 'failed';
+                }
+            }
+            $this->record_import_outcome($result, 'setting', 0, substr($option, 6), $outcome);
+        }
+
+        $profiles = array();
+        foreach (array('facebook' => 'facebook_site', 'youtube' => 'youtube_url', 'wikipedia' => 'wikipedia_url') as $key => $source) {
+            if (!empty($social[$source]) && is_string($social[$source])) {
+                $profiles[$key] = wp_http_validate_url(esc_url_raw($social[$source])) ?: null;
+            }
+        }
+        foreach (array_merge((array) ($social['other_social_urls'] ?? array()), array($social['mastodon_url'] ?? '')) as $url) {
+            if (!is_string($url) || trim($url) === '') {
+                continue;
+            }
+            $valid = wp_http_validate_url(esc_url_raw($url)) ?: null;
+            $profiles['imported_' . md5($url)] = $valid;
+        }
+        $this->merge_yoast_setting_fields('aiseo_organization_details', 'organization', $organization, $options, $result);
+        $this->merge_yoast_setting_fields('aiseo_organization_sameas', 'profile', $profiles, $options, $result);
+
+        if (in_array($titles['disable-attachment'] ?? null, array(true, false, 1, 0, '1', '0'), true)) {
+            $enabled = (bool) $titles['disable-attachment'];
+            $robots = (array) get_option(AISEO_Robots::OPTION_KEY, array());
+            $fields = array('noindex_attachment_pages' => $enabled);
+            if ($enabled && (!array_key_exists('noindex_attachment_pages', $robots) || !empty($robots['noindex_attachment_pages'])
+                || $options['overwrite'])) {
+                $fields['attachment_redirect_target'] = 'file';
+            }
+            $this->merge_yoast_setting_fields(AISEO_Robots::OPTION_KEY, 'attachment_pages', $fields, $options, $result);
+        }
+    }
+
+    /** Merge independently reviewable fields using one option write. */
+    private function merge_yoast_setting_fields($option, $label, $values, $options, &$result) {
+        if (!$values) {
+            return;
+        }
+        $existing = (array) get_option($option, array());
+        $changed = array();
+        foreach ($values as $key => $value) {
+            $outcome = self::import_field_outcome($value, $existing[$key] ?? null, array_key_exists($key, $existing), $options['overwrite']);
+            if ($outcome !== 'changed') {
+                $this->record_import_outcome($result, 'setting', 0, $label . '_' . $key, $outcome);
+                continue;
+            }
+            $changed[$key] = $value;
+        }
+        if ($changed) {
+            $saved = $options['dry_run'] || update_option($option, array_replace($existing, $changed));
+            foreach (array_keys($changed) as $key) {
+                $this->record_import_outcome($result, 'setting', 0, $label . '_' . $key, $saved ? 'changed' : 'failed');
+            }
+            $result['settings'] += $saved ? count($changed) : 0;
+        }
     }
 
     /** Merge explicit noindex settings into compatible public WordPress scopes. */
@@ -1875,9 +2018,6 @@ class AISEO_Import_Export {
             'published_only' => false,
         ));
         $global_scope = $options['include_terms'] || $options['include_templates'] || $options['include_authors'] || $options['include_settings'];
-        if ($options['published_only'] && $global_scope) {
-            return new WP_Error('aiseo_import_scope', __('Import authors, terms, templates, and settings separately from published posts.', 'seo-wordpress'));
-        }
         $page = null;
         if (isset($options['batch_size']) || isset($options['after_id'])) {
             $batch_size = filter_var($options['batch_size'] ?? null, FILTER_VALIDATE_INT, array(
@@ -1950,6 +2090,9 @@ class AISEO_Import_Export {
         }
         if ($options['include_settings']) {
             if (in_array($source, array('yoast', 'rankmath', 'aioseo', 'seopress'), true)) {
+                if ($source === 'yoast') {
+                    $this->migrate_yoast_site_settings($options, $result);
+                }
                 $this->migrate_verification_settings($source, $options, $result);
                 $this->migrate_indexing_settings($source, $options, $result);
             } else {
