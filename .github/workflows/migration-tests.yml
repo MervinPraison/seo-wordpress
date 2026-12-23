@@ -57,6 +57,7 @@ jobs:
           for test in "$GITHUB_WORKSPACE"/tests/migration-*-test.php; do
             wp --path="$wp_path" --user=reviewer eval-file "$test"
           done
+          wp --path="$wp_path" --user=reviewer eval-file "$GITHUB_WORKSPACE/tests/legacy-preservation-test.php"
 
           snapshot_dir="$(mktemp -d)"
           post_id="$(wp --path="$wp_path" post create --post_status=publish --post_title="Snapshot fixture" --porcelain)"

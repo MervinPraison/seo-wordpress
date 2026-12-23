@@ -195,43 +195,48 @@ class AISEO_Importer {
         );
         
         foreach ($this->legacy_post_ids() as $post_id) {
+            $post_id = (int) $post_id;
             if (!current_user_can('edit_post', $post_id)) {
                 ++$results['skipped'];
                 $results['errors'][] = __('Skipped a post you cannot edit.', 'seo-wordpress');
                 continue;
             }
-            $imported_for_post = false;
-            
-            foreach ($this->meta_mapping as $old_key => $new_key) {
-                $old_value = get_post_meta($post_id, $old_key, true);
-                
-                if (!is_scalar($old_value) || $old_value === '') {
-                    continue;
-                }
-                
-                // Check if new meta exists
-                $new_value = get_post_meta($post_id, $new_key, true);
-                
-                if ($new_value !== '' && !$overwrite) {
-                    continue;
-                }
-                
-                // Import the meta
-                if (update_post_meta($post_id, $new_key, wp_slash($old_value))) {
-                    $imported_for_post = true;
-                }
+            $outcome = AISEO_Migration_Write_Lock::run('post-' . $post_id, function () use ($post_id, $overwrite) {
+                return $this->import_legacy_post_fields($post_id, $overwrite);
+            });
+            if ($outcome === null) {
+                $results['errors'][] = __('A destination post was busy. Retry the legacy metadata import.', 'seo-wordpress');
+            } elseif ($outcome['failed']) {
+                $results['errors'][] = __('Some legacy post metadata could not be saved.', 'seo-wordpress');
             }
-            
-            if ($imported_for_post) {
-                $results['imported']++;
-            } else {
-                ++$results['skipped'];
-            }
+            $results[!empty($outcome['imported']) ? 'imported' : 'skipped']++;
         }
-        
+
         return $results;
     }
-    
+
+    private function import_legacy_post_fields($post_id, $overwrite) {
+        wp_cache_delete($post_id, 'post_meta');
+        $results = array('imported' => false, 'failed' => false);
+        foreach ($this->meta_mapping as $old_key => $new_key) {
+            $value = get_post_meta($post_id, $old_key, true);
+            if (!is_scalar($value) || $value === '') {
+                continue;
+            }
+
+            $current = get_post_meta($post_id, $new_key, true);
+            if ($current === $value || (!$overwrite && $current !== '')) {
+                continue;
+            }
+
+            $outcome = AISEO_Migration_Write_Lock::write_post_field($post_id, $new_key, $value, $overwrite, true);
+            $results['imported'] = $results['imported'] || $outcome === 'changed';
+            $results['failed'] = $results['failed'] || $outcome === 'failed';
+        }
+
+        return $results;
+    }
+
     /**
      * Import taxonomy meta from old plugin
      *

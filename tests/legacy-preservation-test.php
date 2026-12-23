@@ -69,6 +69,41 @@ try {
     $check(!$rss['enabled'] && $rss['before_content'] === 'Old intro', 'Changing feed text preserves disabled state');
     $check(get_post_meta($id, '_aiseo_noindex', true) === '1' && get_option(AISEO_Taxonomy_SEO::OPTION_KEY)['category'][$term]['noindex'], 'Authorized overwrite applies post and term flags');
     $check($importer->import_from('praison', array('overwrite' => true))['count'] === 0, 'Identical values are not new writes');
+
+    update_post_meta($id, '_praison_seo_title', 'Legacy source title');
+    $late_add = static function ($post_id, $key) use ($id, &$late_add) {
+        if ((int) $post_id === $id && $key === '_aiseo_meta_title') {
+            remove_action('add_post_meta', $late_add, 10);
+            update_post_meta($id, $key, 'Editor title');
+        }
+    };
+    add_action('add_post_meta', $late_add, 10, 2);
+    try {
+        $late_result = $importer->import_from('praison');
+    } finally {
+        remove_action('add_post_meta', $late_add, 10);
+    }
+    $check($late_result['count'] === 0 && get_post_meta($id, '_aiseo_meta_title', false) === array('Editor title'), 'Legacy import preserves an editor insertion with no duplicate metadata');
+
+    update_post_meta($id, '_aiseo_meta_title', '');
+    $late_update = static function ($mid, $post_id, $key) use ($id, &$late_update) {
+        if ((int) $post_id === $id && $key === '_aiseo_meta_title') {
+            remove_action('update_post_meta', $late_update, 10);
+            update_post_meta($id, $key, 'Editor replacement');
+        }
+    };
+    add_action('update_post_meta', $late_update, 10, 3);
+    try {
+        $late_result = $importer->import_from('praison');
+    } finally {
+        remove_action('update_post_meta', $late_update, 10);
+    }
+    $check($late_result['count'] === 0 && get_post_meta($id, '_aiseo_meta_title', false) === array('Editor replacement'), 'Legacy import preserves a concurrent edit to an empty field');
+
+    update_post_meta($id, '_aiseo_meta_title', '');
+    $filled = $importer->import_from('praison');
+    $check($filled['count'] === 1 && get_post_meta($id, '_aiseo_meta_title', false) === array('Legacy source title'), 'Legacy import fills a field that is still blank');
+    $check($importer->import_from('praison')['count'] === 0, 'Legacy blank-fill retry is idempotent');
 } finally {
     remove_filter('map_meta_cap', $restrict, 10);
     if ($term) {
