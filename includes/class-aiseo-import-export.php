@@ -985,7 +985,7 @@ class AISEO_Import_Export {
                 continue;
             }
 
-            $outcomes = AISEO_Migration_Write_Lock::run('post-' . $post_id, function () use ($post, $post_data, $options) {
+            $outcomes = $this->write_migration_post($post_id, function () use ($post, $post_data, $options) {
                 return $this->restore_post_fields($post, $post_data['metadata'], $options);
             });
             $updated = $outcomes['updated'] ?? false;
@@ -1104,7 +1104,7 @@ class AISEO_Import_Export {
                 $process = function () use ($post_id, $fields, $options, $preview, &$results) {
                     return $this->migrate_post_fields($post_id, $fields, $options, $preview, $results);
                 };
-                $outcome = $preview ? $process() : AISEO_Migration_Write_Lock::run('post-' . $post_id, $process);
+                $outcome = $preview ? $process() : $this->write_migration_post($post_id, $process);
                 $results[$outcome ?? 'failed']++;
                 if ($outcome === null && !empty($options['report'])) {
                     $this->record_import_outcome($results, 'post', $post_id, 'destination_busy', 'failed');
@@ -1168,8 +1168,19 @@ class AISEO_Import_Export {
 
     /** Refresh content health and counts after imports from any entry point. */
     private function invalidate_dashboard() {
+        if (class_exists('AISEO_Core') && AISEO_Core::defer_migration_report_flush()) {
+            return;
+        }
         delete_transient('aiseo_dashboard_counts');
         delete_transient('aiseo_dashboard_audit');
+    }
+
+    private function write_migration_post($post_id, callable $apply) {
+        return AISEO_Migration_Write_Lock::run('post-' . $post_id, static function () use ($post_id, $apply) {
+            return class_exists('AISEO_Editorial_History')
+                ? AISEO_Editorial_History::with_import_history($post_id, $apply)
+                : $apply();
+        });
     }
 
     private static function import_field_outcome($value, $existing, $protected, $overwrite) {

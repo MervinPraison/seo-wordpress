@@ -24,6 +24,7 @@ class AISEO_Unified_Report {
      * Cache group for unified reports
      */
     const CACHE_GROUP = 'aiseo_unified_reports';
+    private const GENERATION = 'aiseo_unified_report_generation';
     
     /**
      * Cache TTL (1 hour)
@@ -44,6 +45,7 @@ class AISEO_Unified_Report {
         $cache_key = 'report_' . $post_id;
         $cached = wp_cache_get($cache_key, self::CACHE_GROUP);
         $signature = array(
+            get_option(self::GENERATION, ''),
             get_option('aiseo_link_revision', ''),
             get_option('aiseo_enable_schema', '1'),
             get_option('aiseo_title_templates', array()),
@@ -422,6 +424,11 @@ class AISEO_Unified_Report {
     public static function clear_cache($post_id) {
         $post_id = absint($post_id);
         wp_cache_delete('report_' . $post_id, self::CACHE_GROUP);
+    }
+
+    /** Invalidate reports across the batch without deleting every post's cache entry. */
+    public static function clear_all_cache() {
+        update_option(self::GENERATION, wp_generate_uuid4(), false);
     }
     
     /**

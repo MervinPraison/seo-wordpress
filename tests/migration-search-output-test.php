@@ -73,7 +73,10 @@ try {
     $set_option('aiseo_sitemap_post_types', array('post'));
     $set_option('show_on_front', 'page');
     $set_option('siteurl', home_url('/wordpress-core'));
-    $post = $make_post(array('meta_input' => array('_aiseo_focus_keyword' => 'editor-only focus phrase')));
+    $post = $make_post(array(
+        'post_title' => 'Dave’s notes & answers',
+        'meta_input' => array('_aiseo_focus_keyword' => 'editor-only focus phrase'),
+    ));
     $blog = $make_post(array('post_type' => 'page', 'post_title' => 'Company Notes'));
     $set_option('page_for_posts', $blog->ID);
     $GLOBALS['post'] = $post;
@@ -82,6 +85,29 @@ try {
     $GLOBALS['wp_query']->is_single = true;
     $GLOBALS['wp_query']->queried_object = $post;
     $GLOBALS['wp_query']->queried_object_id = $post->ID;
+    $custom_title = static function () {
+        return 'Q&A: Dave\'s "Guide"';
+    };
+    $separator_calls = 0;
+    $track_separator = static function ($separator) use (&$separator_calls) {
+        ++$separator_calls;
+        return $separator;
+    };
+    add_filter('aiseo_title', $custom_title);
+    add_filter('document_title_separator', $track_separator);
+    try {
+        $expected = 'Q&amp;A: Dave&#039;s &quot;Guide&quot;';
+        $assert(wp_get_document_title() === $expected, 'A generated title escapes apostrophes, quotes and ampersands once');
+        if (version_compare(get_bloginfo('version'), '5.8', '>=')) {
+            $assert($separator_calls === 1, 'WordPress assembles the generated title separator once');
+        }
+        update_post_meta($post->ID, '_aiseo_meta_title', 'Saved & title');
+        $assert(wp_get_document_title() === $expected, 'A saved title escapes apostrophes, quotes and ampersands once');
+        delete_post_meta($post->ID, '_aiseo_meta_title');
+    } finally {
+        remove_filter('aiseo_title', $custom_title);
+        remove_filter('document_title_separator', $track_separator);
+    }
     $head = $capture(static function () {
         (new AISEO_Meta())->inject_meta_tags();
         (new AISEO_Social())->inject_social_tags();
@@ -112,6 +138,15 @@ try {
         && $nodes[0]['mainEntity']['name'] === 'Example Writer', 'ProfilePage describes its author');
     $assert($nodes[0]['isPartOf'] === array('@id' => home_url('/') . '#website'), 'Archive refers to the single shared website node');
     $assert($nodes[2]['itemListElement'][0]['url'] === home_url('/?p=' . $post->ID . '&view=compact'), 'JSON-LD item URLs keep a raw query separator');
+    $title_entities = static function () {
+        return 'Dave&#8217;s notes &#038; answers';
+    };
+    add_filter('the_title', $title_entities, 99);
+    try {
+        $assert($graph()[2]['itemListElement'][0]['name'] === 'Dave’s notes & answers', 'JSON-LD item names decode HTML entities');
+    } finally {
+        remove_filter('the_title', $title_entities, 99);
+    }
 
     $GLOBALS['wp_query'] = new WP_Query();
     $GLOBALS['wp_query']->is_home = true;
@@ -151,6 +186,21 @@ try {
     $wpdb->update($wpdb->posts, array('post_modified_gmt' => '2020-01-01 00:00:00'), array('ID' => $post->ID));
     clean_post_cache($post->ID);
     $sitemap = new AISEO_Sitemap();
+    $old_cache = 'aiseo_sitemap_cache_v6_' . md5(home_url('/') . get_locale()) . '_index_1';
+    $current_cache = $call($sitemap, 'cache_key', array('index', 1));
+    try {
+        set_transient($old_cache, array(
+            'generation' => get_option('aiseo_sitemap_generation', 'v2'),
+            'xml' => '<?xml-stylesheet type="text/xsl" href="sitemap.xsl"?>',
+        ), MINUTE_IN_SECONDS);
+        $xml = $capture(static function () use ($call, $sitemap) {
+            $call($sitemap, 'output_sitemap_index');
+        });
+        $assert(strpos($xml, 'sitemap.css') !== false && strpos($xml, 'sitemap.xsl') === false, 'The sitemap bypasses a cached index that still references the retired XSL');
+    } finally {
+        delete_transient($old_cache);
+        delete_transient($current_cache);
+    }
     $aggregate_queries = 0;
     $track_query = static function ($sql) use (&$aggregate_queries) {
         if (strpos($sql, 'AS object_id, MAX(') !== false) {

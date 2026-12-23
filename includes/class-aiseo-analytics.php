@@ -128,7 +128,7 @@ class AISEO_Analytics {
      */
     private function should_track() {
         // Short-circuit before reading the remaining GA options.
-        if (get_option(self::OPTION_ENABLED, '0') !== '1') {
+        if (get_option(self::OPTION_ENABLED, '0') !== '1' || AISEO_Migration_Standby::active()) {
             return false;
         }
 

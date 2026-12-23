@@ -192,6 +192,10 @@ function aiseo_activate_site() {
         }
     }
 
+    // During a new activation or reactivation, let any active source retain public output.
+    if ($aiseo_had_version && AISEO_Migration_Standby::sources()) {
+        update_option(AISEO_Migration_Standby::OPTION, '1', true);
+    }
     update_option('aiseo_version', AISEO_VERSION, true);
     
     // Generate encryption keys if not exists
@@ -207,6 +211,8 @@ function aiseo_activate_site() {
         wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', 'aiseo_cleanup_logs');
     }
     update_option('aiseo_cron_cleaned_v2', '1', true);
+    (new AISEO_Search_Console())->resume_watch();
+    AISEO_Rank_Monitor::resume_schedules();
 
     if (is_multisite()) {
         // Rebuild on the target site's own request using its permalink structure and active plugins.
@@ -250,12 +256,11 @@ function aiseo_deactivate_site() {
     wp_clear_scheduled_hook('aiseo_process_queue');
     wp_clear_scheduled_hook('aiseo_cleanup_logs');
     wp_clear_scheduled_hook('aiseo_gsc_refresh_cache');
-    AISEO_Search_Console::invalidate_connection();
+    wp_clear_scheduled_hook(AISEO_Search_Console::WATCH_HOOK);
     wp_unschedule_hook('aiseo_indexnow_submit');
     wp_unschedule_hook('aiseo_index_link_batch');
     wp_unschedule_hook('aiseo_run_link_crawl');
-    wp_unschedule_hook('aiseo_rank_scheduled_check');
-    delete_option('aiseo_rank_schedules');
+    wp_clear_scheduled_hook(AISEO_Rank_Monitor::HOOK);
     
     // Regenerate after WordPress stops loading this plugin and its rewrite hooks.
     delete_option('rewrite_rules');

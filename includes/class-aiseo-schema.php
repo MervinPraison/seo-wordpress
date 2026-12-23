@@ -797,7 +797,7 @@ class AISEO_Schema {
             $items[] = array(
                 '@type' => 'ListItem',
                 'position' => $position,
-                'name' => get_the_title($archive_post),
+                'name' => html_entity_decode(get_the_title($archive_post), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                 'url' => $permalink,
             );
             $position++;

@@ -18,7 +18,7 @@ class AISEO_Sitemap {
     /**
      * Sitemap cache key
      */
-    const CACHE_KEY = 'aiseo_sitemap_cache_v6';
+    const CACHE_KEY = 'aiseo_sitemap_cache_v7';
     
     /**
      * Cache duration (12 hours)
@@ -1425,6 +1425,9 @@ class AISEO_Sitemap {
      * Clear sitemap cache
      */
     public function clear_cache() {
+        if (class_exists('AISEO_Core') && AISEO_Core::defer_migration_sitemap_flush()) {
+            return;
+        }
         update_option('aiseo_sitemap_generation', wp_generate_uuid4(), false);
         delete_transient('aiseo_sitemap_populated_types');
     }

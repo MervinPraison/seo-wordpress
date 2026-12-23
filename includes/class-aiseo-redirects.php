@@ -248,7 +248,7 @@ class AISEO_Redirects {
      * Record a front-end 404 after redirects have had a chance to run.
      */
     public function maybe_log_404() {
-        if (is_admin() || !is_404()) {
+        if (is_admin() || !is_404() || AISEO_Migration_Standby::active()) {
             return;
         }
         if (get_option('aiseo_enable_404_logging', '1') !== '1') {

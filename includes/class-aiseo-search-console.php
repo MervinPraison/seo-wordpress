@@ -803,6 +803,17 @@ class AISEO_Search_Console {
         return false;
     }
 
+    /** Resume previously authorized work after activation without contacting Google. */
+    public function resume_watch() {
+        if (!get_option(self::WATCH_OPTION) || wp_next_scheduled(self::WATCH_HOOK) || !$this->is_connected()) {
+            return;
+        }
+        $watch = $this->get_watch();
+        if ($watch && $this->has_pending_checks($this->active_watch_entries($watch))) {
+            wp_schedule_event(time() + MINUTE_IN_SECONDS, 'hourly', self::WATCH_HOOK);
+        }
+    }
+
     private function watch_result_key($watch, $post_id, $url) {
         return 'aiseo_gsc_watch_' . hash('sha256', $watch['connection'] . "\n" . $watch['property'] . "\n" . $post_id . "\n" . $url);
     }

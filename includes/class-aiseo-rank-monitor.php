@@ -29,6 +29,13 @@ class AISEO_Rank_Monitor {
         delete_option(self::SCHEDULES);
     }
 
+    /** Re-arm existing schedules; the runner rechecks consent before dispatch. */
+    public static function resume_schedules() {
+        if (get_option(self::SCHEDULES) && AISEO_Rank_Tracker::has_provider() && !wp_next_scheduled(self::HOOK)) {
+            wp_schedule_event(time() + MINUTE_IN_SECONDS, 'hourly', self::HOOK);
+        }
+    }
+
     public function handle() {
         if (!current_user_can('manage_options')) {
             wp_die(esc_html__('Permission denied.', 'seo-wordpress'), '', array('response' => 403));

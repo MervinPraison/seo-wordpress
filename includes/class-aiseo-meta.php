@@ -40,7 +40,12 @@ class AISEO_Meta {
         add_filter('pre_get_document_title', array($this, 'filter_document_title'), 10, 1);
         add_filter('wp_title', array($this, 'filter_wp_title'), 10, 3);
         add_filter('pre_get_document_title', array($this, 'filter_saved_seo_title'), PHP_INT_MAX);
-        add_filter('document_title_parts', array($this, 'filter_generated_seo_title'), PHP_INT_MAX);
+        if (version_compare(get_bloginfo('version'), '5.8', '>=')) {
+            // WordPress 5.8+ has already joined and escaped the parts at this priority.
+            add_filter('document_title', array($this, 'filter_saved_seo_title'), PHP_INT_MAX);
+        } else {
+            add_filter('document_title_parts', array($this, 'filter_generated_seo_title'), PHP_INT_MAX);
+        }
         add_filter('wp_title', array($this, 'filter_saved_seo_title'), PHP_INT_MAX);
         add_action('wp_head', array($this, 'output_virtual_description'), 2);
         
@@ -848,7 +853,7 @@ class AISEO_Meta {
         return $title;
     }
     
-    /** Run on saved titles only. An empty core value falls through to generated title parts. */
+    /** Filter an assembled title and escape the replacement for HTML output. */
     public function filter_saved_seo_title($title) {
         if ($title === '' || !has_filter('aiseo_title')) {
             return $title;
@@ -857,7 +862,7 @@ class AISEO_Meta {
         return is_string($filtered) && $filtered !== '' ? esc_html($filtered) : $title;
     }
 
-    /** Filter generated titles, including archives, on both legacy and current WordPress. */
+    /** Filter generated titles on WordPress versions without the document_title hook. */
     public function filter_generated_seo_title($parts) {
         if (!has_filter('aiseo_title')) {
             return $parts;

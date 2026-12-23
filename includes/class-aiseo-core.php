@@ -17,10 +17,10 @@ class AISEO_Core {
     private const IMPORT_PRESENTATION_META = array(
         '_aiseo_meta_title', '_aiseo_meta_description', '_aiseo_og_title', '_aiseo_og_description',
         '_aiseo_og_image', '_aiseo_twitter_title', '_aiseo_twitter_description', '_aiseo_twitter_image',
-        '_aiseo_breadcrumb_title',
+        '_aiseo_breadcrumb_title', '_aiseo_focus_keyword', '_aiseo_canonical_url', '_aiseo_primary_category',
+        '_aiseo_primary_topic', '_aiseo_cornerstone', '_aiseo_additional_keywords',
     );
-    private static $import_cache_scope = false;
-    private static $import_cache_dirty = false;
+    private static $migration_cache_scopes = array();
 
     
     /**
@@ -300,9 +300,13 @@ class AISEO_Core {
     }
 
     public function invalidate_discovery_meta($meta_id, $post_id, $key) {
-        if (self::$import_cache_scope && in_array($key, self::IMPORT_PRESENTATION_META, true)) {
-            if (!self::$import_cache_dirty) {
-                self::$import_cache_dirty = true;
+        if ($key === AISEO_Editorial_History::KEY) {
+            return;
+        }
+        if (self::is_bulk_migrating() && in_array($key, self::IMPORT_PRESENTATION_META, true)) {
+            $site_id = get_current_blog_id();
+            if (empty(self::$migration_cache_scopes[$site_id]['discovery'])) {
+                self::$migration_cache_scopes[$site_id]['discovery'] = true;
                 self::clear_discovery_transients();
             }
             return;
@@ -313,23 +317,54 @@ class AISEO_Core {
     }
 
     /**
-     * Coalesce display-field invalidation during an import. Visibility fields still invalidate immediately.
+     * Flush shared caches once after a batch, including partial writes if it fails.
+     * Discovery metadata that controls visibility continues to invalidate immediately.
      */
     public static function with_migration_cache_flush(callable $apply) {
-        if (self::$import_cache_scope) {
+        $site_id = get_current_blog_id();
+        if (isset(self::$migration_cache_scopes[$site_id])) {
             return $apply();
         }
 
-        self::$import_cache_scope = true;
+        self::$migration_cache_scopes[$site_id] = array();
         try {
             return $apply();
         } finally {
-            self::$import_cache_scope = false;
-            if (self::$import_cache_dirty) {
-                self::$import_cache_dirty = false;
+            $dirty = self::$migration_cache_scopes[$site_id];
+            unset(self::$migration_cache_scopes[$site_id]);
+            if (!empty($dirty['discovery'])) {
                 self::clear_discovery_transients();
             }
+            if (!empty($dirty['sitemap'])) {
+                (new AISEO_Sitemap())->clear_cache();
+            }
+            if (!empty($dirty['reports'])) {
+                AISEO_Unified_Report::clear_all_cache();
+                delete_transient('aiseo_dashboard_audit');
+                delete_transient('aiseo_dashboard_counts');
+            }
         }
+    }
+
+    /** Whether the current site is writing a migration batch. */
+    public static function is_bulk_migrating() {
+        return self::$migration_cache_scopes && isset(self::$migration_cache_scopes[get_current_blog_id()]);
+    }
+
+    public static function defer_migration_sitemap_flush() {
+        if (!self::is_bulk_migrating()) {
+            return false;
+        }
+        self::$migration_cache_scopes[get_current_blog_id()]['sitemap'] = true;
+        return true;
+    }
+
+    public static function defer_migration_report_flush() {
+        if (!self::is_bulk_migrating()) {
+            return false;
+        }
+        self::$migration_cache_scopes[get_current_blog_id()]['reports'] = true;
+        return true;
     }
 
     /**

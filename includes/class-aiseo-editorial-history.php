@@ -8,6 +8,7 @@ class AISEO_Editorial_History {
         'noindex', 'nofollow', 'noarchive', 'nosnippet', 'noimageindex', 'robots_index', 'robots_follow',
         'exclude_sitemap', 'og_title', 'og_description', 'twitter_title', 'twitter_description', 'schema_type', 'cornerstone');
     private static $previous = array();
+    private static $import_changes = array();
     private static $reason = '';
 
     public static function init() {
@@ -27,28 +28,65 @@ class AISEO_Editorial_History {
     }
 
     public static function capture($mid, $id, $key) {
-        if (self::tracked($key) && $id) {
-            self::$previous[$id][$key] = get_post_meta($id, $key, true);
+        $site_id = get_current_blog_id();
+        if ($id && self::tracked($key)) {
+            self::$previous[$site_id][$id][$key] = get_post_meta($id, $key, true);
         }
     }
 
     public static function record($mid, $id, $key) {
-        if (!$id || !self::tracked($key) || wp_is_post_revision($id) || !get_post($id)) {
+        if (!$id || !self::tracked($key)) {
             return;
         }
-        $before = current_action() === 'added_post_meta' ? null : (self::$previous[$id][$key] ?? null);
-        unset(self::$previous[$id][$key]);
+        $deferred = class_exists('AISEO_Core') && AISEO_Core::defer_migration_report_flush();
+        $site_id = get_current_blog_id();
+        if (wp_is_post_revision($id) || !get_post($id)) {
+            return;
+        }
+        $before = current_action() === 'added_post_meta' ? null : (self::$previous[$site_id][$id][$key] ?? null);
+        unset(self::$previous[$site_id][$id][$key]);
+        if (empty(self::$previous[$site_id][$id])) {
+            unset(self::$previous[$site_id][$id]);
+        }
         $after = metadata_exists('post', $id, $key) ? get_post_meta($id, $key, true) : null;
-        AISEO_Unified_Report::clear_cache($id);
-        delete_transient('aiseo_dashboard_audit');
-        delete_transient('aiseo_dashboard_counts');
+        if (!$deferred) {
+            AISEO_Unified_Report::clear_cache($id);
+            delete_transient('aiseo_dashboard_audit');
+            delete_transient('aiseo_dashboard_counts');
+        }
         if ($before === $after || is_array($before) || is_array($after) || is_object($before) || is_object($after)) {
             return;
         }
-        $history = self::entries($id);
         $reason = self::$reason ?: (defined('WP_CLI') && WP_CLI ? 'WP-CLI' : (defined('REST_REQUEST') && REST_REQUEST ? 'REST' : 'WordPress'));
-        array_unshift($history, array('id' => wp_generate_uuid4(), 'author' => get_current_user_id(), 'time' => time(),
-            'field' => $key, 'before' => $before, 'after' => $after, 'source' => $reason));
+        $entry = array('id' => wp_generate_uuid4(), 'author' => get_current_user_id(), 'time' => time(),
+            'field' => $key, 'before' => $before, 'after' => $after, 'source' => $reason);
+        if (isset(self::$import_changes[$site_id][$id])) {
+            self::$import_changes[$site_id][$id][] = $entry;
+        } else {
+            self::prepend_entries($id, array($entry));
+        }
+    }
+
+    /** Save the individual undo entries together, while the importer still owns the post lock. */
+    public static function with_import_history($id, callable $write) {
+        $site_id = get_current_blog_id();
+        if (isset(self::$import_changes[$site_id][$id])) {
+            return $write();
+        }
+        self::$import_changes[$site_id][$id] = array();
+        try {
+            return $write();
+        } finally {
+            $entries = self::$import_changes[$site_id][$id];
+            unset(self::$import_changes[$site_id][$id], self::$previous[$site_id][$id]);
+            if ($entries) {
+                self::prepend_entries($id, array_reverse($entries));
+            }
+        }
+    }
+
+    private static function prepend_entries($id, array $entries) {
+        $history = array_merge($entries, self::entries($id));
         update_post_meta($id, self::KEY, self::slash_values(array_slice($history, 0, 30)));
     }
 
