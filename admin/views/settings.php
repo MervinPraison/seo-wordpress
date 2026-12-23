@@ -175,10 +175,12 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
     // Homepage SEO Settings
     $homepage_seo = new AISEO_Homepage_SEO();
     $homepage_settings = array();
-    if (isset($_POST['aiseo_home_title'])) {
+    if (isset($_POST['aiseo_home_title']) && is_string($_POST['aiseo_home_title'])) {
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Preserve supported variables while sanitizing the format.
         $homepage_settings['home_title'] = AISEO_Title_Templates::sanitize_template(wp_unslash($_POST['aiseo_home_title']));
     }
-    if (isset($_POST['aiseo_home_description'])) {
+    if (isset($_POST['aiseo_home_description']) && is_string($_POST['aiseo_home_description'])) {
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Preserve supported variables while sanitizing the format.
         $homepage_settings['home_description'] = AISEO_Title_Templates::sanitize_template(wp_unslash($_POST['aiseo_home_description']));
     }
     if (isset($_POST['aiseo_home_keywords'])) {
@@ -276,6 +278,7 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
             }
         }
         if (isset($_POST['aiseo_extra_profiles']) && is_string($_POST['aiseo_extra_profiles'])) {
+            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Split first so URL sanitization preserves valid percent encoding on each line.
             $extra_profiles = preg_split('/\R/', wp_unslash($_POST['aiseo_extra_profiles']), 51);
             foreach ($extra_profiles as $url) {
                 $url = wp_http_validate_url(esc_url_raw(trim($url)));
@@ -1232,6 +1235,8 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
             }
             $home_fallback_title = $site_tagline !== '' ? ($site_name . ' | ' . $site_tagline) : $site_name;
             $home_fallback_desc = $site_tagline !== '' ? $site_tagline : __('Add a compelling description for your homepage to improve click-through rates from search.', 'seo-wordpress');
+            $home_preview_title = AISEO_Homepage_SEO::format_home_value($homepage_settings['home_title']);
+            $home_preview_description = AISEO_Homepage_SEO::format_home_value($homepage_settings['home_description']);
             ?>
 
             <div class="aiseo-serp-card aiseo-mb-20" id="aiseo-home-serp-preview"
@@ -1239,10 +1244,10 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
                 <div class="aiseo-serp-eyebrow"><?php esc_html_e('Live Homepage Search Preview', 'seo-wordpress'); ?></div>
                 <div class="aiseo-snippet-url"><?php echo esc_html($display_host); ?></div>
                 <div class="aiseo-snippet-title" id="aiseo-home-preview-title" data-fallback="<?php echo esc_attr($home_fallback_title); ?>">
-                    <?php echo esc_html(AISEO_Homepage_SEO::format_home_value($homepage_settings['home_title']) ?: $home_fallback_title); ?>
+                    <?php echo esc_html($home_preview_title !== '' ? $home_preview_title : $home_fallback_title); ?>
                 </div>
                 <div class="aiseo-snippet-description" id="aiseo-home-preview-desc" data-fallback="<?php echo esc_attr($home_fallback_desc); ?>">
-                    <?php echo esc_html(AISEO_Homepage_SEO::format_home_value($homepage_settings['home_description']) ?: $home_fallback_desc); ?>
+                    <?php echo esc_html($home_preview_description !== '' ? $home_preview_description : $home_fallback_desc); ?>
                 </div>
             </div>
 
