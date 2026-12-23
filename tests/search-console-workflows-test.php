@@ -492,6 +492,93 @@ try {
     AISEO_Search_Console::invalidate_connection();
     $check(!$gsc->watched_pages() && !get_option($watch_option) && !wp_next_scheduled($hook),
         'A connection change also removes one-time requests and stops the background job.');
+
+    $manual = $create('manual visibility change');
+    $manual_url = get_permalink($manual);
+    $before_dispatch = count($inspections);
+    $before_budget = (int) get_transient($hour);
+    $make_private_during_refresh = static function ($response, $args, $url) use ($manual) {
+        if ($url === 'https://oauth2.googleapis.com/token') {
+            global $wpdb;
+            // A separate writer can commit a publication change without clearing this request's post cache.
+            $wpdb->update($wpdb->posts, array('post_status' => 'private'), array('ID' => $manual));
+        }
+        return $response;
+    };
+    add_filter('pre_http_request', $make_private_during_refresh, 9, 3);
+    try {
+        $manual_result = $gsc->inspect_page($manual_url);
+    } finally {
+        remove_filter('pre_http_request', $make_private_during_refresh, 9);
+    }
+    $check(is_wp_error($manual_result) && $manual_result->get_error_code() === 'aiseo_gsc_inspection_url'
+        && count($inspections) === $before_dispatch && (int) get_transient($hour) === $before_budget
+        && !$gsc->inspect_page(), 'Manual inspection checks publication again after OAuth and saves no result or quota charge if it changed.');
+
+    $within_batch = array($create('first in dispatch batch'), $create('next permalink changed'), $create('administrator access changed'));
+    list($first_page, $moved_page, $restricted_page) = $within_batch;
+    $check($gsc->change_watch(get_permalink($first_page)) && $gsc->change_watch(get_permalink($moved_page)),
+        'The administrator can queue several recurring checks for the dispatch guard.');
+    (new WP_User($editor))->set_role('administrator');
+    wp_set_current_user($editor);
+    $check($gsc->change_watch(get_permalink($restricted_page)), 'A second administrator can authorize a different recurring check.');
+    wp_set_current_user($admin);
+    $dispatch_watch = get_option($watch_option);
+    $initial_rows = array();
+    foreach ($within_batch as $order => $page_id) {
+        $checked_keys[$page_id] = 'aiseo_gsc_watch_' . hash('sha256',
+            implode("\n", array($dispatch_watch['connection'], $property, $page_id, get_permalink($page_id))));
+        $initial_rows[$page_id] = array('attempted' => time() - 2 * DAY_IN_SECONDS + $order);
+        set_transient($checked_keys[$page_id], $initial_rows[$page_id], WEEK_IN_SECONDS);
+    }
+    $rename_and_revoke = static function ($response, $args, $url) use ($first_page, $moved_page, $editor, $nonce) {
+        if ($url === 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect'
+            && json_decode($args['body'], true)['inspectionUrl'] === get_permalink($first_page)) {
+            global $wpdb;
+            $wpdb->update($wpdb->posts, array('post_name' => 'qa-dispatch-' . $nonce), array('ID' => $moved_page));
+            $wpdb->update($wpdb->usermeta, array('meta_value' => maybe_serialize(array('subscriber' => true))),
+                array('user_id' => $editor, 'meta_key' => $wpdb->get_blog_prefix() . 'capabilities'));
+        }
+        return $response;
+    };
+    add_filter('pre_http_request', $rename_and_revoke, 9, 3);
+    try {
+        do_action($hook);
+    } finally {
+        remove_filter('pre_http_request', $rename_and_revoke, 9);
+    }
+    $check(count($inspections) === $before_dispatch + 1 && end($inspections)['inspectionUrl'] === get_permalink($first_page)
+        && (int) get_transient($hour) === $before_budget + 1 && get_transient($checked_keys[$moved_page]) === $initial_rows[$moved_page]
+        && get_transient($checked_keys[$restricted_page]) === $initial_rows[$restricted_page],
+        'Each recurring dispatch reads fresh permalinks and authority, preserving quota and cadence for skipped pages.');
+    do_action($hook);
+    $checked_keys[] = 'aiseo_gsc_watch_' . hash('sha256', implode("\n", array(
+        $dispatch_watch['connection'], $property, $moved_page, get_permalink($moved_page),
+    )));
+    $check(count($inspections) === $before_dispatch + 2 && end($inspections)['inspectionUrl'] === get_permalink($moved_page)
+        && strpos(get_permalink($moved_page), 'qa-dispatch-' . $nonce) !== false,
+        'The next pass can check the new permalink while leaving the unauthorized page alone.');
+
+    AISEO_Search_Console::invalidate_connection();
+    $one_time = $create('one-time visibility change');
+    $check($gsc->add_watch_posts(array($one_time), true) === array('added' => 1, 'skipped' => 0),
+        'A new one-time check can be queued after reconnecting the test property.');
+    $protect_during_refresh = static function ($response, $args, $url) use ($one_time) {
+        if ($url === 'https://oauth2.googleapis.com/token') {
+            global $wpdb;
+            $wpdb->update($wpdb->posts, array('post_password' => 'protected-fixture'), array('ID' => $one_time));
+        }
+        return $response;
+    };
+    add_filter('pre_http_request', $protect_during_refresh, 9, 3);
+    try {
+        do_action($hook);
+    } finally {
+        remove_filter('pre_http_request', $protect_during_refresh, 9);
+    }
+    $check(count($inspections) === $before_dispatch + 2 && empty(get_option($watch_option)['once'][$one_time]['attempted'])
+        && (int) get_transient($hour) === $before_budget + 2,
+        'A one-time check that becomes password-protected is neither sent nor marked attempted.');
 } finally {
     delete_transient($oauth_key);
     if ($saved_cookie === null) {

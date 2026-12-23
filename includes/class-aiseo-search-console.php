@@ -514,19 +514,20 @@ class AISEO_Search_Console {
         if (!current_user_can('manage_options') || !$this->is_connected()) {
             return null;
         }
-        $key = 'aiseo_gsc_inspection_' . get_current_user_id();
+        $user = get_current_user_id();
+        $key = 'aiseo_gsc_inspection_' . $user;
         if ($url === null) {
             $saved = $this->read_private_report($key);
-            return $saved && $this->inspectable_post($saved['url'], get_current_user_id()) ? $saved : null;
+            return $saved && $this->inspectable_post($saved['url'], $user) ? $saved : null;
         }
-        $post = $this->inspectable_post($url, get_current_user_id());
-        $permalink = $post ? $this->inspectable_permalink($post, get_current_user_id()) : '';
+        $post = $this->inspectable_post($url, $user);
+        $permalink = $post ? $this->inspectable_permalink($post, $user) : '';
         if ($permalink === '') {
             return new WP_Error('aiseo_gsc_inspection_url', __('Enter the permalink of a published page you can edit on this site.', 'seo-wordpress'));
         }
-        return $this->with_inspection_lock(function () use ($key, $permalink) {
+        return $this->with_inspection_lock(function () use ($key, $permalink, $post, $user) {
             $generation = $this->connection_generation();
-            $report = $this->request_inspection($permalink, $generation);
+            $report = $this->request_inspection($permalink, $generation, $post->ID, $user);
             if (is_wp_error($report)) {
                 return $report;
             }
@@ -538,8 +539,8 @@ class AISEO_Search_Console {
         });
     }
 
-    /** Request an indexed URL after the caller's authority and URL have been checked. */
-    private function request_inspection($url, $generation, $before_dispatch = null) {
+    /** Recheck authority and the current permalink before dispatching an inspection. */
+    private function request_inspection($url, $generation, $post_id, $owner, $claim = null) {
         $property = $this->property_url();
         $connection = $this->connection_id();
         if (!$this->generation_is_current($generation)) {
@@ -564,10 +565,16 @@ class AISEO_Search_Console {
         if (!$this->generation_is_current($generation)) {
             return $this->changed_connection_error();
         }
+        // An OAuth refresh or an earlier check in this batch can outlast a status or role change.
+        wp_cache_delete($post_id, 'posts');
+        wp_cache_delete($owner, 'user_meta');
+        if (!user_can($owner, 'manage_options') || $this->inspectable_permalink(get_post($post_id), $owner) !== $url) {
+            return new WP_Error('aiseo_gsc_inspection_url', __('This page is no longer eligible for URL Inspection.', 'seo-wordpress'));
+        }
         if (!set_transient($hour_key, $attempts + 1, HOUR_IN_SECONDS)) {
             return new WP_Error('aiseo_gsc_inspection_quota', __('The URL Inspection limit could not be updated. Try again later.', 'seo-wordpress'));
         }
-        if ($before_dispatch && !$before_dispatch()) {
+        if ($claim && !$claim()) {
             if ($this->generation_is_current($generation)) {
                 set_transient($hour_key, $attempts, HOUR_IN_SECONDS);
             }
@@ -859,7 +866,7 @@ class AISEO_Search_Console {
                     $interval = DAY_IN_SECONDS;
                 }
                 if ($once || !$attempted || $attempted <= time() - $interval) {
-                    $due[] = array('id' => $post_id, 'key' => $key, 'url' => $url, 'saved' => $saved,
+                    $due[] = array('id' => $post_id, 'owner' => $owner, 'key' => $key, 'url' => $url, 'saved' => $saved,
                         'due' => $once['queued'] ?? ($attempted + $interval));
                 }
             }
@@ -871,10 +878,8 @@ class AISEO_Search_Console {
                 $post_id = $item['id'];
                 $claim = null;
                 if (isset($watch['once'][$post_id])) {
-                    $claim = function () use (&$watch, $post_id, $item, $generation) {
-                        $owner = $watch['once'][$post_id]['owner'];
-                        if (!$this->generation_is_current($generation) || !user_can($owner, 'manage_options')
-                            || $this->inspectable_permalink(get_post($post_id), $owner) !== $item['url']) {
+                    $claim = function () use (&$watch, $post_id, $generation) {
+                        if (!$this->generation_is_current($generation)) {
                             return false;
                         }
                         // Persist the attempt before sending. Result-cache eviction or a worker crash must not send it twice.
@@ -887,11 +892,14 @@ class AISEO_Search_Console {
                         return true;
                     };
                 }
-                $report = $this->request_inspection($item['url'], $generation, $claim);
+                $report = $this->request_inspection($item['url'], $generation, $post_id, $item['owner'], $claim);
                 if (!$this->generation_is_current($generation)) {
                     break;
                 }
                 if (is_wp_error($report)) {
+                    if ($report->get_error_code() === 'aiseo_gsc_inspection_url') {
+                        continue;
+                    }
                     if ((!$claim && $report->get_error_code() !== 'aiseo_gsc_inspection_quota')
                         || ($claim && !empty($watch['once'][$post_id]['attempted']))) {
                         $previous = $item['saved']['report'] ?? null;

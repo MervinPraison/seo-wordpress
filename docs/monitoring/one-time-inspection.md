@@ -56,6 +56,8 @@ Drafts, password-protected pages, pages outside the property, and pages you cann
 
 WordPress runs up to three due checks per hour across the shared list. Cron delays or a quota pause can postpone a check. If a request already reached Google and failed, select the page again when you are ready to retry.
 
+If a page becomes private or the person who scheduled it loses access, WordPress skips the request. Remove an obsolete entry from **Scheduled URL checks**.
+
 </Accordion>
 <Accordion title="Does this submit the URL for indexing?">
 

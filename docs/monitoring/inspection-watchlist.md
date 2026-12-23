@@ -50,4 +50,9 @@ Click **View the watchlist** in the confirmation or open **AISEO → Monitoring 
 WordPress processes a small batch at a time and follows the same quota as manual inspections. Bulk additions use the standard interval of about two days after their first check. Use the single-URL form to prioritize a page for daily checks.
 
 </Accordion>
+<Accordion title="What happens after a page or its permissions change?">
+
+WordPress checks the page and the administrator's access again before each request. If the page becomes private or protected, the check is skipped. If the permalink changes during a batch, the next run can pick up the new URL.
+
+</Accordion>
 </AccordionGroup>

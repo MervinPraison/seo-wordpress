@@ -118,6 +118,7 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 == Changelog ==
 
 = 5.6.1 =
+* Recheck publication status, current permalinks and permissions before sending URLs to Google for manual or scheduled index checks.
 * Run a one-time Google index status check on selected posts or pages. Review each result in Scheduled URL checks without setting up a recurring schedule.
 * Select published posts or pages in WordPress and add them to the Search Console URL Inspection watchlist with one bulk action. Checks run in the background under existing quotas.
 * Keep posts marked 410 (Deleted) out of public Markdown, llms listings, the public posts API and the site-wide schema map. IndexNow can still report a removed URL.
