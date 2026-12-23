@@ -118,6 +118,30 @@ try {
     $check($result['fields']['post.meta_title']['changed'] === 1 && get_post_meta($post_id, $meta_key, false) === array($source_value),
         'Apply can be retried after the other request releases its lock.');
 
+    $redirects = new AISEO_Redirects();
+    $path = '/migration-concurrent-' . $post_id;
+    $other_db = new wpdb(DB_USER, DB_PASSWORD, DB_NAME, DB_HOST);
+    $lock = 'aiseo:' . sha1(DB_NAME . ':' . $GLOBALS['wpdb']->prefix . ':redirect-insert');
+    $check((string) $other_db->get_var($other_db->prepare('SELECT GET_LOCK(%s, 0)', $lock)) === '1',
+        'A concurrent redirect writer can hold the shared insert lock.');
+    try {
+        $busy = $redirects->create_redirect($path, '/migration-destination');
+        $check(is_wp_error($busy) && $busy->get_error_code() === 'redirect_busy'
+            && empty($redirects->get_redirects(array('search' => $path))['redirects']), 'A competing redirect write leaves the destination intact.');
+    } finally {
+        $other_db->get_var($other_db->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+        $other_db->close();
+    }
+    $created = $redirects->create_redirect($path, '/migration-destination');
+    $check(is_numeric($created), 'A redirect can be inserted when the shared lock is free.');
+    try {
+        $duplicate = $redirects->create_redirect($path, '/migration-other-destination');
+        $check(is_wp_error($duplicate) && $duplicate->get_error_code() === 'redirect_exists',
+            'A retry preserves the already registered source path.');
+    } finally {
+        $redirects->delete_redirect($created);
+    }
+
     $term_seo = new AISEO_Taxonomy_SEO();
     foreach (array('First test term', 'Second test term') as $name) {
         $inserted = wp_insert_term($name, $slug);

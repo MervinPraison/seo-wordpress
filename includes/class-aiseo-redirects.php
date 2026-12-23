@@ -714,8 +714,6 @@ class AISEO_Redirects {
     }
 
     private function insert_redirect($source, $target, $type, $options, $owner) {
-        global $wpdb;
-
         $validated = $this->validated_redirect($source, $target, $type, $options);
         if (is_wp_error($validated)) {
             return $validated;
@@ -728,11 +726,6 @@ class AISEO_Redirects {
         if ($source_match && get_option('aiseo_db_version') !== '4') {
             return new WP_Error('db_upgrade', __('The database update is required to preserve this matching rule.', 'seo-wordpress'));
         }
-        if ($this->existing_source($source)) {
-            return new WP_Error('redirect_exists', __('Redirect already exists for this URL', 'seo-wordpress'));
-        }
-
-        $table_name = $wpdb->prefix . 'aiseo_redirects';
         $data = [
                 'source_url' => $source,
                 'target_url' => $target,
@@ -747,14 +740,10 @@ class AISEO_Redirects {
             $data['source_match'] = wp_json_encode($source_match, JSON_UNESCAPED_SLASHES);
             $formats[] = '%s';
         }
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom redirects table, no WP equivalent.
-        $result = $wpdb->insert($table_name, $data, $formats);
-        
-        if ($result === false) {
-            return new WP_Error('db_error', __('Failed to create redirect', 'seo-wordpress'));
+        $insert_id = $this->store_redirect_row($source, $data, $formats);
+        if (is_wp_error($insert_id)) {
+            return $insert_id;
         }
-
-        $insert_id = $wpdb->insert_id;
         if (!$is_regex && $owner === '') {
             do_action('aiseo_redirect_created', $source);
         }
@@ -764,6 +753,24 @@ class AISEO_Redirects {
         return $insert_id;
     }
     
+    /** Serialize the indexed duplicate check and insert for every redirect writer. */
+    private function store_redirect_row($source, $data, $formats) {
+        require_once __DIR__ . '/class-aiseo-migration-write-lock.php';
+        $id = AISEO_Migration_Write_Lock::run('redirect-insert', function () use ($source, $data, $formats) {
+            global $wpdb;
+
+            if ($this->existing_source($source)) {
+                return new WP_Error('redirect_exists', __('Redirect already exists for this URL', 'seo-wordpress'));
+            }
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom redirect table.
+            if ($wpdb->insert($wpdb->prefix . 'aiseo_redirects', $data, $formats) === false) {
+                return new WP_Error('db_error', __('Failed to create redirect', 'seo-wordpress'));
+            }
+            return $wpdb->insert_id;
+        });
+        return $id ?? new WP_Error('redirect_busy', __('Another request is saving a redirect. Try again.', 'seo-wordpress'));
+    }
+
     /**
      * Get redirects
      *
