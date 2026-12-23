@@ -16,7 +16,7 @@ Free WordPress SEO tools for content audits, search previews, bulk editing, AI w
 
 Every plugin feature is free, including WooCommerce product schema, redirects, and AI discovery tools. Core SEO works without an AI account. If you want AI writing or image descriptions, connect your own provider. Its usage charges may apply.
 
-**Switching SEO plugins?** Preview and import saved metadata from Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework, Slim SEO, SmartCrawl, and SureRank. [See the dashboard, editor, and bulk tools in 10 screenshots](https://wordpress.org/plugins/seo-wordpress/#screenshots).
+**Switching SEO plugins?** Preview saved metadata from Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework, Slim SEO, SmartCrawl, and SureRank. Review proposed changes while the active source continues handling your site’s SEO output in migration standby. [See the dashboard, editor, and migration tools](https://wordpress.org/plugins/seo-wordpress/#screenshots).
 
 = Find the pages worth fixing first =
 
@@ -57,7 +57,7 @@ Every plugin feature is free, including WooCommerce product schema, redirects, a
 * **Sitemaps for people and search engines.** Add a paginated HTML sitemap for visitors, control what goes into XML sitemaps, and use IndexNow to notify participating search engines when you publish changes.
 * **Automatic URL changes.** Send old post and category URLs to their replacements with 301 redirects, or return 410 Gone for removed content. Use regex rules for URL patterns and CSV import or export for larger moves.
 * **Caching for busy sites.** The plugin caches generated XML sitemaps and AI discovery indexes so repeated crawler visits can reuse the same output.
-* **Migration and backups.** Preview what will change, preserve existing destination values, and review skipped fields. Move supported post metadata from eight SEO plugins. Import supported taxonomy fields from Yoast SEO, Rank Math, All in One SEO, SEOPress, and SureRank. Import compatible rules from Redirection JSON or vendor CSV files.
+* **Migration and backups.** Open AISEO → Migration to preview supported fields and apply them in batches. Keep existing metadata, review skipped fields, and resume from the same browser tab after an interruption. Import compatible redirects separately from Redirection JSON or vendor CSV files. WP-CLI can save a private database snapshot before applying changes.
 * **Multilingual sites and teams.** Work with WPML, Polylang, or TranslatePress for translated URLs and language annotations. Assign SEO permissions by role. Use Easy or Advanced Mode to choose which controls you see, and jump to SEO screens from the WordPress Command Palette where available.
 * **Developer and AI integrations.** Use WP-CLI to preview shorter permalinks or the REST API to retrieve a per-post report with readability, link, and image analysis. Expose SEO abilities through the WordPress MCP Adapter or configure a supported AI provider under **Settings → Connectors** on WordPress 7.0 or later.
 * **Optional keyword rank checks.** Connect your own DataForSEO account and confirm a single check in Monitoring, WP-CLI or REST. In Monitoring, you can also authorize a limited series of weekly checks. The history records matching results. DataForSEO charges for each check.
@@ -88,7 +88,7 @@ The preview shows how your wording could appear. Search engines choose the title
 
 = Can I bring over metadata from another SEO plugin? =
 
-The importer supports Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework, Slim SEO, SmartCrawl, and SureRank. Supported fields vary by source. Back up your site first, open AISEO → Migration, and check a few important pages after switching. Preview saved metadata while your current SEO plugin remains in control. Apply in batches and review any fields flagged for manual attention. Import compatible files through Redirects Manager.
+Back up your site and open **AISEO → Migration**. Choose a source and select **Preview import**. Use **Field report** to review fields that would change, values kept, and items that need attention. Leave overwrite off to protect existing AISEO metadata. Apply the preview in batches, then verify representative URLs after switching the active SEO plugin. [See supported fields and the switching checklist](https://seo.praison.ai/docs/management/migration).
 
 From the command line, run `wp aiseo migrate preflight --user=admin`, then `wp aiseo migrate run yoast --user=admin` for a preview. Substitute your administrator login and source. Add `--apply` only after reviewing the preview. See the [migration guide](https://seo.praison.ai/docs/management/migration) for scope, backups, and switch verification.
 
@@ -120,6 +120,8 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 8. Review several posts together and edit their titles, descriptions, and keywords in the bulk editor.
 9. Write and save alt text beside the image in the WordPress Media Library.
 10. Choose individual crawl cleanup settings, shown here with shortlink removal enabled.
+11. Preview a Yoast SEO migration. Review proposed changes, existing values and flagged fields before applying the import.
+12. See setup detect Yoast SEO and keep its output active while you open the migration preview.
 
 == Changelog ==
 
