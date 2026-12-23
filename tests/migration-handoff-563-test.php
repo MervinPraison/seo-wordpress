@@ -104,6 +104,16 @@ try {
         }
         $created_file = (bool) file_put_contents($fixture_plugin, "<?php\n/* Plugin Name: Cutover test source */\n");
         $assert($created_file && !is_wp_error(activate_plugin($source)), 'Activated a disposable SEO source.');
+        $premium_active = static function ($plugins) {
+            return array_merge($plugins, array('wordpress-seo-premium/wp-seo-premium.php'));
+        };
+        add_filter('option_active_plugins', $premium_active);
+        try {
+            $assert(is_wp_error(AISEO_Migration_Cutover::run('switch', $source, false)),
+                'Cutover refuses to deactivate only one plugin in the Yoast Free and Premium pair.');
+        } finally {
+            remove_filter('option_active_plugins', $premium_active);
+        }
         $preview = AISEO_Migration_Cutover::run('switch', $source, false);
         $assert(!is_wp_error($preview) && is_plugin_active($source) && !get_option(AISEO_Migration_Cutover::OPTION),
             'Cutover preview leaves activation and recovery records unchanged.');

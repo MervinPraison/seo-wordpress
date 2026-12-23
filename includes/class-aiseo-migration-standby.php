@@ -13,6 +13,7 @@ class AISEO_Migration_Standby {
     const OPTION = 'aiseo_migration_standby';
     const SOURCES = array(
         'wordpress-seo/wp-seo.php' => array('Yoast SEO', 'WPSEO_VERSION'),
+        'wordpress-seo-premium/wp-seo-premium.php' => array('Yoast SEO Premium', 'WPSEO_PREMIUM_VERSION'),
         'seo-by-rank-math/rank-math.php' => array('Rank Math', 'RANK_MATH_VERSION'),
         'all-in-one-seo-pack/all_in_one_seo_pack.php' => array('All in One SEO', 'AIOSEO_VERSION'),
         'all-in-one-seo-pack-pro/all_in_one_seo_pack.php' => array('All in One SEO', 'AIOSEO_VERSION'),

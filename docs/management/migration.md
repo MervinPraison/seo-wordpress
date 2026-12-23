@@ -136,7 +136,7 @@ For `migrate run`, add `--apply` after reviewing the preview. The older `import 
 
 ### Switch and roll back from WP-CLI
 
-On a single site with one recognized SEO source active, preview the switch before applying it. The command records which source was deactivated.
+On a single site with one recognized SEO source active, preview the switch before applying it. The command records which source was deactivated. On multisite or when a source uses more than one active plugin, use WordPress's Plugins screen and verify their dependencies before switching.
 
 ```bash
 wp aiseo migrate switch wordpress-seo/wp-seo.php --user=admin
