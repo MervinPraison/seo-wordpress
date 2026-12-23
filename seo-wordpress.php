@@ -208,9 +208,14 @@ function aiseo_activate_site() {
     }
     update_option('aiseo_cron_cleaned_v2', '1', true);
 
-    $sitemap = new AISEO_Sitemap();
-    $sitemap->add_rewrite_rules();
-    flush_rewrite_rules();
+    if (is_multisite()) {
+        // Rebuild on the target site's own request using its permalink structure and active plugins.
+        delete_option('rewrite_rules');
+    } else {
+        $sitemap = new AISEO_Sitemap();
+        $sitemap->add_rewrite_rules();
+        flush_rewrite_rules();
+    }
 
     if (class_exists('AISEO_Roles')) {
         $roles = new AISEO_Roles();
@@ -252,8 +257,8 @@ function aiseo_deactivate_site() {
     wp_unschedule_hook('aiseo_rank_scheduled_check');
     delete_option('aiseo_rank_schedules');
     
-    // Flush rewrite rules
-    flush_rewrite_rules();
+    // Regenerate after WordPress stops loading this plugin and its rewrite hooks.
+    delete_option('rewrite_rules');
 }
 register_deactivation_hook(__FILE__, 'aiseo_deactivate');
 

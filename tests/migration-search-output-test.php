@@ -183,6 +183,12 @@ try {
         $direct_options[$option] = get_option($option, null);
     }
     $templates = new AISEO_Title_Templates();
+    $templates->update_templates(array('post_title' => 'From our blog: %title%', 'post_type_catalogqa_title' => ''), false);
+    $GLOBALS['wp_query'] = new WP_Query();
+    $GLOBALS['wp_query']->is_singular = true;
+    $GLOBALS['wp_query']->queried_object = $catalog;
+    $default_title = array('title' => 'Notebook', 'site' => 'Catalog');
+    $assert($templates->filter_title_parts($default_title) === $default_title, 'The Posts title format leaves unconfigured custom types at their existing WordPress title');
     $assert(AISEO_Title_Templates::sanitize_template('<b>%date%</b> %sep% %sitename%') === '%date% %sep% %sitename%', 'Template sanitation preserves the date variable');
     $assert($templates->update_templates(array(
         'post_type_catalogqa_title' => 'Our %title%',
@@ -195,6 +201,7 @@ try {
     $assert($templates->format_post_title($catalog) === 'Our Notebook'
         && $templates->format_post_description($catalog) === 'A pocket notebook. Catalog'
         && !isset($templates->get_templates()['post_type_unregistered_title']), 'Apply custom type formats and reject unknown scopes');
+    $assert($templates->filter_title_parts($default_title) === array('title' => 'Our Notebook'), 'A saved custom type format changes its document title');
     $GLOBALS['wp_query'] = new WP_Query();
     $GLOBALS['wp_query']->is_tax = true;
     $term = get_term($subject['term_id']);

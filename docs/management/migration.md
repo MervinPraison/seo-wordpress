@@ -35,7 +35,11 @@ Choose **Preview import** for the source. Expand **Field report** to see which f
 </Step>
 <Step title="Apply and check the output">
 
-Choose **Apply this import**. Post batches show their progress and can be paused or retried on the current screen. Optional author, taxonomy, template and site settings run in a separate step. Download the post review CSV to see every flagged post field from the completed batches. Compare the finished report with the preview before switching.
+Choose **Apply this import**. Pause between post batches or retry a failed step. Optional author, taxonomy, template and site settings run in a separate step.
+
+If you reload the page, select **Resume migration** within 24 hours in the same tab and with the same WordPress account. The browser keeps progress and counts when session storage is available. **Discard saved progress** drops that checkpoint and keeps changes already applied.
+
+Download the post review CSV for batches completed on the current page. To collect a fresh list of flagged records after a reload or interrupted response, run another preview. Compare the finished report with the preview before switching.
 
 </Step>
 </Steps>

@@ -66,7 +66,7 @@ class AISEO_Import_Export_CLI {
      * : Include supported author archive metadata on a single site (Yoast or Rank Math).
      *
      * [--include-settings]
-     * : Include supported site verification codes.
+     * : Include supported site verification codes and explicit indexing rules.
      *
      * [--format=<format>]
      * : Format the migration report as table or json.
@@ -225,6 +225,9 @@ class AISEO_Import_Export_CLI {
      * [--apply]
      * : Write the transferred fields.
      *
+     * [--snapshot=<file>]
+     * : With --apply, export the configured database to a new SQL file before changing metadata. Use a private directory outside the web root.
+     *
      * [--post-type=<type>]
      * : Public post type to import. Defaults to all public types.
      *
@@ -259,7 +262,7 @@ class AISEO_Import_Export_CLI {
      * : Include supported author archive metadata on a single site (Yoast or Rank Math).
      *
      * [--include-settings]
-     * : Include supported site verification codes.
+     * : Include supported site verification codes and explicit indexing rules.
      *
      * [--format=<format>]
      * : Output format.
@@ -279,6 +282,9 @@ class AISEO_Import_Export_CLI {
         $apply = !empty($assoc_args['apply']);
         if ($apply && !empty($assoc_args['dry-run'])) {
             WP_CLI::error('Choose either --apply or --dry-run.');
+        }
+        if (!$apply && isset($assoc_args['snapshot'])) {
+            WP_CLI::error('Use --snapshot with --apply. A preview writes no files.');
         }
         $this->run_metadata($args, $assoc_args, !$apply);
     }
@@ -393,11 +399,61 @@ class AISEO_Import_Export_CLI {
             $options['after_id'] = $this->integer_option($assoc_args, 'after-id', 0);
         }
 
+        $snapshot = isset($assoc_args['snapshot']) ? $this->create_database_snapshot($assoc_args['snapshot']) : null;
         $result = (new AISEO_Import_Export())->import_from($source, $options);
         if (is_wp_error($result)) {
             WP_CLI::error($result->get_error_message());
         }
+        if ($snapshot !== null) {
+            $result['snapshot'] = $snapshot;
+        }
         return $result;
+    }
+
+    /** Make an optional, private database recovery point before attempting a migration. */
+    private function create_database_snapshot($requested) {
+        if (!current_user_can('manage_options') || (is_multisite() && !is_super_admin())) {
+            WP_CLI::error('Use a site administrator or multisite super administrator to export a database snapshot.');
+        }
+        $directory = realpath(dirname($requested));
+        $name = basename($requested);
+        if ($directory === false || substr($name, -4) !== '.sql' || !is_dir($directory) || (fileperms($directory) & 0077) !== 0) {
+            WP_CLI::error('Choose a new .sql file in a private directory with mode 0700.');
+        }
+
+        $uploads = wp_get_upload_dir();
+        foreach (array(ABSPATH, WP_CONTENT_DIR, $_SERVER['DOCUMENT_ROOT'] ?? '', $uploads['basedir'] ?? '') as $public_root) {
+            $public_path = $public_root !== '' ? realpath($public_root) : false;
+            if ($public_path !== false && strpos(trailingslashit(wp_normalize_path($directory)), trailingslashit(wp_normalize_path($public_path))) === 0) {
+                WP_CLI::error('Store the snapshot outside the web and WordPress directories.');
+            }
+        }
+
+        $destination = $directory . DIRECTORY_SEPARATOR . $name;
+        if (file_exists($destination) || is_link($destination)) {
+            WP_CLI::error('The requested snapshot file already exists.');
+        }
+        $temp = tempnam($directory, '.aiseo-snapshot-');
+        if ($temp === false || dirname($temp) !== $directory || !chmod($temp, 0600)) {
+            if ($temp !== false) {
+                wp_delete_file($temp);
+            }
+            WP_CLI::error('Could not create a private database snapshot file.');
+        }
+
+        try {
+            $command = 'db export ' . escapeshellarg($temp) . ' --single-transaction --quick --skip-lock-tables';
+            $result = WP_CLI::runcommand($command, array('return' => 'all', 'exit_error' => false));
+            clearstatcache(true, $temp);
+            // Publish without replacing a file created since the initial path check.
+            $written = $result->return_code === 0 && filesize($temp) > 0 && link($temp, $destination);
+        } finally {
+            wp_delete_file($temp);
+        }
+        if (!$written) {
+            WP_CLI::error('The database snapshot could not be created. Check the destination and run wp db export separately to diagnose the database client.');
+        }
+        return $destination;
     }
 
     /** Print the import or preview report. */
@@ -406,6 +462,9 @@ class AISEO_Import_Export_CLI {
         if (($assoc_args['format'] ?? 'table') === 'json') {
             WP_CLI::line(wp_json_encode($result));
             return;
+        }
+        if (isset($result['snapshot'])) {
+            WP_CLI::log('Database snapshot: ' . $result['snapshot']);
         }
         $this->print_outcomes($result['fields']);
         if ($result['unsupported']) {

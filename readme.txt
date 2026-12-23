@@ -124,7 +124,8 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 == Changelog ==
 
 = 5.6.1 =
-* Preview and apply competitor post metadata in resumable batches. Protect existing fields and keep the active source in charge of overlapping SEO output during migration.
+* Preview and apply competitor post metadata in resumable batches. Recover a paused import after reloading its tab, protect existing fields and keep the active source in charge of overlapping SEO output.
+* Optionally save a private database snapshot before applying a migration in WP-CLI.
 * Restore WP-CLI reporting, isolate export commands, and add explicit user checks and migration preflight.
 * Preserve more source fields, including assigned WooCommerce primary categories, social images with local media, and supported author and indexing settings.
 * Preserve existing sitemap addresses and tighten public agent discovery, including noindex and zero-snippet rules. Inspect the HTTP status of the MCP Server Card and Agent Skills index from URL access.

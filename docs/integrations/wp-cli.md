@@ -89,7 +89,7 @@ wp aiseo export csv --output=aiseo-review.csv --user=admin
 wp help aiseo redirects
 ```
 
-Run the commands with the account that can edit the destination posts. Preflight, preview and verify inspect stored metadata without saving SEO data. To resume a batch, pass the returned `next_after_id` with the same source and scope. Add `--apply` to `migrate run` only after you have reviewed the preview. Use `--skip-posts` with the available term, template, author and verification options to apply those scopes independently. Batch JSON includes review records for that page. See [field coverage and switch verification](/docs/management/migration).
+Run the commands with the account that can edit the destination posts. Preflight, preview and verify inspect stored metadata without saving SEO data. To resume a batch, pass the returned `next_after_id` with the same source and scope. Add `--apply` to `migrate run` only after you have reviewed the preview. Use `--skip-posts` with the available term, template, author and verification options to apply those scopes independently. With `--apply`, use `--snapshot=<file>` to save a private database backup before migration. Batch JSON includes review records for that page. See [field coverage and switch verification](/docs/management/migration) and [database snapshots](/docs/management/backup-restore).
 
 ## Start with a small task
 

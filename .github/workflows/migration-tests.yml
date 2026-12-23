@@ -58,15 +58,39 @@ jobs:
             wp --path="$wp_path" --user=reviewer eval-file "$test"
           done
 
+          snapshot_dir="$(mktemp -d)"
+          post_id="$(wp --path="$wp_path" post create --post_status=publish --post_title="Snapshot fixture" --porcelain)"
+          wp --path="$wp_path" post meta add "$post_id" _aiseo_meta_title "Title before migration"
+          wp --path="$wp_path" post meta add "$post_id" _yoast_wpseo_title "Imported title"
+          wp --path="$wp_path" --user=reviewer aiseo migrate run yoast --apply --overwrite \
+            --snapshot="$snapshot_dir/before.sql"
+          test "$(wp --path="$wp_path" post meta get "$post_id" _aiseo_meta_title)" = "Imported title"
+          wp --path="$wp_path" db import "$snapshot_dir/before.sql"
+          test "$(wp --path="$wp_path" post meta get "$post_id" _aiseo_meta_title)" = "Title before migration"
+          rm "$snapshot_dir/before.sql"
+          rmdir "$snapshot_dir"
+
           wp --path="$wp_path" plugin deactivate seo-wordpress
           wp --path="$wp_path" core multisite-convert --skip-config
           wp --path="$wp_path" config set MULTISITE true --raw
           wp --path="$wp_path" config set SUBDOMAIN_INSTALL false --raw
           wp --path="$wp_path" config set DOMAIN_CURRENT_SITE migration.test
           wp --path="$wp_path" config set PATH_CURRENT_SITE /
+          wp --path="$wp_path" rewrite structure "/network-parent/%postname%/"
           wp --path="$wp_path" plugin activate seo-wordpress --network
           wp --path="$wp_path" --user=reviewer site create --slug=subsite --title=Subsite
           fixture_wp=(wp --path="$wp_path" --url=http://migration.test/subsite)
           test "$("${fixture_wp[@]}" option get aiseo_migration_standby)" = 1
           test "$("${fixture_wp[@]}" option get aiseo_enable_llms)" = 0
           test "$("${fixture_wp[@]}" option pluck aiseo_agent_settings link_headers)" = 0
+          "${fixture_wp[@]}" eval-file - <<'PHP'
+          <?php
+          if (get_option('rewrite_rules', false) !== false) {
+              WP_CLI::error('Network site creation persisted rewrite rules from another site.');
+          }
+          $rules = $GLOBALS['wp_rewrite']->wp_rewrite_rules();
+          if (!in_array('index.php?aiseo_sitemap=index', $rules, true)
+              || strpos(implode("\n", array_keys($rules)), 'network-parent') !== false) {
+              WP_CLI::error('The subsite did not build its own sitemap and permalink rules.');
+          }
+          PHP

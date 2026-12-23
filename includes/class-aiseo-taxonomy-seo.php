@@ -400,19 +400,7 @@ class AISEO_Taxonomy_SEO {
             return;
         }
 
-        $taxonomy = $term->taxonomy;
-        $all_meta = get_option(self::OPTION_KEY, array());
-        if (!is_array($all_meta)) {
-            $all_meta = array();
-        }
-        if (!isset($all_meta[$taxonomy]) || !is_array($all_meta[$taxonomy])) {
-            $all_meta[$taxonomy] = array();
-        }
-
-        $existing = isset($all_meta[$taxonomy][$term_id]) && is_array($all_meta[$taxonomy][$term_id])
-            ? $all_meta[$taxonomy][$term_id]
-            : array();
-        $meta = $existing;
+        $meta = array();
 
         if (isset($_POST['aiseo_title'])) {
             $meta['title'] = sanitize_text_field(wp_unslash($_POST['aiseo_title']));
@@ -445,8 +433,7 @@ class AISEO_Taxonomy_SEO {
         $meta['noindex'] = isset($_POST['aiseo_noindex']);
         $meta['nofollow'] = isset($_POST['aiseo_nofollow']);
 
-        $all_meta[$taxonomy][$term_id] = $meta;
-        update_option(self::OPTION_KEY, $all_meta);
+        $this->update_term_meta($term_id, $term->taxonomy, $meta);
     }
 
     /**
@@ -490,23 +477,56 @@ class AISEO_Taxonomy_SEO {
      * @return bool Success.
      */
     public function update_term_meta($term_id, $taxonomy, $meta) {
-        return $this->update_term_meta_batch(array(array($term_id, $taxonomy, $meta)));
+        $outcomes = $this->write_term_meta_batch(array(array($term_id, $taxonomy, $meta)), true);
+        return in_array('changed', $outcomes[$taxonomy][$term_id] ?? array(), true);
     }
 
-    /** Save a group of authorized term updates with one write to the shared option. */
-    public function update_term_meta_batch($updates) {
-        $all_meta = get_option(self::OPTION_KEY, array());
-        if (!is_array($all_meta)) {
-            $all_meta = array();
-        }
-        foreach ($updates as list($term_id, $taxonomy, $meta)) {
-            if (!isset($all_meta[$taxonomy]) || !is_array($all_meta[$taxonomy])) {
-                $all_meta[$taxonomy] = array();
+    /** Merge authorized fields under the shared option lock and report each final outcome. */
+    public function write_term_meta_batch($updates, $overwrite) {
+        return AISEO_Migration_Write_Lock::run(self::OPTION_KEY, function () use ($updates, $overwrite) {
+            wp_cache_delete('alloptions', 'options');
+            wp_cache_delete('notoptions', 'options');
+            wp_cache_delete(self::OPTION_KEY, 'options');
+            $all_meta = (array) get_option(self::OPTION_KEY, array());
+            $outcomes = array();
+            $changed = false;
+            foreach ($updates as list($term_id, $taxonomy, $meta)) {
+                $existing = (array) ($all_meta[$taxonomy][$term_id] ?? array());
+                $allowed = array_intersect_key($meta, array_flip($this->meta_fields));
+                $pending = array();
+                foreach ($allowed as $field => $value) {
+                    if (array_key_exists($field, $existing)) {
+                        if ($existing[$field] === $value) {
+                            $outcomes[$taxonomy][$term_id][$field] = 'unchanged';
+                            continue;
+                        }
+                        if (!$overwrite) {
+                            $outcomes[$taxonomy][$term_id][$field] = 'preserved';
+                            continue;
+                        }
+                    }
+                    $pending[$field] = $value;
+                    $outcomes[$taxonomy][$term_id][$field] = 'changed';
+                }
+                if ($pending) {
+                    if (!isset($all_meta[$taxonomy]) || !is_array($all_meta[$taxonomy])) {
+                        $all_meta[$taxonomy] = array();
+                    }
+                    $all_meta[$taxonomy][$term_id] = $this->merge_term_meta($pending, $existing);
+                    $changed = true;
+                }
             }
-            $existing = $all_meta[$taxonomy][$term_id] ?? array();
-            $all_meta[$taxonomy][$term_id] = $this->merge_term_meta($meta, is_array($existing) ? $existing : array());
-        }
-        return update_option(self::OPTION_KEY, $all_meta);
+            if ($changed && !update_option(self::OPTION_KEY, $all_meta)) {
+                foreach ($outcomes as &$terms) {
+                    foreach ($terms as &$fields) {
+                        $fields = array_replace($fields, array_fill_keys(array_keys($fields, 'changed', true), 'failed'));
+                    }
+                    unset($fields);
+                }
+                unset($terms);
+            }
+            return $outcomes;
+        });
     }
 
     private function merge_term_meta($meta, $existing) {

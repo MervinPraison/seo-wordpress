@@ -929,52 +929,11 @@ class AISEO_Import_Export {
                 continue;
             }
 
-            $metadata = $post_data['metadata'];
-            $updated = false;
-            $failed = false;
-
-            $product = $post->post_type === 'product' && is_object_in_taxonomy('product', 'product_cat');
-            foreach ($metadata as $key => $value) {
-                $key = sanitize_key($key);
-                $meta_key = $this->allowed_import_meta_key($key);
-                if (!$meta_key) {
-                    continue;
-                }
-
-                if (!is_scalar($value)) {
-                    continue;
-                }
-                $raw_value = is_bool($value) ? (string) (int) $value : (string) $value;
-                $value = $this->sanitize_import_meta_value($key, $raw_value);
-                if ($value === '' && ($raw_value !== '' || !$options['overwrite'])) {
-                    continue;
-                }
-                if (($key === 'primary_product_category' && !$product) || ($key === 'primary_category' && $product
-                    && array_key_exists('primary_product_category', $metadata))) {
-                    continue;
-                }
-                if ($value !== '' && $value !== '0') {
-                    if (in_array($key, array('primary_category', 'primary_product_category'), true)
-                        && ($product ? !AISEO_Breadcrumbs::assigned_product_category($post_id, $value)
-                            : (!ctype_digit($value) || !has_category((int) $value, $post_id)))) {
-                        continue;
-                    }
-                    if ($key === 'primary_topic' && !AISEO_Breadcrumbs::assigned_topic($post_id, $value)) {
-                        continue;
-                    }
-                }
-                $existing = get_post_meta($post_id, $meta_key, true);
-                if ($existing === $value || ((!$options['overwrite'] || $options['skip_existing'])
-                    && metadata_exists('post', $post_id, $meta_key))) {
-                    continue;
-                }
-                if (update_post_meta($post_id, $meta_key, wp_slash($value))) {
-                    $updated = true;
-                } else {
-                    $failed = true;
-                }
-            }
-            
+            $outcomes = AISEO_Migration_Write_Lock::run('post-' . $post_id, function () use ($post, $post_data, $options) {
+                return $this->restore_post_fields($post, $post_data['metadata'], $options);
+            });
+            $updated = $outcomes['updated'] ?? false;
+            $failed = $outcomes['failed'] ?? true;
             $any_update = $any_update || $updated;
             $results[$failed ? 'failed' : ($updated ? 'success' : 'skipped')]++;
         }
@@ -988,6 +947,58 @@ class AISEO_Import_Export {
         return $results;
     }
     
+    private function restore_post_fields($post, $metadata, $options) {
+        $post_id = $post->ID;
+        $overwrite = $options['overwrite'] && !$options['skip_existing'];
+        $updated = false;
+        $failed = false;
+        wp_cache_delete($post_id, 'post_meta');
+
+        $product = $post->post_type === 'product' && is_object_in_taxonomy('product', 'product_cat');
+        foreach ($metadata as $key => $value) {
+            $key = sanitize_key($key);
+            $meta_key = $this->allowed_import_meta_key($key);
+            if (!$meta_key) {
+                continue;
+            }
+
+            if (!is_scalar($value)) {
+                continue;
+            }
+            $raw_value = is_bool($value) ? (string) (int) $value : (string) $value;
+            $value = $this->sanitize_import_meta_value($key, $raw_value);
+            if ($value === '' && ($raw_value !== '' || !$options['overwrite'])) {
+                continue;
+            }
+            if (($key === 'primary_product_category' && !$product) || ($key === 'primary_category' && $product
+                && array_key_exists('primary_product_category', $metadata))) {
+                continue;
+            }
+            if ($value !== '' && $value !== '0') {
+                if (in_array($key, array('primary_category', 'primary_product_category'), true)
+                    && ($product ? !AISEO_Breadcrumbs::assigned_product_category($post_id, $value)
+                        : (!ctype_digit($value) || !has_category((int) $value, $post_id)))) {
+                    continue;
+                }
+                if ($key === 'primary_topic' && !AISEO_Breadcrumbs::assigned_topic($post_id, $value)) {
+                    continue;
+                }
+            }
+            $existing = get_post_meta($post_id, $meta_key, true);
+            if ($existing === $value) {
+                continue;
+            }
+            $outcome = self::import_field_outcome($value, $existing, metadata_exists('post', $post_id, $meta_key), $overwrite);
+            if ($outcome === 'changed') {
+                $outcome = $this->write_post_field($post_id, $meta_key, $value, $overwrite, false);
+            }
+            $updated = $updated || $outcome === 'changed';
+            $failed = $failed || $outcome === 'failed';
+        }
+
+        return array('updated' => $updated, 'failed' => $failed);
+    }
+
     /** Import saved Yoast search and social metadata. */
     public function import_from_yoast($options = array()) {
         return $this->migrate_metadata('yoast', $options);
@@ -1024,38 +1035,14 @@ class AISEO_Import_Export {
         foreach ($posts as $post_id => $fields) {
             $processed++;
             if (current_user_can('edit_post', $post_id)) {
-                $changed = false;
-                $failed = false;
-                foreach ($fields as $key => $value) {
-                    if (isset($options['only_fields']) && !isset($options['only_fields'][$key])) {
-                        continue;
-                    }
-                    $meta_key = $this->allowed_import_meta_key($key);
-                    if (!$meta_key) {
-                        if ($value === null && !empty($options['report'])) {
-                            $this->record_import_outcome($results, 'post', $post_id, $key, 'review');
-                        }
-                        continue;
-                    }
-                    $existing = get_post_meta($post_id, $meta_key, true);
-                    $protected = in_array($key, array_merge(array('primary_category', 'primary_product_category', 'primary_topic'), self::robot_import_fields()), true)
-                        ? metadata_exists('post', $post_id, $meta_key)
-                        : $existing !== '';
-                    $outcome = self::import_field_outcome($value, $existing, $protected, $options['overwrite']);
-                    if ($outcome === 'changed') {
-                        if ($preview || update_post_meta($post_id, $meta_key, wp_slash($value))) {
-                            $changed = true;
-                            $results['imported_fields'][$key] = ($results['imported_fields'][$key] ?? 0) + 1;
-                        } else {
-                            $failed = true;
-                            $outcome = 'failed';
-                        }
-                    }
-                    if (!empty($options['report'])) {
-                        $this->record_import_outcome($results, 'post', $post_id, $key, $outcome);
-                    }
+                $process = function () use ($post_id, $fields, $options, $preview, &$results) {
+                    return $this->migrate_post_fields($post_id, $fields, $options, $preview, $results);
+                };
+                $outcome = $preview ? $process() : AISEO_Migration_Write_Lock::run('post-' . $post_id, $process);
+                $results[$outcome ?? 'failed']++;
+                if ($outcome === null && !empty($options['report'])) {
+                    $this->record_import_outcome($results, 'post', $post_id, 'destination_busy', 'failed');
                 }
-                $results[$failed ? 'failed' : ($changed ? 'success' : 'skipped')]++;
             } else {
                 $results['failed']++;
                 if (!empty($options['report'])) {
@@ -1074,6 +1061,109 @@ class AISEO_Import_Export {
             return $scan;
         }
         return $results + ($scan ?? array());
+    }
+
+    private function migrate_post_fields($post_id, $fields, $options, $preview, &$results) {
+        if (!$preview) {
+            wp_cache_delete($post_id, 'post_meta');
+        }
+        $changed = false;
+        $failed = false;
+        foreach ($fields as $key => $value) {
+            if (isset($options['only_fields']) && !isset($options['only_fields'][$key])) {
+                continue;
+            }
+            $meta_key = $this->allowed_import_meta_key($key);
+            if (!$meta_key) {
+                if ($value === null && !empty($options['report'])) {
+                    $this->record_import_outcome($results, 'post', $post_id, $key, 'review');
+                }
+                continue;
+            }
+            $existing = get_post_meta($post_id, $meta_key, true);
+            $fill_blank = !in_array($key, array_merge(array('primary_category', 'primary_product_category', 'primary_topic'), self::robot_import_fields()), true);
+            $protected = $fill_blank ? $existing !== '' : metadata_exists('post', $post_id, $meta_key);
+            $outcome = self::import_field_outcome($value, $existing, $protected, $options['overwrite']);
+            if ($outcome === 'changed' && !$preview) {
+                $outcome = $this->write_post_field($post_id, $meta_key, $value, $options['overwrite'], $fill_blank);
+            }
+            if ($outcome === 'changed') {
+                $changed = true;
+                $results['imported_fields'][$key] = ($results['imported_fields'][$key] ?? 0) + 1;
+            }
+            $failed = $failed || $outcome === 'failed';
+            if (!empty($options['report'])) {
+                $this->record_import_outcome($results, 'post', $post_id, $key, $outcome);
+            }
+        }
+
+        return $failed ? 'failed' : ($changed ? 'success' : 'skipped');
+    }
+
+    /** Claim a missing destination through the WordPress metadata API. */
+    private function write_post_field($post_id, $key, $value, $overwrite, $fill_blank) {
+        if ($overwrite) {
+            return update_post_meta($post_id, $key, wp_slash($value)) ? 'changed' : 'failed';
+        }
+        if ($fill_blank && metadata_exists('post', $post_id, $key)) {
+            return $this->fill_blank_post_field($post_id, $key, $value);
+        }
+
+        $inserted = add_post_meta($post_id, $key, wp_slash($value), true);
+        if (!$inserted) {
+            wp_cache_delete($post_id, 'post_meta');
+            return metadata_exists('post', $post_id, $key) ? 'preserved' : 'failed';
+        }
+        if (is_int($inserted) && count(get_post_meta($post_id, $key, false)) > 1) {
+            // Undo only this insertion if an editor added a row during WordPress's unique check.
+            $added = get_metadata_by_mid('post', $inserted);
+            if ($added && (int) $added->post_id === $post_id && $added->meta_key === $key) {
+                return delete_metadata_by_mid('post', $inserted) ? 'preserved' : 'failed';
+            }
+        }
+        return 'changed';
+    }
+
+    /** Update an empty legacy field only while its stored bytes still match. */
+    private function fill_blank_post_field($post_id, $key, $value) {
+        global $wpdb;
+
+        $stored = get_post_meta($post_id, $key, false);
+        if ($stored !== array('')) {
+            return 'preserved';
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Capture the exact row before a conditional write.
+        $mid = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s AND BINARY meta_value = '' ORDER BY meta_id LIMIT 1",
+            $post_id, $key
+        ));
+        if (!$mid) {
+            return 'preserved';
+        }
+
+        $value = sanitize_meta($key, $value, 'post', get_post_type($post_id));
+        $handled = apply_filters('update_post_metadata', null, $post_id, $key, $value, '');
+        if ($handled !== null) {
+            return $handled ? 'changed' : 'failed';
+        }
+
+        do_action('update_post_meta', $mid, $post_id, $key, $value);
+        $encoded = maybe_serialize($value);
+        do_action('update_postmeta', $mid, $post_id, $key, $encoded);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- WP's previous-value argument treats an empty string as an unguarded update.
+        $updated = $wpdb->query($wpdb->prepare(
+            "UPDATE {$wpdb->postmeta} SET meta_value = %s WHERE meta_id = %d AND BINARY meta_value = ''",
+            $encoded, $mid
+        ));
+        if (!$updated) {
+            return $updated === 0 ? 'preserved' : 'failed';
+        }
+
+        wp_cache_delete($post_id, 'post_meta');
+        do_action('updated_post_meta', $mid, $post_id, $key, $value);
+        do_action('updated_postmeta', $mid, $post_id, $key, $encoded);
+        return 'changed';
     }
 
     /** Refresh content health and counts after imports from any entry point. */
@@ -1314,27 +1404,30 @@ class AISEO_Import_Export {
             if ($changed) {
                 $pending[] = array($id, $term->taxonomy, $changed);
                 if (count($pending) === 100) {
-                    $this->save_term_batch($taxonomy_seo, $pending, $options['dry_run'], $results);
+                    $this->save_term_batch($taxonomy_seo, $pending, $options, $results);
                     $pending = array();
                 }
             }
         }
         if ($pending) {
-            $this->save_term_batch($taxonomy_seo, $pending, $options['dry_run'], $results);
+            $this->save_term_batch($taxonomy_seo, $pending, $options, $results);
         }
         if (is_wp_error($terms->getReturn())) {
             $this->record_import_outcome($results, 'term', 0, 'source', 'failed');
         }
     }
 
-    private function save_term_batch($taxonomy_seo, $pending, $dry_run, &$results) {
-        $saved = $dry_run || $taxonomy_seo->update_term_meta_batch($pending);
-        foreach ($pending as list($id, , $fields)) {
+    private function save_term_batch($taxonomy_seo, $pending, $options, &$results) {
+        $outcomes = $options['dry_run'] ? array() : $taxonomy_seo->write_term_meta_batch($pending, $options['overwrite']);
+        foreach ($pending as list($id, $taxonomy, $fields)) {
+            $changed = false;
             foreach (array_keys($fields) as $field) {
-                $this->record_import_outcome($results, 'term', $id, $field, $saved ? 'changed' : 'failed');
+                $outcome = $options['dry_run'] ? 'changed' : ($outcomes[$taxonomy][$id][$field] ?? 'failed');
+                $this->record_import_outcome($results, 'term', $id, $field, $outcome);
+                $changed = $changed || $outcome === 'changed';
             }
+            $results['terms'] += (int) $changed;
         }
-        $results['terms'] += $saved ? count($pending) : 0;
     }
 
     /** Read source title options consistently across template and indexing previews. */

@@ -548,6 +548,7 @@ class AISEO_Admin {
                 true
             );
             wp_localize_script('aiseo-bulk', 'aiseoBulk', array(
+                'migrationScope' => get_current_blog_id() . ':' . get_current_user_id(),
                 'i18n' => array(
                     'selectPosts' => __('Please select at least one post', 'seo-wordpress'),
                     'processing' => __('Processing', 'seo-wordpress'),
@@ -598,6 +599,13 @@ class AISEO_Admin {
                     'importPause' => __('Pause after this batch', 'seo-wordpress'),
                     'importPaused' => __('Paused. Resume from the last completed batch.', 'seo-wordpress'),
                     'importResumePaused' => __('Resume migration', 'seo-wordpress'),
+                    'importRecovered' => __('Saved progress was found for this tab. Resume from the last completed batch.', 'seo-wordpress'),
+                    'importDiscard' => __('Discard saved progress', 'seo-wordpress'),
+                    'importDiscarded' => __('Saved progress was discarded. Changes already applied are kept.', 'seo-wordpress'),
+                    'importModePreview' => __('Preview', 'seo-wordpress'),
+                    'importModeApply' => __('Apply', 'seo-wordpress'),
+                    'importInterruptedApply' => __('A request can save fields before its response is interrupted. Those fields may appear as already matching after you resume.', 'seo-wordpress'),
+                    'importEarlierReviewRows' => __('The results include totals from before the reload. The CSV and example records cover the batches completed since the reload.', 'seo-wordpress'),
                     'importInterrupted' => __('This step did not finish. Completed batches are kept.', 'seo-wordpress'),
                     'importSettingsStage' => __('Processing author, taxonomy, template and site settings selections…', 'seo-wordpress'),
                     'importPostCount' => __('Posts', 'seo-wordpress'),

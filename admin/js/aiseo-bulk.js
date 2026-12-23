@@ -1038,6 +1038,14 @@
                 }
                 $report.append($details);
             }
+            if (data.interruptedApply) {
+                $report.append($('<p></p>').text(text('importInterruptedApply',
+                    'A request can save fields before its response is interrupted. Those fields may appear as already matching after you resume.')));
+            }
+            if (data.earlierReviewRows) {
+                $report.append($('<p></p>').text(text('importEarlierReviewRows',
+                    'The results include totals from before the reload. The CSV and example records cover the batches completed since the reload.')));
+            }
             if (data.reviewChunks.length) {
                 $report.append($('<button type="button" class="button"></button>')
                     .text(text('importReviewDownload', 'Download post review CSV'))
@@ -1092,155 +1100,310 @@
             }
         }
 
-        $('.aiseo-import-btn').on('click', function () {
+        var migrationKey = window.aiseoBulk && aiseoBulk.migrationScope
+            ? 'aiseo:migration:v1:' + aiseoAdmin.ajaxUrl + ':' + aiseoBulk.migrationScope
+            : '';
+        var migrationMaxAge = 24 * 60 * 60 * 1000;
+
+        function clearMigrationCheckpoint() {
+            if (!migrationKey) {
+                return;
+            }
+            try {
+                window.sessionStorage.removeItem(migrationKey);
+            } catch (error) {
+                // The current page can still retry a batch without browser storage.
+            }
+        }
+
+        function saveMigrationCheckpoint(state, report) {
+            if (!migrationKey || state.stage === 'legacy') {
+                return;
+            }
+            // Keep only progress and aggregate counts. Per-post review rows and nonces stay in memory.
+            var checkpoint = $.extend({}, state, {
+                updated_at: Date.now(),
+                earlierReviewRows: report.earlierReviewRows || report.reviewChunks.length > 0 || Object.keys(report.examples).length > 0,
+                summary: {
+                    count: report.count,
+                    terms: report.terms,
+                    templates: report.templates,
+                    authors: report.authors,
+                    settings: report.settings,
+                    fields: report.fields,
+                    unsupported: report.unsupported
+                }
+            });
+            try {
+                window.sessionStorage.setItem(migrationKey, JSON.stringify(checkpoint));
+            } catch (error) {
+                // An older checkpoint would retain a previous stage or report.
+                clearMigrationCheckpoint();
+            }
+        }
+
+        function loadMigrationCheckpoint() {
+            if (!migrationKey) {
+                return null;
+            }
+            try {
+                var state = JSON.parse(window.sessionStorage.getItem(migrationKey));
+                if (!state) {
+                    return null;
+                }
+                var age = Date.now() - state.updated_at;
+                if (!Number.isFinite(age) || age < 0 || age >= migrationMaxAge
+                    || typeof state.preview !== 'boolean' || !state.scope || !state.extras
+                    || typeof state.scope.post_type !== 'string' || !/^[a-z0-9_-]{1,20}$/.test(state.scope.post_type)
+                    || !state.summary || typeof state.summary !== 'object'
+                    || (state.stage !== 'posts' && state.stage !== 'settings')
+                    || !Number.isSafeInteger(state.cursor) || state.cursor < 0
+                    || !Number.isSafeInteger(state.batches) || state.batches < 0) {
+                    clearMigrationCheckpoint();
+                    return null;
+                }
+                return state;
+            } catch (error) {
+                clearMigrationCheckpoint();
+                return null;
+            }
+        }
+
+        var extraControls = {
+            include_terms: '#aiseo-import-terms',
+            include_templates: '#aiseo-import-templates',
+            include_authors: '#aiseo-import-authors',
+            include_settings: '#aiseo-import-settings'
+        };
+
+        function runMigration($btn, state, restored) {
+            var label = $btn.closest('.aiseo-import-card').find('.aiseo-import-card-head strong').text();
+            var origLabel = $btn.text().trim();
+            var preview = state.preview;
+            var legacy = state.stage === 'legacy';
+            var report = {
+                dry_run: preview,
+                count: 0,
+                terms: 0,
+                templates: 0,
+                authors: 0,
+                settings: 0,
+                reviewChunks: [],
+                earlierReviewRows: Boolean(state.earlierReviewRows),
+                interruptedApply: !preview && restored,
+                unsupported: [],
+                fields: Object.create(null),
+                examples: Object.create(null)
+            };
+            if (restored) {
+                mergeMigrationReport(report, state.summary);
+                delete state.summary;
+                delete state.earlierReviewRows;
+                delete state.updated_at;
+            }
+            var pause = false;
+            var $message = $('<p></p>');
+            var $source = $('<p></p>').text(label + ' — ' + (preview
+                ? text('importModePreview', 'Preview')
+                : text('importModeApply', 'Apply')));
+            var $pause = $('<button type="button" class="button"></button>')
+                .text(text('importPause', 'Pause after this batch'))
+                .on('click', function () {
+                    pause = true;
+                    $pause.prop('disabled', true);
+                });
+            var $content = $importResult.removeAttr('hidden').show().find('.aiseo-result-content').empty();
+
+            function setRunning(running, pending) {
+                $importControls.prop('disabled', running || pending);
+                var status = preview ? text('importPreview', 'Previewing import…') : text('importing', 'Importing…');
+                setBtn($btn, running ? 'dashicons-update dashicons-spin' : 'dashicons-download',
+                    running ? status : origLabel, running || pending);
+            }
+
+            function stop(message, paused) {
+                setRunning(false, !legacy);
+                if (!preview && !paused) {
+                    report.interruptedApply = true;
+                }
+                $pause.detach();
+                $message.text(message);
+                if (legacy) {
+                    return;
+                }
+                var $resume = $('<button type="button" class="button button-primary aiseo-resume-import"></button>');
+                var $discard = $('<button type="button" class="button aiseo-discard-import"></button>');
+                var $actions = $('<div class="aiseo-inline-actions"></div>').append($resume, $discard);
+                $resume.text(paused ? text('importResumePaused', 'Resume migration') : text('importResume', 'Retry current batch'))
+                    .one('click', function () {
+                        $actions.remove();
+                        pause = false;
+                        setRunning(true, false);
+                        $content.append($pause.prop('disabled', false));
+                        next();
+                    });
+                $discard.text(text('importDiscard', 'Discard saved progress')).one('click', function () {
+                    clearMigrationCheckpoint();
+                    setRunning(false, false);
+                    $actions.remove();
+                    $message.text(text('importDiscarded', 'Saved progress was discarded. Changes already applied are kept.'));
+                });
+                $content.append($actions);
+            }
+
+            function finish(data) {
+                if (!legacy) {
+                    clearMigrationCheckpoint();
+                }
+                setRunning(false, false);
+                if (legacy) {
+                    $message.text(text('imported', 'Imported') + ' ' + (data.imported || 0) + ' ' + text('itemsFrom', 'items from') + ' ' + label);
+                } else {
+                    migrationReport(report, label, preview ? function () {
+                        runMigration($btn, {
+                            source: state.source,
+                            preview: false,
+                            overwrite: state.overwrite,
+                            scope: state.scope,
+                            extras: state.extras,
+                            cursor: 0,
+                            batches: 0,
+                            stage: 'posts'
+                        }, false);
+                    } : null);
+                }
+                if (!preview && $('#aiseo-bulk-table-body').length) {
+                    loadBulkSheet(1);
+                }
+            }
+
+            function next() {
+                if (pause) {
+                    stop(text('importPaused', 'Paused. Resume from the last completed batch.'), true);
+                    return;
+                }
+                var request = {
+                    action: 'aiseo_import_seo',
+                    source: state.source,
+                    overwrite: state.overwrite === 1 ? 1 : 0,
+                    nonce: bulkNonce,
+                    dry_run: preview ? 1 : 0
+                };
+                if (state.stage === 'posts') {
+                    request.post_type = state.scope.post_type;
+                    request.published_only = state.scope.published_only === 1 ? 1 : 0;
+                    request.batch_size = 100;
+                    request.after_id = state.cursor;
+                    $message.text(text('importBatch', 'Post batches completed:') + ' ' + state.batches);
+                } else if (state.stage === 'settings') {
+                    request.skip_posts = 1;
+                    Object.keys(extraControls).forEach(function (key) {
+                        request[key] = state.extras[key] === 1 ? 1 : 0;
+                    });
+                    $message.text(text('importSettingsStage', 'Processing author, taxonomy, template and site settings selections…'));
+                }
+                var failure = text('importInterrupted', 'This step did not finish. Completed batches are kept.');
+                $.ajax({
+                    url: aiseoAdmin.ajaxUrl,
+                    type: 'POST',
+                    data: request
+                }).done(function (response) {
+                    if (!response || !response.success || !response.data) {
+                        stop(failure + ' ' + String((response && response.data) || ''), false);
+                        return;
+                    }
+                    var batch = response.data;
+                    if (state.stage === 'posts' && batch.has_more && !(Number(batch.next_after_id) > state.cursor)) {
+                        stop(failure, false);
+                        return;
+                    }
+                    mergeMigrationReport(report, batch);
+                    if (state.stage === 'posts') {
+                        state.batches++;
+                        if (batch.has_more) {
+                            state.cursor = Number(batch.next_after_id);
+                            saveMigrationCheckpoint(state, report);
+                            next();
+                            return;
+                        }
+                        if (Object.keys(extraControls).some(function (key) { return state.extras[key] === 1; })) {
+                            state.stage = 'settings';
+                            saveMigrationCheckpoint(state, report);
+                            next();
+                            return;
+                        }
+                    }
+                    finish(batch);
+                }).fail(function (xhr) {
+                    var response = xhr.responseJSON;
+                    stop(failure + ' ' + String((response && response.data) || ''), false);
+                });
+            }
+
+            $content.append($source, $message);
+            $importResult.trigger('focus');
+            if (restored) {
+                stop(text('importRecovered', 'Saved progress was found for this tab. Resume from the last completed batch.')
+                    + ' ' + text('importBatch', 'Post batches completed:') + ' ' + state.batches, true);
+                return;
+            }
+            if (!legacy) {
+                $content.append($pause);
+            }
+            saveMigrationCheckpoint(state, report);
+            setRunning(true, false);
+            next();
+        }
+
+        var $sourceButtons = $('.aiseo-import-btn');
+        $sourceButtons.on('click', function () {
             var $btn = $(this);
             var source = String($btn.data('source') || '');
             var legacy = source === 'praison';
-            var origLabel = $btn.data('orig-label') || $btn.text().trim();
-            var label = $btn.closest('.aiseo-import-card').find('.aiseo-import-card-head strong').text();
-            $btn.data('orig-label', origLabel);
-            var options = {
-                action: 'aiseo_import_seo',
+            var state = {
                 source: source,
+                preview: !legacy,
                 overwrite: $('#aiseo-import-overwrite').is(':checked') ? 1 : 0,
-                nonce: bulkNonce
+                scope: {
+                    post_type: $('#aiseo-import-post-type').val() || 'any',
+                    published_only: $('#aiseo-import-published').is(':checked') ? 1 : 0
+                },
+                extras: {},
+                cursor: 0,
+                batches: 0,
+                stage: legacy ? 'legacy' : 'posts'
             };
-            var scope = {
-                post_type: $('#aiseo-import-post-type').val() || 'any',
-                published_only: $('#aiseo-import-published').is(':checked') ? 1 : 0
-            };
-            var extras = {
-                include_terms: $('#aiseo-import-terms').is(':checked') ? 1 : 0,
-                include_templates: $('#aiseo-import-templates').is(':checked') ? 1 : 0,
-                include_authors: $('#aiseo-import-authors').is(':checked') ? 1 : 0,
-                include_settings: $('#aiseo-import-settings').is(':checked') ? 1 : 0
-            };
-
-            function runImport(preview) {
-                var report = {
-                    dry_run: preview,
-                    count: 0,
-                    terms: 0,
-                    templates: 0,
-                    authors: 0,
-                    settings: 0,
-                    reviewChunks: [],
-                    unsupported: [],
-                    fields: Object.create(null),
-                    examples: Object.create(null)
-                };
-                var cursor = 0;
-                var batches = 0;
-                var stage = legacy ? 'legacy' : 'posts';
-                var pause = false;
-                var $message = $('<p></p>');
-                var $pause = $('<button type="button" class="button"></button>')
-                    .text(text('importPause', 'Pause after this batch'))
-                    .on('click', function () {
-                        pause = true;
-                        $pause.prop('disabled', true);
-                    });
-                var $content = $importResult.removeAttr('hidden').show().find('.aiseo-result-content').empty();
-
-                function setRunning(running) {
-                    $importControls.prop('disabled', running);
-                    var status = preview ? text('importPreview', 'Previewing import…') : text('importing', 'Importing…');
-                    setBtn($btn, running ? 'dashicons-update dashicons-spin' : 'dashicons-download', running ? status : origLabel, running);
-                }
-
-                function stop(message, paused) {
-                    setRunning(false);
-                    $pause.detach();
-                    $message.text(message);
-                    if (!legacy) {
-                        $content.append($('<button type="button" class="button aiseo-resume-import"></button>')
-                            .text(paused ? text('importResumePaused', 'Resume migration') : text('importResume', 'Retry current batch'))
-                            .one('click', function () {
-                                $(this).remove();
-                                pause = false;
-                                setRunning(true);
-                                $content.append($pause.prop('disabled', false));
-                                next();
-                            }));
-                    }
-                }
-
-                function finish(data) {
-                    setRunning(false);
-                    if (legacy) {
-                        $message.text(text('imported', 'Imported') + ' ' + (data.imported || 0) + ' ' + text('itemsFrom', 'items from') + ' ' + label);
-                    } else {
-                        migrationReport(report, label, preview ? function () { runImport(false); } : null);
-                    }
-                    if (!preview && $('#aiseo-bulk-table-body').length) {
-                        loadBulkSheet(1);
-                    }
-                }
-
-                function next() {
-                    if (pause) {
-                        stop(text('importPaused', 'Paused. Resume from the last completed batch.'), true);
-                        return;
-                    }
-                    var request = $.extend({}, options, {dry_run: preview ? 1 : 0});
-                    if (stage === 'posts') {
-                        $.extend(request, scope, {batch_size: 100, after_id: cursor});
-                        $message.text(text('importBatch', 'Post batches completed:') + ' ' + batches);
-                    } else if (stage === 'settings') {
-                        $.extend(request, extras, {skip_posts: 1});
-                        $message.text(text('importSettingsStage', 'Processing author, taxonomy, template and site settings selections…'));
-                    }
-                    var failure = text('importInterrupted', 'This step did not finish. Completed batches are kept.');
-                    $.ajax({
-                        url: aiseoAdmin.ajaxUrl,
-                        type: 'POST',
-                        data: request
-                    }).done(function (response) {
-                        if (!response || !response.success || !response.data) {
-                            stop(failure + ' ' + String((response && response.data) || ''), false);
-                            return;
-                        }
-                        var batch = response.data;
-                        if (stage === 'posts' && batch.has_more && !(Number(batch.next_after_id) > cursor)) {
-                            stop(failure, false);
-                            return;
-                        }
-                        mergeMigrationReport(report, batch);
-                        if (stage === 'posts') {
-                            batches++;
-                            if (batch.has_more) {
-                                cursor = Number(batch.next_after_id);
-                                next();
-                                return;
-                            }
-                            if (Object.keys(extras).some(function (key) { return extras[key]; })) {
-                                stage = 'settings';
-                                next();
-                                return;
-                            }
-                        }
-                        finish(batch);
-                    }).fail(function (xhr) {
-                        var response = xhr.responseJSON;
-                        stop(failure + ' ' + String((response && response.data) || ''), false);
-                    });
-                }
-
-                $content.append($message);
-                if (!legacy) {
-                    $content.append($pause);
-                }
-                $importResult.trigger('focus');
-                setRunning(true);
-                next();
-            }
-
+            Object.keys(extraControls).forEach(function (key) {
+                state.extras[key] = $(extraControls[key]).is(':checked') ? 1 : 0;
+            });
             if (legacy && typeof window.aiseoConfirmButton === 'function') {
-                window.aiseoConfirmButton($btn, text('confirmImport', 'Click again to import'), function () { runImport(false); });
+                window.aiseoConfirmButton($btn, text('confirmImport', 'Click again to import'), function () {
+                    runMigration($btn, state, false);
+                });
             } else {
-                runImport(!legacy);
+                runMigration($btn, state, false);
             }
         });
+
+        if ($sourceButtons.length) {
+            var checkpoint = loadMigrationCheckpoint();
+            if (checkpoint) {
+                var $checkpointSource = $sourceButtons.filter(function () {
+                    return checkpoint.source !== 'praison' && checkpoint.source === $(this).data('source');
+                }).first();
+                if ($checkpointSource.length) {
+                    $('#aiseo-import-overwrite').prop('checked', checkpoint.overwrite === 1);
+                    $('#aiseo-import-published').prop('checked', checkpoint.scope.published_only === 1);
+                    $('#aiseo-import-post-type').val(checkpoint.scope.post_type);
+                    Object.keys(extraControls).forEach(function (key) {
+                        $(extraControls[key]).prop('checked', checkpoint.extras[key] === 1);
+                    });
+                    runMigration($checkpointSource, checkpoint, true);
+                } else {
+                    clearMigrationCheckpoint();
+                }
+            }
+        }
 
         // Import from JSON backup upload form
         $('#aiseo-import-json-form').on('submit', function (e) {

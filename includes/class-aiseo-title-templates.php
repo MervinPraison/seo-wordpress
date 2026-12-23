@@ -430,7 +430,10 @@ class AISEO_Title_Templates {
         if (is_singular() && !is_attachment()) {
             $post = get_queried_object();
             if ($post instanceof WP_Post && is_post_type_viewable($post->post_type)) {
-                return $this->post_format($post, $templates, 'title');
+                if (in_array($post->post_type, array('post', 'page'), true)) {
+                    return $this->post_format($post, $templates, 'title');
+                }
+                return $templates['post_type_' . $post->post_type . '_title'] ?? '';
             }
         }
 
