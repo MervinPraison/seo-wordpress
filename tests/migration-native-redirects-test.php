@@ -26,6 +26,7 @@ foreach (array($items_table, $groups_table) as $table) {
 
 $original_user = get_current_user_id();
 $original_yoast = get_option('wpseo-premium-redirects-base', null);
+$original_yoast_settings = get_option('wpseo_redirect', null);
 $original_redirection = get_option('redirection_options', null);
 $prefix = '/native-redirect-fixture-' . strtolower(wp_generate_password(8, false, false));
 $redirects = new AISEO_Redirects();
@@ -55,6 +56,10 @@ $match = static function ($source, $request) use ($read, $method) {
 try {
     $assert(is_wp_error($native->run('redirection')), 'Missing native tables must be reported.');
     $assert(is_wp_error($native->run('yoast', 'items:0')), 'Cursors cannot be reused across sources.');
+    update_option('wpseo_redirect', array('disable_php_redirect' => 'on'), false);
+    $server = $native->run('yoast');
+    $assert(is_wp_error($server) && $server->get_error_code() === 'server_redirects', 'A web-server configuration requires explicit review.');
+    delete_option('wpseo_redirect');
     wp_set_current_user(0);
     $assert($native->run('yoast')->get_error_code() === 'forbidden', 'Native preview requires a settings capability.');
     wp_set_current_user($original_user);
@@ -84,6 +89,12 @@ try {
     $assert(is_array($preview) && $preview['ready'] === 48 && $preview['preserved'] === 1
         && $preview['review'] === 1 && $preview['next_cursor'] === 'option:50'
         && !$read($prefix . '-old'), 'Yoast preview is bounded and distinguishes changes, conflicts and dynamic regex.');
+    $with_overlap = $yoast;
+    $with_overlap[51]['origin'] = $prefix . '-old?different=1';
+    update_option('wpseo-premium-redirects-base', $with_overlap, false);
+    $overlap = $native->run('yoast');
+    $assert($overlap['review'] === 2 && $overlap['rows'][0]['status'] === 'review',
+        'Yoast query variants with the same base path are reported even across batch boundaries.');
     $modified = $yoast;
     $modified[0]['url'] = $prefix . '-later';
     update_option('wpseo-premium-redirects-base', $modified, false);
@@ -95,10 +106,11 @@ try {
     $assert($apply['imported'] === $preview['ready'] && $apply['next_cursor'] === $preview['next_cursor']
         && get_option('wpseo-premium-redirects-base') === $yoast
         && $read($prefix . '-existing')['target_url'] === $prefix . '-owned', 'Apply preserves both existing rules and source options.');
-    $assert($match($prefix . '-old', $prefix . '-old/?campaign=summer&edition=one')['target_url'] === $prefix . '-target/'
+    $assert($match($prefix . '-old', $prefix . '-old?campaign=summer&edition=one')['target_url'] === $prefix . '-target/'
         && !$match($prefix . '-old', $prefix . '-old?edition=one&campaign=summer')
+        && !$match($prefix . '-old', $prefix . '-old/?campaign=summer&edition=one')
         && !$match($prefix . '-old', $prefix . '-old'),
-        'A Yoast query rule retains its decoded exact order and ignores a trailing slash on the path.');
+        'A Yoast query rule retains exact query order and preserves slash placement within the URI.');
     $assert($match($prefix . '-literal', $prefix . '-literal/') && !$match($prefix . '-literal', $prefix . '-literal?q=1')
         && (int) $read($prefix . '-gone')['redirect_type'] === 410, 'Import static anchored regex and HTTP 410 with original matching.');
     $second = $native->run('yoast', $apply['next_cursor'], true);
@@ -176,7 +188,7 @@ try {
     $failure = $error->getMessage();
 } finally {
     wp_set_current_user($original_user);
-    foreach (array('wpseo-premium-redirects-base' => $original_yoast, 'redirection_options' => $original_redirection) as $key => $value) {
+    foreach (array('wpseo-premium-redirects-base' => $original_yoast, 'wpseo_redirect' => $original_yoast_settings, 'redirection_options' => $original_redirection) as $key => $value) {
         if ($value === null) {
             delete_option($key);
         } else {

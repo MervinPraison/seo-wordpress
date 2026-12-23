@@ -1097,7 +1097,22 @@ class AISEO_Redirects {
         if (!preg_match('#^[a-z][a-z0-9+.-]*:#i', $source)) {
             $source = $this->yoast_site_path($source);
         }
-        return $this->imported_path_rule($source, $target, (string) $type, 'yoast-exact', false, true, true);
+        $ignore_slash = strpos($source, '?') === false;
+        return $this->imported_path_rule($source, $target, (string) $type, 'yoast-exact', false, $ignore_slash, true);
+    }
+
+    /** Group Yoast rules that compete for a single indexed Praison path. */
+    public function yoast_import_path_key($source, $format) {
+        if (!is_string($source) || $source === '') {
+            return '';
+        }
+        if ($format === 'regex') {
+            $match = self::literal_regex_path($source);
+            $source = $match[1] ?? '';
+        } elseif ($format === 'plain' && !preg_match('#^[a-z][a-z0-9+.-]*:#i', $source)) {
+            $source = $this->yoast_site_path($source);
+        }
+        return self::lower_imported_path(self::normalize_path(rawurldecode($source)));
     }
 
     /** Resolve a Yoast site-relative URL against the current site's path. */
@@ -1113,11 +1128,16 @@ class AISEO_Redirects {
 
     /** An anchored literal regular expression maps to the indexed exact matcher. */
     private function imported_literal_regex($source, $target, $type, $ignore_case) {
-        if (!is_string($source) || !is_string($target) || strpbrk($target, '$' . chr(92)) !== false
-            || !preg_match('#\A\^(/[a-zA-Z0-9_/-]*)(/\?)?\$\z#D', $source, $match)) {
+        $match = self::literal_regex_path($source);
+        if (!$match || !is_string($target) || strpbrk($target, '$' . chr(92)) !== false) {
             return new WP_Error('complex_rule', __('This regular expression has dynamic matching or a dynamic destination and needs manual review.', 'seo-wordpress'));
         }
         return $this->imported_path_rule($match[1], $target, $type, 'exact', $ignore_case, !empty($match[2]), true);
+    }
+
+    private static function literal_regex_path($source) {
+        return is_string($source) && preg_match('#\A\^(/[a-zA-Z0-9_/-]*)(/\?)?\$\z#D', $source, $match)
+            ? $match : null;
     }
 
     /** Restrict migration to paths that can use the unchanged indexed lookup. */
@@ -1371,7 +1391,8 @@ class AISEO_Redirects {
             }
         }
         $source = $match['path'];
-        if (!is_string($path) || !is_string($source)) {
+        if (!is_string($path) || !is_string($source)
+            || ($match['query'] === 'yoast-exact' && !isset($match['source_query']) && strpos($request, '?') !== false)) {
             return null;
         }
         // Rank Math collapses the outer slashes before judging whether the path matches.
@@ -1412,7 +1433,7 @@ class AISEO_Redirects {
             return $query === '';
         }
         if ($match['query'] === 'yoast-exact') {
-            return rawurldecode($query) === ($match['source_query'] ?? '');
+            return rtrim(rawurldecode($query), '/') === ($match['source_query'] ?? '');
         }
         if (!in_array($match['query'], array('redirection-exact', 'redirection-ignore'), true)) {
             return true;

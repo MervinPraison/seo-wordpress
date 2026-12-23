@@ -31,6 +31,13 @@ final class AISEO_Native_Redirect_Migration {
         if ($source !== 'yoast' && $source !== 'redirection') {
             return new WP_Error('invalid_source', __('Select Yoast SEO or Redirection.', 'seo-wordpress'));
         }
+        if ($source === 'yoast') {
+            $settings = get_option('wpseo_redirect', array());
+            if ((defined('WPSEO_DISABLE_PHP_REDIRECTS') && WPSEO_DISABLE_PHP_REDIRECTS === true)
+                || ($settings['disable_php_redirect'] ?? '') === 'on') {
+                return new WP_Error('server_redirects', __('Yoast uses web-server redirects on this site. Review the server configuration and use its redirect export before switching.', 'seo-wordpress'));
+            }
+        }
         if (!is_string($cursor) || ($cursor !== '' && !preg_match('/\A(?:option|posts|items):[0-9]{1,16}\z/D', $cursor))) {
             return new WP_Error('invalid_cursor', __('Start a new redirect migration preview.', 'seo-wordpress'));
         }
@@ -159,10 +166,26 @@ final class AISEO_Native_Redirect_Migration {
         }
 
         $rules = array();
-        foreach (array_values(array_slice($rows, $offset, self::BATCH_SIZE)) as $index => $row) {
-            $rule = is_array($row)
-                ? $this->redirects->yoast_import_rule($row['origin'] ?? null, $row['url'] ?? null, $row['type'] ?? null, $row['format'] ?? '')
-                : new WP_Error('invalid_rule', __('Invalid redirect record.', 'seo-wordpress'));
+        $page = array_values(array_slice($rows, $offset, self::BATCH_SIZE));
+        $paths = array();
+        foreach ($page as $index => $row) {
+            $paths[$index] = $this->redirects->yoast_import_path_key($row['origin'] ?? null, $row['format'] ?? '');
+        }
+        $counts = array_fill_keys(array_filter($paths), 0);
+        foreach ($rows as $row) {
+            $key = $this->redirects->yoast_import_path_key($row['origin'] ?? null, $row['format'] ?? '');
+            if (isset($counts[$key])) {
+                $counts[$key]++;
+            }
+        }
+        foreach ($page as $index => $row) {
+            if (($counts[$paths[$index]] ?? 0) > 1) {
+                $rule = new WP_Error('complex_rule', __('Multiple Yoast redirects use this source path. Review their query conditions and order manually.', 'seo-wordpress'));
+            } else {
+                $rule = is_array($row)
+                    ? $this->redirects->yoast_import_rule($row['origin'] ?? null, $row['url'] ?? null, $row['type'] ?? null, $row['format'] ?? '')
+                    : new WP_Error('invalid_rule', __('Invalid redirect record.', 'seo-wordpress'));
+            }
             $rules[] = $this->entry('option:' . ($offset + $index + 1), $row['origin'] ?? '', $rule);
         }
         $next = $offset + count($rules);
@@ -191,7 +214,7 @@ final class AISEO_Native_Redirect_Migration {
         }
         $placeholders = implode(',', array_fill(0, count($types), '%s'));
         $arguments = array_merge(array($after), $types, array($limit + 1));
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Read cursor-paginated published legacy rows. IN placeholder count comes from registered types, each value is bound.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Read cursor-paginated published legacy rows. IN placeholder count comes from registered types, each value is bound.
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT p.ID, p.post_name FROM {$wpdb->posts} AS p
              WHERE p.ID > %d AND p.post_status = 'publish' AND p.post_type IN ($placeholders)
@@ -199,7 +222,7 @@ final class AISEO_Native_Redirect_Migration {
              ORDER BY p.ID LIMIT %d",
             ...$arguments
         ), ARRAY_A);
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter
         if ($wpdb->last_error) {
             return new WP_Error('source_data', __('The saved Yoast redirect data could not be read.', 'seo-wordpress'));
         }
