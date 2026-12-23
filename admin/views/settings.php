@@ -1234,14 +1234,15 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
             $home_fallback_desc = $site_tagline !== '' ? $site_tagline : __('Add a compelling description for your homepage to improve click-through rates from search.', 'seo-wordpress');
             ?>
 
-            <div class="aiseo-serp-card aiseo-mb-20" id="aiseo-home-serp-preview">
+            <div class="aiseo-serp-card aiseo-mb-20" id="aiseo-home-serp-preview"
+                data-variables="<?php echo esc_attr(wp_json_encode(AISEO_Homepage_SEO::home_variables())); ?>">
                 <div class="aiseo-serp-eyebrow"><?php esc_html_e('Live Homepage Search Preview', 'seo-wordpress'); ?></div>
                 <div class="aiseo-snippet-url"><?php echo esc_html($display_host); ?></div>
                 <div class="aiseo-snippet-title" id="aiseo-home-preview-title" data-fallback="<?php echo esc_attr($home_fallback_title); ?>">
-                    <?php echo esc_html($homepage_settings['home_title'] !== '' ? $homepage_settings['home_title'] : $home_fallback_title); ?>
+                    <?php echo esc_html(AISEO_Homepage_SEO::format_home_value($homepage_settings['home_title']) ?: $home_fallback_title); ?>
                 </div>
                 <div class="aiseo-snippet-description" id="aiseo-home-preview-desc" data-fallback="<?php echo esc_attr($home_fallback_desc); ?>">
-                    <?php echo esc_html($homepage_settings['home_description'] !== '' ? $homepage_settings['home_description'] : $home_fallback_desc); ?>
+                    <?php echo esc_html(AISEO_Homepage_SEO::format_home_value($homepage_settings['home_description']) ?: $home_fallback_desc); ?>
                 </div>
             </div>
 

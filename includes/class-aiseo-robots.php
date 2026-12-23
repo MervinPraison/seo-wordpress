@@ -612,7 +612,7 @@ class AISEO_Robots {
         $parent = $parent_id ? get_post($parent_id) : null;
         $target = $parent && $parent->post_status === 'publish' && $parent->post_password === '' && is_post_type_viewable($parent->post_type)
             ? get_permalink($parent) : wp_get_attachment_url($attachment_id);
-        if (!is_string($target) || $target === '') {
+        if (!is_string($target) || wp_validate_redirect($target, '') === '') {
             return;
         }
         if (wp_safe_redirect($target, 301)) {

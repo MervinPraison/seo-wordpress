@@ -83,7 +83,7 @@ Review source social image references without matching local attachments, custom
 
 ### Yoast site settings
 
-Include **Verification and indexing settings** to preview compatible homepage metadata, organization or person settings, public profiles, local social images and the attachment redirect preference. A static homepage uses the SEO fields on that page. Review images that do not match a local attachment and verify all URLs after the switch.
+Include **Verification and indexing settings** to preview compatible homepage metadata, organization or person settings, public profiles, local social images and the attachment redirect preference. A static homepage uses the SEO fields on that page. Review images that do not match a local attachment and verify all URLs after the switch. WordPress can disable attachment pages independently of the plugin. Praison follows WordPress's allowed-host policy for media redirects.
 
 A Yoast format can use an approved public custom field with `%%cf_FIELD_NAME%%`. Approve the field in **AISEO → Settings → Search appearance** before previewing the format. The supported WooCommerce SKU field is `_sku`. Other protected field keys require manual review.
 

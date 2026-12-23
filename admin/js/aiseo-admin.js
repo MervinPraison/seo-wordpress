@@ -978,6 +978,13 @@
         });
 
         // Settings: Live Homepage SERP Preview
+        function formatHomePreview(value) {
+            var variables = $('#aiseo-home-serp-preview').data('variables') || {};
+            return value.replace(/%(sitename|tagline|currentyear|page)%/g, function (token) {
+                return token === '%page%' ? '' : (variables[token] === undefined ? token : variables[token]);
+            }).replace(/[ \t]+/g, ' ').trim();
+        }
+
         function syncHomeSerpPreview() {
             var titleEl = document.getElementById('aiseo_home_title');
             var descEl = document.getElementById('aiseo_home_description');
@@ -987,12 +994,12 @@
             var $previewTitle = $('#aiseo-home-preview-title, #aiseo-settings-preview-title, .aiseo-home-serp-title');
             var $previewDesc = $('#aiseo-home-preview-desc, #aiseo-settings-preview-desc, .aiseo-home-serp-desc');
             if (titleEl && $previewTitle.length) {
-                var tVal = String(titleEl.value || '').trim();
+                var tVal = formatHomePreview(String(titleEl.value || ''));
                 var tFallback = $previewTitle.attr('data-fallback') || titleEl.getAttribute('placeholder') || '';
                 $previewTitle.text(tVal || tFallback);
             }
             if (descEl && $previewDesc.length) {
-                var dVal = String(descEl.value || '').trim();
+                var dVal = formatHomePreview(String(descEl.value || ''));
                 var dFallback = $previewDesc.attr('data-fallback') || descEl.getAttribute('placeholder') || '';
                 $previewDesc.text(dVal || dFallback);
             }

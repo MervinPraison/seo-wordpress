@@ -103,13 +103,17 @@ class AISEO_Homepage_SEO {
         $page = $with_page ? max((int) get_query_var('paged'), (int) get_query_var('page')) : 0;
         /* translators: %d: Page number. */
         $page_label = $page > 1 ? sprintf(__('Page %d', 'seo-wordpress'), $page) : '';
-        $formatted = strtr($format, array(
+        $formatted = strtr($format, self::home_variables() + array('%page%' => $page_label));
+        return trim(preg_replace('/[ \t]+/', ' ', $formatted));
+    }
+
+    /** Values shared by the first-page search preview and the public renderer. */
+    public static function home_variables() {
+        return array(
             '%sitename%' => html_entity_decode(get_bloginfo('name'), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             '%tagline%' => html_entity_decode(get_bloginfo('description'), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             '%currentyear%' => wp_date('Y'),
-            '%page%' => $page_label,
-        ));
-        return trim(preg_replace('/[ \t]+/', ' ', $formatted));
+        );
     }
 
     /**
