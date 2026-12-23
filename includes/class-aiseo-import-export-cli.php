@@ -417,12 +417,15 @@ class AISEO_Import_Export_CLI {
         }
         $directory = realpath(dirname($requested));
         $name = basename($requested);
-        if ($directory === false || substr($name, -4) !== '.sql' || !is_dir($directory) || (fileperms($directory) & 0077) !== 0) {
+        $permissions = $directory === false ? false : fileperms($directory);
+        if ($permissions === false || substr($name, -4) !== '.sql' || !is_dir($directory) || ($permissions & 0077) !== 0) {
             WP_CLI::error('Choose a new .sql file in a private directory with mode 0700.');
         }
 
         $uploads = wp_get_upload_dir();
-        foreach (array(ABSPATH, WP_CONTENT_DIR, $_SERVER['DOCUMENT_ROOT'] ?? '', $uploads['basedir'] ?? '') as $public_root) {
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compare the raw server filesystem path after resolving it with realpath.
+        $document_root = $_SERVER['DOCUMENT_ROOT'] ?? '';
+        foreach (array(ABSPATH, WP_CONTENT_DIR, $document_root, $uploads['basedir'] ?? '') as $public_root) {
             $public_path = $public_root !== '' ? realpath($public_root) : false;
             if ($public_path !== false && strpos(trailingslashit(wp_normalize_path($directory)), trailingslashit(wp_normalize_path($public_path))) === 0) {
                 WP_CLI::error('Store the snapshot outside the web and WordPress directories.');
@@ -433,8 +436,11 @@ class AISEO_Import_Export_CLI {
         if (file_exists($destination) || is_link($destination)) {
             WP_CLI::error('The requested snapshot file already exists.');
         }
+        require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
+        require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php';
+        $filesystem = new WP_Filesystem_Direct(null);
         $temp = tempnam($directory, '.aiseo-snapshot-');
-        if ($temp === false || dirname($temp) !== $directory || !chmod($temp, 0600)) {
+        if ($temp === false || dirname($temp) !== $directory || !$filesystem->chmod($temp, 0600)) {
             if ($temp !== false) {
                 wp_delete_file($temp);
             }
@@ -612,12 +618,15 @@ class AISEO_Import_Export_CLI {
             if (file_exists($output) || is_link($output)) {
                 WP_CLI::error(sprintf('Backup part %s already exists. Choose a new filename for each batch.', $output));
             }
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- WP_Filesystem cannot open a local file exclusively without overwriting a concurrent export.
             $handle = fopen($output, 'xb');
             if (!$handle) {
                 WP_CLI::error(sprintf('Could not create backup part at %s. Choose a new filename for each batch.', $output));
             }
+            // phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Finish the exclusive CLI write through its original handle.
             $written = fwrite($handle, $payload);
             $closed = fclose($handle);
+            // phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.WP.AlternativeFunctions.file_system_operations_fclose
         } else {
             $written = file_put_contents($output, $payload);
             $closed = true;

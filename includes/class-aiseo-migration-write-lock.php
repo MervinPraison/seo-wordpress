@@ -72,14 +72,17 @@ final class AISEO_Migration_Write_Lock {
         }
 
         $value = sanitize_meta($key, $value, 'post', get_object_subtype('post', $post_id));
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Honor the WordPress metadata short-circuit hook during the conditional write.
         $handled = apply_filters('update_post_metadata', null, $post_id, $key, $value, '');
         if ($handled !== null) {
             return $handled ? 'changed' : 'failed';
         }
 
+        // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Preserve WordPress metadata update notifications around the conditional write.
         do_action('update_post_meta', $mid, $post_id, $key, $value);
         $encoded = maybe_serialize($value);
         do_action('update_postmeta', $mid, $post_id, $key, $encoded);
+        // phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- WP's previous-value argument treats an empty string as an unguarded update.
         $updated = $wpdb->query($wpdb->prepare(
             "UPDATE {$wpdb->postmeta} SET meta_value = %s WHERE meta_id = %d AND BINARY meta_value = ''",
@@ -90,8 +93,10 @@ final class AISEO_Migration_Write_Lock {
         }
 
         wp_cache_delete($post_id, 'post_meta');
+        // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Notify listeners using the core hook names after a successful change.
         do_action('updated_post_meta', $mid, $post_id, $key, $value);
         do_action('updated_postmeta', $mid, $post_id, $key, $encoded);
+        // phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
         return 'changed';
     }
 }

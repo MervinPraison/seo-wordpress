@@ -357,6 +357,7 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
         $template_keys = array_merge($template_keys, array_keys($title_templates->scoped_formats('title') + $title_templates->scoped_formats('description')));
         foreach ($template_keys as $template_key) {
             if (isset($_POST['aiseo_template_' . $template_key])) {
+                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The template sanitizer preserves supported variables and sanitizes the surrounding text.
                 $title_update[$template_key] = AISEO_Title_Templates::sanitize_template(wp_unslash($_POST['aiseo_template_' . $template_key]));
             }
         }

@@ -116,7 +116,7 @@ class AISEO_Import_Export {
         $keys_sql = implode(', ', array_fill(0, count($all_keys), '%s'));
         $types_sql = implode(', ', array_fill(0, count($post_types), '%s'));
         $statuses_sql = implode(', ', array_fill(0, count($statuses), '%s'));
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- Only fixed SQL fragments and bound keys, statuses, and types are used.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, PluginCheck.Security.DirectDB.UnescapedDBParameter -- SQL fragments contain fixed expressions and placeholders. Every key, status, and type is bound.
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT CASE {$case_sql} END AS source, COUNT(DISTINCT pm.post_id) AS post_count
             FROM {$wpdb->postmeta} AS pm INNER JOIN {$wpdb->posts} AS p ON p.ID = pm.post_id
@@ -125,7 +125,7 @@ class AISEO_Import_Export {
             GROUP BY source",
             array_merge($values, $all_keys, $post_types, $statuses)
         ));
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
         if (is_array($rows)) {
             foreach ($rows as $row) {
@@ -257,7 +257,7 @@ class AISEO_Import_Export {
         $batch_size = $page['batch_size'] ?? 100;
         $query_limit = $page ? $batch_size + 1 : $batch_size;
         do {
-            // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- The optional EXISTS clause contains only the fixed expression and the WordPress table identifier.
+            // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The optional EXISTS uses a fixed expression and table name. Each generated placeholder is bound.
             $post_ids = $wpdb->get_col($wpdb->prepare(
                 "SELECT p.ID FROM {$wpdb->posts} AS p
                 WHERE p.ID > %d AND p.post_type IN ({$types_sql}) AND p.post_status IN ({$statuses_sql})
@@ -427,7 +427,7 @@ class AISEO_Import_Export {
     /** Release this batch's local objects without flushing caches shared by other requests. */
     private function release_post_batch_cache($ids) {
         if (wp_using_ext_object_cache()) {
-            if (function_exists('wp_cache_supports') && wp_cache_supports('flush_runtime')) {
+            if (function_exists('wp_cache_flush_runtime') && function_exists('wp_cache_supports') && wp_cache_supports('flush_runtime')) {
                 wp_cache_flush_runtime();
             }
             return;
@@ -793,14 +793,14 @@ class AISEO_Import_Export {
 
         $types_sql = implode(', ', array_fill(0, count($types), '%s'));
         $statuses_sql = implode(', ', array_fill(0, count($statuses), '%s'));
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Bounded export scan with prepared ID, type and status parameters.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Bounded export scan with one bound value per generated placeholder.
         $ids = $wpdb->get_col($wpdb->prepare(
             "SELECT ID FROM {$wpdb->posts}
             WHERE ID > %d AND post_type IN ({$types_sql}) AND post_status IN ({$statuses_sql})
             ORDER BY ID LIMIT %d",
             array_merge(array($after_id), $types, $statuses, array($batch_size + 1))
         ));
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
         if ($wpdb->last_error) {
             return new WP_Error('aiseo_export_read', __('Could not read posts for the SEO backup.', 'seo-wordpress'));
         }
@@ -1565,11 +1565,13 @@ class AISEO_Import_Export {
                 'seopress' => array('_seopress_robots_index', 'index'),
             );
             $compare = $source === 'rankmath' ? 'LIKE' : '=';
+            // phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The operator is selected from two SQL literals, and each generated status placeholder is bound.
             $found = $wpdb->get_var($wpdb->prepare(
                 "SELECT 1 FROM {$wpdb->postmeta} AS m INNER JOIN {$wpdb->posts} AS p ON p.ID = m.post_id
                 WHERE p.post_type = %s AND p.post_status IN ({$status_sql}) AND m.meta_key = %s AND m.meta_value {$compare} %s LIMIT 1",
                 array_merge($args, $sources[$source])
             ));
+            // phpcs:enable PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
         }
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
         return $wpdb->last_error ? null : (bool) $found;
@@ -1675,12 +1677,12 @@ class AISEO_Import_Export {
             $rows = array();
             if ($has_table) {
                 $id_sql = implode(', ', array_fill(0, count($post_ids), '%d'));
-                // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- The selected identifiers are drawn from the fixed import column allowlist.
+                // phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Column names come from the fixed import list, and each post ID is bound.
                 $source_rows = $wpdb->get_results($wpdb->prepare(
-                    // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- The generated list contains one placeholder per post ID.
                     "SELECT {$columns_sql} FROM `{$table}` WHERE post_id IN ({$id_sql}) ORDER BY id",
                     $post_ids
                 ), ARRAY_A);
+                // phpcs:enable PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
                 if ($wpdb->last_error) {
                     return new WP_Error('aiseo_aioseo_read', __('Could not read the All in One SEO posts table.', 'seo-wordpress'));
                 }

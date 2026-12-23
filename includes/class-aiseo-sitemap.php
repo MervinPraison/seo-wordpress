@@ -898,7 +898,7 @@ class AISEO_Sitemap {
             if ($current !== $query || $posts !== null || !$grouped) {
                 return $posts;
             }
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Execute the prepared WP_Query SQL for custom aggregate result fields. XML output is generation-cached.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Execute the prepared WP_Query SQL for custom aggregate result fields. XML output is generation-cached.
             $rows = $wpdb->get_results($current->request);
             if ($wpdb->last_error === '') {
                 $lastmods = array();

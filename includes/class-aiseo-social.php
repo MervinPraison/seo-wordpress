@@ -300,6 +300,7 @@ class AISEO_Social {
     }
     
     private function share_string($hook, $value, $context) {
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Callers provide fixed aiseo_* filter names.
         $filtered = apply_filters($hook, $value, $context);
         return is_string($filtered) ? $filtered : $value;
     }
