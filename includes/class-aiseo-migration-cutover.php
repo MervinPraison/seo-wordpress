@@ -25,8 +25,10 @@ final class AISEO_Migration_Cutover {
         }
 
         $result = AISEO_Migration_Write_Lock::run('plugin-cutover', static function () use ($operation, $source) {
-            wp_cache_delete(self::OPTION, 'options');
-            wp_cache_delete('notoptions', 'options');
+            // A competing WP-CLI process may have bootstrapped before the prior switch finished.
+            foreach (array(self::OPTION, AISEO_Migration_Standby::OPTION, 'active_plugins', 'alloptions', 'notoptions') as $key) {
+                wp_cache_delete($key, 'options');
+            }
             return self::perform($operation, $source, true);
         });
         return $result ?? new WP_Error('aiseo_cutover_busy', 'Another cutover is in progress. Try again.');
@@ -63,12 +65,14 @@ final class AISEO_Migration_Cutover {
             return new WP_Error('aiseo_cutover_exists', 'Resolve the existing cutover before starting a new one.');
         }
 
-        if (is_plugin_active($source)) {
-            $active = array_intersect((array) get_option('active_plugins', array()), array_keys(AISEO_Migration_Standby::SOURCES));
-            if (count($active) !== 1 || count(AISEO_Migration_Standby::sources()) !== 1) {
-                return new WP_Error('aiseo_cutover_conflict', 'Exactly one supported source plugin must be active for this cutover.');
-            }
-        } elseif (!$record) {
+        $valid = validate_plugin($source);
+        if (is_wp_error($valid)) {
+            return $valid;
+        }
+        if (self::other_active_sources($source) || count(AISEO_Migration_Standby::sources()) > 1) {
+            return new WP_Error('aiseo_cutover_conflict', 'Resolve other active SEO sources before switching.');
+        }
+        if (!$record && !is_plugin_active($source)) {
             return new WP_Error('aiseo_cutover_source', 'Activate the source before starting a cutover.');
         }
 
@@ -98,8 +102,7 @@ final class AISEO_Migration_Cutover {
         if (is_wp_error($valid)) {
             return $valid;
         }
-        $other = array_diff(array_intersect((array) get_option('active_plugins', array()), array_keys(AISEO_Migration_Standby::SOURCES)), array($source));
-        if ($other) {
+        if (self::other_active_sources($source)) {
             return new WP_Error('aiseo_cutover_conflict', 'Another supported SEO plugin is active. Resolve that conflict before restoring the source.');
         }
         if ($apply) {
@@ -120,6 +123,11 @@ final class AISEO_Migration_Cutover {
             }
         }
         return array('source' => $source, 'status' => 'restored');
+    }
+
+    private static function other_active_sources($source) {
+        $active = array_intersect((array) get_option('active_plugins', array()), array_keys(AISEO_Migration_Standby::SOURCES));
+        return array_diff($active, array($source));
     }
 
     private static function enable_standby() {
