@@ -278,6 +278,7 @@ function test_result($name, $passed, $message = '') {
 
 // Test 1: Homepage SEO Class
 echo "--- Test 1: Homepage SEO ---\n";
+require_once __DIR__ . '/../includes/class-aiseo-title-templates.php';
 require_once __DIR__ . '/../includes/class-aiseo-homepage-seo.php';
 $homepage_seo = new AISEO_Homepage_SEO();
 
@@ -326,7 +327,6 @@ test_result('Analytics - GA4 format detected', strpos($updated['tracking_id'], '
 test_result('Analytics - has anonymize_ip key', array_key_exists('anonymize_ip', $settings));
 
 echo "\n--- Test 4: Title Templates ---\n";
-require_once __DIR__ . '/../includes/class-aiseo-title-templates.php';
 $title_templates = new AISEO_Title_Templates();
 
 $templates = $title_templates->get_templates();

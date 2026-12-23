@@ -80,7 +80,7 @@ try {
     $taxonomy = new AISEO_Taxonomy_SEO();
     $saved_term = $taxonomy->get_term_meta($term_id, 'category');
     $assert($saved_term['title'] === $prefix . ' recipes' && $saved_term['noindex'] === false, 'Taxonomy title and explicit index setting transfer.');
-    $assert(get_option(AISEO_Title_Templates::OPTION_KEY)['post_title'] === '%title% | %sitename%' && count(get_option(AISEO_Title_Templates::OPTION_KEY)) === 2, 'Only selected compatible fields are saved and the source separator is preserved.');
+    $assert(get_option(AISEO_Title_Templates::OPTION_KEY)['post_title'] === '%title% %sep% %sitename%' && count(get_option(AISEO_Title_Templates::OPTION_KEY)) === 2, 'Only selected compatible fields are saved and the source separator is preserved.');
     $assert(get_post_meta($post, '_aiseo_canonical_url', true) === 'https://example.org/field-guide' && get_post_meta($post, '_aiseo_noindex', true) === '0', 'Existing explicit index remains protected on apply.');
 
     $repeat = $importer->import_from('yoast', $scope);
