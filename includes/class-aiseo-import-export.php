@@ -81,6 +81,49 @@ class AISEO_Import_Export {
     }
 
     /**
+     * Export one browser download batch within a fixed ID range.
+     *
+     * The high-water mark keeps newly created posts out of a download already in progress.
+     * Changes to existing posts can still be reflected in later batches.
+     *
+     * @param string   $format     Export format.
+     * @param int      $after_id   Last processed post ID.
+     * @param int|null $through_id Highest ID from the initial request.
+     * @return array|WP_Error
+     */
+    public function export_browser_batch($format, $after_id, $through_id = null) {
+        global $wpdb;
+
+        if (!current_user_can('manage_options')) {
+            return new WP_Error('aiseo_export_permission', __('Paginated SEO backups require a site administrator.', 'seo-wordpress'));
+        }
+
+        if ($through_id === null) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Freeze the ID range at the start of this download.
+            $through_id = (int) $wpdb->get_var("SELECT MAX(ID) FROM {$wpdb->posts}");
+            if ($wpdb->last_error) {
+                return new WP_Error('aiseo_export_read', __('Could not read posts for the SEO backup.', 'seo-wordpress'));
+            }
+        }
+
+        $data = $this->export_to_json(array(
+            'batch_size' => 100,
+            'after_id' => $after_id,
+            'through_id' => $through_id,
+        ));
+        if (is_wp_error($data)) {
+            return $data;
+        }
+
+        if ($format === 'csv') {
+            $data['csv'] = $this->format_posts_as_csv($data['posts']);
+            unset($data['posts']);
+        }
+
+        return $data + array('through_id' => $through_id);
+    }
+
+    /**
      * Count distinct posts containing SEO metadata from each supported source plugin.
      *
      * Post metadata sources use a grouped query. AIOSEO can also use its own table.
@@ -792,7 +835,9 @@ class AISEO_Import_Export {
             'min_range' => 1, 'max_range' => self::MAX_MIGRATION_BATCH,
         )));
         $after_id = filter_var($args['after_id'] ?? 0, FILTER_VALIDATE_INT, array('options' => array('min_range' => 0)));
-        if ($batch_size === false || $after_id === false || !empty($args['include_posts']) || (int) $args['posts_per_page'] !== -1) {
+        $through_id = filter_var($args['through_id'] ?? PHP_INT_MAX, FILTER_VALIDATE_INT, array('options' => array('min_range' => 0)));
+        if ($batch_size === false || $after_id === false || $through_id === false || $through_id < $after_id
+            || !empty($args['include_posts']) || (int) $args['posts_per_page'] !== -1) {
             return new WP_Error('aiseo_export_batch', __('Supply a batch size from 1 to 250 and a nonnegative cursor without another post limit.', 'seo-wordpress'));
         }
 
@@ -807,9 +852,9 @@ class AISEO_Import_Export {
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Bounded export scan with one bound value per generated placeholder.
         $ids = $wpdb->get_col($wpdb->prepare(
             "SELECT ID FROM {$wpdb->posts}
-            WHERE ID > %d AND post_type IN ({$types_sql}) AND post_status IN ({$statuses_sql})
+            WHERE ID > %d AND ID <= %d AND post_type IN ({$types_sql}) AND post_status IN ({$statuses_sql})
             ORDER BY ID LIMIT %d",
-            array_merge(array($after_id), $types, $statuses, array($batch_size + 1))
+            array_merge(array($after_id, $through_id), $types, $statuses, array($batch_size + 1))
         ));
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
         if ($wpdb->last_error) {
@@ -945,6 +990,13 @@ class AISEO_Import_Export {
             });
             $updated = $outcomes['updated'] ?? false;
             $failed = $outcomes['failed'] ?? true;
+            if ($failed) {
+                $results['errors'][] = sprintf(
+                    /* translators: %d: post ID */
+                    __('Could not restore all of the requested fields on post %d.', 'seo-wordpress'),
+                    $post_id
+                );
+            }
             $any_update = $any_update || $updated;
             $results[$failed ? 'failed' : ($updated ? 'success' : 'skipped')]++;
         }

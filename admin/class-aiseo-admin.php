@@ -543,11 +543,19 @@ class AISEO_Admin {
             wp_enqueue_script(
                 'aiseo-bulk',
                 AISEO_PLUGIN_URL . 'admin/js/aiseo-bulk.js',
-                array('jquery', 'aiseo-admin'),
+                array('jquery', 'aiseo-admin', 'aiseo-backup-reader'),
+                AISEO_VERSION,
+                true
+            );
+            wp_enqueue_script(
+                'aiseo-backup-reader',
+                AISEO_PLUGIN_URL . 'admin/js/aiseo-backup-reader.js',
+                array(),
                 AISEO_VERSION,
                 true
             );
             wp_localize_script('aiseo-bulk', 'aiseoBulk', array(
+                'canPageBackup' => current_user_can('manage_options'),
                 'migrationScope' => get_current_blog_id() . ':' . get_current_user_id(),
                 'i18n' => array(
                     'selectPosts' => __('Please select at least one post', 'seo-wordpress'),
@@ -624,16 +632,34 @@ class AISEO_Admin {
                     'importFailedFields' => __('Failed', 'seo-wordpress'),
                     'importUnsupported' => __('This source does not support the following selected data:', 'seo-wordpress'),
                     'selectJsonFile' => __('Please choose a JSON backup file to import.', 'seo-wordpress'),
-                    'success' => __('Success!', 'seo-wordpress'),
                     'imported' => __('Imported', 'seo-wordpress'),
                     'itemsFrom' => __('items from', 'seo-wordpress'),
                     'importFailed' => __('Import failed', 'seo-wordpress'),
-                    'exporting' => __('Exporting...', 'seo-wordpress'),
                     'preparing' => __('Preparing export...', 'seo-wordpress'),
                     'noExport' => __('No data to export.', 'seo-wordpress'),
-                    'exported' => __('Exported', 'seo-wordpress'),
-                    'postsTo' => __('posts to', 'seo-wordpress'),
                     'exportFailed' => __('Export failed', 'seo-wordpress'),
+                    'backupRequestFailed' => __('Could not finish this backup step.', 'seo-wordpress'),
+                    'backupResume' => __('Resume', 'seo-wordpress'),
+                    'backupStop' => __('Stop', 'seo-wordpress'),
+                    'backupPaused' => __('Paused. You can resume while this page stays open.', 'seo-wordpress'),
+                    'backupChecking' => __('Checking backup file…', 'seo-wordpress'),
+                    'backupPostTooLarge' => __('A single backup record exceeds the browser restore limit. Restore the file with WP-CLI.', 'seo-wordpress'),
+                    'backupInvalid' => __('This file is not a complete AISEO JSON backup.', 'seo-wordpress'),
+                    'backupOverwriteReview' => __('Fields in the backup can replace existing values. Keep a current backup before restoring.', 'seo-wordpress'),
+                    'backupPreserveReview' => __('Existing populated fields will be preserved.', 'seo-wordpress'),
+                    'backupFileReady' => __('post records checked. Nothing has been written.', 'seo-wordpress'),
+                    'backupNoRows' => __('The backup contains no post records.', 'seo-wordpress'),
+                    'backupApply' => __('Restore checked file', 'seo-wordpress'),
+                    'backupCancel' => __('Cancel', 'seo-wordpress'),
+                    'backupRestoreDone' => __('Restore finished.', 'seo-wordpress'),
+                    'backupProcessed' => __('records processed', 'seo-wordpress'),
+                    'backupUpdated' => __('updated', 'seo-wordpress'),
+                    'backupSkipped' => __('skipped', 'seo-wordpress'),
+                    'backupFailed' => __('failed', 'seo-wordpress'),
+                    'backupRestoreStopped' => __('Restore stopped. Changes already applied are kept.', 'seo-wordpress'),
+                    'backupPrepared' => __('post records prepared', 'seo-wordpress'),
+                    'backupDownloadReady' => __('Backup download started.', 'seo-wordpress'),
+                    'backupExportStopped' => __('Export stopped. No incomplete file was downloaded.', 'seo-wordpress'),
                 ),
             ));
         }
@@ -2679,6 +2705,12 @@ class AISEO_Admin {
             return;
         }
 
+        if (isset($_POST['batch']) && is_string($_POST['batch']) && sanitize_key(wp_unslash($_POST['batch'])) === '1'
+            && (strlen($raw_json) > 1024 * 1024 || !is_array($decoded['posts'] ?? null) || count($decoded['posts']) > 50)) {
+            wp_send_json_error(__('Each restore batch must contain at most 50 posts and 1 MB of JSON.', 'seo-wordpress'), 400);
+            return;
+        }
+
         $overwrite = !empty($_POST['overwrite']) && sanitize_text_field(wp_unslash($_POST['overwrite'])) !== '0';
         $importer = new AISEO_Import_Export();
         $result = $importer->import_from_json($decoded, array(
@@ -2728,7 +2760,21 @@ class AISEO_Admin {
         }
         
         $exporter = new AISEO_Import_Export();
-        $result = $exporter->export_to($format);
+        if (isset($_POST['batch']) && is_string($_POST['batch']) && sanitize_key(wp_unslash($_POST['batch'])) === '1') {
+            $cursor_rules = array('options' => array('min_range' => 0));
+            $after_id = isset($_POST['after_id']) && is_string($_POST['after_id'])
+                ? filter_var(sanitize_text_field(wp_unslash($_POST['after_id'])), FILTER_VALIDATE_INT, $cursor_rules) : false;
+            $through_id = isset($_POST['through_id']) && is_string($_POST['through_id'])
+                ? filter_var(sanitize_text_field(wp_unslash($_POST['through_id'])), FILTER_VALIDATE_INT, $cursor_rules) : null;
+            if ($after_id === false || $through_id === false || (isset($_POST['through_id']) && $through_id === null)
+                || ($through_id === null && $after_id !== 0)) {
+                wp_send_json_error(__('Invalid backup cursor.', 'seo-wordpress'), 400);
+                return;
+            }
+            $result = $exporter->export_browser_batch($format, $after_id, $through_id);
+        } else {
+            $result = $exporter->export_to($format);
+        }
         
         if (is_wp_error($result)) {
             wp_send_json_error($result->get_error_message());

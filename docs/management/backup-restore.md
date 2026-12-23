@@ -11,7 +11,7 @@ nodes:
     description: Use a known post to check that the exported row contains its expected ID and fields.
     id: n0
   - title: JSON restore
-    description: Choose JSON to restore supported fields on posts with matching IDs. The admin upload limit is 5 MiB.
+    description: Choose JSON to check and restore supported fields on posts with matching IDs. The browser reads the file in batches.
     id: n1
   - title: CSV review
     description: Choose CSV to open rows in a spreadsheet and compare coverage across posts. Keep JSON for restoration.
@@ -27,11 +27,12 @@ edges:
 
 1. Open **AISEO → Bulk Editor → Import / Export → Export SEO Data**.
 2. Choose **Export to JSON** or **Export to CSV**.
-3. Open the file and verify the ID and SEO fields of one known post.
+3. Keep the page open until the download starts. You can pause or retry the export between batches.
+4. Open the file and verify the ID and SEO fields of one known post.
 
 ### Large sites
 
-Export separate JSON parts from the command line as a site administrator.
+The admin export reads up to 100 posts at a time as a site administrator and downloads a single file. Posts created after the export starts are excluded. Existing posts can still change while the export runs. For an export you can build in separate sessions, save individual parts with WP-CLI.
 
 ```sh
 wp aiseo export json --user=admin --post-type=any --batch-size=200 --output=aiseo-part-001.json
@@ -62,9 +63,9 @@ wp --path=/srv/staging-wordpress cache flush
 
 ## Restore
 
-**Before uploading**, confirm that the posts exist and you can edit them. The admin accepts Praison AI SEO JSON exports up to 5 MiB.
+**Before restoring**, confirm that the posts exist and you can edit them. The browser validates the entire JSON file locally before sending post metadata to WordPress in batches. Each restore request contains up to 50 records and 1 MiB of JSON.
 
-To restore a larger file, use `wp aiseo import json aiseo-backup.json --user=admin`. If you exported several smaller parts, restore each one separately. The command preserves existing populated fields unless you pass `--overwrite`.
+If a single post exceeds the browser batch size, use `wp aiseo import json aiseo-backup.json --user=admin`. If you exported several CLI parts, restore each one separately. The command preserves existing populated fields unless you pass `--overwrite`.
 
 <Steps>
 <Step title="Match destination IDs">
@@ -73,9 +74,14 @@ Use a Praison AI SEO JSON export on a site where the target post IDs still ident
 
 </Step>
 
-<Step title="Upload the JSON backup">
+<Step title="Check the JSON backup">
 
-In **Restore / Import AISEO JSON**, select the `.json` file. Leave overwrite off to preserve existing populated fields, then choose **Restore JSON Backup**.
+In **Restore / Import AISEO JSON**, select the `.json` file and choose **Check JSON Backup**. To restore older values over current ones, select **Replace existing values with backup values** before checking the file.
+
+</Step>
+<Step title="Restore the checked file">
+
+Review the record count, then choose **Restore checked file**. You can pause or retry between batches while the page stays open. Stopping keeps completed changes.
 
 </Step>
 

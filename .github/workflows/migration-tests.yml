@@ -37,6 +37,9 @@ jobs:
           coverage: none
           tools: wp-cli
 
+      - name: Test the browser backup reader
+        run: node tests/backup-reader-test.js
+
       - name: Install disposable WordPress site and test migration
         env:
           DB_HOST: 127.0.0.1:${{ job.services.mariadb.ports['3306'] }}

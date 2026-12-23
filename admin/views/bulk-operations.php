@@ -524,11 +524,13 @@ function aiseo_render_bulk_operations_view() {
                             <label class="aiseo-form-label" for="aiseo-import-json-file"><?php esc_html_e('AISEO JSON Backup File', 'seo-wordpress'); ?></label>
                             <input type="file" id="aiseo-import-json-file" name="import_file" accept=".json,application/json" required />
                         </div>
+                        <p><label><input type="checkbox" id="aiseo-restore-overwrite" /> <?php esc_html_e('Replace existing values with backup values', 'seo-wordpress'); ?></label></p>
                         <button type="submit" class="button button-secondary">
                             <span class="dashicons dashicons-database-import" aria-hidden="true"></span>
-                            <?php esc_html_e('Restore JSON Backup', 'seo-wordpress'); ?>
+                            <?php esc_html_e('Check JSON Backup', 'seo-wordpress'); ?>
                         </button>
                     </form>
+                    <div id="aiseo-restore-result" class="aiseo-mt-20" aria-live="polite"></div>
                 </div>
             </div>
 
@@ -549,10 +551,11 @@ function aiseo_render_bulk_operations_view() {
                             <?php esc_html_e('Export to CSV', 'seo-wordpress'); ?>
                         </button>
                     </div>
+                    <div id="aiseo-export-result" class="aiseo-mt-20" aria-live="polite"></div>
                     <details class="aiseo-cli-hint">
                         <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
-                        <code>wp aiseo export --format=json &gt; export.json</code><br>
-                        <code>wp aiseo export --format=csv &gt; export.csv</code>
+                        <code>wp aiseo export json --user=&lt;administrator&gt; &gt; export.json</code><br>
+                        <code>wp aiseo export csv --user=&lt;administrator&gt; &gt; export.csv</code>
                     </details>
                 </div>
             </div>
