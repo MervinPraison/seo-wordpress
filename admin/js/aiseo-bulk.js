@@ -1472,10 +1472,10 @@
                 $actions.empty().append(
                     backupButton(isError ? text('importResume', 'Retry current batch') : text('backupResume', 'Resume'))
                         .addClass('button-primary').on('click', run),
-                    backupButton(text('backupStop', 'Stop')).on('click', function () {
+                    backupButton(text('backupStop', 'Stop')).on('click', async function () {
                         $actions.empty();
                         $error.prop('hidden', true);
-                        $status.text(discard());
+                        $status.text(await discard());
                     })
                 );
             }
@@ -1492,13 +1492,20 @@
                         completed = next.done;
                     }
                     if (completed) {
-                        finish();
+                        await finish();
                         $actions.empty();
                     } else {
                         showResume(text('backupPaused', 'Paused. You can resume while this page stays open.'), false);
                     }
                 } catch (error) {
-                    showResume(error.message || text('backupRequestFailed', 'Could not finish this backup step.'), true);
+                    if (error.name === 'AISEOBackupFileError') {
+                        await discard();
+                        $actions.empty();
+                        $status.empty();
+                        $error.text(error.message).prop('hidden', false);
+                    } else {
+                        showResume(error.message || text('backupRequestFailed', 'Could not finish this backup step.'), true);
+                    }
                 }
             }
 
@@ -1620,11 +1627,57 @@
             }
         });
 
-        $('.aiseo-export-btn').on('click', function () {
+        var paginatedBackup = window.aiseoBulk && aiseoBulk.canPageBackup;
+        if (paginatedBackup && typeof window.showSaveFilePicker === 'function') {
+            $('#aiseo-export-stream').prop('hidden', false);
+        }
+
+        $('.aiseo-export-btn').on('click', async function () {
             var format = $(this).data('format');
             var $buttons = $('.aiseo-export-btn').prop('disabled', true);
             var $result = $('#aiseo-export-result');
-            var paginated = window.aiseoBulk && aiseoBulk.canPageBackup;
+            var filename = 'aiseo-export-' + Date.now() + '.' + format;
+            var stream = null;
+            var fileError = text('backupFileError', 'Could not save to the chosen file. Try again or use Export to JSON.');
+            if (this.id === 'aiseo-export-stream') {
+                try {
+                    var handle = await window.showSaveFilePicker({
+                        suggestedName: filename,
+                        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+                    });
+                    stream = await handle.createWritable();
+                } catch (error) {
+                    if (error.name !== 'AbortError') {
+                        $result.empty().append(buildNotice('error', fileError));
+                    }
+                    $buttons.prop('disabled', false);
+                    return;
+                }
+            }
+
+            async function writeToBackupFile(value, finalize) {
+                try {
+                    await stream.write(value);
+                    if (finalize) {
+                        await stream.close();
+                    }
+                } catch (error) {
+                    var failure = new Error(fileError);
+                    failure.name = 'AISEOBackupFileError';
+                    throw failure;
+                }
+            }
+
+            async function abortBackupFile() {
+                if (stream) {
+                    try {
+                        await stream.abort();
+                    } catch (error) {
+                        // A failed or closed stream can already have discarded its pending changes.
+                    }
+                }
+            }
+
             var afterId = 0;
             var throughId = null;
             var count = 0;
@@ -1634,7 +1687,7 @@
 
             showBackupBatches($result, async function () {
                 var request = { action: 'aiseo_export_seo', format: format };
-                if (paginated) {
+                if (paginatedBackup) {
                     request.batch = '1';
                     request.after_id = afterId;
                     if (throughId !== null) {
@@ -1642,7 +1695,7 @@
                     }
                 }
                 var data = await backupRequest(request, false);
-                if (paginated) {
+                if (paginatedBackup) {
                     if (!Number.isSafeInteger(data.through_id) || !Number.isSafeInteger(data.next_after_id)
                         || typeof data.has_more !== 'boolean' || data.next_after_id > data.through_id
                         || (throughId !== null && data.through_id !== throughId) || data.next_after_id < afterId
@@ -1655,51 +1708,60 @@
                     || (format === 'json' && (!Array.isArray(data.posts) || data.posts.length !== data.post_count))) {
                     throw new Error(text('exportFailed', 'Export failed'));
                 }
-                if (paginated) {
-                    throughId = data.through_id;
-                    afterId = data.next_after_id;
-                }
                 if (format === 'csv') {
                     parts.push(parts.length ? data.csv.slice(data.csv.indexOf('\n') + 1) : data.csv);
                 } else if (data.posts.length) {
-                    if (parts.length) {
-                        parts.push(',\n');
+                    var rows = data.posts.map(function (post) { return JSON.stringify(post); }).join(',\n');
+                    if (stream) {
+                        await writeToBackupFile((count ? ',\n' : '{"posts":[\n') + rows, false);
+                    } else {
+                        if (parts.length) {
+                            parts.push(',\n');
+                        }
+                        parts.push(rows);
                     }
-                    parts.push(data.posts.map(function (post) { return JSON.stringify(post); }).join(',\n'));
+                }
+                if (paginatedBackup) {
+                    throughId = data.through_id;
+                    afterId = data.next_after_id;
                 }
                 version = version || data.version;
                 exportedAt = exportedAt || data.exported_at;
                 count += data.post_count;
                 return {
-                    done: !paginated || !data.has_more,
+                    done: !paginatedBackup || !data.has_more,
                     message: count + ' ' + text('backupPrepared', 'post records prepared')
                 };
-            }, function () {
-                if (count) {
-                    var downloadParts = parts;
-                    if (format === 'json') {
-                        var envelope = JSON.stringify({ version: version, exported_at: exportedAt, post_count: count });
-                        downloadParts = [envelope.slice(0, -1) + ',"posts":[\n'].concat(parts, ['\n]}\n']);
-                    }
+            }, async function () {
+                var envelope = JSON.stringify({ version: version, exported_at: exportedAt, post_count: count });
+                if (stream && count) {
+                    await writeToBackupFile('\n],' + envelope.slice(1) + '\n', true);
+                    $result.append(buildNotice('success', text('backupFileSaved', 'Backup saved to the chosen file.')));
+                } else if (count) {
+                    var downloadParts = format === 'json'
+                        ? [envelope.slice(0, -1) + ',"posts":[\n'].concat(parts, ['\n]}\n'])
+                        : parts;
                     var blob = new Blob(downloadParts, { type: format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json' });
                     var url = window.URL.createObjectURL(blob);
                     var link = document.createElement('a');
                     link.href = url;
-                    link.download = 'aiseo-export-' + Date.now() + '.' + format;
+                    link.download = filename;
                     document.body.appendChild(link);
                     link.click();
                     link.remove();
                     window.setTimeout(function () { window.URL.revokeObjectURL(url); }, 60000);
                     $result.append(buildNotice('success', text('backupDownloadReady', 'Backup download started.')));
                 } else {
+                    await abortBackupFile();
                     $result.append(buildNotice('warning', text('noExport', 'No data to export.')));
                 }
                 parts = [];
                 $buttons.prop('disabled', false);
-            }, function () {
+            }, async function () {
+                await abortBackupFile();
                 parts = [];
                 $buttons.prop('disabled', false);
-                return text('backupExportStopped', 'Export stopped. No incomplete file was downloaded.');
+                return text('backupExportStopped', 'Export stopped. No incomplete backup was saved.');
             });
         });
     });

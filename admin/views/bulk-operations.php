@@ -546,6 +546,10 @@ function aiseo_render_bulk_operations_view() {
                             <span class="dashicons dashicons-upload" aria-hidden="true"></span>
                             <?php esc_html_e('Export to JSON', 'seo-wordpress'); ?>
                         </button>
+                        <button type="button" class="button button-secondary aiseo-export-btn" data-format="json" id="aiseo-export-stream" hidden>
+                            <span class="dashicons dashicons-download" aria-hidden="true"></span>
+                            <?php esc_html_e('Save Large JSON Backup', 'seo-wordpress'); ?>
+                        </button>
                         <button type="button" class="button button-secondary aiseo-export-btn" data-format="csv">
                             <span class="dashicons dashicons-upload" aria-hidden="true"></span>
                             <?php esc_html_e('Export to CSV', 'seo-wordpress'); ?>

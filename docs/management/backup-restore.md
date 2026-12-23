@@ -32,7 +32,7 @@ edges:
 
 ### Large sites
 
-The admin export reads up to 100 posts at a time as a site administrator and downloads a single file. Posts created after the export starts are excluded. Existing posts can still change while the export runs. For an export you can build in separate sessions, save individual parts with WP-CLI.
+The admin export reads up to 100 posts at a time as a site administrator and produces one file. If your browser shows **Save Large JSON Backup**, use it to write each batch directly to a file. The file is finalized after the last batch. Posts created after the export starts are excluded. Existing posts can still change while the export runs. For an export you can build in separate sessions, save individual parts with WP-CLI.
 
 ```sh
 wp aiseo export json --user=admin --post-type=any --batch-size=200 --output=aiseo-part-001.json

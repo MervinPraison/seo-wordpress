@@ -659,7 +659,9 @@ class AISEO_Admin {
                     'backupRestoreStopped' => __('Restore stopped. Changes already applied are kept.', 'seo-wordpress'),
                     'backupPrepared' => __('post records prepared', 'seo-wordpress'),
                     'backupDownloadReady' => __('Backup download started.', 'seo-wordpress'),
-                    'backupExportStopped' => __('Export stopped. No incomplete file was downloaded.', 'seo-wordpress'),
+                    'backupExportStopped' => __('Export stopped. No incomplete backup was saved.', 'seo-wordpress'),
+                    'backupFileSaved' => __('Backup saved to the chosen file.', 'seo-wordpress'),
+                    'backupFileError' => __('Could not save to the chosen file. Try again or use Export to JSON.', 'seo-wordpress'),
                 ),
             ));
         }
