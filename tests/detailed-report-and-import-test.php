@@ -151,7 +151,7 @@ try {
     $prefix = '/' . $type;
     $redirects = new AISEO_Redirects();
     $fixture_ids = static function ($rules) use ($prefix) {
-        $owned = array($prefix . '-from', $prefix . '-gone', $prefix . '-csv', $prefix . '-rest');
+        $owned = array($prefix . '-from', $prefix . '-gone', $prefix . '-query', $prefix . '-csv', $prefix . '-rest');
         return array_column(array_filter($rules, static function ($rule) use ($owned) {
             return in_array($rule['source_url'], $owned, true);
         }), 'id');
@@ -178,7 +178,7 @@ try {
         array('url' => $prefix . '-disabled-group', 'group_id' => 2),
         array('url' => $prefix . '-conditional', 'match_type' => 'referrer'),
         array('url' => $prefix . '-regex', 'regex' => true),
-        array('url' => $prefix . '-query?only=one'),
+        array('url' => $prefix . '-query?only=one', 'action_data' => array('url' => $prefix . '-query-target')),
         array('url' => $prefix . '-advanced', 'match_data' => array('options' => array('ignore_trailing' => false))),
         array('url' => 'https://another.example' . $prefix),
     ) as $rule) {
@@ -189,7 +189,7 @@ try {
     $redirect_ids = $fixture_ids($rules);
     $types = array_column($rules, 'redirect_type', 'source_url');
     $targets = array_column($rules, 'target_url', 'source_url');
-    $check($result['imported'] === 2 && count($result['errors']) === 7
+    $check($result['imported'] === 3 && count($result['errors']) === 6
         && (int) ($types[$prefix . '-from'] ?? 0) === 307 && ($targets[$prefix . '-from'] ?? '') === $prefix . '-to?filter=1'
         && (int) ($types[$prefix . '-gone'] ?? 0) === 410, 'Redirection preserves supported actions and reports complex or disabled rules without creating them.');
     $check($redirects->import_redirect_file(wp_json_encode($legacy_data))['imported'] === 0, 'Re-importing a Redirection file leaves existing rules in place.');

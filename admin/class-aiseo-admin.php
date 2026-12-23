@@ -51,6 +51,7 @@ class AISEO_Admin {
         add_action('wp_ajax_aiseo_delete_redirect', array($this, 'ajax_delete_redirect'));
         add_action('admin_post_aiseo_export_redirects', array($this, 'handle_export_redirects'));
         add_action('admin_post_aiseo_import_redirects', array($this, 'handle_import_redirects'));
+        add_action('admin_post_aiseo_migrate_redirects', array($this, 'handle_migrate_redirects'));
         add_action('wp_ajax_aiseo_optimize_permalinks', array($this, 'ajax_optimize_permalinks'));
         add_action('wp_ajax_aiseo_regenerate_sitemap', array($this, 'ajax_regenerate_sitemap'));
         add_action('wp_ajax_aiseo_generate_image_alt', array($this, 'ajax_generate_image_alt'));
@@ -1980,6 +1981,45 @@ class AISEO_Admin {
         exit;
     }
     
+    /** Preview or apply a bounded batch from the current site's native redirect tables. */
+    public function handle_migrate_redirects() {
+        check_admin_referer('aiseo_migrate_redirects');
+        if (!current_user_can('manage_options') && !current_user_can('aiseo_manage_settings')) {
+            wp_die(esc_html__('Permission denied', 'seo-wordpress'), '', array('response' => 403));
+        }
+
+        $key = 'aiseo_native_redirect_report_' . get_current_user_id();
+        $report = get_transient($key);
+        $mode = isset($_POST['aiseo_migrate_mode']) ? sanitize_key(wp_unslash($_POST['aiseo_migrate_mode'])) : '';
+        $source = isset($_POST['aiseo_redirect_source']) ? sanitize_key(wp_unslash($_POST['aiseo_redirect_source'])) : '';
+        $cursor = '';
+        $fingerprint = '';
+        if (in_array($mode, array('apply', 'next', 'retry'), true)) {
+            $source = is_array($report) ? ($report['source'] ?? '') : '';
+            if ($mode === 'next') {
+                $cursor = $report['next_cursor'] ?? null;
+            } else {
+                $cursor = $report['cursor'] ?? '';
+            }
+            $fingerprint = $report['fingerprint'] ?? '';
+        }
+
+        $confirmed = isset($_POST['aiseo_redirect_preview']) ? sanitize_text_field(wp_unslash($_POST['aiseo_redirect_preview'])) : '';
+        require_once AISEO_PLUGIN_DIR . 'includes/class-aiseo-native-redirect-migration.php';
+        if (!is_string($cursor) || ($mode === 'apply' && ($fingerprint === '' || !hash_equals($fingerprint, $confirmed)))) {
+            $result = new WP_Error('invalid_preview', __('Preview a redirect batch before applying it.', 'seo-wordpress'));
+        } else {
+            $result = (new AISEO_Native_Redirect_Migration())->run($source, $cursor, $mode === 'apply', $fingerprint);
+        }
+        if (is_wp_error($result)) {
+            $result = array('source' => $source, 'cursor' => $cursor, 'error' => $result->get_error_message());
+        }
+
+        set_transient($key, $result, 15 * MINUTE_IN_SECONDS);
+        wp_safe_redirect(admin_url('admin.php?page=aiseo&tab=technical-seo#aiseo-native-redirects'));
+        exit;
+    }
+
     /**
      * AJAX: Optimize permalinks (Technical SEO)
      */

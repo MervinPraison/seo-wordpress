@@ -35,14 +35,14 @@ An exported Praison file also carries stored source matching constraints and reg
 
 In Redirection, export **Redirections** and **Groups** as JSON. Import the file with **Automatic** format selected.
 
-Praison accepts active WordPress path rules and supported 410 Gone actions. For simple paths it preserves case and trailing-slash options, queryless exact matching, and ignore-query matching.
+Praison accepts active WordPress path rules and supported 410 Gone actions. For simple paths it preserves case and trailing-slash options, supported exact source parameters, and ignore-query matching.
 
 </Tab>
 <Tab title="Yoast, Rank Math and SEOPress">
 
 | Export | Format choice | Rules supported |
 | --- | --- | --- |
-| Yoast redirect CSV | **Automatic** | Plain paths without a source query |
+| Yoast redirect CSV | **Automatic** | Plain paths, supported exact source queries, and supported anchored literal expressions |
 | Rank Math redirect CSV | **Automatic** | Active exact paths with case settings and query forwarding |
 | SEOPress nine-column CSV | **SEOPress CSV** | Enabled plain paths for all login states, with queryless exact, ignore, or forward modes |
 
@@ -89,3 +89,17 @@ Check the destination when both URLs use the same parameter name. Rank Math and 
 
 </Accordion>
 </AccordionGroup>
+
+## Preview redirects from the site's database
+
+Open **AISEO → Technical SEO → Migrate redirects from a plugin**. Select Yoast SEO Premium or Redirection and preview the first batch. Inspect the destination, status code and review message for each rule before choosing **Apply this batch**. Use **Preview next batch** to continue. Existing Praison redirects are preserved. Source rules and plugin activation are unchanged.
+
+For administrators using WP-CLI, the preview is the default and each batch reports its next cursor.
+
+```bash
+wp aiseo migrate redirects yoast --user=admin
+wp aiseo migrate redirects redirection --apply --user=admin --format=json
+wp aiseo migrate redirects redirection --apply --cursor=items:50 --user=admin
+```
+
+Native import handles supported 301, 302, 307, 308 and 410 rules. Yoast's saved redirects and supported legacy post redirects can be read without running Yoast. Redirection can import URL-only rules from active WordPress groups, including supported exact or ignored query parameters. Simple anchored literal expressions can migrate as exact paths where their behavior is preserved. Check the report for rules with capture groups, conditional actions, unsupported query policies, overlapping sources or web-server modules. Keep the source export and test representative old URLs before deactivating the source plugin.

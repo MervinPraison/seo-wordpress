@@ -62,7 +62,7 @@ function aiseo_render_technical_seo_view() {
                 </form>
                 <details class="aiseo-cli-hint">
                     <summary><?php esc_html_e('WP-CLI commands', 'seo-wordpress'); ?></summary>
-                    <code>wp aiseo redirects add /old-page /new-page --type=301</code><br>
+                    <code>wp aiseo redirects create /old-page /new-page --type=301</code><br>
                     <code>wp aiseo redirects list</code>
                 </details>
             </div>
@@ -130,6 +130,76 @@ function aiseo_render_technical_seo_view() {
                 </form>
             </div>
         </div>
+
+        <?php if (current_user_can('manage_options') || current_user_can('aiseo_manage_settings')) : ?>
+            <?php $native_redirect_report = get_transient('aiseo_native_redirect_report_' . get_current_user_id()); ?>
+            <div class="aiseo-card" id="aiseo-native-redirects">
+                <div class="aiseo-card-header">
+                    <h3 class="aiseo-card-title"><?php esc_html_e('Migrate redirects from a plugin', 'seo-wordpress'); ?></h3>
+                </div>
+                <div class="aiseo-card-body">
+                    <p><?php esc_html_e('Read saved Yoast SEO Premium or Redirection rules directly from this site. Preview each batch and review skipped rules before switching plugins.', 'seo-wordpress'); ?></p>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                        <?php wp_nonce_field('aiseo_migrate_redirects'); ?>
+                        <input type="hidden" name="action" value="aiseo_migrate_redirects" />
+                        <label for="aiseo_redirect_source"><?php esc_html_e('Source plugin', 'seo-wordpress'); ?></label>
+                        <select name="aiseo_redirect_source" id="aiseo_redirect_source">
+                            <option value="yoast" <?php selected($native_redirect_report['source'] ?? '', 'yoast'); ?>><?php esc_html_e('Yoast SEO Premium', 'seo-wordpress'); ?></option>
+                            <option value="redirection" <?php selected($native_redirect_report['source'] ?? '', 'redirection'); ?>><?php esc_html_e('Redirection', 'seo-wordpress'); ?></option>
+                        </select>
+                        <button type="submit" class="button" name="aiseo_migrate_mode" value="preview"><?php esc_html_e('Preview first batch', 'seo-wordpress'); ?></button>
+                        <?php if (!empty($native_redirect_report['error'])) : ?>
+                            <p role="alert"><?php echo esc_html($native_redirect_report['error']); ?></p>
+                            <?php if (!empty($native_redirect_report['source'])) : ?>
+                                <button type="submit" class="button" name="aiseo_migrate_mode" value="retry"><?php esc_html_e('Preview this batch again', 'seo-wordpress'); ?></button>
+                            <?php endif; ?>
+                        <?php elseif (is_array($native_redirect_report)) : ?>
+                            <p role="status">
+                                <?php
+                                printf(
+                                    /* translators: 1: ready, 2: imported, 3: preserved, 4: review, 5: failed. */
+                                    esc_html__('Ready: %1$d. Imported: %2$d. Preserved: %3$d. Review: %4$d. Failed: %5$d.', 'seo-wordpress'),
+                                    (int) $native_redirect_report['ready'],
+                                    (int) $native_redirect_report['imported'],
+                                    (int) $native_redirect_report['preserved'],
+                                    (int) $native_redirect_report['review'],
+                                    (int) $native_redirect_report['failed']
+                                );
+                                ?>
+                            </p>
+                            <?php if ($native_redirect_report['rows']) : ?>
+                                <details <?php if ($native_redirect_report['review'] || $native_redirect_report['failed']) { echo 'open'; } ?>>
+                                    <summary><?php esc_html_e('Batch results', 'seo-wordpress'); ?></summary>
+                                    <ul>
+                                        <?php foreach ($native_redirect_report['rows'] as $native_rule) : ?>
+                                            <li>
+                                                <code><?php echo esc_html($native_rule['source'] ?: $native_rule['record']); ?></code>
+                                                <?php if ($native_rule['target'] !== '') : ?>
+                                                    &rarr; <code><?php echo esc_html($native_rule['target']); ?></code>
+                                                <?php endif; ?>
+                                                <?php if ($native_rule['code'] !== '') : ?>
+                                                    (<?php echo esc_html($native_rule['code']); ?>)
+                                                <?php endif; ?>
+                                                <?php echo esc_html($native_rule['message']); ?>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                </details>
+                            <?php endif; ?>
+                            <?php if ($native_redirect_report['preview'] && $native_redirect_report['ready'] > 0) : ?>
+                                <input type="hidden" name="aiseo_redirect_preview" value="<?php echo esc_attr($native_redirect_report['fingerprint']); ?>" />
+                                <button type="submit" class="button button-primary" name="aiseo_migrate_mode" value="apply"><?php esc_html_e('Apply this batch', 'seo-wordpress'); ?></button>
+                            <?php endif; ?>
+                            <?php if ($native_redirect_report['failed']) : ?>
+                                <button type="submit" class="button" name="aiseo_migrate_mode" value="retry"><?php esc_html_e('Preview this batch again', 'seo-wordpress'); ?></button>
+                            <?php elseif ($native_redirect_report['next_cursor'] !== null) : ?>
+                                <button type="submit" class="button" name="aiseo_migrate_mode" value="next"><?php esc_html_e('Preview next batch', 'seo-wordpress'); ?></button>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </form>
+                </div>
+            </div>
+        <?php endif; ?>
 
         <!-- Existing Redirects List -->
         <div class="aiseo-card">

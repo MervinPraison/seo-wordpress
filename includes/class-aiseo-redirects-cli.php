@@ -366,6 +366,67 @@ class AISEO_Redirects_CLI {
     }
     
     /**
+     * Preview or import redirect rules stored by Yoast SEO Premium or Redirection.
+     *
+     * ## OPTIONS
+     *
+     * <source>
+     * : Source plugin whose database rules will be read.
+     * ---
+     * options:
+     *   - yoast
+     *   - redirection
+     * ---
+     *
+     * [--apply]
+     * : Import the supported batch. Omit this flag to preview without writes.
+     *
+     * [--cursor=<cursor>]
+     * : Process the next_cursor from the previous batch.
+     *
+     * [--format=<format>]
+     * : Output the report as a table or JSON.
+     * ---
+     * default: table
+     * options:
+     *   - table
+     *   - json
+     * ---
+     *
+     * ## EXAMPLES
+     *
+     *     wp aiseo migrate redirects yoast --user=admin
+     *     wp aiseo migrate redirects redirection --apply --user=admin --format=json
+     *     wp aiseo migrate redirects redirection --apply --cursor=items:50 --user=admin
+     */
+    public function migrate($args, $assoc_args) {
+        require_once __DIR__ . '/class-aiseo-native-redirect-migration.php';
+        $result = (new AISEO_Native_Redirect_Migration())->run(
+            $args[0], $assoc_args['cursor'] ?? '', !empty($assoc_args['apply'])
+        );
+        if (is_wp_error($result)) {
+            WP_CLI::error($result->get_error_message());
+        }
+        if (($assoc_args['format'] ?? 'table') === 'json') {
+            WP_CLI::line(wp_json_encode($result, JSON_UNESCAPED_SLASHES));
+        } else {
+            if ($result['rows']) {
+                WP_CLI\Utils\format_items('table', $result['rows'], array('record', 'source', 'target', 'code', 'status', 'message'));
+            }
+            WP_CLI::line(sprintf(
+                'Ready: %d. Imported: %d. Preserved: %d. Review: %d. Failed: %d.',
+                $result['ready'], $result['imported'], $result['preserved'], $result['review'], $result['failed']
+            ));
+            if ($result['next_cursor'] !== null && !$result['failed']) {
+                WP_CLI::line('Next batch: --cursor=' . $result['next_cursor']);
+            }
+        }
+        if ($result['failed']) {
+            WP_CLI::halt(1);
+        }
+    }
+
+    /**
      * Export redirects to CSV file
      *
      * ## OPTIONS
@@ -470,6 +531,7 @@ if (defined('WP_CLI') && WP_CLI) {
     WP_CLI::add_command('aiseo redirects create', ['AISEO_Redirects_CLI', 'create']);
     WP_CLI::add_command('aiseo redirects list', ['AISEO_Redirects_CLI', 'list']);
     WP_CLI::add_command('aiseo redirects delete', ['AISEO_Redirects_CLI', 'delete']);
+    WP_CLI::add_command('aiseo migrate redirects', ['AISEO_Redirects_CLI', 'migrate']);
     WP_CLI::add_command('aiseo redirects import', ['AISEO_Redirects_CLI', 'import']);
     WP_CLI::add_command('aiseo redirects export', ['AISEO_Redirects_CLI', 'export']);
     WP_CLI::add_command('aiseo redirects stats', ['AISEO_Redirects_CLI', 'stats']);

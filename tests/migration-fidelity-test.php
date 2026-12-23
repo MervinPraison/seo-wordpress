@@ -257,7 +257,7 @@ try {
         $native + array('url' => $path . '-Disabled-Group', 'group_id' => 2),
     ));
     $red = $redirects->import_redirect_file(wp_json_encode($red_data));
-    $assert($red['imported'] === 2 && count($red['errors']) === 3, 'Redirection imports unconditional rules and reports source queries and missing or disabled native groups.');
+    $assert($red['imported'] === 3 && count($red['errors']) === 2, 'Redirection imports unconditional rules and supported source queries and reports missing or disabled native groups.');
     $rank_csv = "id,source,matching,destination,type,category,status,ignore\r\n1,{$path}-rank,exact,{$path}-destination?keep=1,302,,active,case\r\n2,{$path}-disabled,exact,{$path}-destination,302,,inactive,\r\n3,{$path}-regex,regex,{$path}-destination,302,,active,\r\n";
     $rank_red = $redirects->import_redirect_file($rank_csv);
     $assert($rank_red['imported'] === 1 && count($rank_red['errors']) === 2, 'Rank Math CSV handles active exact rules and skips disabled or regex rows.');
@@ -281,6 +281,9 @@ try {
     $ignore = $read_rule($path . '-Ignore');
     $assert($match->invoke(null, $exact, $path . '-Exact/') && !$match->invoke(null, $exact, $path . '-Exact') && !$match->invoke(null, $exact, $path . '-exact/') && !$match->invoke(null, $exact, $path . '-Exact/?extra=1'), 'Exact matching respects the source case, slash and query constraints.');
     $assert($match->invoke(null, $ignore, $path . '-ignore?extra=1')['target_url'] === $path . '-destination?keep=1' && !$match->invoke(null, $ignore, $path . '-ignore//') && $match->invoke(null, $ignore, $path . '-%69gnore/'), 'Redirection ignores case, one trailing slash and query when configured and decodes the request path.');
+    $query_rule = $read_rule($path . '-Needs-Review');
+    $assert($match->invoke(null, $query_rule, $path . '-Needs-Review?role=member')
+        && !$match->invoke(null, $query_rule, $path . '-Needs-Review?role=visitor'), 'File import preserves an exact source query.');
     $rank_rule = $read_rule($path . '-rank');
     $assert($match->invoke(null, $rank_rule, $path . '-RANK//?keep=2&q=a+b')['target_url'] === $path . '-destination?keep=1&keep=2&q=a%20b', 'Rank Math preserves query ordering, repeated keys and URL decoding.');
     $assert($read_rule($path . '-legacy')['source_match'] === '', 'Legacy manual rules carry no imported conditions.');
