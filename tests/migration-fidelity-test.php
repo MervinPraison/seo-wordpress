@@ -107,7 +107,9 @@ try {
         $assert($dry['count'] === 1 && !metadata_exists('post', $post, '_aiseo_primary_category'), 'Published preview sees a filtered category without writing.');
         $all = $importer->import_from('yoast', array('dry_run' => true, 'only_fields' => array('primary_category')));
         $assert($all['count'] === 2, 'Default scope still includes editable drafts.');
-        $assert(is_wp_error($importer->import_from('yoast', array('published_only' => true, 'include_terms' => true))), 'Published-only mode rejects broader scopes.');
+        $mixed = $importer->import_from('yoast', array('published_only' => true, 'include_terms' => true, 'dry_run' => true));
+        $assert(is_array($mixed) && $mixed['count'] === 1
+            && !metadata_exists('post', $draft, '_aiseo_primary_category'), 'Published-only mode limits posts while previewing taxonomy records separately.');
         $aio = $importer->import_from('aioseo', array('published_only' => true, 'dry_run' => true, 'overwrite' => true));
         $assert($aio['count'] === 1, 'All in One SEO obeys the same status restriction.');
         wp_set_current_user(0);

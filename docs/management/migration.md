@@ -74,7 +74,7 @@ Each source can transfer its saved titles and descriptions. Public custom post t
 </Tab>
 <Tab title="Redirects and other settings">
 
-Use the [Redirects Manager file import](/docs/technical/redirect-csv) for Praison CSV, Redirection JSON, and supported Yoast, Rank Math and SEOPress CSV files. Verify paths before retiring your old redirect manager.
+In the [Redirect Manager](/docs/technical/redirect-csv), preview saved Yoast SEO Premium or Redirection rules directly from the current site's database. Review rules marked for manual attention, apply each confirmed batch and check the old URLs before deactivating the source. The file importer also accepts Praison CSV, Redirection JSON, and supported vendor CSV files.
 
 Review source social image references without matching local attachments, custom schema, unsupported variables, scripts and service connections. Keep copies of credentials in their original services and connect them again from AISEO Settings.
 
@@ -121,6 +121,8 @@ wp aiseo migrate run aioseo --skip-posts --include-terms --include-templates --i
 wp aiseo migrate run yoast --skip-posts --include-authors --user=admin
 wp aiseo migrate run yoast --published-only --include-terms --include-settings --user=admin
 wp aiseo migrate verify yoast --published-only --user=admin
+wp aiseo migrate redirects yoast --user=admin
+wp aiseo migrate redirects redirection --user=admin
 wp aiseo import metadata seopress --dry-run --user=admin
 wp aiseo import metadata yoast --only-fields=primary_category --published-only --dry-run --user=admin
 wp aiseo import metadata yoast --only-fields=primary_topic --published-only --dry-run --user=admin
