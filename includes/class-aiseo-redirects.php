@@ -763,7 +763,8 @@ class AISEO_Redirects {
                 return new WP_Error('redirect_exists', __('Redirect already exists for this URL', 'seo-wordpress'));
             }
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom redirect table.
-            if ($wpdb->insert($wpdb->prefix . 'aiseo_redirects', $data, $formats) === false) {
+            $inserted = $wpdb->insert($wpdb->prefix . 'aiseo_redirects', $data, $formats);
+            if ($inserted === false) {
                 return new WP_Error('db_error', __('Failed to create redirect', 'seo-wordpress'));
             }
             return $wpdb->insert_id;
