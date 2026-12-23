@@ -1097,7 +1097,7 @@ class AISEO_Import_Export {
         $processed = 0;
         foreach ($posts as $post_id => $fields) {
             $processed++;
-            if (isset($options['progress']) && $processed % 1000 === 0) {
+            if ($processed % 1000 === 0 && is_callable($options['progress'] ?? null)) {
                 $options['progress']($processed);
             }
             if (current_user_can('edit_post', $post_id)) {

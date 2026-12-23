@@ -19,6 +19,10 @@ final class AISEO_Migration_Cutover {
             return new WP_Error('aiseo_cutover_permission', 'Use a single-site administrator with permission to activate plugins.');
         }
 
+        if (!in_array($operation, array('switch', 'rollback', 'cleanup'), true)) {
+            return new WP_Error('aiseo_cutover_operation', 'Choose switch, rollback, or cleanup.');
+        }
+
         require_once ABSPATH . 'wp-admin/includes/plugin.php';
         if (!$apply) {
             return self::perform($operation, $source, false);
