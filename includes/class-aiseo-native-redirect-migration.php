@@ -230,7 +230,7 @@ final class AISEO_Native_Redirect_Migration {
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Keyset pagination from the source tables. Read only columns used in the translation.
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT r.id, r.url, r.status, r.regex, r.match_url, r.match_data, r.match_type,
-                    r.action_type, r.action_code, r.action_data, r.group_id,
+                    r.action_type, r.action_code, r.action_data, r.group_id, r.position,
                     g.status AS group_status, g.module_id AS group_module
              FROM {$wpdb->prefix}redirection_items AS r
              LEFT JOIN {$wpdb->prefix}redirection_groups AS g ON g.id = r.group_id
@@ -268,13 +268,13 @@ final class AISEO_Native_Redirect_Migration {
         }
         $is_regex = $row['match_url'] === 'regex';
         $match_url = $is_regex ? AISEO_Redirects::normalize_path($rule[0]) : $row['match_url'];
-        if (!$match_url || $this->redirection_has_alternative($row['id'], $match_url, $is_regex)) {
+        if (!$match_url || $this->redirection_has_alternative($row, $match_url, $is_regex)) {
             return new WP_Error('complex_rule', __('Another source rule shares this path, or its matching order cannot be preserved. Review this rule manually.', 'seo-wordpress'));
         }
         return $rule;
     }
 
-    private function redirection_has_alternative($id, $match_url, $is_regex) {
+    private function redirection_has_alternative($row, $match_url, $is_regex) {
         global $wpdb;
         $path = explode('?', $match_url, 2)[0];
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Match the source plugin's indexed path before deciding whether evaluation order can be preserved.
@@ -282,8 +282,10 @@ final class AISEO_Native_Redirect_Migration {
             "SELECT r.id FROM {$wpdb->prefix}redirection_items AS r
              INNER JOIN {$wpdb->prefix}redirection_groups AS g ON g.id = r.group_id
              WHERE g.module_id = 1 AND g.status = 'enabled' AND r.status = 'enabled' AND r.id <> %d
-               AND (r.match_url = %s OR r.match_url LIKE %s OR (%d = 1 AND r.match_url = 'regex')) LIMIT 1",
-            $id, $path, $wpdb->esc_like($path) . '?%', (int) $is_regex
+               AND (r.match_url = %s OR r.match_url LIKE %s OR (r.match_url = 'regex'
+                    AND (%d = 1 OR r.position < %d OR (r.position = %d AND r.id < %d)))) LIMIT 1",
+            $row['id'], $path, $wpdb->esc_like($path) . '?%', (int) $is_regex,
+            $row['position'], $row['position'], $row['id']
         ));
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         return $other !== null || (bool) $wpdb->last_error;

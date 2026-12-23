@@ -117,6 +117,7 @@ try {
     $assert($wpdb->query("CREATE TABLE $items_table (
         id int unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY, url text NOT NULL, match_url varchar(500) DEFAULT NULL,
         match_data text, regex int unsigned DEFAULT 0, status varchar(12) NOT NULL, group_id int unsigned NOT NULL,
+        position int unsigned DEFAULT 100,
         action_type varchar(20) NOT NULL, action_code int unsigned NOT NULL, action_data text,
         match_type varchar(20) NOT NULL, KEY match_url (match_url(191))
     ) $charset") !== false, 'Create the Redirection item fixture.');
@@ -157,6 +158,14 @@ try {
         && !$match($prefix . '-ignore', $prefix . '-ignore?extra=1')
         && $match($prefix . '-rregex', $prefix . '-rregex/'), 'Native Redirection preserves flags, simple source queries, and literal regex.');
     $assert($native->run('redirection')['preserved'] === 3, 'Repeated Redirection migration preserves all existing destinations.');
+
+    $wpdb->insert($items_table, array('url' => '^' . $prefix . '-later/(.*)$', 'match_url' => 'regex',
+        'regex' => 1, 'position' => 0, 'action_data' => $prefix . '/$1') + $base);
+    $wpdb->insert($items_table, array('url' => $prefix . '-later/item', 'match_url' => $prefix . '-later/item') + $base);
+    $priority_report = $native->run('redirection');
+    $priority = array_column($priority_report['rows'], 'status', 'source');
+    $assert($priority[$prefix . '-later/item'] === 'review' && !$read($prefix . '-later/item'),
+        'A previously evaluated vendor regular expression cannot be silently superseded by a plain rule.');
 
     $csv = $redirects->export_redirects();
     $saved = $read($prefix . '-filter')['source_match'];

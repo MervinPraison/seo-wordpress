@@ -1382,8 +1382,8 @@ class AISEO_Redirects {
             $source = $source === '/' ? '/' : preg_replace('#/$#D', '', $source);
         }
         if ($match['ignore_case']) {
-            $path = strtolower($path);
-            $source = strtolower($source);
+            $path = self::lower_imported_path($path);
+            $source = self::lower_imported_path($source);
         }
         if ($path !== $source || !self::match_imported_query($match, is_string($query) ? $query : '')) {
             return null;
@@ -1392,6 +1392,11 @@ class AISEO_Redirects {
             $redirect['target_url'] = esc_url_raw($redirect['target_url'] . (strpos($redirect['target_url'], '?') === false ? '?' : '&') . $query);
         }
         return $redirect;
+    }
+
+    /** Redirection uses Unicode case folding when the PHP extension is available. */
+    private static function lower_imported_path($value) {
+        return function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
     }
 
     /** Check stored parameters with the vendor's supported matching policy. */
