@@ -58,6 +58,24 @@ async function main() {
     assert.deepEqual(await collect(new Blob(['\ufeff\n{"posts":[]}\r\n'])), []);
     console.log('PASS Splits small records at the exact post limit and accepts standard whitespace.');
 
+    const savedRobots = {
+        robots_index: null,
+        robots_follow: '0',
+        legacy_robots_index: '',
+        legacy_robots_follow: 'nofollow'
+    };
+    const updatedRows = shortRows.map(post => ({ ...post, saved_robots: savedRobots }));
+    const savedBackup = rows => new Blob([JSON.stringify({ posts: rows, post_count: rows.length, version: '1.3.0' })]);
+    assert.deepEqual(await collect(savedBackup(updatedRows)), updatedRows);
+    for (const invalidState of [null, [], {}, { ...savedRobots, robots_index: 1 }, { ...savedRobots, legacy_robots_follow: 'noindex' }]) {
+        const invalidRows = updatedRows.slice();
+        invalidRows[111] = { ...updatedRows[111], saved_robots: invalidState };
+        await assert.rejects(collect(savedBackup(invalidRows)), SyntaxError);
+    }
+    await assert.rejects(collect(savedBackup([...updatedRows.slice(0, 111), shortRows[111]])), SyntaxError);
+    await assert.rejects(collect(new Blob(['{"version":"1.3.0","posts":[],"version":"1.2.0"}'])), SyntaxError);
+    console.log('PASS Preserves saved indexing rules through batching and rejects invalid rules during file validation.');
+
     for (const malformed of [
         backup.slice(0, -1),
         backup + ' {}',

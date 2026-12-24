@@ -525,6 +525,10 @@ function aiseo_render_bulk_operations_view() {
                             <input type="file" id="aiseo-import-json-file" name="import_file" accept=".json,application/json" required />
                         </div>
                         <p><label><input type="checkbox" id="aiseo-restore-overwrite" /> <?php esc_html_e('Replace existing values with backup values', 'seo-wordpress'); ?></label></p>
+                        <details class="aiseo-cli-hint">
+                            <summary><?php esc_html_e('How backups restore indexing rules', 'seo-wordpress'); ?></summary>
+                            <p><?php esc_html_e('New backups save rules set on each post. With replacement selected, a post that inherited its rules at backup time will use the current site policy again. Older backups may contain inherited noindex values as if they were set on the post. Check important posts on a staging site before restoring an older file.', 'seo-wordpress'); ?></p>
+                        </details>
                         <button type="submit" class="button button-secondary">
                             <span class="dashicons dashicons-database-import" aria-hidden="true"></span>
                             <?php esc_html_e('Check JSON Backup', 'seo-wordpress'); ?>
@@ -540,7 +544,7 @@ function aiseo_render_bulk_operations_view() {
                     <h3 class="aiseo-card-title"><?php esc_html_e('Export SEO Data', 'seo-wordpress'); ?></h3>
                 </div>
                 <div class="aiseo-card-body">
-                    <p class="aiseo-muted"><?php esc_html_e('Download all AISEO metadata across your public post types as JSON or CSV.', 'seo-wordpress'); ?></p>
+                    <p class="aiseo-muted"><?php esc_html_e('Download post metadata as JSON for restore, or use CSV to review the current indexing rules in a spreadsheet.', 'seo-wordpress'); ?></p>
                     <div class="aiseo-button-group">
                         <button type="button" class="button button-secondary aiseo-export-btn" data-format="json">
                             <span class="dashicons dashicons-upload" aria-hidden="true"></span>

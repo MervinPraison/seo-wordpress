@@ -1708,6 +1708,9 @@
                     || (format === 'json' && (!Array.isArray(data.posts) || data.posts.length !== data.post_count))) {
                     throw new Error(text('exportFailed', 'Export failed'));
                 }
+                if (format === 'json' && version !== undefined && data.version !== version) {
+                    throw new Error(text('backupFormatChanged', 'The backup format changed during export. Stop and start a new export.'));
+                }
                 if (format === 'csv') {
                     parts.push(parts.length ? data.csv.slice(data.csv.indexOf('\n') + 1) : data.csv);
                 } else if (data.posts.length) {

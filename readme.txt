@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.6.3
+Stable tag: 5.6.4
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -98,6 +98,10 @@ From the command line, run `wp aiseo migrate preflight --user=admin`, then `wp a
 
 If you switched from WP-CLI, preview with `wp aiseo migrate rollback --user=admin` and add `--apply` when ready. Praison keeps the imported fields and returns public SEO output to the source plugin. A private database snapshot is the recovery point for earlier database values. [See the switching and recovery steps](https://seo.praison.ai/docs/management/migration).
 
+= Do JSON backups preserve inherited indexing rules? =
+
+Backups exported with version 5.6.4 or later save the rules set on each post. When you replace existing values, a post with no saved rule in the backup returns to the current post-type or WooCommerce policy. CSV still shows the effective rules at export time. Check indexing on a staging site after restoring an older JSON backup. [See the backup and restore guide](https://seo.praison.ai/docs/management/backup-restore).
+
 = Does deleting the plugin remove saved SEO data? =
 
 Yes. Deactivate the plugin to pause it. Deleting it invokes WordPress uninstall, which removes Praison AI SEO options, metadata and tables. Download a metadata backup and keep a full database backup before deleting the plugin.
@@ -130,6 +134,9 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 12. See setup detect Yoast SEO and keep its output active while you open the migration preview.
 
 == Changelog ==
+
+= 5.6.4 =
+* Restore saved indexing and follow rules from new JSON backups without turning inherited visibility into a permanent post rule. Preserve existing choices by default and allow an explicit overwrite to restore inheritance.
 
 = 5.6.3 =
 * Export large SEO backups in browser batches, stream to disk in supported browsers, and validate a complete JSON backup before restoring it.

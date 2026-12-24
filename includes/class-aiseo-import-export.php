@@ -16,6 +16,14 @@ class AISEO_Import_Export {
 
     const SOURCE_COUNTS_CACHE = 'aiseo_migration_source_counts';
     const MAX_MIGRATION_BATCH = 250;
+
+    private const BACKUP_VERSION = '1.3.0';
+    private const BACKUP_ROBOTS = array(
+        'robots_index' => array('_aiseo_noindex', array(null, '', '0', '1')),
+        'robots_follow' => array('_aiseo_nofollow', array(null, '', '0', '1')),
+        'legacy_robots_index' => array('_aiseo_robots_index', array(null, '', 'index', 'noindex')),
+        'legacy_robots_follow' => array('_aiseo_robots_follow', array(null, '', 'follow', 'nofollow')),
+    );
     
     /**
      * Get all public non-attachment post types as default scope for import/export.
@@ -762,7 +770,7 @@ class AISEO_Import_Export {
         }
         
         $export_data = [
-            'version' => '1.2.0',
+            'version' => self::BACKUP_VERSION,
             'exported_at' => current_time('mysql'),
             'post_count' => count($post_ids),
             'posts' => []
@@ -782,13 +790,12 @@ class AISEO_Import_Export {
                 'post_id' => $post_id,
                 'post_title' => $post->post_title,
                 'post_type' => $post->post_type,
+                'saved_robots' => $this->export_saved_robots($post_id),
                 'metadata' => [
                     'meta_title' => get_post_meta($post_id, '_aiseo_meta_title', true),
                     'meta_description' => get_post_meta($post_id, '_aiseo_meta_description', true),
                     'focus_keyword' => get_post_meta($post_id, '_aiseo_focus_keyword', true),
                     'canonical_url' => get_post_meta($post_id, '_aiseo_canonical_url', true),
-                    'robots_index' => AISEO_Meta::post_is_noindex($post_id) ? 'noindex' : 'index',
-                    'robots_follow' => AISEO_Meta::post_is_nofollow($post_id) ? 'nofollow' : 'follow',
                     'og_title' => get_post_meta($post_id, '_aiseo_og_title', true),
                     'og_description' => get_post_meta($post_id, '_aiseo_og_description', true),
                     'twitter_title' => get_post_meta($post_id, '_aiseo_twitter_title', true),
@@ -803,6 +810,32 @@ class AISEO_Import_Export {
 
         $export_data['post_count'] = count($export_data['posts']);
         return $export_data + ($batch ?? array());
+    }
+
+    /** Save per-post rules independently of post type and WooCommerce policies. */
+    private function export_saved_robots($post_id) {
+        $saved = array();
+        foreach (self::BACKUP_ROBOTS as $field => list($key, $allowed)) {
+            $value = metadata_exists('post', $post_id, $key) ? get_post_meta($post_id, $key, true) : null;
+            if (($field === 'robots_index' || $field === 'robots_follow') && (is_bool($value) || is_int($value))) {
+                $value = (string) (int) $value;
+            }
+            $saved[$field] = in_array($value, $allowed, true) ? $value : null;
+        }
+        return $saved;
+    }
+
+    /** Require a complete, allowlisted state before applying a new-format row. */
+    private function valid_saved_robots($state) {
+        if (!is_array($state)) {
+            return false;
+        }
+        foreach (self::BACKUP_ROBOTS as $field => list($key, $allowed)) {
+            if (!array_key_exists($field, $state) || !in_array($state[$field], $allowed, true)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Include optional migrated fields only when they were stored on the post. */
@@ -881,6 +914,7 @@ class AISEO_Import_Export {
 
         foreach ($posts as $post) {
             $meta = isset($post['metadata']) && is_array($post['metadata']) ? $post['metadata'] : array();
+            $post_id = $post['post_id'];
             $csv_data .= implode(',', array(
                 AISEO_Helpers::escape_csv_cell(isset($post['post_id']) ? $post['post_id'] : ''),
                 AISEO_Helpers::escape_csv_cell(isset($post['post_title']) ? $post['post_title'] : ''),
@@ -889,8 +923,8 @@ class AISEO_Import_Export {
                 AISEO_Helpers::escape_csv_cell(isset($meta['meta_description']) ? $meta['meta_description'] : ''),
                 AISEO_Helpers::escape_csv_cell(isset($meta['focus_keyword']) ? $meta['focus_keyword'] : ''),
                 AISEO_Helpers::escape_csv_cell(isset($meta['canonical_url']) ? $meta['canonical_url'] : ''),
-                AISEO_Helpers::escape_csv_cell(isset($meta['robots_index']) ? $meta['robots_index'] : 'index'),
-                AISEO_Helpers::escape_csv_cell(isset($meta['robots_follow']) ? $meta['robots_follow'] : 'follow'),
+                AISEO_Meta::post_is_noindex($post_id) ? 'noindex' : 'index',
+                AISEO_Meta::post_is_nofollow($post_id) ? 'nofollow' : 'follow',
             )) . "\n";
         }
 
@@ -930,6 +964,14 @@ class AISEO_Import_Export {
         
         if (empty($import_data['posts']) || !is_array($import_data['posts'])) {
             return new WP_Error('invalid_data', __('Invalid import data format', 'seo-wordpress'));
+        }
+
+        if (($import_data['version'] ?? null) === self::BACKUP_VERSION) {
+            foreach ($import_data['posts'] as $post_data) {
+                if (!is_array($post_data) || !$this->valid_saved_robots($post_data['saved_robots'] ?? null)) {
+                    return new WP_Error('aiseo_backup_robots', __('This backup is missing valid saved indexing rules. No posts were restored.', 'seo-wordpress'));
+                }
+            }
         }
         
         $apply = function () use ($import_data, $options) {
@@ -985,8 +1027,21 @@ class AISEO_Import_Export {
                 continue;
             }
 
-            $outcomes = $this->write_migration_post($post_id, function () use ($post, $post_data, $options) {
-                return $this->restore_post_fields($post, $post_data['metadata'], $options);
+            $has_saved_robots = array_key_exists('saved_robots', $post_data);
+            if ($has_saved_robots && !$this->valid_saved_robots($post_data['saved_robots'])) {
+                $results['failed']++;
+                $results['errors'][] = sprintf(
+                    /* translators: %d: post ID */
+                    __('The saved indexing rules for post %d are invalid. No fields on this post were restored.', 'seo-wordpress'),
+                    $post_id
+                );
+                continue;
+            }
+
+            $outcomes = $this->write_migration_post($post_id, function () use ($post, $post_data, $options, $has_saved_robots) {
+                $metadata = $post_data['metadata'];
+                $state = $has_saved_robots ? $post_data['saved_robots'] : null;
+                return $this->restore_post_fields($post, $metadata, $options, $state);
             });
             $updated = $outcomes['updated'] ?? false;
             $failed = $outcomes['failed'] ?? true;
@@ -1010,16 +1065,29 @@ class AISEO_Import_Export {
         return $results;
     }
     
-    private function restore_post_fields($post, $metadata, $options) {
+    private function restore_post_fields($post, $metadata, $options, $saved_robots) {
         $post_id = $post->ID;
         $overwrite = $options['overwrite'] && !$options['skip_existing'];
         $updated = false;
         $failed = false;
         wp_cache_delete($post_id, 'post_meta');
 
+        if ($saved_robots !== null) {
+            $robots = $this->restore_saved_robots($post_id, $saved_robots, $overwrite);
+            $updated = $robots['updated'];
+            $failed = $robots['failed'];
+        }
+
         $product = $post->post_type === 'product' && is_object_in_taxonomy('product', 'product_cat');
         foreach ($metadata as $key => $value) {
             $key = sanitize_key($key);
+            if ($saved_robots !== null && isset(self::BACKUP_ROBOTS[$key])) {
+                continue;
+            }
+            $legacy = self::BACKUP_ROBOTS['legacy_' . $key][0] ?? null;
+            if (!$overwrite && $legacy !== null && metadata_exists('post', $post_id, $legacy)) {
+                continue;
+            }
             $meta_key = $this->allowed_import_meta_key($key);
             if (!$meta_key) {
                 continue;
@@ -1059,6 +1127,49 @@ class AISEO_Import_Export {
             $failed = $failed || $outcome === 'failed';
         }
 
+        return array('updated' => $updated, 'failed' => $failed);
+    }
+
+    /** Restore modern and legacy keys together, preserving saved destination choices by default. */
+    private function restore_saved_robots($post_id, $state, $overwrite) {
+        $updated = false;
+        $failed = false;
+        foreach (array('robots_index', 'robots_follow') as $field) {
+            $legacy = 'legacy_' . $field;
+            $pair = array($field, $legacy);
+            $existing = array();
+            foreach ($pair as $name) {
+                $key = self::BACKUP_ROBOTS[$name][0];
+                $existing[$name] = metadata_exists('post', $post_id, $key) ? get_post_meta($post_id, $key, true) : null;
+            }
+            if (!$overwrite && ($existing[$pair[0]] !== null || $existing[$pair[1]] !== null)) {
+                continue;
+            }
+            // Install a saved restriction before changing the alternate key.
+            if (in_array($state[$legacy], array('noindex', 'nofollow'), true)) {
+                $pair = array($legacy, $field);
+            }
+            foreach ($pair as $name) {
+                $value = $state[$name];
+                if ($existing[$name] === $value) {
+                    continue;
+                }
+                $key = self::BACKUP_ROBOTS[$name][0];
+                if ($value === null) {
+                    $outcome = delete_post_meta($post_id, $key) ? 'changed' : 'failed';
+                } else {
+                    $outcome = AISEO_Migration_Write_Lock::write_post_field($post_id, $key, $value, $overwrite, false);
+                }
+                if ($outcome === 'failed') {
+                    $failed = true;
+                    break;
+                }
+                if ($outcome === 'preserved') {
+                    break;
+                }
+                $updated = $updated || $outcome === 'changed';
+            }
+        }
         return array('updated' => $updated, 'failed' => $failed);
     }
 

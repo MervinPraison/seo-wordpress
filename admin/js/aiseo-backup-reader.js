@@ -8,6 +8,13 @@
     const chunkBytes = 64 * 1024;
     const maxBatchBytes = 1024 * 1024;
     const maxBatchRows = 50;
+    const savedRobotsVersion = '1.3.0';
+    const savedRobotsValues = {
+        robots_index: [null, '', '0', '1'],
+        robots_follow: [null, '', '0', '1'],
+        legacy_robots_index: [null, '', 'index', 'noindex'],
+        legacy_robots_follow: [null, '', 'follow', 'nofollow']
+    };
 
     function readTokens(file) {
         const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -94,14 +101,27 @@
     function isBackupPost(post) {
         const id = post && post.post_id;
         const validId = typeof id === 'number' || (typeof id === 'string' && /^[1-9]\d*$/.test(id));
-        return validId && Number.isSafeInteger(Number(id)) && Number(id) > 0
-            && post.metadata !== null && typeof post.metadata === 'object';
+        if (!validId || !Number.isSafeInteger(Number(id)) || Number(id) <= 0
+            || post.metadata === null || typeof post.metadata !== 'object') {
+            return false;
+        }
+        if (!Object.prototype.hasOwnProperty.call(post, 'saved_robots')) {
+            return true;
+        }
+        const state = post.saved_robots;
+        return state !== null && typeof state === 'object' && !Array.isArray(state)
+            && Object.keys(savedRobotsValues).every(function (field) {
+                return savedRobotsValues[field].includes(state[field]);
+            });
     }
 
     async function* readRows(file) {
         const tokens = readTokens(file);
         let hasPosts = false;
         let expectedRows;
+        let version;
+        let hasVersion = false;
+        let missingSavedRobots = false;
         let rows = 0;
 
         await tokens.take('{');
@@ -125,6 +145,7 @@
                             if (!isBackupPost(post)) {
                                 throw new SyntaxError('Invalid backup post row');
                             }
+                            missingSavedRobots = missingSavedRobots || !Object.prototype.hasOwnProperty.call(post, 'saved_robots');
                             rows++;
                             yield post;
                             if (await tokens.peek() !== ',') {
@@ -141,6 +162,12 @@
                             throw new SyntaxError('Invalid backup post count');
                         }
                         expectedRows = value;
+                    } else if (key === 'version') {
+                        if (hasVersion) {
+                            throw new SyntaxError('Duplicate backup version');
+                        }
+                        version = value;
+                        hasVersion = true;
                     }
                 }
 
@@ -154,6 +181,9 @@
 
         if (await tokens.peek() !== '' || !hasPosts || (expectedRows !== undefined && expectedRows !== rows)) {
             throw new SyntaxError('Incomplete AISEO backup');
+        }
+        if (version === savedRobotsVersion && missingSavedRobots) {
+            throw new SyntaxError('Missing saved indexing rules');
         }
     }
 

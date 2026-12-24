@@ -11,10 +11,10 @@ nodes:
     description: Use a known post to check that the exported row contains its expected ID and fields.
     id: n0
   - title: JSON restore
-    description: Choose JSON to check and restore supported fields on posts with matching IDs. The browser reads the file in batches.
+    description: Restore saved post-level rules and metadata on matching IDs. An overwrite can return a post to its current site policy.
     id: n1
   - title: CSV review
-    description: Choose CSV to open rows in a spreadsheet and compare coverage across posts. Keep JSON for restoration.
+    description: Review current indexing and follow directives in a spreadsheet, including rules inherited from the post type or WooCommerce.
     id: n2
 edges:
   - from: n0
@@ -91,6 +91,22 @@ Review the result counts and open a restored post to check its fields.
 
 </Step>
 </Steps>
+
+<Accordion title="What happens to a post that inherits its indexing rules?">
+
+Backups exported with Praison AI SEO 5.6.4 or later save the indexing and follow rules set on each post. **Replace existing values** also restores inheritance when a rule was unset in the backup. The post then follows the current post-type or WooCommerce policy. With replacement off, either saved version of a rule is protected, including rules set by an earlier release.
+
+Use Praison AI SEO 5.6.4 or later on the destination to restore these saved rules.
+
+CSV shows the effective indexing and follow directives at export time. Use it to check which rules apply to a post before you change a site policy.
+
+</Accordion>
+
+<Accordion title="What should I check after restoring an older file?">
+
+Earlier backups show the effective directives at export time. An inherited `noindex` in those files can be restored as a saved post-level rule. Restore an older file on staging first. Check the editor, public robots meta tag, and XML sitemap for important posts and products that should be searchable.
+
+</Accordion>
 
 <Accordion title="Can I restore this file on another site?">
 
