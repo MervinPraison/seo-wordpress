@@ -36,6 +36,33 @@ try {
     $check(!AISEO_Public_API::enabled() && $rpc('tools/list')[0] === 404, 'hidden site');
     update_option('blog_public', '1');
     $check(AISEO_Public_API::enabled(), 'public site and explicit opt-in');
+
+    $query = $GLOBALS['wp_query'];
+    $query_vars = $GLOBALS['wp']->query_vars;
+    register_post_type('aiseo_route_fixture', array('public' => true, 'query_var' => 'aiseo_root_slug', 'rewrite' => false));
+    try {
+        $GLOBALS['wp_query'] = new WP_Query();
+        $GLOBALS['wp_query']->set_404();
+        foreach (array(
+            array(array('author_name' => 'api'), true, 'author permalink'),
+            array(array('post_type' => 'aiseo_route_fixture', 'name' => 'api', 'aiseo_root_slug' => 'api'), true, 'root CPT permalink'),
+            array(array('post_type' => 'aiseo_route_fixture', 'name' => 'other', 'aiseo_root_slug' => 'api'), false, 'inconsistent CPT slug'),
+            array(array('post_type' => 'aiseo_route_fixture'), false, 'CPT archive query'),
+            array(array('name' => 'api', 'fixture_custom_route' => 'api'), false, 'custom routing query'),
+            array(array('name' => 'api', 's' => 'api'), false, 'search query'),
+        ) as list($vars, $allowed, $label)) {
+            $GLOBALS['wp']->query_vars = $vars;
+            $check(AISEO_Agent_Discovery::is_unclaimed_404_query() === $allowed, $label);
+        }
+        $GLOBALS['wp_query']->is_404 = false;
+        $GLOBALS['wp']->query_vars = array('name' => 'api');
+        $check(!AISEO_Agent_Discovery::is_unclaimed_404_query(), 'resolved content owns its path');
+    } finally {
+        $GLOBALS['wp_query'] = $query;
+        $GLOBALS['wp']->query_vars = $query_vars;
+        unregister_post_type('aiseo_route_fixture');
+    }
+
     foreach (array('/api/', '/api/praison-seo/v10', '/wp-json/', '/.well-known/mcp/server-card.json', '/openapi.json.bak') as $other) {
         $check(AISEO_Public_API::route(home_url($other)) === '', 'unrelated path ' . $other);
     }

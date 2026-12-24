@@ -611,17 +611,7 @@ class AISEO_Taxonomy_SEO {
         }
 
         // Canonical URL
-        $canonical = !empty($meta['canonical']) ? $meta['canonical'] : '';
-        if ($canonical === '') {
-            $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
-            if ($paged > 1) {
-                $canonical = get_pagenum_link($paged, false);
-            } else {
-                $term_link = get_term_link($term);
-                $canonical = is_wp_error($term_link) ? '' : $term_link;
-            }
-        }
-        $canonical = AISEO_Meta::filter_public_canonical($canonical, $term);
+        $canonical = AISEO_Meta::filter_public_canonical(AISEO_Meta::archive_canonical_url(), $term);
         if ($canonical !== '') {
             echo '<link rel="canonical" href="' . esc_url($canonical) . '">' . "\n";
         }
@@ -675,8 +665,8 @@ class AISEO_Taxonomy_SEO {
         }
 
         $meta = $this->get_term_meta($term->term_id, $term->taxonomy);
-        if (!empty($meta['title'])) {
-            return $meta['title'];
+        if (is_string($meta['title']) && $meta['title'] !== '') {
+            return AISEO_Title_Templates::escaped_archive_title($meta['title']);
         }
 
         return $title;
@@ -699,8 +689,8 @@ class AISEO_Taxonomy_SEO {
         }
 
         $meta = $this->get_term_meta($term->term_id, $term->taxonomy);
-        if (!empty($meta['title'])) {
-            return array('title' => $meta['title']);
+        if (is_string($meta['title']) && $meta['title'] !== '') {
+            return array('title' => AISEO_Title_Templates::escaped_archive_title($meta['title']));
         }
 
         return $title_parts;

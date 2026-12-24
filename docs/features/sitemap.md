@@ -58,19 +58,24 @@ Start in **AISEO → Advanced → Custom Post Types** and confirm the post type 
 - Turn off **Exclude from XML sitemap** for a post you want listed.
 - Check that the post permits indexing.
 - Inspect the canonical URL. A post that points to another page stays out of XML. The destination can appear from its own record if it meets the sitemap rules.
-- Check the [redirect in the post editor](../technical/post-redirect.md). A permanent redirect or a 410 response removes the post from XML.
+- Check the [redirect in the post editor](../technical/post-redirect.md) and any rule in [Redirects Manager](../technical/redirects.md). A route that returns a permanent redirect or HTTP 410 is excluded. A temporary redirect preserves eligibility.
 
 Reopen the XML. Clear any page or CDN cache that still serves the previous response.
 
 </Accordion>
 <Accordion title="Why does a numbered file have fewer entries than expected?">
 
-Each file covers up to 1,000 candidates. Canonical and editor redirect checks can leave a file with fewer entries or an empty batch. The next file retains its own entries.
+Each file covers up to 1,000 candidates. The index skips a post type with up to 50 candidates when it verifies that no URLs are eligible and no integration supplies extra URLs. Larger batches can still appear in the index and return HTTP 404 if their candidates are excluded. Later files keep their own entries.
+
+</Accordion>
+<Accordion title="Which sitemap should I submit if I use Jetpack?">
+
+Submit `/sitemap_index.xml` while Praison AI SEO XML sitemaps are enabled. Praison also serves the shared `/sitemap.xml` address and lists its own index in WordPress’s robots.txt. If you use Jetpack for News, its separate News sitemap remains available.
 
 </Accordion>
 <Accordion title="What happens to numbered sitemaps after switching SEO plugins?">
 
-Existing addresses such as `post-sitemap2.xml` continue to resolve. Use `sitemap_index.xml` when submitting the plugin's sitemap in Search Console. Each provider paginates the eligible URLs it finds, so compare the complete set when validating a migration.
+Existing addresses such as `post-sitemap2.xml` resolve when the requested batch has eligible URLs. Use `sitemap_index.xml` when submitting the plugin's sitemap in Search Console. Each provider paginates the eligible URLs it finds, so compare the complete set when validating a migration.
 
 </Accordion>
 <Accordion title="Can a post hidden from the blog still appear in XML?">
@@ -86,7 +91,7 @@ Yes. A category filter can hide posts from the blog or an archive while leaving 
 
 | Looking for | Where to go |
 |---|---|
-| Categories, tags and author archives | [Archive sitemaps](../technical/archive-sitemaps.md) |
+| Latest-posts homepage, custom post type, taxonomy and author archives | [Archive sitemaps](../technical/archive-sitemaps.md) |
 | Featured, inline or product gallery images | [Image sitemap](../technical/image-sitemap.md) |
 | Pages containing supported videos | [Video sitemap](../technical/video-sitemap.md) |
 | Recently published news stories | [News sitemap](../technical/news-sitemap.md) |

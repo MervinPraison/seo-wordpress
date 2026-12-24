@@ -190,7 +190,7 @@ class AISEO_Homepage_SEO {
         // Front page with latest posts
         if (is_front_page() && is_home()) {
             if (!empty($settings['home_title'])) {
-                return esc_html(self::format_home_value($settings['home_title'], true));
+                return AISEO_Title_Templates::escaped_archive_title(self::format_home_value($settings['home_title'], true));
             }
         }
         // Static front page
@@ -210,9 +210,9 @@ class AISEO_Homepage_SEO {
             $page_title = get_post_meta($blog_page_id, '_aiseo_meta_title', true);
             
             if (!empty($page_title)) {
-                return esc_html($page_title);
+                return AISEO_Title_Templates::escaped_archive_title($page_title);
             } elseif (!empty($settings['blog_title'])) {
-                return esc_html($settings['blog_title']);
+                return AISEO_Title_Templates::escaped_archive_title($settings['blog_title']);
             }
         }
         
@@ -235,13 +235,13 @@ class AISEO_Homepage_SEO {
         if (is_front_page() && is_home()) {
             if (!empty($settings['home_title'])) {
                 // Replace entire title
-                return array('title' => self::format_home_value($settings['home_title'], true));
+                return array('title' => AISEO_Title_Templates::escaped_archive_title(self::format_home_value($settings['home_title'], true)));
             }
         }
         // Blog page
         elseif (is_home()) {
             if (!empty($settings['blog_title'])) {
-                $title_parts['title'] = $settings['blog_title'];
+                $title_parts['title'] = esc_html($settings['blog_title']);
             }
         }
         

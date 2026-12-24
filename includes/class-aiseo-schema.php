@@ -15,6 +15,7 @@ if (!defined('ABSPATH')) {
 
 class AISEO_Schema {
     private const VISITOR_PROJECTION_VERSION = 2;
+    private const ARCHIVE_ITEM_LIMIT = 50;
 
     /**
      * Per-request memoized organization/person schema.
@@ -327,12 +328,20 @@ class AISEO_Schema {
             $main['publisher'] = array('@id' => $org_id);
         }
 
+        $breadcrumb = $generated['breadcrumb'] ?? false;
+        if ($breadcrumb) {
+            $items = $breadcrumb['itemListElement'];
+            if (end($items)['item'] !== $permalink) {
+                $breadcrumb = $this->generate_breadcrumb_schema($post, $permalink);
+            }
+        }
+        $breadcrumb_id = $permalink . '#breadcrumb';
         $graph = array();
         if ($type === 'WebPage') {
             $main['@id'] = $page_id;
             $main['isPartOf'] = array('@id' => $website_id);
-            if (! empty($generated['breadcrumb'])) {
-                $main['breadcrumb'] = array('@id' => $permalink . '#breadcrumb');
+            if ($breadcrumb) {
+                $main['breadcrumb'] = array('@id' => $breadcrumb_id);
             }
             $graph[] = $main;
         } else {
@@ -344,8 +353,10 @@ class AISEO_Schema {
                 'name' => $headline,
                 'isPartOf' => array('@id' => $website_id),
                 'primaryImageOfPage' => isset($main['image']) ? $main['image'] : null,
-                'breadcrumb' => array('@id' => $permalink . '#breadcrumb'),
             );
+            if ($breadcrumb) {
+                $webpage['breadcrumb'] = array('@id' => $breadcrumb_id);
+            }
             if (empty($webpage['primaryImageOfPage'])) {
                 unset($webpage['primaryImageOfPage']);
             }
@@ -364,10 +375,9 @@ class AISEO_Schema {
             $graph[] = $main;
         }
 
-        if (! empty($generated['breadcrumb']) && is_array($generated['breadcrumb'])) {
-            $breadcrumb = $generated['breadcrumb'];
+        if ($breadcrumb) {
             unset($breadcrumb['@context']);
-            $breadcrumb['@id'] = $permalink . '#breadcrumb';
+            $breadcrumb['@id'] = $breadcrumb_id;
             $graph[] = $breadcrumb;
         }
 
@@ -712,7 +722,7 @@ class AISEO_Schema {
         if (is_admin() || is_feed() || is_singular() || is_search() || is_404() || ! $this->schema_is_enabled()) {
             return;
         }
-        $is_blog = is_home() && ! is_front_page();
+        $is_blog = is_home() && (! is_front_page() || is_paged());
         if (! $is_blog && ! is_date() && ! is_category() && ! is_tag() && ! is_tax() && ! is_author() && ! is_post_type_archive()) {
             if (! is_front_page() && ! is_preview() && has_filter('aiseo_schema_graph')) {
                 $this->echo_graph(array());
@@ -722,21 +732,15 @@ class AISEO_Schema {
 
         $name = '';
         $description = '';
-        $url = '';
         $type = 'CollectionPage';
         $profile = null;
+        $same_as_site_person = false;
 
         if ($is_blog) {
-            $posts_page = (int) get_option('page_for_posts');
-            if (! $posts_page) {
-                return;
-            }
             $name = wp_get_document_title();
-            $description = get_option('aiseo_blog_description', '');
-            $url = get_permalink($posts_page);
+            $description = is_front_page() ? $this->site_description() : get_option('aiseo_blog_description', '');
         } elseif (is_date()) {
             $name = wp_get_document_title();
-            $url = get_pagenum_link(1, false);
         } elseif (is_post_type_archive()) {
             $post_type = get_queried_object();
             if (! $post_type instanceof WP_Post_Type) {
@@ -744,11 +748,6 @@ class AISEO_Schema {
             }
             $name = $post_type->labels->name;
             $description = AISEO_Meta::post_type_archive_description($post_type);
-            $archive = get_post_type_archive_link($post_type->name);
-            if (! is_string($archive)) {
-                return;
-            }
-            $url = $archive;
         } elseif (is_author()) {
             $user = get_queried_object();
             if (! $user instanceof WP_User) {
@@ -757,8 +756,9 @@ class AISEO_Schema {
             $type = 'ProfilePage';
             $name = $user->display_name;
             $description = get_user_meta($user->ID, 'description', true);
-            $url = AISEO_Meta::author_url($user->ID);
             $profile = $this->generate_author_schema_for_user($user);
+            $site_person = $this->site_person_user();
+            $same_as_site_person = $site_person && $site_person->ID === $user->ID;
         } else {
             $term = get_queried_object();
             if (! $term instanceof WP_Term) {
@@ -767,22 +767,14 @@ class AISEO_Schema {
             $meta = class_exists('AISEO_Taxonomy_SEO') ? (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $term->taxonomy) : array();
             $name = $term->name;
             $description = ! empty($meta['description']) ? $meta['description'] : $term->description;
-            $term_link = get_term_link($term);
-            if (is_wp_error($term_link)) {
-                return;
-            }
-            $url = $term_link;
         }
 
-        $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
-        if ($paged > 1) {
-            $url = get_pagenum_link($paged, false);
-        }
-        $url = is_string($url) ? AISEO_Meta::filter_public_canonical($url, get_queried_object()) : '';
+        $url = AISEO_Meta::filter_public_canonical(AISEO_Meta::archive_canonical_url(), get_queried_object());
+        $name = AISEO_Helpers::html_to_plain_text($name);
         if ($name === '' || $url === '') {
             return;
         }
-        $description = is_string($description) ? wp_strip_all_tags($description) : '';
+        $description = is_string($description) ? AISEO_Helpers::html_to_plain_text($description) : '';
 
         $items = array();
         $position = 1;
@@ -797,10 +789,13 @@ class AISEO_Schema {
             $items[] = array(
                 '@type' => 'ListItem',
                 'position' => $position,
-                'name' => html_entity_decode(get_the_title($archive_post), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                'name' => AISEO_Helpers::html_to_plain_text(get_the_title($archive_post)),
                 'url' => $permalink,
             );
             $position++;
+            if (count($items) >= self::ARCHIVE_ITEM_LIMIT) {
+                break;
+            }
         }
 
         $graph = array(
@@ -810,25 +805,26 @@ class AISEO_Schema {
                 'url' => $url,
                 'isPartOf' => array('@id' => home_url('/') . '#website'),
             ),
-            array(
-                '@type' => 'BreadcrumbList',
-                'itemListElement' => array(
-                    array(
-                        '@type' => 'ListItem',
-                        'position' => 1,
-                        'name' => $this->breadcrumb_home_name(),
-                        'item' => home_url('/'),
-                    ),
-                    array(
-                        '@type' => 'ListItem',
-                        'position' => 2,
-                        'name' => $name,
-                        'item' => $url,
-                    ),
-                ),
-            ),
         );
-        if ($profile) {
+        $graph[0]['@id'] = $url;
+        $language = get_bloginfo('language');
+        if ($language !== '') {
+            $graph[0]['inLanguage'] = $language;
+        }
+        $breadcrumbs = new AISEO_Breadcrumbs();
+        if (!empty($breadcrumbs->get_settings()['schema_enabled'])) {
+            $trail = $this->breadcrumb_schema_from_trail($breadcrumbs->get_breadcrumbs_array(), $url);
+            if ($trail) {
+                $trail['@id'] = $url . '#breadcrumb';
+                $graph[0]['breadcrumb'] = array('@id' => $trail['@id']);
+                $graph[] = $trail;
+            }
+        }
+        $site = $this->site_graph_nodes();
+        if ($same_as_site_person) {
+            $site[1] += array_intersect_key($profile, array('image' => true, 'description' => true));
+            $graph[0]['mainEntity'] = array('@id' => $site[1]['@id']);
+        } elseif ($profile) {
             $graph[0]['mainEntity'] = $profile;
         }
         if ($description !== '') {
@@ -841,7 +837,7 @@ class AISEO_Schema {
             );
         }
 
-        $this->echo_graph(array_merge($graph, $this->site_graph_nodes()));
+        $this->echo_graph(array_merge($graph, $site));
     }
 
     /**
@@ -852,7 +848,7 @@ class AISEO_Schema {
         if (is_admin() || is_feed() || is_singular() || ! $this->schema_is_enabled()) {
             return;
         }
-        if (! is_front_page()) {
+        if (! is_front_page() || is_paged()) {
             return;
         }
         $this->echo_graph($this->site_graph_nodes());
@@ -879,6 +875,10 @@ class AISEO_Schema {
                 'query-input' => 'required name=search_term_string',
             ),
         );
+        $language = get_bloginfo('language');
+        if ($language !== '') {
+            $website['inLanguage'] = $language;
+        }
         $description = $this->site_description();
         if ($description !== '') {
             $website['description'] = $description;
@@ -930,6 +930,7 @@ class AISEO_Schema {
         $context = get_queried_object();
         $filtered = apply_filters('aiseo_schema_graph', $graph, $context);
         $clean = array();
+        $breadcrumb_ids = array();
         foreach (is_array($filtered) ? $filtered : $graph as $node) {
             if (! is_array($node)) {
                 continue;
@@ -943,6 +944,15 @@ class AISEO_Schema {
             if (is_array($node) && $node) {
                 unset($node['@context']);
                 $clean[] = $node;
+                if (($node['@type'] ?? '') === 'BreadcrumbList' && is_string($node['@id'] ?? null)) {
+                    $breadcrumb_ids[$node['@id']] = true;
+                }
+            }
+        }
+        foreach ($clean as $index => $node) {
+            $reference = $node['breadcrumb']['@id'] ?? '';
+            if ($reference === ($node['@id'] ?? '') . '#breadcrumb' && !isset($breadcrumb_ids[$reference])) {
+                unset($clean[$index]['breadcrumb']);
             }
         }
         if (! $clean) {
@@ -1075,7 +1085,7 @@ class AISEO_Schema {
         // Check if it's a blog post
         if ($post->post_type === 'post') {
             // Check word count - longer posts are articles
-            $word_count = str_word_count(wp_strip_all_tags($post->post_content));
+            $word_count = AISEO_Helpers::count_words($post->post_content);
             
             if ($word_count > 1000) {
                 return 'article';
@@ -1101,13 +1111,17 @@ class AISEO_Schema {
             'url' => AISEO_Meta::canonical_url_raw($post),
             'datePublished' => get_the_date('c', $post->ID),
             'dateModified' => get_the_modified_date('c', $post->ID),
-            'author' => $this->generate_author_schema($post),
             'mainEntityOfPage' => array(
                 '@type' => 'WebPage',
                 '@id' => AISEO_Meta::canonical_url_raw($post),
             ),
         );
         
+        $author = $this->generate_author_schema($post);
+        if ($author) {
+            $schema['author'] = $author;
+        }
+
         // Add image if available
         $image = $this->get_post_image($post->ID);
         if ($image) {
@@ -1115,9 +1129,9 @@ class AISEO_Schema {
         }
         
         // Add word count
-        $word_count = str_word_count(wp_strip_all_tags($post->post_content));
-        $schema['wordCount'] = $word_count;
+        $word_count = AISEO_Helpers::count_words($post->post_content);
         if ($word_count > 0) {
+            $schema['wordCount'] = $word_count;
             $schema['timeRequired'] = 'PT' . (int) ceil($word_count / 200) . 'M';
         }
         
@@ -1146,13 +1160,17 @@ class AISEO_Schema {
             'url' => AISEO_Meta::canonical_url_raw($post),
             'datePublished' => get_the_date('c', $post->ID),
             'dateModified' => get_the_modified_date('c', $post->ID),
-            'author' => $this->generate_author_schema($post),
             'mainEntityOfPage' => array(
                 '@type' => 'WebPage',
                 '@id' => AISEO_Meta::canonical_url_raw($post),
             ),
         );
         
+        $author = $this->generate_author_schema($post);
+        if ($author) {
+            $schema['author'] = $author;
+        }
+
         // Add image if available
         $image = $this->get_post_image($post->ID);
         if ($image) {
@@ -1160,9 +1178,9 @@ class AISEO_Schema {
         }
         
         // Add word count
-        $word_count = str_word_count(wp_strip_all_tags($post->post_content));
-        $schema['wordCount'] = $word_count;
+        $word_count = AISEO_Helpers::count_words($post->post_content);
         if ($word_count > 0) {
+            $schema['wordCount'] = $word_count;
             $schema['timeRequired'] = 'PT' . (int) ceil($word_count / 200) . 'M';
         }
 
@@ -2071,10 +2089,7 @@ class AISEO_Schema {
     /** Public Person data shared by articles and ProfilePage markup. */
     private function generate_author_schema_for_user($author) {
         if (!$author) {
-            return array(
-                '@type' => 'Person',
-                'name' => 'Unknown',
-            );
+            return array();
         }
         
         $author_id = $author->ID;
@@ -2106,120 +2121,46 @@ class AISEO_Schema {
         return $schema;
     }
     
-    /**
-     * Generate BreadcrumbList schema
-     *
-     * @param WP_Post $post Post object
-     * @return array|false Schema data or false
-     */
-    /**
-     * Home label shared with the visible breadcrumb trail.
-     *
-     * @return string
-     */
-    private function breadcrumb_home_name() {
-        if (class_exists('AISEO_Breadcrumbs')) {
-            $settings = (new AISEO_Breadcrumbs())->get_settings();
-            if (!empty($settings['home_text']) && is_string($settings['home_text'])) {
-                return $settings['home_text'];
-            }
+    private function generate_breadcrumb_schema($post, $url = null) {
+        $breadcrumbs = new AISEO_Breadcrumbs();
+        if (empty($breadcrumbs->get_settings()['schema_enabled'])) {
+            return false;
         }
-        return __('Home', 'seo-wordpress');
+
+        $current = is_singular() && get_queried_object_id() === (int) $post->ID;
+        $trail = $current ? $breadcrumbs->get_breadcrumbs_array() : $breadcrumbs->singular_items($post);
+        return $this->breadcrumb_schema_from_trail($trail, $url ?? AISEO_Meta::canonical_url_raw($post));
     }
 
-    private function generate_breadcrumb_schema($post) {
-        $breadcrumbs = array();
-        
-        // Home
-        $breadcrumbs[] = array(
-            '@type' => 'ListItem',
-            'position' => 1,
-            'name' => $this->breadcrumb_home_name(),
-            'item' => home_url('/'),
-        );
-        
-        $position = 2;
-        
-        // Add categories for posts
-        if ($post->post_type === 'post') {
-            $category = class_exists('AISEO_Breadcrumbs') ? AISEO_Breadcrumbs::primary_category($post->ID) : null;
-            if ($category) {
-                $breadcrumbs[] = array(
-                    '@type' => 'ListItem',
-                    'position' => $position++,
-                    'name' => $category->name,
-                    'item' => get_category_link($category->term_id),
-                );
+    /** Keep the navigation labels while making the final item identify the canonical page. */
+    private function breadcrumb_schema_from_trail($trail, $canonical) {
+        $items = array();
+        $seen = array();
+        foreach ($trail as $crumb) {
+            $url = $crumb['current'] ? $canonical : $crumb['url'];
+            $url = is_string($url) ? esc_url_raw(html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8')) : '';
+            $name = trim(html_entity_decode(wp_strip_all_tags($crumb['title']), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if ($url === '' || $name === '' || isset($seen[$url])) {
+                continue;
             }
-        } elseif ($post->post_type !== 'page') {
-            $post_type = get_post_type_object($post->post_type);
-            if ($post_type && !empty($post_type->has_archive)) {
-                $archive = get_post_type_archive_link($post->post_type);
-                if (is_string($archive) && $archive !== '') {
-                    $breadcrumbs[] = array(
-                        '@type' => 'ListItem',
-                        'position' => $position++,
-                        'name' => $post_type->labels->name,
-                        'item' => $archive,
-                    );
-                }
-            }
+            $seen[$url] = true;
+            $items[] = array(
+                '@type' => 'ListItem',
+                'position' => count($items) + 1,
+                'name' => $name,
+                'item' => $url,
+            );
         }
-        
-        if (class_exists('AISEO_Breadcrumbs')) {
-            foreach (AISEO_Breadcrumbs::topic_trail($post) as $topic) {
-                $breadcrumbs[] = array(
-                    '@type' => 'ListItem',
-                    'position' => $position++,
-                    'name' => $topic['title'],
-                    'item' => $topic['url'],
-                );
-            }
+        if (count($items) < 2) {
+            return false;
         }
-
-        // Add parent pages
-        if ($post->post_parent) {
-            $parent_id = $post->post_parent;
-            $parents = array();
-            
-            while ($parent_id) {
-                $parent = get_post($parent_id);
-                if ($parent) {
-                    $parents[] = $parent;
-                    $parent_id = $parent->post_parent;
-                } else {
-                    break;
-                }
-            }
-            
-            // Reverse to get correct order
-            $parents = array_reverse($parents);
-            
-            foreach ($parents as $parent) {
-                $breadcrumbs[] = array(
-                    '@type' => 'ListItem',
-                    'position' => $position++,
-                    'name' => $parent->post_title,
-                    'item' => get_permalink($parent->ID),
-                );
-            }
-        }
-        
-        // Current page
-        $breadcrumbs[] = array(
-            '@type' => 'ListItem',
-            'position' => $position,
-            'name' => $post->post_title,
-            'item' => get_permalink($post->ID),
-        );
-        
         return array(
             '@context' => 'https://schema.org',
             '@type' => 'BreadcrumbList',
-            'itemListElement' => $breadcrumbs,
+            'itemListElement' => $items,
         );
     }
-    
+
     /**
      * Generate FAQ schema
      *

@@ -140,42 +140,32 @@ class AISEO_Social {
             $title = wp_get_document_title();
             if (is_front_page()) {
                 $description = AISEO_Homepage_SEO::format_home_value(get_option('aiseo_home_description', ''));
-                $url = home_url('/');
             } else {
                 $description = get_option('aiseo_blog_description', '');
-                $posts_page = (int) get_option('page_for_posts');
-                $url = $posts_page ? get_permalink($posts_page) : '';
             }
             if (!is_string($description) || trim(wp_strip_all_tags($description)) === '') {
                 $description = get_bloginfo('description');
             }
-            $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
-            if ($paged > 1) {
-                $url = get_pagenum_link($paged, false);
-            }
-            $this->output_website_social_tags($title, $description, $url);
+            $this->output_website_social_tags($title, $description, AISEO_Meta::archive_canonical_url());
             return;
         }
 
         if (is_search() || is_404()) {
             return;
         }
-        if (!is_category() && !is_tag() && !is_tax() && !is_author() && !is_post_type_archive()
+        if (!is_category() && !is_tag() && !is_tax() && !is_author() && !is_post_type_archive() && !is_date()
             && !has_filter('aiseo_opengraph_url') && !has_filter('aiseo_canonical')) {
             return;
         }
 
         $title = wp_get_document_title();
         $description = '';
-        $url = '';
         $image = null;
 
         if (is_post_type_archive()) {
             $post_type = get_queried_object();
             if ($post_type instanceof WP_Post_Type) {
                 $description = AISEO_Meta::post_type_archive_description($post_type);
-                $archive = get_post_type_archive_link($post_type->name);
-                $url = is_string($archive) ? $archive : '';
             }
         } elseif (is_author()) {
             $user = get_queried_object();
@@ -195,7 +185,6 @@ class AISEO_Social {
                 if ($image_url !== '') {
                     $image = array('url' => $image_url);
                 }
-                $url = AISEO_Meta::author_url($user->ID);
             }
         } else {
             $term = get_queried_object();
@@ -222,19 +211,10 @@ class AISEO_Social {
                         $image = $term_image;
                     }
                 }
-                $term_link = get_term_link($term);
-                $url = $meta['canonical'] ?? '';
-                if ($url === '') {
-                    $url = is_wp_error($term_link) ? '' : $term_link;
-                }
             }
         }
 
-        $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
-        if ($paged > 1 && $url !== '') {
-            $url = get_pagenum_link($paged, false);
-        }
-        $this->output_website_social_tags($title, $description, $url, $image);
+        $this->output_website_social_tags($title, $description, AISEO_Meta::archive_canonical_url(), $image);
     }
 
     /**
@@ -762,22 +742,67 @@ class AISEO_Social {
      * @return array|false Image data or false
      */
     private function get_first_content_image($post) {
-        $content = $post->post_content;
-        // Match first img tag
-        preg_match('/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', $content, $matches);
-        
-        if (empty($matches[1]) || !($url = self::image_url($matches[1], get_permalink($post)))) {
-            return false;
+        $base = get_permalink($post);
+        foreach ($this->content_image_attributes($post->post_content) as $attributes) {
+            $url = self::image_url($attributes['src'], $base);
+            if ($url === '') {
+                continue;
+            }
+
+            $attachment = false;
+            if (is_string($attributes['class']) && preg_match('/(?:^|\s)wp-image-([0-9]+)(?:\s|$)/', $attributes['class'], $match)) {
+                $attachment = self::get_image_data((int) $match[1]);
+            }
+            // Attachment dimensions apply to the full-size URL, and remain accurate if markup resizes it.
+            if ($attachment && $attachment['url'] !== $url) {
+                $attachment = false;
+            }
+            $alt = $attributes['alt'];
+            $image = array('url' => $url, 'alt' => is_string($alt) ? $alt : ($attachment['alt'] ?? ''));
+            foreach (array('width', 'height') as $dimension) {
+                $value = !empty($attachment[$dimension]) ? $attachment[$dimension] : $attributes[$dimension];
+                if ((is_string($value) || is_int($value)) && preg_match('/^\s*[0-9]+\s*$/D', (string) $value) && (int) $value > 0) {
+                    $image[$dimension] = (int) $value;
+                }
+            }
+            return $image;
         }
-        
-        // Get alt text if available
-        preg_match('/<img[^>]+alt=["\']([^"\']*)["\'][^>]*>/i', $content, $alt_matches);
-        $alt_text = !empty($alt_matches[1]) ? $alt_matches[1] : '';
-        
-        return array(
-            'url' => $url,
-            'alt' => $alt_text,
-        );
+        return false;
+    }
+
+    /** Read matching image attributes together, including on WordPress 5.4–6.1. */
+    private function content_image_attributes($content) {
+        $names = array('src', 'alt', 'class', 'width', 'height');
+        if (class_exists('WP_HTML_Tag_Processor')) {
+            $tags = new WP_HTML_Tag_Processor($content);
+            while ($tags->next_tag('IMG')) {
+                $attributes = array();
+                foreach ($names as $name) {
+                    $attributes[$name] = $tags->get_attribute($name);
+                }
+                yield $attributes;
+            }
+            return;
+        }
+
+        // Scan whole tags so a quoted attribute may contain an apostrophe or >.
+        $pattern = <<<'REGEX'
+~<!--.*?(?:-->|$)|<(script|style|textarea|title)\b[^>]*>.*?(?:</\1\s*>|$)|<img\s+((?:[^"'<>]++|"[^"]*"|'[^']*')*)>|<(?:[^"'<>]++|"[^"]*"|'[^']*')+>~is
+REGEX;
+        $offset = 0;
+        while (preg_match($pattern, $content, $match, PREG_OFFSET_CAPTURE, $offset)) {
+            $offset = $match[0][1] + strlen($match[0][0]);
+            if (!isset($match[2])) {
+                continue;
+            }
+            $parsed = wp_kses_hair($match[2][0], wp_allowed_protocols());
+            $attributes = array();
+            foreach ($names as $name) {
+                $attributes[$name] = isset($parsed[$name]['value'])
+                    ? html_entity_decode($parsed[$name]['value'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : null;
+            }
+            yield $attributes;
+        }
     }
     
     /**

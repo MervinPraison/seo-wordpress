@@ -71,7 +71,7 @@ try {
         $assert(strpos($body, $marker . ' post') !== false, 'Public post is visible in ' . $name);
     }
     $old_schema = get_transient('aiseo_schema_aggregation_doc');
-    $assert(is_array($old_schema) && get_transient(AISEO_Llms::CACHE_KEY_SHORT) && get_transient(AISEO_Llms::CACHE_KEY_FULL), 'Warm discovery caches before retiring the post');
+    $assert(is_array($old_schema) && get_transient(AISEO_Llms::cache_key(false)) && get_transient(AISEO_Llms::cache_key(true)), 'Warm discovery caches before retiring the post');
     update_post_meta($post->ID, '_aiseo_redirect_type', '410');
     foreach ($documents() as $name => $body) {
         $assert(strpos($body, $marker . ' post') === false, 'Retired post is omitted from ' . $name);

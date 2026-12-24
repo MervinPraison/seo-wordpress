@@ -104,6 +104,8 @@ class AISEO_Core {
         $this->indexnow = new AISEO_IndexNow();
         $this->html_sitemap = new AISEO_Html_Sitemap();
         $this->html_sitemap->init();
+        $this->image_seo = new AISEO_Image_SEO();
+        $this->image_seo->init();
 
         if (!$standby) {
             $this->init_public_output();
@@ -138,7 +140,7 @@ class AISEO_Core {
             $this->admin_columns = new AISEO_Admin_Columns();
             $this->admin_columns->init();
             
-            $this->image_seo = new AISEO_Image_SEO();
+            $this->image_seo->init_admin();
         }
     }
     
@@ -536,7 +538,7 @@ class AISEO_Core {
     }
 
     /**
-     * One-time upgrade pass on admin_init to update redirect indexes, migrate legacy options, and clean orphaned crons.
+     * Run pending upgrades and keep log retention scheduled on admin requests.
      */
     public function maybe_upgrade_db_and_crons() {
         if (get_option('aiseo_db_version') !== '4' && function_exists('aiseo_create_tables')) {
@@ -545,11 +547,9 @@ class AISEO_Core {
         if (get_option('aiseo_cron_cleaned_v2') !== '1') {
             wp_clear_scheduled_hook('aiseo_cache_warming');
             wp_clear_scheduled_hook('aiseo_process_queue');
-            if (!wp_next_scheduled('aiseo_cleanup_logs')) {
-                wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', 'aiseo_cleanup_logs');
-            }
             update_option('aiseo_cron_cleaned_v2', '1', true);
         }
+        self::ensure_cleanup_schedule();
         if (get_option('aiseo_options_migrated_v51') !== '1') {
             $legacy_max_tokens = get_option('aiseo_max_tokens', false);
             if ($legacy_max_tokens !== false) {
@@ -568,6 +568,22 @@ class AISEO_Core {
         if (defined('AISEO_VERSION') && get_option('aiseo_version') !== AISEO_VERSION) {
             update_option('aiseo_version', AISEO_VERSION, true);
         }
+    }
+
+    /** Restore missing cleanup events and replace legacy schedules. */
+    public static function ensure_cleanup_schedule() {
+        $hook = 'aiseo_cleanup_logs';
+        $event = wp_get_scheduled_event($hook);
+        if ($event && $event->schedule === 'daily') {
+            return;
+        }
+        if ($event && wp_clear_scheduled_hook($hook) === false) {
+            return;
+        }
+
+        // Admin requests repairing the schedule at the same time use the same event key.
+        $timestamp = intdiv(time(), MINUTE_IN_SECONDS) * MINUTE_IN_SECONDS + HOUR_IN_SECONDS;
+        wp_schedule_event($timestamp, 'daily', $hook);
     }
 
     /**

@@ -48,7 +48,8 @@ class AISEO_RSS {
      * Initialize RSS customization
      */
     public function init() {
-        add_filter('the_title_rss', array($this, 'feed_title'));
+        // Give core's entity conversion a chance to normalize the replacement title.
+        add_filter('the_title_rss', array($this, 'feed_title'), 5);
         add_filter('the_permalink_rss', array($this, 'feed_permalink'));
         add_filter('the_excerpt_rss', array($this, 'feed_description'), 4);
         add_filter('the_content_feed', array($this, 'add_featured_image'), 5);
@@ -170,7 +171,7 @@ class AISEO_RSS {
      * @return string
      */
     public function feed_title($title) {
-        if (!is_feed()) {
+        if (!is_feed() || is_comment_feed()) {
             return $title;
         }
         $post = get_post();
@@ -207,18 +208,18 @@ class AISEO_RSS {
      * @return string
      */
     public function feed_description($excerpt) {
-        if (!is_feed()) {
+        if (!is_feed() || is_comment_feed()) {
             return $excerpt;
         }
         $post = get_post();
-        if (!($post instanceof WP_Post) || !class_exists('AISEO_Meta')) {
+        if (!($post instanceof WP_Post) || $post->post_password !== '' || !class_exists('AISEO_Meta')) {
             return $excerpt;
         }
         $description = (new AISEO_Meta())->get_meta_description($post);
         if (!is_string($description) || $description === '') {
             return $excerpt;
         }
-        return wp_strip_all_tags($description);
+        return str_replace(']]>', ']]&gt;', wp_strip_all_tags($description));
     }
 
     /**

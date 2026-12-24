@@ -55,30 +55,18 @@ class AISEO_Webmaster {
      */
     public function update_verification_codes($codes) {
         $updated = false;
-        
-        if (isset($codes['google'])) {
-            update_option(self::OPTION_GOOGLE, $this->sanitize_verification_code($codes['google']));
-            $updated = true;
-        }
-        
-        if (isset($codes['bing'])) {
-            update_option(self::OPTION_BING, $this->sanitize_verification_code($codes['bing']));
-            $updated = true;
-        }
-        
-        if (isset($codes['yandex'])) {
-            update_option(self::OPTION_YANDEX, $this->sanitize_verification_code($codes['yandex']));
-            $updated = true;
-        }
-        
-        if (isset($codes['pinterest'])) {
-            update_option(self::OPTION_PINTEREST, $this->sanitize_verification_code($codes['pinterest']));
-            $updated = true;
-        }
-        
-        if (isset($codes['baidu'])) {
-            update_option(self::OPTION_BAIDU, $this->sanitize_verification_code($codes['baidu']));
-            $updated = true;
+        $options = array(
+            'google' => self::OPTION_GOOGLE,
+            'bing' => self::OPTION_BING,
+            'yandex' => self::OPTION_YANDEX,
+            'pinterest' => self::OPTION_PINTEREST,
+            'baidu' => self::OPTION_BAIDU,
+        );
+        foreach ($options as $provider => $option) {
+            if (isset($codes[$provider]) && is_string($codes[$provider])) {
+                update_option($option, $this->sanitize_verification_code($codes[$provider]));
+                $updated = true;
+            }
         }
         
         return $updated;
@@ -94,9 +82,13 @@ class AISEO_Webmaster {
     private function sanitize_verification_code($code) {
         $code = trim($code);
         
-        // If it's a full meta tag, extract the content
-        if (preg_match('/content=["\']([^"\']+)["\']/', $code, $matches)) {
-            $code = $matches[1];
+        // Extract the content attribute before stripping markup.
+        if (stripos($code, '<meta') === 0) {
+            $tag = wp_html_split($code)[1] ?? '';
+            if (preg_match('/^<meta\s+(.*)>$/is', $tag, $matches)) {
+                $attributes = array_change_key_case(wp_kses_hair($matches[1], wp_allowed_protocols()));
+                $code = $attributes['content']['value'] ?? '';
+            }
         }
         
         // Remove any HTML tags

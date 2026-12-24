@@ -81,15 +81,13 @@ final class AISEO_Public_Skills {
 
     /** Leave resolved pages, custom rewrites and other plugins' routes alone. */
     private static function current_route() {
-        global $wp;
         if (!is_404() || is_admin() || wp_doing_ajax() || is_feed() || is_preview()
             || (defined('REST_REQUEST') && REST_REQUEST) || headers_sent()
             || !isset($_SERVER['REQUEST_URI'], $_SERVER['REQUEST_METHOD'])) {
             return '';
         }
         $route = self::route(esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])));
-        if ($route === '' || !self::enabled()
-            || array_diff(array_keys((array) $wp->query_vars), array('name', 'pagename', 'page', 'attachment', 'error', 'category_name'))) {
+        if ($route === '' || !self::enabled() || !AISEO_Agent_Discovery::is_unclaimed_404_query()) {
             return '';
         }
         return $route;
@@ -101,13 +99,8 @@ final class AISEO_Public_Skills {
 
     public static function serve() {
         $route = self::current_route();
-        if ($route === '' || http_response_code() !== 404) {
+        if ($route === '' || http_response_code() !== 404 || !AISEO_Agent_Discovery::has_unclaimed_headers()) {
             return;
-        }
-        foreach (headers_list() as $line) {
-            if (stripos($line, 'Location:') === 0 || (stripos($line, 'Content-Type:') === 0 && stripos($line, 'text/html') === false)) {
-                return;
-            }
         }
         $method = isset($_SERVER['REQUEST_METHOD']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD'])) : '';
         $status = $route === 'missing' ? 404 : 200;

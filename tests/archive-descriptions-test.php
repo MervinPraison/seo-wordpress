@@ -11,6 +11,7 @@ if (!defined('ABSPATH') || !defined('WP_CLI') || !WP_CLI) {
 
 global $wp_query;
 $original_query = $wp_query;
+$original_request = $_SERVER['REQUEST_URI'] ?? null;
 $meta = new AISEO_Meta();
 $home = new AISEO_Homepage_SEO();
 $tax = new AISEO_Taxonomy_SEO();
@@ -106,8 +107,27 @@ try {
     $assert(strpos($description(), '2026') !== false, 'Date archives work without a loop post');
     $wp_query->set('monthnum', 3);
     $assert(strpos($description(), 'March 2026') !== false, 'Monthly archives use the queried month');
+    $_SERVER['REQUEST_URI'] = '/unrelated/?utm_source=campaign';
+    $assert(AISEO_Meta::archive_canonical_url() === get_month_link(2026, 3), 'Month canonical uses the date query and ignores tracking parameters');
+    $localized_month = static function ($url) {
+        return add_query_arg('lang', 'ta', $url);
+    };
+    add_filter('month_link', $localized_month);
+    try {
+        $wp_query->set('paged', 2);
+        $expected = get_month_link(2026, 3);
+        if ($GLOBALS['wp_rewrite']->using_permalinks()) {
+            $expected = user_trailingslashit(trailingslashit(strtok($expected, '?')) . $GLOBALS['wp_rewrite']->pagination_base . '/2', 'paged') . '?lang=ta';
+        } else {
+            $expected = add_query_arg('paged', 2, $expected);
+        }
+        $assert(AISEO_Meta::archive_canonical_url() === $expected, 'Archive page 2 keeps the trusted locale argument and its own canonical URL');
+    } finally {
+        remove_filter('month_link', $localized_month);
+    }
     $wp_query->is_404 = true;
     $assert($description() === '', 'A missing archive does not get a date summary');
+    $assert(AISEO_Meta::archive_canonical_url() === '', 'A missing archive has no default canonical');
 
     $wp_query = new WP_Query();
     $wp_query->is_tag = true;
@@ -118,8 +138,15 @@ try {
     $assert(strpos($description(), 'Guides') !== false && substr_count($description(), 'Page 3') === 1, 'An empty paginated term mentions its subject and page once');
     $options['aiseo_title_templates']['tag_description'] = 'Learn about %term%';
     $assert(strpos($description(), 'Learn about Guides') !== false && substr_count($description(), 'Page 3') === 1, 'An explicit term template retains its own page suffix');
+    $options['aiseo_taxonomy_meta'] = array('post_tag' => array(873066 => array('canonical' => 'https://example.test/guides/')));
+    $assert(AISEO_Meta::archive_canonical_url() === 'https://example.test/guides/', 'An explicit external term canonical remains unchanged on paginated views');
 } finally {
     $wp_query = $original_query;
+    if ($original_request === null) {
+        unset($_SERVER['REQUEST_URI']);
+    } else {
+        $_SERVER['REQUEST_URI'] = $original_request;
+    }
     foreach ($hooks as $name => $callback) {
         remove_filter('pre_option_' . $name, $callback);
     }

@@ -18,6 +18,7 @@ class AISEO_Multilingual {
      * Detected multilingual plugin
      */
     private $active_plugin = null;
+    private $language_tags = null;
     
     /**
      * Constructor
@@ -80,11 +81,48 @@ class AISEO_Multilingual {
         return $this->active_plugin;
     }
     
-    /**
-     * Get all available languages
-     *
-     * @return array Languages array
-     */
+    /** Polylang's home_url filter depends on the calling context. */
+    public static function posts_home_url() {
+        if (!defined('ICL_SITEPRESS_VERSION') && function_exists('pll_current_language') && function_exists('pll_home_url')) {
+            $language = pll_current_language();
+            if (is_string($language) && $language !== '') {
+                $url = pll_home_url($language);
+                if (is_string($url) && $url !== '') {
+                    return $url;
+                }
+            }
+        }
+        return home_url('/');
+    }
+
+    /** Use provider-specific routing without treating arbitrary request paths as canonical. */
+    public static function localized_archive_url($url) {
+        if (defined('ICL_SITEPRESS_VERSION')) {
+            $language = apply_filters('wpml_current_language', null); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML API.
+            if (is_string($language) && $language !== '' && $language !== 'all') {
+                return self::wpml_url($language, $url);
+            }
+        } elseif (!function_exists('pll_languages_list') && class_exists('TRP_Translate_Press')) {
+            return self::translatepress_url(get_locale(), $url);
+        }
+        return $url;
+    }
+
+    private static function wpml_url($language, $url) {
+        if (!is_string($url) || $url === '') {
+            return $url;
+        }
+        $localized = apply_filters('wpml_permalink', $url, $language); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML API.
+        return is_string($localized) && $localized !== '' ? $localized : $url;
+    }
+
+    /** Query all Polylang languages within the sitemap, without switching the request language. */
+    public static function sitemap_language_args() {
+        return !defined('ICL_SITEPRESS_VERSION') && function_exists('pll_languages_list')
+            ? array('lang' => '')
+            : array();
+    }
+
     public function get_languages() {
         $languages = [];
         
@@ -109,24 +147,33 @@ class AISEO_Multilingual {
      * @return array
      */
     private function get_wpml_languages() {
-        if (!function_exists('icl_get_languages')) {
-            return [];
-        }
-        
-        $wpml_languages = icl_get_languages('skip_missing=0');
+        $wpml_languages = $this->wpml_languages();
         $languages = [];
         
-        foreach ((array) $wpml_languages as $lang) {
+        foreach ($wpml_languages as $lang) {
+            if (empty($lang['language_code'])) {
+                continue;
+            }
             $languages[] = [
                 'code' => $lang['language_code'],
-                'name' => $lang['native_name'],
-                'locale' => $lang['default_locale'],
-                'url' => $lang['url'],
-                'active' => $lang['active']
+                'name' => $lang['native_name'] ?? $lang['language_code'],
+                'locale' => $lang['default_locale'] ?? $lang['language_code'],
+                'hreflang' => $lang['hreflang'] ?? $lang['tag'] ?? $lang['default_locale'] ?? $lang['language_code'],
+                'url' => $lang['url'] ?? '',
+                'active' => $lang['active'] ?? false
             ];
         }
         
         return $languages;
+    }
+
+    private function wpml_languages($skip_missing = false) {
+        $args = array('skip_missing' => (int) $skip_missing);
+        $languages = apply_filters('wpml_active_languages', null, $args); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML API.
+        if (!is_array($languages) && function_exists('icl_get_languages')) {
+            $languages = icl_get_languages('skip_missing=' . (int) $skip_missing);
+        }
+        return is_array($languages) ? $languages : array();
     }
     
     /**
@@ -147,6 +194,7 @@ class AISEO_Multilingual {
                 'code' => $lang->slug,
                 'name' => $lang->name,
                 'locale' => $lang->locale,
+                'hreflang' => $lang->w3c ?? $lang->locale,
                 'url' => pll_home_url($lang->slug),
                 'active' => (pll_current_language() === $lang->slug)
             ];
@@ -215,11 +263,11 @@ class AISEO_Multilingual {
      * @return array
      */
     private function get_wpml_translations($post_id) {
-        if (!function_exists('icl_object_id')) {
+        $post_type = get_post_type($post_id);
+        if (!$post_type) {
             return [];
         }
         
-        $post_type = get_post_type($post_id);
         $trid = apply_filters('wpml_element_trid', null, $post_id, 'post_' . $post_type); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML API.
         if (!$trid) {
             return array();
@@ -237,7 +285,7 @@ class AISEO_Multilingual {
             $translations[] = [
                 'language' => $lang_code,
                 'post_id' => $translation->element_id,
-                'url' => get_permalink($translation->element_id),
+                'url' => self::wpml_url($lang_code, get_permalink($translation->element_id)),
                 'title' => get_the_title($translation->element_id)
             ];
         }
@@ -288,7 +336,7 @@ class AISEO_Multilingual {
             $translations[] = [
                 'language' => $lang['code'],
                 'post_id' => $post_id,
-                'url' => $this->translatepress_url($lang['code'], $permalink),
+                'url' => self::translatepress_url($lang['code'], $permalink),
                 'title' => get_the_title($post_id)
             ];
         }
@@ -326,76 +374,31 @@ class AISEO_Multilingual {
         }
     }
     
-    /**
-     * Hreflang for archives and terms (WPML current-URL map, Polylang term/home).
-     */
+    /** Manual archive rendering for integrations; providers own the standard wp_head hook. */
     private function inject_archive_hreflang_tags() {
-        $tags = array();
-        if ($this->active_plugin === 'translatepress' && (is_category() || is_tag() || is_tax())) {
-            $tags = $this->term_alternates(get_queried_object());
-        } elseif ($this->active_plugin === 'wpml' && function_exists('icl_get_languages')) {
-            $languages = icl_get_languages('skip_missing=1'); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- WPML API.
-            if (is_array($languages)) {
-                foreach ($languages as $lang) {
-                    if (empty($lang['language_code']) || empty($lang['url'])) {
-                        continue;
-                    }
-                    $tags[] = array(
-                        'hreflang' => $lang['language_code'],
-                        'href' => $lang['url'],
-                    );
-                }
-                $default = $this->get_default_language();
-                foreach ($languages as $lang) {
-                    if (!empty($lang['language_code']) && $lang['language_code'] === $default && !empty($lang['url'])) {
-                        $tags[] = array(
-                            'hreflang' => 'x-default',
-                            'href' => $lang['url'],
-                        );
-                        break;
-                    }
-                }
+        if (is_paged()) {
+            return;
+        }
+        $translations = array();
+        if ($this->active_plugin === 'wpml') {
+            foreach ($this->wpml_languages(true) as $lang) {
+                $translations[] = array('language' => $lang['language_code'] ?? '', 'url' => $lang['url'] ?? '');
             }
-        } elseif ($this->active_plugin === 'polylang' && function_exists('pll_languages_list')) {
-            $object = get_queried_object();
-            $languages = pll_languages_list();
-            if (is_array($languages)) {
-                foreach ($languages as $slug) {
-                    $url = '';
-                    if ($object instanceof WP_Term && function_exists('pll_get_term')) {
-                        $translated = pll_get_term($object->term_id, $slug);
-                        if ($translated) {
-                            $link = get_term_link((int) $translated, $object->taxonomy);
-                            if (!is_wp_error($link)) {
-                                $url = $link;
-                            }
-                        }
-                    } elseif ((is_front_page() || is_home()) && function_exists('pll_home_url')) {
-                        $url = pll_home_url($slug);
-                    }
-                    if (is_string($url) && $url !== '') {
-                        $tags[] = array(
-                            'hreflang' => $slug,
-                            'href' => $url,
-                        );
-                    }
-                }
-                $default = $this->get_default_language();
-                foreach ($tags as $tag) {
-                    if ($tag['hreflang'] === $default) {
-                        $tags[] = array(
-                            'hreflang' => 'x-default',
-                            'href' => $tag['href'],
-                        );
-                        break;
-                    }
+        } elseif ($this->active_plugin === 'polylang' && function_exists('pll_the_languages')) {
+            $languages = pll_the_languages(array('raw' => true, 'hide_if_no_translation' => true));
+            foreach ((array) $languages as $lang) {
+                $translations[] = array('language' => $lang['slug'] ?? '', 'url' => $lang['url'] ?? '');
+            }
+        } elseif ($this->active_plugin === 'translatepress') {
+            $canonical = AISEO_Meta::archive_canonical_url();
+            if ($canonical !== '') {
+                foreach ($this->get_languages() as $lang) {
+                    $translations[] = array('language' => $lang['code'], 'url' => self::translatepress_url($lang['code'], $canonical));
                 }
             }
         }
-        foreach ($tags as $tag) {
-            if (empty($tag['hreflang']) || empty($tag['href'])) {
-                continue;
-            }
+
+        foreach ($this->alternate_links($translations) as $tag) {
             echo '<link rel="alternate" hreflang="' . esc_attr($tag['hreflang']) . '" href="' . esc_url($tag['href']) . '" />' . "\n";
         }
     }
@@ -516,8 +519,8 @@ class AISEO_Multilingual {
         ];
     }
 
-    private function translatepress_url($language, $url) {
-        if (!class_exists('TRP_Translate_Press') || $url === '') {
+    private static function translatepress_url($language, $url) {
+        if (!class_exists('TRP_Translate_Press') || !is_string($url) || $url === '') {
             return $url;
         }
         $trp = TRP_Translate_Press::get_trp_instance();
@@ -541,7 +544,7 @@ class AISEO_Multilingual {
             foreach ($map as $code => $term_id) {
                 $link = get_term_link((int) $term_id);
                 if (!is_wp_error($link)) {
-                    $translations[] = array('language' => $code, 'url' => $link);
+                    $translations[] = array('language' => $code, 'url' => $link, 'term_id' => (int) $term_id);
                 }
             }
             return $translations;
@@ -563,7 +566,7 @@ class AISEO_Multilingual {
                 }
                 $link = get_term_link($translated);
                 if (!is_wp_error($link)) {
-                    $translations[] = array('language' => $code, 'url' => $link);
+                    $translations[] = array('language' => $code, 'url' => self::wpml_url($code, $link), 'term_id' => $translated->term_id);
                 }
             }
             return $translations;
@@ -576,38 +579,68 @@ class AISEO_Multilingual {
             foreach ($this->get_languages() as $lang) {
                 $translations[] = array(
                     'language' => $lang['code'],
-                    'url' => $this->translatepress_url($lang['code'], $url),
+                    'url' => self::translatepress_url($lang['code'], $url),
                 );
             }
         }
         return $translations;
     }
 
-    private function alternate_links($translations) {
+    /** Only providers with independently indexed post and term IDs can supply reciprocal XML alternates. */
+    public function supports_xml_alternates() {
+        return in_array($this->active_plugin, array('polylang', 'wpml'), true);
+    }
+
+    public function sitemap_term_translations($term) {
+        return $this->supports_xml_alternates() ? $this->get_term_translations($term) : array();
+    }
+
+    public function sitemap_alternates($translations, $locations, $id_key, $source_url) {
+        $translations = array_filter($translations, static function ($translation) use ($locations, $id_key) {
+            return isset($translation[$id_key], $locations[$translation[$id_key]])
+                && is_string($translation['url'])
+                && $locations[$translation[$id_key]] === esc_url_raw($translation['url'], array('http', 'https'));
+        });
+        return $this->alternate_links($translations, $source_url);
+    }
+
+    private function alternate_links($translations, $source_url = '') {
         if (!is_array($translations) || count($translations) < 2) {
             return array();
         }
         $default = $this->get_default_language();
         $default_url = '';
         $links = array();
+        $urls = array();
         foreach ($translations as $translation) {
             if (empty($translation['url']) || empty($translation['language'])) {
                 continue;
             }
-            if (isset($translation['post_id']) && !AISEO_Agent_Discovery::is_post_publicly_exposable(get_post($translation['post_id']))) {
+            if ($source_url === '' && isset($translation['post_id']) && !AISEO_Agent_Discovery::is_post_publicly_exposable(get_post($translation['post_id']))) {
                 continue;
             }
-            $links[] = array(
-                'hreflang' => $this->hreflang_code($translation['language']),
-                'href' => $translation['url'],
+            $url = esc_url_raw($translation['url'], array('http', 'https'));
+            $parts = wp_parse_url($url);
+            $language = $this->hreflang_code($translation['language']);
+            if (empty($parts['scheme']) || empty($parts['host']) || isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])
+                || !preg_match('/^[a-z]{2,3}(?:-[a-z]{4})?(?:-(?:[a-z]{2}|[0-9]{3}))?$/iD', $language)
+                || isset($links[strtolower($language)]) || isset($urls[$url])) {
+                continue;
+            }
+            $links[strtolower($language)] = array(
+                'hreflang' => $language,
+                'href' => $url,
             );
+            $urls[$url] = true;
             if ((string) $translation['language'] === (string) $default) {
-                $default_url = $translation['url'];
+                $default_url = $url;
             }
         }
-        if (count($links) < 2) {
+        if (count($links) < 2 || ($source_url !== '' && !isset($urls[$source_url]))) {
             return array();
         }
+        ksort($links);
+        $links = array_values($links);
         if ($default_url !== '') {
             $links[] = array(
                 'hreflang' => 'x-default',
@@ -618,7 +651,14 @@ class AISEO_Multilingual {
     }
 
     private function hreflang_code($code) {
-        return str_replace('_', '-', (string) $code);
+        if ($this->language_tags === null) {
+            $this->language_tags = array();
+            foreach ($this->get_languages() as $language) {
+                $this->language_tags[$language['code']] = $language['hreflang'] ?? $language['locale'];
+            }
+        }
+        $tag = (string) ($this->language_tags[$code] ?? $code);
+        return str_replace('_', '-', preg_replace('/_formal$/iD', '', $tag));
     }
 
     public function term_alternates($term) {

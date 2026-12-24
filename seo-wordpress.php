@@ -3,7 +3,7 @@
  * Plugin Name: Praison AI SEO
  * Plugin URI: https://seo.praison.ai
  * Description: All-in-one free AI SEO plugin: real-time 20-check analysis, XML sitemaps, schema, redirects, llms.txt, Markdown twins & WP 7.0 AI Connectors.
- * Version: 5.6.4
+ * Version: 5.6.5
  * Author: MervinPraison
  * Author URI: https://mer.vin
  * License: GPL-2.0-or-later
@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Define plugin constants
-define('AISEO_VERSION', '5.6.4');
+define('AISEO_VERSION', '5.6.5');
 
 // Register AJAX actions immediately, before init hooks. Guard so aiseo_init() does not construct AISEO_Admin twice.
 if (is_admin() && defined('DOING_AJAX') && DOING_AJAX) {
@@ -207,9 +207,7 @@ function aiseo_activate_site() {
     // Remove legacy orphaned crons and schedule active log cleanup cron.
     wp_clear_scheduled_hook('aiseo_cache_warming');
     wp_clear_scheduled_hook('aiseo_process_queue');
-    if (!wp_next_scheduled('aiseo_cleanup_logs')) {
-        wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', 'aiseo_cleanup_logs');
-    }
+    AISEO_Core::ensure_cleanup_schedule();
     update_option('aiseo_cron_cleaned_v2', '1', true);
     (new AISEO_Search_Console())->resume_watch();
     AISEO_Rank_Monitor::resume_schedules();

@@ -188,10 +188,6 @@ class AISEO_Admin {
         if ($option === 'aiseo_enable_sitemap') {
             delete_option('rewrite_rules');
         }
-        if (in_array($option, array('aiseo_enable_llms', 'aiseo_enable_llms_full'), true)) {
-            delete_transient('aiseo_llms_doc');
-            delete_transient('aiseo_llms_full_doc');
-        }
         if (in_array($option, array('aiseo_enable_schema', 'aiseo_enable_schema_aggregation'), true)) {
             delete_transient('aiseo_schema_aggregation_doc');
         }
@@ -3186,13 +3182,12 @@ class AISEO_Admin {
             'aiseo_404_summary',
             'aiseo_regex_redirects',
             'aiseo_sitemap_populated_types',
-            'aiseo_llms_doc',
-            'aiseo_llms_full_doc',
             'aiseo_schema_aggregation_doc',
         );
         foreach ($transients as $transient) {
             delete_transient($transient);
         }
+        AISEO_Llms::clear_cache();
 
         if (class_exists('AISEO_Sitemap')) {
             (new AISEO_Sitemap())->clear_cache();

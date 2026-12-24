@@ -126,6 +126,46 @@ class AISEO_Agent_Discovery {
         return (string) get_option('blog_public', '1') !== '0';
     }
 
+    /** A missing native WordPress slug may still belong to a virtual endpoint. */
+    public static function is_unclaimed_404_query() {
+        global $wp;
+        if (!is_404()) {
+            return false;
+        }
+
+        $vars = (array) $wp->query_vars;
+        $allowed = array('name', 'pagename', 'page', 'attachment', 'error', 'category_name', 'author_name');
+        if (isset($vars['post_type'])) {
+            if (!is_string($vars['post_type']) || !is_string($vars['name'] ?? null) || $vars['name'] === '') {
+                return false;
+            }
+            $type = get_post_type_object($vars['post_type']);
+            if (!$type || !$type->public || !is_post_type_viewable($type)) {
+                return false;
+            }
+            $allowed[] = 'post_type';
+            if (is_string($type->query_var) && ($vars[$type->query_var] ?? null) === $vars['name']) {
+                $allowed[] = $type->query_var;
+            }
+        }
+
+        return !array_diff(array_keys($vars), $allowed);
+    }
+
+    /** Earlier route handlers can claim a response through a redirect or a specific media type. */
+    public static function has_unclaimed_headers() {
+        if (headers_sent()) {
+            return false;
+        }
+        foreach (headers_list() as $line) {
+            if (stripos($line, 'Location:') === 0
+                || (stripos($line, 'Content-Type:') === 0 && stripos($line, 'text/html') === false)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * Determine whether a post may be exposed to AI agents.
      *
@@ -500,6 +540,7 @@ class AISEO_Agent_Discovery {
     public function init() {
         add_filter('redirect_canonical', array($this, 'prevent_canonical_redirect'), 10, 2);
         add_action('template_redirect', array($this, 'maybe_serve_virtual_endpoints'), 0);
+        add_action('template_redirect', array($this, 'maybe_serve_markdown_twin'), 11);
         // Let sitemaps, redirects and other virtual routes claim their responses first.
         add_action('template_redirect', array($this, 'maybe_send_discovery_headers'), 12);
     }
@@ -520,11 +561,16 @@ class AISEO_Agent_Discovery {
         if (strpos($path, '/.well-known/') !== false && !$this->is_mcp_card_path($path)) {
             return $redirect_url;
         }
-        if ($this->is_markdown_path($path) || $this->is_mcp_card_path($path)) {
+        if ($this->is_mcp_card_path($path)) {
             return false;
         }
 
-        return $this->is_markdown_query() ? false : $redirect_url;
+        if ((($this->is_markdown_path($path) && self::is_unclaimed_404_query()) || $this->is_markdown_query())
+            && self::is_site_public() && self::get_settings()['markdown_twins'] === '1') {
+            return false;
+        }
+
+        return $redirect_url;
     }
 
     /** Whether the visitor requested an explicit Markdown twin. */
@@ -535,10 +581,7 @@ class AISEO_Agent_Discovery {
     }
 
     /**
-     * Serve explicit virtual agent endpoints (.well-known/mcp*, *.md, ?aiseo_format=markdown).
-     *
-     * Checks request path and query var first before reading any plugin option,
-     * guaranteeing 0 extra SQL queries and 0 converter autoloads on standard human HTML requests.
+     * Serve the MCP Server Card without changing its existing route priority.
      */
     public function maybe_serve_virtual_endpoints() {
         if (is_admin() || wp_doing_ajax()) {
@@ -547,29 +590,27 @@ class AISEO_Agent_Discovery {
 
         $path = $this->current_request_path();
 
-        // Fast-path check 1: MCP Server Card.
-        $maybe_mcp = strpos($path, '/.well-known/mcp') !== false;
-
-        // Fast-path check 2: Markdown twin URL or explicit format query var.
-        $is_md_path = $this->is_markdown_path($path);
-        $is_md_query = $this->is_markdown_query();
-
-        // 1. MCP Server Card (/.well-known/mcp/server-card.json & /.well-known/mcp.json).
-        if ($maybe_mcp && $this->is_mcp_card_path($path)) {
+        if (strpos($path, '/.well-known/mcp') !== false && $this->is_mcp_card_path($path)) {
             $this->serve_mcp_server_card();
+        }
+    }
+
+    /** Handle explicit Markdown after WordPress and custom virtual routes have had their turn. */
+    public function maybe_serve_markdown_twin() {
+        $path = $this->current_request_path();
+        $is_md_path = $this->is_markdown_path($path);
+        if ((!$is_md_path && !$this->is_markdown_query()) || strpos($path, '/.well-known/') !== false) {
             return;
         }
 
-        // Reserved discovery endpoints (including SKILL.md) belong to their own handlers.
-        if (strpos($path, '/.well-known/') !== false) {
+        $method = isset($_SERVER['REQUEST_METHOD']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD'])) : '';
+        if (is_admin() || wp_doing_ajax() || (defined('REST_REQUEST') && REST_REQUEST)
+            || !in_array($method, array('GET', 'HEAD'), true) || !self::has_unclaimed_headers()
+            || ($is_md_path && (http_response_code() !== 404 || !self::is_unclaimed_404_query()))) {
             return;
         }
 
-        // 2. Markdown twins (/*.md, /index.md, ?aiseo_format=markdown).
-        if ($is_md_path || $is_md_query) {
-            $this->serve_markdown_twin($path, $is_md_path);
-            return;
-        }
+        $this->serve_markdown_twin($path, $is_md_path, $method);
     }
 
     /**
@@ -651,8 +692,9 @@ class AISEO_Agent_Discovery {
      *
      * @param string $path       Normalized request path.
      * @param bool   $is_md_path Whether the request used a `.md` path suffix.
+     * @param string $method     GET or HEAD.
      */
-    private function serve_markdown_twin($path, $is_md_path) {
+    private function serve_markdown_twin($path, $is_md_path, $method) {
         if (!self::is_site_public()) {
             return;
         }
@@ -665,74 +707,66 @@ class AISEO_Agent_Discovery {
         if ($is_md_path && $home_path !== '' && strpos($path, $home_path . '/') !== 0) {
             return;
         }
-        // From here every branch terminates the request. Evaluate access as a visitor.
-        if (is_user_logged_in()) {
-            wp_set_current_user(0);
-        }
-
+        $index = false;
+        $post = null;
+        $posts_page_id = get_option('show_on_front') === 'page' ? (int) get_option('page_for_posts') : 0;
         if ($is_md_path) {
             $rel = substr($path, strlen($home_path));
             if ($rel === '' || $rel[0] !== '/') {
                 $rel = '/' . ltrim($rel, '/');
             }
 
-            if (strtolower($rel) === '/index.md') {
-                $converter = new AISEO_Markdown();
-                $markdown = $converter->render_index();
-                $canonical = esc_url_raw(home_url('/'));
-            } else {
+            $index = strtolower($rel) === '/index.md';
+            if (!$index) {
                 $html_rel = substr($rel, 0, -3);
                 $candidate_url = home_url($html_rel);
                 $post_id = url_to_postid($candidate_url);
                 if (!$post_id) {
                     $post_id = url_to_postid(trailingslashit($candidate_url));
                 }
+                // The static posts page is an archive to WordPress, so url_to_postid() skips it.
+                if (!$post_id && $posts_page_id && untrailingslashit((string) get_permalink($posts_page_id)) === untrailingslashit($candidate_url)) {
+                    $post_id = $posts_page_id;
+                }
                 if (!$post_id) {
-                    $this->send_not_found();
                     return;
                 }
                 $post = get_post($post_id);
-                if (!$post instanceof WP_Post || !self::is_post_publicly_exposable($post)) {
-                    $this->send_not_found();
-                    return;
-                }
-                $converter = new AISEO_Markdown();
-                $markdown = (int) $post->ID === (int) get_option('page_for_posts') && get_option('show_on_front') === 'page'
-                    ? $converter->render_index($post)
-                    : $converter->render_post($post);
-                $canonical = self::canonical_url_for_post($post);
             }
-        } else {
-            // Query parameter ?aiseo_format=markdown.
-            if (is_404() || is_feed() || is_preview()) {
-                $this->send_not_found();
-                return;
-            }
+        } elseif (!is_404() && !is_feed() && !is_preview()) {
             if (is_singular()) {
                 $post = get_queried_object();
-                if (!$post instanceof WP_Post || !self::is_post_publicly_exposable($post)) {
-                    $this->send_not_found();
-                    return;
-                }
+            } elseif (is_front_page()) {
+                $index = true;
+            } elseif (is_home()) {
+                $post = get_queried_object();
+            }
+        }
+
+        // Visibility filters and conversion always see an anonymous visitor.
+        $user_id = get_current_user_id();
+        if ($user_id) {
+            wp_set_current_user(0);
+        }
+        $markdown = '';
+        $canonical = '';
+        try {
+            if ($index) {
+                $markdown = (new AISEO_Markdown())->render_index();
+                $canonical = esc_url_raw(home_url('/'));
+            } elseif ($post instanceof WP_Post && self::is_post_publicly_exposable($post)) {
                 $converter = new AISEO_Markdown();
-                $markdown = $converter->render_post($post);
+                $markdown = (int) $post->ID === $posts_page_id ? $converter->render_index($post) : $converter->render_post($post);
                 $canonical = self::canonical_url_for_post($post);
-            } elseif (is_front_page() || is_home()) {
-                $posts_page = is_front_page() ? null : get_queried_object();
-                if (!is_front_page() && !$posts_page instanceof WP_Post) {
-                    $this->send_not_found();
-                }
-                $converter = new AISEO_Markdown();
-                $markdown = $converter->render_index($posts_page);
-                $canonical = $posts_page ? self::canonical_url_for_post($posts_page) : esc_url_raw(home_url('/'));
-            } else {
-                $this->send_not_found();
-                return;
+            }
+        } finally {
+            if ($user_id) {
+                wp_set_current_user($user_id);
             }
         }
 
         if (trim($markdown) === '') {
-            $this->send_not_found();
+            $this->send_not_found($method);
         }
         self::prevent_page_cache();
         status_header(200);
@@ -745,7 +779,9 @@ class AISEO_Agent_Discovery {
             header('Link: ' . $canonical_link, false);
         }
         header('Cache-Control: private, no-store');
-        echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Markdown document we assembled.
+        if ($method !== 'HEAD') {
+            echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Markdown document we assembled.
+        }
         exit;
     }
 
@@ -800,13 +836,15 @@ class AISEO_Agent_Discovery {
     /**
      * Send a clean 404 response for non-exposable or missing Markdown twin requests.
      */
-    private function send_not_found() {
+    private function send_not_found($method) {
         self::prevent_page_cache();
         status_header(404);
         nocache_headers();
         header('Content-Type: text/plain; charset=utf-8');
         header('X-Robots-Tag: noindex');
-        echo 'Not Found';
+        if ($method !== 'HEAD') {
+            echo 'Not Found';
+        }
         exit;
     }
 

@@ -18,6 +18,9 @@ class AISEO_Redirects {
     private $old_post_urls = array();
     private $old_term_urls = array();
     private $case_insensitive_lookup;
+    private $sitemap_exact_paths = array();
+    private $sitemap_regex_rules;
+    private $sitemap_generation;
 
     /**
      * Apply stored redirects on the front end and record 404s.
@@ -27,7 +30,7 @@ class AISEO_Redirects {
         add_action('template_redirect', array($this, 'maybe_log_404'), 99);
         add_action('pre_post_update', array($this, 'remember_post_urls'), 10, 2);
         add_action('before_delete_post', array($this, 'remember_post_urls'));
-        add_action('after_delete_post', array($this, 'finish_post_change'));
+        add_action('after_delete_post', array($this, 'finish_post_deletion'));
         add_action('transition_post_status', array($this, 'newly_published'), 10, 3);
         add_action('edit_terms', array($this, 'remember_term_urls'), 10, 2);
         add_action('pre_delete_term', array($this, 'remember_term_urls'), 10, 2);
@@ -191,22 +194,20 @@ class AISEO_Redirects {
      * Per-post redirect from the editor Advanced tab.
      */
     public function maybe_redirect_singular() {
+        if (is_preview()) {
+            return;
+        }
         $rule = self::resolve_post_redirect(get_queried_object_id());
         if (!$rule) {
             return;
         }
         if ($rule['status'] === 410) {
-            $GLOBALS['wp_query']->set_404();
-            status_header(410);
-            nocache_headers();
-            $template = get_query_template('404');
-            if (is_string($template) && $template !== '' && is_readable($template)) {
-                include $template;
-            }
+            $this->send_gone();
+        }
+        $target = wp_validate_redirect($rule['target'], '');
+        if ($target !== '' && wp_safe_redirect($target, $rule['status'])) {
             exit;
         }
-        wp_safe_redirect($rule['target'], $rule['status']);
-        exit;
     }
 
     /**
@@ -518,9 +519,7 @@ class AISEO_Redirects {
             $status = 301;
         }
         if ($status === 410) {
-            status_header(410);
-            nocache_headers();
-            return;
+            $this->send_gone();
         }
         if (is_string($target) && isset($target[0]) && $target[0] === '/') {
             wp_safe_redirect($site_relative ? home_url($target) : $target, $status);
@@ -550,6 +549,24 @@ class AISEO_Redirects {
                 remove_filter('allowed_redirect_hosts', $allow_host);
             }
         }
+    }
+
+    /** Return Gone with the theme's missing-content template when one is available. */
+    private function send_gone() {
+        $GLOBALS['wp_query']->set_404();
+        status_header(410);
+        nocache_headers();
+        $method = isset($_SERVER['REQUEST_METHOD']) ? sanitize_key(wp_unslash($_SERVER['REQUEST_METHOD'])) : '';
+        if ($method !== 'head') {
+            $template = get_query_template('404');
+            if (is_string($template) && $template !== '' && is_readable($template)) {
+                include $template;
+            } else {
+                echo '<main><h1>' . esc_html__('Content removed', 'seo-wordpress') . '</h1><p>'
+                    . esc_html__('This address is no longer available.', 'seo-wordpress') . '</p></main>';
+            }
+        }
+        exit;
     }
 
     /** Capture hierarchical addresses while the old parent and slug still resolve. */
@@ -584,9 +601,18 @@ class AISEO_Redirects {
         unset($this->old_post_urls[$id]);
         foreach ($urls as $post_id => $url) {
             $post = get_post($post_id);
-            $new = $post && $post->post_status === 'publish' && $post->post_password === '' ? get_permalink($post) : '';
-            $this->record_move('post-' . $post_id, $url, $new);
+            if (!$post || ($post->post_status === 'publish' && $post->post_password === '')) {
+                $this->record_move('post-' . $post_id, $url, $post ? get_permalink($post) : '');
+            }
         }
+    }
+
+    /** Permanent deletion retires established routes, including those from earlier slug changes. */
+    public function finish_post_deletion($id) {
+        if (!isset($this->old_post_urls[$id][$id]) && get_option('aiseo_redirects_count')) {
+            $this->update_managed_redirects('post-' . $id, '', '410');
+        }
+        $this->finish_post_change($id);
     }
 
     public function newly_published($new, $old, $post) {
@@ -642,14 +668,22 @@ class AISEO_Redirects {
             $removed = $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}aiseo_redirects WHERE source_url = %s AND managed_object <> ''", $new_path));
             if ($removed) {
                 $this->sync_redirects_count();
-                $this->clear_cache();
+                $this->invalidate_rule_caches();
             }
         }
         $kind = $new_path !== '' ? '301' : '410';
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Collapse this object's historical routes directly to its current destination.
-        $wpdb->update($wpdb->prefix . 'aiseo_redirects', array('target_url' => $new, 'redirect_type' => $kind), array('managed_object' => $owner));
+        $this->update_managed_redirects($owner, $new, $kind);
         if ($old_path !== '' && $old_path !== $home_path && $old_path !== '/') {
             $this->insert_redirect($old_path, $new, $kind, array(), $owner);
+        }
+    }
+
+    private function update_managed_redirects($owner, $target, $type) {
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Keep the owner's historical routes in sync.
+        $changed = $wpdb->update($wpdb->prefix . 'aiseo_redirects', array('target_url' => $target, 'redirect_type' => $type), array('managed_object' => $owner));
+        if ($changed) {
+            $this->invalidate_rule_caches();
         }
     }
 
@@ -748,7 +782,7 @@ class AISEO_Redirects {
             do_action('aiseo_redirect_created', $source);
         }
         $this->sync_redirects_count();
-        $this->clear_cache();
+        $this->invalidate_rule_caches();
         
         return $insert_id;
     }
@@ -842,7 +876,7 @@ class AISEO_Redirects {
 
         if ($result > 0) {
             $this->sync_redirects_count();
-            $this->clear_cache();
+            $this->invalidate_rule_caches();
         }
         
         return $result > 0;
@@ -1294,24 +1328,135 @@ class AISEO_Redirects {
             return false;
         }
 
-        global $wpdb;
-        
-        $table_name = $wpdb->prefix . 'aiseo_redirects';
-        
         $request = $original_url !== '' ? $original_url : $requested_url;
-        $redirect = $this->find_exact_redirect($requested_url);
+        $redirect = $this->matching_redirect($requested_url, $request);
+        if (!$redirect) {
+            return false;
+        }
+        $redirect = $this->active_redirect($redirect, $requested_url, is_preview());
+        if (!$redirect) {
+            return false;
+        }
+
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Record a served redirect in the custom table.
+        $wpdb->update(
+            $wpdb->prefix . 'aiseo_redirects',
+            array('hits' => $redirect['hits'] + 1),
+            array('id' => $redirect['id']),
+            array('%d'),
+            array('%d')
+        );
+        $this->send_redirect($redirect['target_url'], (int) $redirect['redirect_type'], empty($redirect['source_match']));
+        exit;
+    }
+
+    /** Resolve the same rule as a public request without issuing headers or updating hits. */
+    public function permanent_sitemap_redirect($url) {
+        if (!$this->has_sitemap_redirects()) {
+            return false;
+        }
+        $request = self::sitemap_request_uri($url);
+        if ($request === '') {
+            return false;
+        }
+        $path = self::normalize_path($request);
+        $rule = $this->matching_redirect($path, $request, true);
+        return $rule && in_array((int) $rule['redirect_type'], array(301, 308, 410), true)
+            && (bool) $this->active_redirect($rule, $path, false);
+    }
+
+    /** Read indexed source paths in batches, preserving the database's exact comparison rules. */
+    public function prime_sitemap_redirects($urls) {
+        if (!$urls || !$this->has_sitemap_redirects()) {
+            return;
+        }
+        // Retain a few adjacent batches without keeping every lookup from a large sitemap index.
+        if (count($this->sitemap_exact_paths) + count($urls) > 5000) {
+            $this->sitemap_exact_paths = array();
+        }
+        $paths = array();
+        foreach ($urls as $url) {
+            $request = self::sitemap_request_uri($url);
+            if ($request !== '') {
+                $path = self::normalize_path($request);
+                foreach (array_merge(array($path), self::alternate_lookup_paths($path, $request)) as $candidate) {
+                    if (!array_key_exists($candidate, $this->sitemap_exact_paths)) {
+                        $paths[$candidate] = true;
+                    }
+                }
+            }
+        }
+        global $wpdb;
+        // Using a bounded UNION preserves the indexed collation of each lookup and maps aliases back to the requested path.
+        $select = "(SELECT %s AS sitemap_lookup_path, r.* FROM {$wpdb->prefix}aiseo_redirects AS r
+                   WHERE r.is_regex = 0 AND r.source_url = %s LIMIT 1)";
+        foreach (array_chunk(array_keys($paths), 100) as $batch) {
+            $params = array();
+            foreach ($batch as $path) {
+                $params[] = $path;
+                $params[] = $path;
+            }
+            $sql = implode(' UNION ALL ', array_fill(0, count($batch), $select));
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fixed SELECT shape with prepared path values; matches and misses are cached below.
+            $rows = $wpdb->get_results($wpdb->prepare($sql, $params), ARRAY_A);
+            if ($wpdb->last_error !== '') {
+                continue;
+            }
+            foreach ($batch as $path) {
+                $this->sitemap_exact_paths[$path] = null;
+            }
+            foreach ($rows as $row) {
+                $this->sitemap_exact_paths[$row['sitemap_lookup_path']] = $row;
+            }
+        }
+    }
+
+    private static function sitemap_request_uri($url) {
+        if (!AISEO_Meta::is_site_url($url)) {
+            return '';
+        }
+        $query = wp_parse_url($url, PHP_URL_QUERY);
+        return esc_url_raw((wp_parse_url($url, PHP_URL_PATH) ?: '/') . ($query !== null ? '?' . $query : ''));
+    }
+
+    public function has_sitemap_redirects() {
+        if (AISEO_Migration_Standby::active()) {
+            return false;
+        }
+        $generation = get_option('aiseo_sitemap_generation', 'v2');
+        if ($this->sitemap_generation !== $generation) {
+            $this->sitemap_exact_paths = array();
+            $this->sitemap_regex_rules = null;
+            $this->sitemap_generation = $generation;
+        }
+        $count = get_option('aiseo_redirects_count', false);
+        if ($count === false) {
+            $this->ensure_tables();
+            $count = $this->sync_redirects_count();
+        }
+        return (int) $count > 0;
+    }
+
+    private static function alternate_lookup_paths($path, $request) {
+        if (!preg_match('/[%\x80-\xff]/', $request)) {
+            return array();
+        }
+        $encoded_path = self::normalize_path(self::encode_unicode_url($request));
+        return array_diff(array_unique(array(
+            self::imported_matching_path($encoded_path, true),
+            self::imported_matching_path(urldecode($encoded_path), false),
+        )), array('', $path));
+    }
+
+    private function matching_redirect($requested_url, $request, $sitemap = false) {
+        $redirect = $this->find_exact_redirect($requested_url, $sitemap);
         if ($redirect && !empty($redirect['source_match'])) {
             $redirect = self::match_imported_request($redirect, $request);
         }
-        if (!$redirect && preg_match('/[%\x80-\xff]/', $request)) {
-            $request_path = self::normalize_path(self::encode_unicode_url($request));
-            $encoded = self::imported_matching_path($request_path, true);
-            $decoded = self::imported_matching_path(urldecode($request_path), false);
-            foreach (array_unique(array($encoded, $decoded)) as $path) {
-                if ($path === '' || $path === $requested_url) {
-                    continue;
-                }
-                $candidate = $this->find_exact_redirect($path);
+        if (!$redirect) {
+            foreach (self::alternate_lookup_paths($requested_url, $request) as $path) {
+                $candidate = $this->find_exact_redirect($path, $sitemap);
                 if (!empty($candidate['source_match'])) {
                     $redirect = self::match_imported_request($candidate, $request);
                     if ($redirect) {
@@ -1321,49 +1466,45 @@ class AISEO_Redirects {
             }
         }
 
-        // Check cached regex rules if no exact match
         if (!$redirect) {
-            $regex_redirects = $this->get_regex_redirects();
-            
+            $regex_redirects = $sitemap
+                ? ($this->sitemap_regex_rules ?? ($this->sitemap_regex_rules = $this->get_regex_redirects()))
+                : $this->get_regex_redirects();
             foreach ($regex_redirects as $regex_redirect) {
                 $pattern = self::regex_pattern($regex_redirect['source_url']);
+                // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Skip invalid historical patterns.
                 if ($pattern !== '' && @preg_match($pattern, $requested_url)) {
                     $redirect = $regex_redirect;
                     break;
                 }
             }
         }
-        
-        if ($redirect) {
-            // A short taxonomy address can be reclaimed by a page without the term itself being edited.
-            if ((int) $redirect['redirect_type'] === 301 && preg_match('/^term-([0-9]+)$/D', $redirect['managed_object'] ?? '', $owner)) {
-                $target = get_term_link((int) $owner[1]);
-                if (is_wp_error($target) || !AISEO_Meta::is_site_url($target)) {
-                    return false;
-                }
-                if (self::normalize_path($target) === $requested_url) {
-                    return false;
-                }
-                $redirect['target_url'] = $target;
-            }
-            // Increment hit counter
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table update
-            $wpdb->update(
-                $table_name,
-                ['hits' => $redirect['hits'] + 1],
-                ['id' => $redirect['id']],
-                ['%d'],
-                ['%d']
-            );
-            
-            $this->send_redirect($redirect['target_url'], (int) $redirect['redirect_type'], empty($redirect['source_match']));
-            exit;
-        }
-        
-        return false;
+        return $redirect;
     }
 
-    private function find_exact_redirect($path) {
+    private function active_redirect($redirect, $requested_url, $preview) {
+        if (preg_match('/^post-([0-9]+)$/D', $redirect['managed_object'] ?? '', $post_owner)) {
+            $post = get_post((int) $post_owner[1]);
+            if ($post && ((int) $redirect['redirect_type'] === 410 || $post->post_status !== 'publish'
+                || $post->post_password !== '' || $preview)) {
+                return null;
+            }
+        }
+        // A short taxonomy address can be reclaimed by a page without the term itself being edited.
+        if ((int) $redirect['redirect_type'] === 301 && preg_match('/^term-([0-9]+)$/D', $redirect['managed_object'] ?? '', $owner)) {
+            $target = get_term_link((int) $owner[1]);
+            if (is_wp_error($target) || !AISEO_Meta::is_site_url($target) || self::normalize_path($target) === $requested_url) {
+                return null;
+            }
+            $redirect['target_url'] = $target;
+        }
+        return $redirect;
+    }
+
+    private function find_exact_redirect($path, $use_sitemap_cache = false) {
+        if ($use_sitemap_cache && array_key_exists($path, $this->sitemap_exact_paths)) {
+            return $this->sitemap_exact_paths[$path];
+        }
         global $wpdb;
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uses the composite redirect lookup index for each frontend request.
         return $wpdb->get_row($wpdb->prepare(
@@ -1561,5 +1702,13 @@ class AISEO_Redirects {
         delete_transient('aiseo_regex_redirects');
         
         return true;
+    }
+
+    /** A rule mutation changes both runtime matches and cached sitemap eligibility. */
+    private function invalidate_rule_caches() {
+        $this->sitemap_exact_paths = array();
+        $this->sitemap_regex_rules = null;
+        $this->clear_cache();
+        (new AISEO_Sitemap())->clear_cache();
     }
 }

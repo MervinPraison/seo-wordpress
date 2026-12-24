@@ -16,6 +16,7 @@ class AISEO_Llms {
      */
     const CACHE_KEY_SHORT = 'aiseo_llms_doc_v5';
     const CACHE_KEY_FULL = 'aiseo_llms_full_doc_v5';
+    const CACHE_GENERATION_OPTION = 'aiseo_llms_cache_generation';
 
     /**
      * Register the front-end endpoints, robots.txt pointer, and cache invalidation hooks.
@@ -24,14 +25,13 @@ class AISEO_Llms {
         add_action('template_redirect', array($this, 'maybe_serve'), 0);
         add_filter('robots_txt', array($this, 'robots_pointer'), 20, 2);
 
-        add_action('save_post', array(__CLASS__, 'clear_cache'));
         add_action('deleted_post', array(__CLASS__, 'clear_cache'));
         add_action('trashed_post', array(__CLASS__, 'clear_cache'));
         add_action('untrashed_post', array(__CLASS__, 'clear_cache'));
         $options = array(
             'aiseo_agent_settings', 'aiseo_llms_extra', 'aiseo_llms_types', 'aiseo_llms_limit',
-            'aiseo_enable_llms_full', 'aiseo_enable_schema_aggregation', 'aiseo_sitemap_post_types', 'wp_page_for_privacy_policy',
-            'show_on_front', 'page_on_front',
+            'aiseo_enable_llms', 'aiseo_enable_llms_full', 'aiseo_enable_schema_aggregation',
+            'aiseo_sitemap_post_types', 'wp_page_for_privacy_policy', 'show_on_front', 'page_on_front', 'page_for_posts',
         );
         foreach (array('add_option_', 'update_option_', 'delete_option_') as $hook) {
             foreach ($options as $option) {
@@ -44,8 +44,18 @@ class AISEO_Llms {
      * Invalidate cached llms.txt and llms-full.txt transients.
      */
     public static function clear_cache() {
+        // Advance the shared generation so other home URLs and locales on this database expire too.
+        update_option(self::CACHE_GENERATION_OPTION, wp_generate_uuid4(), false);
+        delete_transient(self::cache_key(false));
+        delete_transient(self::cache_key(true));
         delete_transient(self::CACHE_KEY_SHORT);
         delete_transient(self::CACHE_KEY_FULL);
+    }
+
+    /** Scope each projection to WordPress's site URL (including a subdirectory) and locale. */
+    public static function cache_key($full) {
+        $prefix = $full ? self::CACHE_KEY_FULL : self::CACHE_KEY_SHORT;
+        return $prefix . '_' . substr(hash('sha256', home_url('/') . '|' . get_locale()), 0, 24);
     }
 
     /**
@@ -229,16 +239,20 @@ class AISEO_Llms {
             // Membership and site-specific rules can change without a post save.
             $cacheable = class_exists('AISEO_Agent_Discovery') && !AISEO_Agent_Discovery::has_dynamic_visibility()
                 && !has_filter('aiseo_public_skills_enabled') && !has_filter('privacy_policy_url');
-            $key = $full ? self::CACHE_KEY_FULL : self::CACHE_KEY_SHORT;
-            $cached = $cacheable ? get_transient($key) : false;
-            if (is_string($cached) && $cached !== '') {
-                return $cached;
+            if ($cacheable) {
+                $key = self::cache_key($full);
+                $generation = get_option(self::CACHE_GENERATION_OPTION, '');
+                $cached = get_transient($key);
+                if (is_array($cached) && ($cached['generation'] ?? null) === $generation
+                    && is_string($cached['body'] ?? null) && $cached['body'] !== '') {
+                    return $cached['body'];
+                }
             }
             $objects = get_post_types(array('public' => true), 'objects');
             $posts = $this->query_exposable_posts($objects);
             $doc = $full ? $this->full_document($posts, $objects) : $this->build_short_document($posts, $objects);
             if ($cacheable) {
-                set_transient($key, $doc, HOUR_IN_SECONDS);
+                set_transient($key, array('generation' => $generation, 'body' => $doc), HOUR_IN_SECONDS);
             }
             return $doc;
         } finally {

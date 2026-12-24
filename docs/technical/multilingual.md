@@ -1,6 +1,6 @@
 # Multilingual SEO and hreflang
 
-Add language alternate links to supported public pages and archives. Praison AI SEO reads translation relationships from WPML, Polylang, or TranslatePress.
+Keep translated archives canonical in their own language. Praison AI SEO works with WPML, Polylang, and TranslatePress.
 
 ```diagram
 type: flow
@@ -10,7 +10,7 @@ steps:
   - title: Translation pair
     description: Link the posts in the supported translation plugin and publish both versions.
   - title: Language alternates
-    description: Praison AI SEO reads the translation relationships and emits hreflang links for supported URLs.
+    description: Your translation plugin publishes HTML hreflang. Praison AI SEO adds XML annotations when both linked URLs are eligible entries.
   - title: Reciprocal check
     description: Inspect each page's alternate links and follow the matching URL in the other language.
 ```
@@ -34,8 +34,8 @@ Check the published translations in both places.
 
 | Output | Expected result |
 | --- | --- |
-| Page source | Each `rel="alternate"` link has a `hreflang` value and opens the counterpart in the correct language. |
-| Post or term XML sitemap | Look for language alternate entries where supported. |
+| Page source | The translation plugin publishes `hreflang` links according to its own archive and pagination rules. Check that the canonical uses the current language and page number. |
+| Post or term XML sitemap | Polylang and WPML alternate links appear when each language has an eligible URL entry in the submitted maps. |
 
 </Step>
 </Steps>
@@ -50,7 +50,12 @@ wp aiseo multilingual languages
 <AccordionGroup>
 <Accordion title="What can cause a missing language alternate?">
 
-Confirm that the translation plugin links the two versions and returns distinct public URLs. Translating the body alone does not establish that relationship.
+Check that both versions are published, indexable, and self-canonical, and that the sitemap lists both URLs. Redirected URLs, empty terms, and URLs served from a different sitemap origin are omitted from the XML alternate group.
+
+</Accordion>
+<Accordion title="Where does TranslatePress publish hreflang?">
+
+Use the source of each translated page. TranslatePress serves multiple languages from a single WordPress record, so the AISEO sitemap lists the original record URL while TranslatePress supplies the HTML language links.
 
 </Accordion>
 </AccordionGroup>

@@ -10,6 +10,9 @@ nodes:
   - id: archive-type
     title: Archive type
     description: Start from the sitemap index and identify the collection you expect to find.
+  - id: posts-archive
+    title: Posts and custom post type archives
+    description: Open the archives XML file for the latest-posts homepage and eligible custom post type archives.
   - id: taxonomy-archive
     title: Taxonomy archive
     description: Select a public queryable taxonomy and assign eligible content to an indexable term.
@@ -17,6 +20,8 @@ nodes:
     title: Author archive
     description: Check both site-wide and individual author indexing and look for eligible published content.
 edges:
+  - from: archive-type
+    to: posts-archive
   - from: archive-type
     to: taxonomy-archive
   - from: archive-type
@@ -44,6 +49,13 @@ Open `/sitemap_index.xml`, copy the taxonomy file URL, and look for the archive�
 </Steps>
 
 <AccordionGroup>
+<Accordion title="Where do I find the latest-posts homepage or a custom post type archive?">
+
+Open `wp-sitemap-archives-1.xml` from the sitemap index. WordPress includes the homepage here when **Settings → Reading → Your homepage displays** is set to **Your latest posts**.
+
+For a custom post type archive, select the public post type for the XML sitemap in **AISEO → Advanced → Custom Post Types**. Its archive URL is included when the post type has a public archive that permits indexing.
+
+</Accordion>
 <Accordion title="How do I include an author archive?">
 
 Enable indexable author archives in **Settings → Search Appearance**.

@@ -46,21 +46,21 @@ class AISEO_Html_Sitemap {
             if (!is_post_type_viewable($object)) {
                 continue;
             }
-            $query = $map->query_posts_for_map(array_merge($map->post_args($name), array(
-                'posts_per_page' => $limit, 'paged' => $page, 'orderby' => array('title' => 'ASC', 'ID' => 'ASC'),
-                'no_found_rows' => false,
-            )));
-            $more = $more || $query->max_num_pages > $page;
             $items = '';
             if ($page === 1 && $object->has_archive) {
-                $seo = (new AISEO_CPT())->get_archive_seo($name);
-                if (!empty($seo['show_in_sitemap']) && $seo['robots_index'] !== 'noindex') {
-                    $items .= $this->item(get_post_type_archive_link($name), $object->labels->archives);
-                }
+                $items .= $this->item($map->post_type_archive_sitemap_url($object), $object->labels->archives);
             }
-            foreach ($query->posts as $post) {
-                if (!AISEO_Meta::post_is_noindex($post->ID)) {
-                    $items .= $this->item(AISEO_Meta::local_canonical_url($post), get_the_title($post));
+            if (!AISEO_Robots::singular_type_is_noindex($name)) {
+                $query = $map->query_posts_for_map(array_merge($map->post_args($name), array(
+                    'posts_per_page' => $limit, 'paged' => $page, 'orderby' => array('title' => 'ASC', 'ID' => 'ASC'),
+                    'no_found_rows' => false,
+                )));
+                $more = $more || $query->max_num_pages > $page;
+                $map->prime_post_routes($query->posts, false);
+                foreach ($query->posts as $post) {
+                    if (!AISEO_Meta::post_is_noindex($post->ID)) {
+                        $items .= $this->item($map->post_sitemap_url($post, false), get_the_title($post));
+                    }
                 }
             }
             $html .= $this->section($object->labels->name, $items);
@@ -76,7 +76,9 @@ class AISEO_Html_Sitemap {
             }
             $more = $more || count($terms) > $limit;
             $items = '';
-            foreach (array_slice($terms, 0, $limit) as $term) {
+            $terms = array_slice($terms, 0, $limit);
+            $map->prime_term_routes($terms, false);
+            foreach ($terms as $term) {
                 $entry = $map->term_entry($term);
                 if ($entry) {
                     $items .= $this->item($entry['url'], $term->name);
@@ -91,7 +93,10 @@ class AISEO_Html_Sitemap {
             )));
             $more = $more || count($users) > $limit;
             $items = '';
-            foreach (array_slice($users, 0, $limit) as $user) {
+            $users = array_slice($users, 0, $limit);
+            cache_users(wp_list_pluck($users, 'ID'));
+            $map->prime_author_routes($users);
+            foreach ($users as $user) {
                 $entry = $map->author_entry($user->ID);
                 if ($entry) {
                     $items .= $this->item($entry['url'], $user->display_name);

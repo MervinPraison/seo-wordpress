@@ -75,7 +75,50 @@ try {
     $html = "<p>$visible<span hidden>$omit</span></p><pre><code><span data-nosnippet>$omit</span></code></pre><form>$omit</form>";
     $converted = $markdown->html_to_markdown($html);
     $assert(strpos($converted, $omit) === false && (!class_exists('DOMDocument') || !class_exists('DOMXPath') || strpos($converted, $visible) !== false), 'skip excluded HTML including code descendants');
-    $assert(get_transient(AISEO_Llms::CACHE_KEY_SHORT) !== false && get_transient(AISEO_Llms::CACHE_KEY_FULL) !== false, 'warm static indexes');
+    $assert(get_transient(AISEO_Llms::cache_key(false)) !== false && get_transient(AISEO_Llms::cache_key(true)) !== false, 'warm static indexes');
+
+    $home = untrailingslashit(home_url('/'));
+    $origin_key = AISEO_Llms::cache_key(false);
+    $alias = 'https://discovery-alias.example.test/subdirectory';
+    $alias_home = static function ($url) use ($home, $alias) {
+        return $alias . substr($url, strlen($home));
+    };
+    $with_alias = static function ($callback) use ($alias_home) {
+        add_filter('home_url', $alias_home);
+        try {
+            $callback();
+        } finally {
+            remove_filter('home_url', $alias_home);
+        }
+    };
+    $with_alias(static function () use ($index, $home, $alias, $assert, $origin_key) {
+        $assert(AISEO_Llms::cache_key(false) !== $origin_key, 'alternate host and home path have their own key');
+        foreach (array($index->document(), $index->document_full()) as $body) {
+            $assert(strpos($body, $alias . '/') !== false && strpos($body, $home . '/') === false, 'documents use the current site URL');
+        }
+    });
+    $alternate_locale = static function () {
+        return 'de_DE';
+    };
+    if (get_locale() !== $alternate_locale()) {
+        add_filter('locale', $alternate_locale);
+        try {
+            $assert(AISEO_Llms::cache_key(false) !== $origin_key, 'alternate locale has its own key');
+        } finally {
+            remove_filter('locale', $alternate_locale);
+        }
+    }
+    update_post_meta($id, '_aiseo_nosnippet', '1');
+    $with_alias(static function () use ($index, $title, $assert) {
+        $assert(strpos($index->document(), $title) === false && strpos($index->document_full(), $title) === false,
+            'visibility changes invalidate cached alternate host documents');
+        delete_transient(AISEO_Llms::cache_key(false));
+        delete_transient(AISEO_Llms::cache_key(true));
+    });
+    delete_post_meta($id, '_aiseo_nosnippet');
+    $assert(strpos($index->document(), $title) !== false && strpos($index->document_full(), $title) !== false,
+        'original host retains its own refreshed documents');
+
     add_filter('aiseo_markdown_can_expose_post', $rule, 10, 2);
     $restricted = true;
     $assert(strpos($index->document(), $title) === false && strpos($index->document_full(), $title) === false, 'new visitor restriction takes precedence over warmed cache');
@@ -96,7 +139,7 @@ try {
     $assert(strpos(wp_json_encode($schema->aggregation_document()), $visible) !== false
         && get_transient('aiseo_schema_aggregation_doc') === false, 'dynamic schema does not populate a shared transient');
     $assert(strpos($index->document(), $title) !== false && strpos($index->document_full(), $title) !== false, 'visitor rule permits post again');
-    $assert(get_transient(AISEO_Llms::CACHE_KEY_SHORT) === false && get_transient(AISEO_Llms::CACHE_KEY_FULL) === false, 'dynamic results are not shared');
+    $assert(get_transient(AISEO_Llms::cache_key(false)) === false && get_transient(AISEO_Llms::cache_key(true)) === false, 'dynamic results are not shared');
     remove_filter('aiseo_markdown_can_expose_post', $rule, 10);
     $index->document();
     $index->document_full();

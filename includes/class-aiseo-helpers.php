@@ -176,7 +176,7 @@ class AISEO_Helpers {
      * @return int Reading time in minutes
      */
     public static function calculate_reading_time($content) {
-        $word_count = str_word_count(wp_strip_all_tags($content));
+        $word_count = self::count_words($content);
         $reading_time = ceil($word_count / 200); // Average reading speed: 200 words/minute
         
         return max(1, $reading_time);
@@ -211,6 +211,28 @@ class AISEO_Helpers {
         
         return $truncated . $suffix;
     }
+
+    /** Normalize visible text without rendering blocks, shortcodes or embeds. */
+    public static function html_to_plain_text($html) {
+        $html = (string) $html;
+        $attributes = '(?:[^"\'<>]++|"[^"]*"|\'[^\']*\')*';
+        $html = preg_replace('~<(script|style|noscript|svg)\b' . $attributes . '>.*?</\1\s*>~is', ' ', $html) ?? $html;
+        $html = preg_replace(
+            '~</?(?:address|article|aside|blockquote|br|caption|dd|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul)(?=[\s/>])' . $attributes . '>~i',
+            ' ',
+            $html
+        ) ?? $html;
+        $text = html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        // Keep literal angle brackets through callers that strip tags again before output.
+        $text = strtr($text, array('<' => '&lt;', '>' => '&gt;'));
+        return trim(preg_replace('/[\p{Z}\s]+/u', ' ', $text) ?? $text);
+    }
+
+    /** Count Unicode words for schema and estimated reading time. */
+    public static function count_words($content) {
+        $text = html_entity_decode(self::strip_shortcodes_and_tags($content), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return (int) preg_match_all("/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:['\x{2019}-][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/u", $text);
+    }
     
     /**
      * Strip shortcodes and tags from content
@@ -240,13 +262,10 @@ class AISEO_Helpers {
             );
         }
 
-        // Remove HTML tags
-        $content = wp_strip_all_tags($content);
-        
-        // Remove extra whitespace
-        $content = preg_replace('/\s+/', ' ', $content);
-        
-        return trim($content);
+        // Standalone video embed URLs are media, so leave them out of the content summary.
+        $video = 'https?://(?:(?:www\.|m\.)?youtube(?:-nocookie)?\.com/(?:watch\?|embed/|shorts/)|youtu\.be/|(?:www\.|player\.)?vimeo\.com/(?:video/)?[0-9])[^\s<>"\']+';
+        $content = preg_replace('~^[ \t]*' . $video . '[ \t]*\r?$|<p(?:\s[^>]*)?>\s*' . $video . '\s*</p>~mi', ' ', $content) ?? $content;
+        return self::html_to_plain_text($content);
     }
     
     /**

@@ -26,7 +26,7 @@ class AISEO_IndexNow {
         add_action('created_term', array($this, 'queue_term'), 99, 3);
         add_action('edited_term', array($this, 'queue_term'), 99, 3);
         add_action('aiseo_redirect_created', array($this, 'queue_redirect'));
-        add_action('aiseo_indexnow_submit', array($this, 'submit_url'), 10, 2);
+        add_action('aiseo_indexnow_submit', array($this, 'submit_url'), 10, 4);
     }
 
     /**
@@ -108,19 +108,29 @@ class AISEO_IndexNow {
     }
 
     public function queue_term($term_id, $tt_id, $taxonomy) {
-        $object = get_taxonomy($taxonomy);
-        if (!$this->is_enabled() || !$object || !is_taxonomy_viewable($object)) {
+        if (!$this->is_enabled() || !taxonomy_exists($taxonomy)) {
             return;
         }
+        $term = get_term($term_id, $taxonomy);
+        if (!$term instanceof WP_Term || !$this->term_is_indexable($term)) {
+            return;
+        }
+        $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $term->taxonomy);
+        $url = $meta['canonical'] !== '' ? $meta['canonical'] : get_term_link($term);
+        $this->queue_url($url, (int) $term->term_id, $term->taxonomy);
+    }
+
+    private function term_is_indexable(WP_Term $term) {
+        $taxonomy = $term->taxonomy;
         $settings = (new AISEO_Robots())->get_settings();
-        if (($taxonomy === 'category' && $settings['noindex_categories']) || ($taxonomy === 'post_tag' && $settings['noindex_tags'])) {
-            return;
+        if (!is_taxonomy_viewable($taxonomy) || AISEO_Robots::scope_is_noindex('noindex_taxonomies', $taxonomy)
+            || ($taxonomy === 'category' && $settings['noindex_categories'])
+            || ($taxonomy === 'post_tag' && $settings['noindex_tags'])
+            || ($settings['noindex_empty_taxonomies'] && (int) $term->count < 1)) {
+            return false;
         }
-        $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term_id, $taxonomy);
-        if (empty($meta['noindex'])) {
-            $url = $meta['canonical'] !== '' ? $meta['canonical'] : get_term_link((int) $term_id, $taxonomy);
-            $this->queue_url($url);
-        }
+        $meta = (new AISEO_Taxonomy_SEO())->get_term_meta($term->term_id, $taxonomy);
+        return empty($meta['noindex']);
     }
 
     public function queue_redirect($path) {
@@ -131,9 +141,13 @@ class AISEO_IndexNow {
         }
     }
 
-    private function queue_url($url) {
-        if (AISEO_Meta::is_site_url($url) && !wp_next_scheduled('aiseo_indexnow_submit', array($url))) {
-            wp_schedule_single_event(time() + 15, 'aiseo_indexnow_submit', array($url));
+    private function queue_url($url, $term_id = 0, $taxonomy = '') {
+        if (!AISEO_Meta::is_site_url($url)) {
+            return;
+        }
+        $args = $term_id ? array($url, 0, $term_id, $taxonomy) : array($url);
+        if (!wp_next_scheduled('aiseo_indexnow_submit', $args)) {
+            wp_schedule_single_event(time() + 15, 'aiseo_indexnow_submit', $args);
         }
     }
 
@@ -143,7 +157,7 @@ class AISEO_IndexNow {
      * @param string $url Public URL.
      * @return array|WP_Error
      */
-    public function submit_url($url, $attempt = 0) {
+    public function submit_url($url, $attempt = 0, $term_id = 0, $taxonomy = '') {
         if (!$this->is_enabled()) {
             return new WP_Error('aiseo_indexnow_disabled', 'IndexNow is disabled.');
         }
@@ -151,6 +165,13 @@ class AISEO_IndexNow {
             return new WP_Error('aiseo_indexnow_invalid', __('The URL must belong to this site.', 'seo-wordpress'));
         }
         $url = esc_url_raw($url);
+        if ($term_id && taxonomy_exists($taxonomy)) {
+            $term = get_term($term_id, $taxonomy);
+            // A deleted term's existing event may still notify IndexNow about the old address.
+            if ($term instanceof WP_Term && !$this->term_is_indexable($term)) {
+                return new WP_Error('aiseo_indexnow_hidden', __('This URL is not indexable.', 'seo-wordpress'));
+            }
+        }
         $post_id = url_to_postid($url);
         if ($post_id) {
             $post = get_post($post_id);
@@ -180,6 +201,10 @@ class AISEO_IndexNow {
         $retry = 0;
         if (($code === 429 || $code >= 500 || !$code) && $attempt < 2) {
             $args = array($url, $attempt + 1);
+            if ($term_id) {
+                $args[] = $term_id;
+                $args[] = $taxonomy;
+            }
             $delay = wp_remote_retrieve_header($response, 'retry-after');
             $seconds = is_numeric($delay) ? (int) $delay : (is_string($delay) && $delay ? (int) strtotime($delay) - time() : 0);
             $retry = wp_next_scheduled('aiseo_indexnow_submit', $args);

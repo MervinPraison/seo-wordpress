@@ -58,6 +58,7 @@ If your theme calls `yoast_breadcrumb()` or uses `[wpseo_breadcrumb]`, enable **
 | --- | --- |
 | Automatic placement | Off by default. The homepage normally has no trail. |
 | **Separator** and **Home label** | Change these in the site-wide Breadcrumbs settings. |
+| **Include structured breadcrumb data** | Share the same hierarchy and labels with search engines. Pages with a single breadcrumb, such as a static homepage, skip breadcrumb markup. |
 | Posts in multiple categories | Choose a primary category in the post’s SEO controls. |
 
 <AccordionGroup>

@@ -188,6 +188,7 @@ try {
     $check(is_wp_error($bulk->bulk_generate(array($own), array('meta_types' => array('unknown')))), 'Invalid generation fields produce a recoverable error');
     $check($bulk->bulk_generate(array($own), array('meta_types' => 'description'))['skipped'] === 1, 'A single requested field preserves existing metadata');
 
+    wp_set_current_user($previous_user);
     global $wpdb;
     $redirects = new AISEO_Redirects();
     $redirects->ensure_tables();
@@ -205,10 +206,19 @@ try {
     $check($rule($original)->target_url === get_permalink($parent) && $rule($middle)->target_url === get_permalink($parent), 'Repeated slug changes collapse historical addresses to the current page');
     $check($rule($old_child)->target_url === get_permalink($child), 'Renaming a parent preserves its child address');
     $current_url = get_permalink($parent);
-    wp_update_post(array('ID' => $parent, 'post_status' => 'draft'));
-    $check($rule($original)->redirect_type === '410' && $rule($current_url)->redirect_type === '410', 'Unpublishing marks current and historical addresses Gone');
-    wp_update_post(array('ID' => $parent, 'post_status' => 'publish'));
-    $check(!$rule($current_url) && $rule($original)->target_url === $current_url, 'Republishing restores the page and its historical redirects');
+    foreach (array('draft', 'pending', 'private', 'trash') as $temporary_status) {
+        wp_update_post(array('ID' => $parent, 'post_status' => $temporary_status));
+        $check(!$rule($current_url) && $rule($original)->redirect_type === '301', "Changing to {$temporary_status} preserves historical rules and creates no Gone rule");
+        $check($redirects->process_redirect(AISEO_Redirects::normalize_path($original)) === false, "Managed history is inactive while the owner is {$temporary_status}");
+        wp_update_post(array('ID' => $parent, 'post_status' => 'publish'));
+        $check(!$rule($current_url) && $rule($original)->target_url === $current_url, "Republishing from {$temporary_status} restores the historical destination");
+    }
+    wp_update_post(array('ID' => $parent, 'post_password' => 'fixture-password'));
+    $check(!$rule($current_url) && $redirects->process_redirect(AISEO_Redirects::normalize_path($original)) === false, 'Password protection leaves the permalink and its form to WordPress');
+    $wpdb->update($wpdb->prefix . 'aiseo_redirects', array('redirect_type' => '410', 'target_url' => ''), array('id' => $rule($original)->id));
+    $check($redirects->process_redirect(AISEO_Redirects::normalize_path($original)) === false, 'A stale automatic Gone rule is ignored for existing content after upgrade');
+    wp_update_post(array('ID' => $parent, 'post_password' => ''));
+    $check($rule($original)->redirect_type === '301' && $rule($original)->target_url === $current_url, 'Removing the password restores historical redirects');
     $manual_id = $redirects->create_redirect($current_url, home_url('/chosen-by-editor/'));
     wp_update_post(array('ID' => $parent, 'post_name' => $prefix . '-again'));
     $check(!is_wp_error($manual_id) && $rule($current_url)->target_url === home_url('/chosen-by-editor/'), 'A manually configured redirect survives the automated lifecycle');
@@ -216,6 +226,9 @@ try {
     $child_url = get_permalink($child);
     wp_delete_post($child, true);
     $check($rule($child_url)->redirect_type === '410', 'Deleting a public child returns Gone for its former URL');
+    wp_update_post(array('ID' => $parent, 'post_status' => 'draft'));
+    wp_delete_post($parent, true);
+    $check($rule($original)->redirect_type === '410', 'Permanently deleting a draft retires established paths from earlier slug changes');
 
     $term = wp_insert_term($prefix, 'post_tag');
     $term_url = get_term_link($term['term_id'], 'post_tag');
@@ -255,6 +268,34 @@ try {
         $check(is_wp_error($indexnow->submit_url($public_url)) && count($submitted) === 1, 'A private site blocks queued IndexNow submissions');
         remove_filter('pre_option_blog_public', '__return_zero');
         $check(is_wp_error($indexnow->submit_url('https://example.invalid/')) && count($submitted) === 1, 'A foreign URL never reaches the IndexNow transport');
+
+        $taxonomy = 'aiseo_indexnow_qa';
+        register_taxonomy($taxonomy, $type, array('public' => true));
+        $term = wp_insert_term($prefix . '-notification', $taxonomy);
+        $term_id = $term['term_id'];
+        $term_url = get_term_link($term_id, $taxonomy);
+        $args = array($term_url, 0, $term_id, $taxonomy);
+        $robots_option = 'pre_option_' . AISEO_Robots::OPTION_KEY;
+        $robots_settings = array('noindex_empty_taxonomies' => true, 'noindex_taxonomies' => array());
+        $term_robots = static function () use (&$robots_settings) { return $robots_settings; };
+        add_filter($robots_option, $term_robots);
+        try {
+            $indexnow->queue_term($term_id, 0, $taxonomy);
+            $check(!wp_next_scheduled('aiseo_indexnow_submit', $args), 'An empty noindex archive does not queue an IndexNow message');
+            wp_set_object_terms($second, array($term_id), $taxonomy);
+            $robots_settings['noindex_taxonomies'] = array($taxonomy);
+            $indexnow->queue_term($term_id, 0, $taxonomy);
+            $check(!wp_next_scheduled('aiseo_indexnow_submit', $args), 'A globally noindexed custom taxonomy does not queue an IndexNow message');
+            $robots_settings['noindex_taxonomies'] = array();
+            $indexnow->queue_term($term_id, 0, $taxonomy);
+            $check(wp_next_scheduled('aiseo_indexnow_submit', $args), 'Indexable taxonomy changes queue with their term identity');
+            $robots_settings['noindex_taxonomies'] = array($taxonomy);
+            $check(is_wp_error($indexnow->submit_url(...$args)) && count($submitted) === 1, 'A queued taxonomy notification rechecks visibility before delivery');
+        } finally {
+            remove_filter($robots_option, $term_robots);
+            wp_delete_term($term_id, $taxonomy);
+            wp_clear_scheduled_hook('aiseo_indexnow_submit', $args);
+        }
     } finally {
         remove_filter('pre_option_blog_public', '__return_zero');
         remove_filter('pre_http_request', $intercept, 10);
@@ -315,10 +356,10 @@ try {
         $check((string) $offers[0]['shippingDetails']['shippingRate']['value'] === '0', 'Explicit free shipping is represented in the variation offer');
     }
 
-    set_transient(AISEO_Llms::CACHE_KEY_SHORT, 'stale');
+    set_transient(AISEO_Llms::cache_key(false), 'stale');
     set_transient('aiseo_schema_aggregation_doc', array('@graph' => array()));
     update_post_meta($first, '_aiseo_noindex', '1');
-    $check(get_transient(AISEO_Llms::CACHE_KEY_SHORT) === false && get_transient('aiseo_schema_aggregation_doc') === false, 'Direct visibility changes expire both discovery caches');
+    $check(get_transient(AISEO_Llms::cache_key(false)) === false && get_transient('aiseo_schema_aggregation_doc') === false, 'Direct visibility changes expire both discovery caches');
 } finally {
     unset($_REQUEST['_wpnonce'], $_GET['aiseo_map_page']);
     wp_set_current_user($previous_user);

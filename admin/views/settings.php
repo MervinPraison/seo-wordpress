@@ -200,20 +200,12 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
     // Webmaster Verification Codes
     $webmaster = new AISEO_Webmaster();
     $verification = array();
-    if (isset($_POST['aiseo_verification_google'])) {
-        $verification['google'] = sanitize_text_field(wp_unslash($_POST['aiseo_verification_google']));
-    }
-    if (isset($_POST['aiseo_verification_bing'])) {
-        $verification['bing'] = sanitize_text_field(wp_unslash($_POST['aiseo_verification_bing']));
-    }
-    if (isset($_POST['aiseo_verification_yandex'])) {
-        $verification['yandex'] = sanitize_text_field(wp_unslash($_POST['aiseo_verification_yandex']));
-    }
-    if (isset($_POST['aiseo_verification_pinterest'])) {
-        $verification['pinterest'] = sanitize_text_field(wp_unslash($_POST['aiseo_verification_pinterest']));
-    }
-    if (isset($_POST['aiseo_verification_baidu'])) {
-        $verification['baidu'] = sanitize_text_field(wp_unslash($_POST['aiseo_verification_baidu']));
+    foreach (array('google', 'bing', 'yandex', 'pinterest', 'baidu') as $provider) {
+        $field = 'aiseo_verification_' . $provider;
+        if (isset($_POST[$field]) && is_string($_POST[$field])) {
+            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The webmaster verifier extracts the meta attribute before sanitizing and saving the token.
+            $verification[$provider] = wp_unslash($_POST[$field]);
+        }
     }
     if (current_user_can('manage_options')) {
         if (isset($_POST['aiseo_gsc_client_secret']) && is_string($_POST['aiseo_gsc_client_secret'])) {
@@ -341,6 +333,9 @@ if (isset($_POST['aiseo_settings_submit']) && current_user_can('aiseo_manage_set
             'show_in_content' => isset($_POST['aiseo_breadcrumbs_in_content']),
             'yoast_compat' => isset($_POST['aiseo_breadcrumbs_yoast_compat']),
         );
+        if (isset($_POST['aiseo_breadcrumbs_schema_form'])) {
+            $breadcrumb_update['schema_enabled'] = isset($_POST['aiseo_breadcrumbs_schema']);
+        }
         if (isset($_POST['aiseo_breadcrumb_separator'])) {
             $breadcrumb_separator = sanitize_text_field(wp_unslash($_POST['aiseo_breadcrumb_separator']));
             if ($breadcrumb_separator !== '') {
@@ -1523,12 +1518,19 @@ $render_switch = static function ($name, $title, $checked, $desc = '', $id = '')
         <div class="aiseo-form-section" id="aiseo-settings-breadcrumbs" data-section-group="appearance" role="tabpanel" aria-labelledby="aiseo-settings-tab-appearance">
             <h2 class="aiseo-section-title"><?php esc_html_e('Breadcrumbs', 'seo-wordpress'); ?></h2>
             <input type="hidden" name="aiseo_breadcrumbs_form" value="1" />
+            <input type="hidden" name="aiseo_breadcrumbs_schema_form" value="1" />
             <?php
             $render_switch(
                 'aiseo_breadcrumbs_in_content',
                 __('Show the breadcrumb trail at the start of each post and page', 'seo-wordpress'),
                 !empty($breadcrumb_settings['show_in_content']),
                 __('Leave this off if the theme already prints breadcrumbs. The shortcode [aiseo_breadcrumbs] still works either way.', 'seo-wordpress')
+            );
+            $render_switch(
+                'aiseo_breadcrumbs_schema',
+                __('Include structured breadcrumb data', 'seo-wordpress'),
+                !empty($breadcrumb_settings['schema_enabled']),
+                __('Shares the breadcrumb path with search engines. This setting is independent of where the trail is displayed.', 'seo-wordpress')
             );
             $render_switch(
                 'aiseo_breadcrumbs_yoast_compat',

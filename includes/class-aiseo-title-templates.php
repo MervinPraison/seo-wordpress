@@ -375,6 +375,25 @@ class AISEO_Title_Templates {
         return $parsed;
     }
 
+    /** Escape a complete saved archive title and distinguish subsequent pages. */
+    public static function escaped_archive_title($title) {
+        $label = self::page_title_label();
+        if ($title !== '' && $label !== ''
+            && !preg_match('/(?<![\p{L}\p{N}])' . preg_quote($label, '/') . '(?![\p{L}\p{N}])/iu', html_entity_decode($title, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) {
+            $title .= ' ' . (new self())->filter_separator('-') . ' ' . $label;
+        }
+        return esc_html($title);
+    }
+
+    private static function page_title_label() {
+        $page = max((int) get_query_var('paged'), (int) get_query_var('page'));
+        if ($page < 2 || is_404()) {
+            return '';
+        }
+        /* translators: %d: page number. */
+        return sprintf(__('Page %d', 'seo-wordpress'), $page);
+    }
+
     /**
      * Filter document title parts
      *
@@ -387,7 +406,7 @@ class AISEO_Title_Templates {
             if ($type instanceof WP_Post_Type) {
                 $settings = (new AISEO_CPT())->get_archive_seo($type->name);
                 if (is_string($settings['meta_title']) && $settings['meta_title'] !== '') {
-                    return array('title' => esc_html($settings['meta_title']));
+                    return array('title' => self::escaped_archive_title($settings['meta_title']));
                 }
             }
         }
@@ -397,7 +416,7 @@ class AISEO_Title_Templates {
             if ($author instanceof WP_User) {
                 $custom = get_user_meta($author->ID, '_aiseo_title', true);
                 if (is_string($custom) && $custom !== '') {
-                    return array('title' => $custom);
+                    return array('title' => self::escaped_archive_title($custom));
                 }
             }
         }
@@ -558,13 +577,7 @@ class AISEO_Title_Templates {
         }
         
         // Page number
-        $page = max((int) get_query_var('paged'), (int) get_query_var('page'));
-        if ($page > 1) {
-            /* translators: %d: number. */
-            $replacements['%page%'] = sprintf(__('Page %d', 'seo-wordpress'), $page);
-        } else {
-            $replacements['%page%'] = '';
-        }
+        $replacements['%page%'] = self::page_title_label();
         
         // Replace placeholders
         if (preg_match_all(self::FIELD_TOKEN, $template, $matches)) {
@@ -589,7 +602,7 @@ class AISEO_Title_Templates {
         } else {
             $title = str_replace(array_keys($replacements), array_values($replacements), $template);
         }
-        if ($page > 1 && trim($title) !== '' && strpos($template, '%page%') === false && $replacements['%page%'] !== '') {
+        if (trim($title) !== '' && strpos($template, '%page%') === false && $replacements['%page%'] !== '') {
             $title .= ' ' . $templates['separator'] . ' ' . $replacements['%page%'];
         }
         

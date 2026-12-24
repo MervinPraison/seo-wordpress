@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.6.4
+Stable tag: 5.6.5
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -46,7 +46,7 @@ Every plugin feature is free, including WooCommerce product schema, redirects, a
 * **Readability and inclusive language.** Check reading ease, sentence length, and passive voice. Content analysis also flags selected English phrases and suggests alternatives you can use at your discretion.
 * **Internal links and orphan posts.** Find published posts with no incoming internal links and get suggestions for related articles to link from your content.
 * **Posts list and site-wide templates.** Mark cornerstone articles and filter the posts list for them, missing metadata, or pages marked `noindex`. Use Quick Edit for a single post or title and description formats with approved text or numeric custom fields.
-* **Structured data and editor blocks.** Preview JSON-LD for articles, local businesses, events, job postings, FAQs, and how-to guides. Insert FAQ and breadcrumb blocks, choose a primary category for breadcrumbs, and open Google’s Rich Results Test from the editor.
+* **Structured data and editor blocks.** Preview JSON-LD for articles, local businesses, events, job postings, FAQs, and how-to guides. Insert FAQ and breadcrumb blocks, choose the primary category and breadcrumb label, and open Google’s Rich Results Test from the editor.
 * **Shareable SEO reports.** Open **AISEO → Advanced → Unified Reports** to see how many published posts have SEO metadata and review recent post scores. Download the HTML report to share with your team.
 * **Traffic and competitor research.** Compare a competitor page with one of yours on title length, headings, word count, images, and links. Check backlinks you track, connect GA4, or add webmaster verification codes.
 
@@ -54,7 +54,7 @@ Every plugin feature is free, including WooCommerce product schema, redirects, a
 
 * **Custom post types and archive SEO.** Choose which public post types get SEO controls and which taxonomies appear in the sitemap. Write distinct search titles and descriptions for category and tag archives or mark an individual archive `noindex`.
 * **Indexing and crawl controls.** Choose canonical URLs, robots directives, search preview limits, and individual crawl cleanup options. Set external link attributes, customize RSS output, or shorten taxonomy archive URLs with collision checks.
-* **Sitemaps for people and search engines.** Add a paginated HTML sitemap for visitors, control what goes into XML sitemaps, and use IndexNow to notify participating search engines when you publish changes.
+* **Sitemaps for people and search engines.** Publish a paginated HTML sitemap for visitors and XML sitemaps that list eligible content, including public post-type archives. Keep site-wide permanent redirects and removed URLs out of sitemap listings. Use IndexNow to notify participating search engines when you publish changes.
 * **Automatic URL changes.** Send old post and category URLs to their replacements with 301 redirects, or return 410 Gone for removed content. Use regex rules for URL patterns and CSV import or export for larger moves.
 * **Caching for busy sites.** The plugin caches generated XML sitemaps and AI discovery indexes so repeated crawler visits can reuse the same output.
 * **Migration and rollback.** Preview metadata from eight SEO plugins, preserve saved values and apply changes in resumable batches. Use WP-CLI to switch SEO output or reactivate the source on a single site, with an optional private database snapshot before applying metadata.
@@ -134,6 +134,14 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 12. See setup detect Yoast SEO and keep its output active while you open the migration preview.
 
 == Changelog ==
+
+= 5.6.5 =
+* Serve Praison XML sitemaps at the shared sitemap address while keeping Jetpack News available. Include the latest-posts homepage and eligible public post-type archives.
+* Apply Redirect Manager eligibility to XML and HTML sitemaps. Exclude permanent redirects and removed URLs. Keep temporary redirects eligible and evaluate imported query conditions against the listed URL.
+* Keep paginated archive canonical, social, and structured data URLs aligned with the site’s language routing. Improve multilingual sitemap eligibility and language links.
+* Use the same hierarchy and saved labels in visible breadcrumbs and structured data. Connect archive and post breadcrumbs to the page schema, with a separate control for breadcrumb structured data.
+* Improve permanent deletion responses, social image metadata, feed and reading time handling, and webmaster verification. Recheck term visibility before sending IndexNow notifications and restore the daily 404 log cleanup schedule when needed.
+* Apply optional image alt suggestions on classic and REST uploads. Preserve authored and decorative alt text and skip generic camera filenames.
 
 = 5.6.4 =
 * Restore saved indexing and follow rules from new JSON backups without turning inherited visibility into a permanent post rule. Preserve existing choices by default and allow an explicit overwrite to restore inheritance.

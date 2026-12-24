@@ -119,8 +119,17 @@ if (getenv('AISEO_MARKDOWN_HTTP') === '1') {
         $journal_path = wp_parse_url(get_permalink($posts_page), PHP_URL_PATH);
         $journal = $fetch($journal_path, 'text/markdown', 200, 'text/markdown');
         $assert(strpos($journal, get_permalink($posts_page)) !== false && strpos($journal, get_the_title($fixture)) === false, 'Blog URL served static homepage');
+        $settings['markdown_twins'] = '1';
+        update_option('aiseo_agent_settings', $settings);
+        $journal_twin = untrailingslashit($journal_path) . '.md';
+        $explicit_journal = $fetch($journal_twin, 'text/html', 200, 'text/markdown', false);
+        $assert(strpos($explicit_journal, get_permalink($posts_page)) !== false && strpos($explicit_journal, get_the_title($fixture)) === false,
+            'Explicit blog twin renders the posts page');
+        $assert($fetch($journal_twin, 'text/html', 200, 'text/markdown', false, 'HEAD') === '', 'Explicit twin HEAD sent a body');
+        $fetch(untrailingslashit($missing) . '.md', 'text/markdown', 404, 'text/html', false);
         update_post_meta($posts_page, '_aiseo_nosnippet', '1');
         $fetch($journal_path, 'text/markdown', 200, 'text/html', false);
+        $fetch($journal_twin, 'text/markdown', 404, 'text/plain', false);
         update_post_meta($fixture, '_aiseo_nosnippet', '1');
         $fetch('/', 'text/markdown', 200, 'text/html', false);
         update_option('show_on_front', 'posts');

@@ -101,7 +101,7 @@ if (!has_action('wp_ajax_aiseo_metabox_generate_title') && class_exists('AISEO_M
 	$aiseo_test_metabox->init();
 }
 if (!has_action('wp_ajax_aiseo_image_generate_alt') && class_exists('AISEO_Image_SEO')) {
-	new AISEO_Image_SEO();
+	(new AISEO_Image_SEO())->init_admin();
 }
 if (!has_action('wp_ajax_aiseo_generate_term_seo') && class_exists('AISEO_Taxonomy_SEO')) {
 	$aiseo_test_tax = new AISEO_Taxonomy_SEO();
@@ -2082,8 +2082,8 @@ try {
 		$initially_listed = strpos($llms->document(), $snippet_title) !== false
 			&& strpos($llms->document_full(), $snippet_title) !== false;
 		update_post_meta($snippet_post, '_aiseo_nosnippet', '1');
-		$llms_purged = get_transient(AISEO_Llms::CACHE_KEY_SHORT) === false
-			&& get_transient(AISEO_Llms::CACHE_KEY_FULL) === false;
+		$llms_purged = get_transient(AISEO_Llms::cache_key(false)) === false
+			&& get_transient(AISEO_Llms::cache_key(true)) === false;
 		$url = get_permalink($snippet_post);
 		$twin = wp_remote_get(untrailingslashit($url) . '.md');
 		$query_twin = wp_remote_get(add_query_arg('aiseo_format', 'markdown', $url));

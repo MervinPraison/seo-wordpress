@@ -36,7 +36,6 @@ final class AISEO_Public_API {
     }
 
     private function fallback_path() {
-        global $wp;
         if (!is_404() || !self::fallback_enabled() || is_admin() || wp_doing_ajax() || is_feed() || is_preview()
             || (defined('REST_REQUEST') && REST_REQUEST) || headers_sent()
             || !isset($_SERVER['REQUEST_METHOD'], $_SERVER['REQUEST_URI'])
@@ -46,8 +45,8 @@ final class AISEO_Public_API {
         $path = wp_parse_url(esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])), PHP_URL_PATH);
         $prefix = wp_parse_url(home_url('/api/'), PHP_URL_PATH);
         if (!is_string($path) || strpos(trailingslashit($path), $prefix) !== 0
-            || array_diff(array_keys((array) $wp->query_vars), array('name', 'pagename', 'page', 'attachment', 'error', 'category_name'))
-            || get_page_by_path('api') || !apply_filters('aiseo_public_api_fallback', true, $path)) {
+            || !AISEO_Agent_Discovery::is_unclaimed_404_query() || post_type_exists('api') || get_page_by_path('api')
+            || !apply_filters('aiseo_public_api_fallback', true, $path)) {
             return '';
         }
         return untrailingslashit($path) === untrailingslashit($prefix) ? 'guide' : 'missing';
@@ -59,13 +58,8 @@ final class AISEO_Public_API {
 
     public function fallback() {
         $kind = $this->fallback_path();
-        if ($kind === '' || http_response_code() !== 404) {
+        if ($kind === '' || http_response_code() !== 404 || !AISEO_Agent_Discovery::has_unclaimed_headers()) {
             return;
-        }
-        foreach (headers_list() as $line) {
-            if (stripos($line, 'Location:') === 0 || (stripos($line, 'Content-Type:') === 0 && stripos($line, 'text/html') === false)) {
-                return;
-            }
         }
         AISEO_Agent_Discovery::prevent_page_cache();
         nocache_headers();

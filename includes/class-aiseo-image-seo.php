@@ -16,9 +16,18 @@ if (!defined('ABSPATH')) {
 class AISEO_Image_SEO {
     
     /**
-     * Initialize the class
+     * Register upload and cache hooks. Service instances have no hook side effects.
      */
-    public function __construct() {
+    public function init() {
+        add_action('add_attachment', [$this, 'handle_attachment_added']);
+        add_action('rest_after_insert_attachment', [$this, 'handle_rest_attachment_added'], 10, 3);
+        add_action('delete_attachment', [$this, 'clear_stats_cache']);
+        add_action('updated_post_meta', [$this, 'maybe_clear_stats_cache_on_meta'], 10, 4);
+        add_action('added_post_meta', [$this, 'maybe_clear_stats_cache_on_meta'], 10, 4);
+        add_action('deleted_post_meta', [$this, 'maybe_clear_stats_cache_on_meta'], 10, 4);
+    }
+
+    public function init_admin() {
         add_filter('manage_media_columns', array($this, 'media_columns'));
         add_action('manage_media_custom_column', array($this, 'media_alt'), 10, 2);
         add_filter('views_upload', array($this, 'missing_alt_view'));
@@ -30,12 +39,6 @@ class AISEO_Image_SEO {
         // AJAX handlers
         add_action('wp_ajax_aiseo_image_generate_alt', [$this, 'ajax_generate_single_alt']);
         add_action('wp_ajax_aiseo_get_missing_alt', [$this, 'ajax_get_missing_alt']);
-        add_action('add_attachment', [$this, 'maybe_set_alt_from_filename']);
-        add_action('delete_attachment', [$this, 'clear_stats_cache']);
-        add_action('updated_post_meta', [$this, 'maybe_clear_stats_cache_on_meta'], 10, 4);
-        add_action('added_post_meta', [$this, 'maybe_clear_stats_cache_on_meta'], 10, 4);
-        add_action('deleted_post_meta', [$this, 'maybe_clear_stats_cache_on_meta'], 10, 4);
-        add_filter('wp_get_attachment_image_attributes', [$this, 'fill_empty_alt'], 10, 2);
     }
 
     public function media_columns($columns) {
@@ -162,42 +165,60 @@ class AISEO_Image_SEO {
         ]);
     }
     
+    public function handle_attachment_added($attachment_id) {
+        $this->clear_stats_cache();
+        // A REST request may still supply alt text after WordPress inserts the attachment.
+        if ((defined('REST_REQUEST') && REST_REQUEST) || (function_exists('wp_is_rest_endpoint') && wp_is_rest_endpoint())) {
+            return;
+        }
+        $this->maybe_set_alt_from_filename($attachment_id);
+    }
+
+    public function handle_rest_attachment_added($attachment, $request, $creating) {
+        if ($creating) {
+            $this->clear_stats_cache();
+            if (!isset($request['alt_text'])) {
+                $this->maybe_set_alt_from_filename($attachment->ID);
+            }
+        }
+    }
+
     /**
-     * Filename-based alt when an image is uploaded with none set.
+     * Save a descriptive fallback for a new image with no alt metadata.
      *
      * @param int $attachment_id Attachment ID.
      */
     public function maybe_set_alt_from_filename($attachment_id) {
         $attachment_id = absint($attachment_id);
-        if (!$attachment_id || !wp_attachment_is_image($attachment_id)) {
-            return;
-        }
-        $alt = get_post_meta($attachment_id, '_wp_attachment_image_alt', true);
-        if (is_string($alt) && $alt !== '') {
+        if (!$attachment_id || !wp_attachment_is_image($attachment_id) || !current_user_can('edit_post', $attachment_id)
+            || AISEO_Migration_Standby::active()
+            || in_array(get_option('aiseo_enable_image_alt', '1'), array(false, 0, '0', ''), true)
+            || metadata_exists('post', $attachment_id, '_wp_attachment_image_alt')) {
             return;
         }
         $alt = $this->alt_from_attachment($attachment_id);
         if ($alt !== '') {
-            update_post_meta($attachment_id, '_wp_attachment_image_alt', $alt);
+            add_post_meta($attachment_id, '_wp_attachment_image_alt', wp_slash($alt), true);
         }
-        $this->clear_stats_cache();
     }
 
     /**
-     * Fill empty alt attributes on the front end.
+     * Add an omitted alt attribute while respecting an explicit attribute value.
      *
      * @param array   $attr       Image attributes.
      * @param WP_Post $attachment Attachment.
      * @return array
      */
     public function fill_empty_alt($attr, $attachment) {
-        if (!is_array($attr) || !empty($attr['alt']) || !$attachment instanceof WP_Post) {
+        if (!is_array($attr) || array_key_exists('alt', $attr) || !$attachment instanceof WP_Post) {
             return $attr;
         }
-        $alt = get_post_meta($attachment->ID, '_wp_attachment_image_alt', true);
-        if (!is_string($alt) || $alt === '') {
-            $alt = $this->alt_from_attachment($attachment->ID);
+        if (metadata_exists('post', $attachment->ID, '_wp_attachment_image_alt')) {
+            $alt = get_post_meta($attachment->ID, '_wp_attachment_image_alt', true);
+            $attr['alt'] = is_string($alt) ? $alt : '';
+            return $attr;
         }
+        $alt = $this->alt_from_attachment($attachment->ID);
         if ($alt !== '') {
             $attr['alt'] = $alt;
         }
@@ -209,16 +230,20 @@ class AISEO_Image_SEO {
      * @return string
      */
     private function alt_from_attachment($attachment_id) {
-        $post = get_post($attachment_id);
-        if ($post instanceof WP_Post && is_string($post->post_title) && $post->post_title !== '' && $post->post_title !== $post->post_name) {
-            return sanitize_text_field($post->post_title);
-        }
         $file = get_attached_file($attachment_id);
-        if (!is_string($file) || $file === '') {
-            return '';
+        $filename = is_string($file) ? pathinfo(wp_basename($file), PATHINFO_FILENAME) : '';
+        $title = get_post_field('post_title', $attachment_id, 'raw');
+        foreach (array($title, $filename) as $candidate) {
+            $name = sanitize_text_field(str_replace(array('-', '_'), ' ', $candidate));
+            if (!preg_match('/\p{L}/u', $name)
+                || preg_match('/^(?:screen\s*(?:shot|capture)|whatsapp image)(?:\s+\d.*)?$/i', $name)
+                || preg_match('/^(?:img|dsc[fn]?|dji|pxl|mvimg|sam|pict?|image|photo|scan|untitled)\b[\s.\d]*(?:scaled|rotated)?$/i', $name)
+                || preg_match('/^(?:img|dsc[fn]?|dji|pxl|mvimg|sam)\s*[a-z]?\d[\s.\d]*(?:mp|hdr|scaled|rotated)?$/i', $name)) {
+                continue;
+            }
+            return $this->sanitize_alt_text($candidate === $filename ? $name : $candidate);
         }
-        $name = str_replace(array('-', '_'), ' ', pathinfo($file, PATHINFO_FILENAME));
-        return sanitize_text_field($name);
+        return '';
     }
 
     /**
@@ -318,11 +343,12 @@ class AISEO_Image_SEO {
         $position = strpos($content, $image_filename);
         
         if ($position === false) {
-            return substr(wp_strip_all_tags($content), 0, 200);
+            return mb_substr(wp_strip_all_tags($content), 0, 200, 'UTF-8');
         }
         
-        $before = substr($content, max(0, $position - 200), 200);
-        $after = substr($content, $position, 200);
+        $position = mb_strlen(substr($content, 0, $position), 'UTF-8');
+        $before = mb_substr($content, max(0, $position - 200), min($position, 200), 'UTF-8');
+        $after = mb_substr($content, $position, 200, 'UTF-8');
         
         return wp_strip_all_tags($before . ' ' . $after);
     }
@@ -362,8 +388,8 @@ class AISEO_Image_SEO {
         $alt_text = trim($alt_text, " \t\n\r\0\x0B\"'");
         $alt_text = sanitize_text_field($alt_text);
         
-        if (strlen($alt_text) > 125) {
-            $alt_text = substr($alt_text, 0, 122) . '...';
+        if (mb_strlen($alt_text, 'UTF-8') > 125) {
+            $alt_text = mb_substr($alt_text, 0, 122, 'UTF-8') . '...';
         }
         
         return $alt_text;
@@ -523,7 +549,8 @@ class AISEO_Image_SEO {
         
         // Check 1: Alt text present (30 points)
         $alt_text = get_post_meta($image_id, '_wp_attachment_image_alt', true);
-        if (!empty($alt_text)) {
+        $alt_text = is_string($alt_text) ? $alt_text : '';
+        if ($alt_text !== '') {
             $score += 30;
             $checks['alt_text_present'] = [
                 'score' => 30,
@@ -539,7 +566,7 @@ class AISEO_Image_SEO {
         }
         
         // Check 2: Alt text length (10 points)
-        $alt_length = strlen($alt_text);
+        $alt_length = mb_strlen($alt_text, 'UTF-8');
         if ($alt_length >= 50 && $alt_length <= 125) {
             $score += 10;
             $checks['alt_text_length'] = [

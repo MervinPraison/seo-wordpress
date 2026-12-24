@@ -14,8 +14,11 @@ nodes:
     title: Rename
     description: An old path can point directly to the latest slug with a 301. Check child paths after renaming a parent.
   - id: remove
-    title: Remove
-    description: When public content disappears without a replacement, a managed rule can return 410.
+    title: Delete permanently
+    description: Permanently deleting a published post or term can return 410 at its former path.
+  - id: hide
+    title: Change visibility
+    description: WordPress handles drafts, private posts, the Trash and password forms. Historical redirects resume when the post is public and password-free again.
   - id: restore
     title: Restore
     description: If a public address is reclaimed, request it again and verify that the restored content opens.
@@ -25,6 +28,8 @@ edges:
   - from: content-change
     to: remove
   - from: content-change
+    to: hide
+  - from: content-change
     to: restore
 ```
 
@@ -32,7 +37,8 @@ edges:
 |---|---|
 | Rename a public post or category slug | The old path should return 301 and lead to the new address. |
 | Rename a parent of a published hierarchical page or term | Check an affected child's original path as well as the parent's. |
-| Remove public content without a replacement | A managed rule can return 410 for its old path. |
+| Permanently delete public content without a replacement | A managed rule can return 410 for its old path. |
+| Move a post to Draft, Private or Trash, or set a password | WordPress handles the original address. A password-protected post should still show its password form. |
 | Publish content again at an old address | Verify that the reclaimed URL opens directly. |
 
 <AccordionGroup>

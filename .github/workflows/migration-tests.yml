@@ -33,7 +33,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: mysqli
+          extensions: mysqli, mbstring, simplexml
           coverage: none
           tools: wp-cli
 
@@ -60,7 +60,11 @@ jobs:
           for test in "$GITHUB_WORKSPACE"/tests/migration-*-test.php; do
             wp --path="$wp_path" --user=reviewer eval-file "$test"
           done
-          wp --path="$wp_path" --user=reviewer eval-file "$GITHUB_WORKSPACE/tests/legacy-preservation-test.php"
+          for test in legacy-preservation breadcrumbs-and-schema sitemap-jetpack image-seo-upload multilingual-sitemap; do
+            wp --path="$wp_path" --user=reviewer eval-file "$GITHUB_WORKSPACE/tests/$test-test.php"
+          done
+
+          wp --path="$wp_path" --user=reviewer --context=admin eval-file "$GITHUB_WORKSPACE/tests/cleanup-cron-test.php"
 
           snapshot_dir="$(mktemp -d)"
           post_id="$(wp --path="$wp_path" post create --post_status=publish --post_title="Snapshot fixture" --porcelain)"

@@ -65,7 +65,7 @@ try {
         'reports' => array('add_option_aiseo_unified_report_generation', 'update_option_aiseo_unified_report_generation'),
         'audit' => array('delete_transient_aiseo_dashboard_audit'),
         'totals' => array('delete_transient_aiseo_dashboard_counts'),
-        'discovery' => array('delete_transient_' . AISEO_Llms::CACHE_KEY_SHORT),
+        'discovery' => array('delete_transient_' . AISEO_Llms::cache_key(false)),
     );
     foreach ($observed as $name => $events) {
         $hooks[$name] = static function () use (&$counts, $name) {
@@ -90,9 +90,9 @@ try {
     $counts = array();
     try {
         AISEO_Core::with_migration_cache_flush(static function () use ($id, $assert) {
-            set_transient(AISEO_Llms::CACHE_KEY_SHORT, 'Old content', MINUTE_IN_SECONDS);
+            set_transient(AISEO_Llms::cache_key(false), 'Old content', MINUTE_IN_SECONDS);
             update_post_meta($id, '_aiseo_noindex', '1');
-            $assert(get_transient(AISEO_Llms::CACHE_KEY_SHORT) === false, 'Visibility changes evict discovery immediately.');
+            $assert(get_transient(AISEO_Llms::cache_key(false)) === false, 'Visibility changes evict discovery immediately.');
             throw new LogicException('Interrupted after a write.');
         });
     } catch (LogicException $exception) {

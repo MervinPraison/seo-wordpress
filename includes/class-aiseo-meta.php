@@ -41,7 +41,7 @@ class AISEO_Meta {
         add_filter('wp_title', array($this, 'filter_wp_title'), 10, 3);
         add_filter('pre_get_document_title', array($this, 'filter_saved_seo_title'), PHP_INT_MAX);
         if (version_compare(get_bloginfo('version'), '5.8', '>=')) {
-            // WordPress 5.8+ has already joined and escaped the parts at this priority.
+            // WordPress 5.8+ has joined the title parts at this priority.
             add_filter('document_title', array($this, 'filter_saved_seo_title'), PHP_INT_MAX);
         } else {
             add_filter('document_title_parts', array($this, 'filter_generated_seo_title'), PHP_INT_MAX);
@@ -430,6 +430,85 @@ class AISEO_Meta {
         return is_string($filtered) ? esc_url_raw($filtered, array('http', 'https')) : $url;
     }
 
+    /** Resolve the main archive's public URL without copying query parameters from the request. */
+    public static function archive_canonical_url($requested_page = null) {
+        if (is_singular() || is_search() || is_404()) {
+            return '';
+        }
+
+        $context = get_queried_object();
+        $posts_home = is_home() && get_option('show_on_front') === 'posts';
+        if ($context instanceof WP_Term && (is_category() || is_tag() || is_tax())) {
+            $settings = (new AISEO_Taxonomy_SEO())->get_term_meta($context->term_id, $context->taxonomy);
+            if (!empty($settings['canonical'])) {
+                return $settings['canonical'];
+            }
+            $url = get_term_link($context);
+        } elseif (is_author() && $context instanceof WP_User) {
+            $custom = get_user_meta($context->ID, 'aiseo_author_canonical', true);
+            if (is_string($custom) && $custom !== '') {
+                return $custom;
+            }
+            $url = get_author_posts_url($context->ID);
+        } elseif (is_home()) {
+            $posts_page = $posts_home ? 0 : (int) get_option('page_for_posts');
+            $url = $posts_page ? get_permalink($posts_page) : AISEO_Multilingual::posts_home_url();
+        } elseif (is_post_type_archive() && $context instanceof WP_Post_Type) {
+            $url = get_post_type_archive_link($context->name);
+        } elseif (is_date()) {
+            $compact = (string) get_query_var('m');
+            $year = (int) get_query_var('year') ?: (int) substr($compact, 0, 4);
+            $month = (int) get_query_var('monthnum') ?: (int) substr($compact, 4, 2);
+            $day = (int) get_query_var('day') ?: (int) substr($compact, 6, 2);
+            if (!checkdate($month ?: 1, $day ?: 1, $year)) {
+                return '';
+            }
+            if ($day && $month) {
+                $url = get_day_link($year, $month, $day);
+            } elseif ($month) {
+                $url = get_month_link($year, $month);
+            } else {
+                $url = get_year_link($year);
+            }
+        } else {
+            return '';
+        }
+
+        if (!is_string($url) || $url === '') {
+            return '';
+        }
+        $paged = $requested_page === null ? max(1, (int) get_query_var('paged'), (int) get_query_var('page')) : max(1, (int) $requested_page);
+        if ($paged === 1) {
+            return AISEO_Multilingual::localized_archive_url($url);
+        }
+
+        global $wp_rewrite;
+        $query = (string) wp_parse_url($url, PHP_URL_QUERY);
+        wp_parse_str($query, $route_args);
+        $query_vars = array('post_type', 'author', 'm', 'year', 'monthnum', 'day', 'cat', 'tag', 'taxonomy', 'term', 'page_id');
+        if ($context instanceof WP_Term) {
+            $taxonomy = get_taxonomy($context->taxonomy);
+            if ($taxonomy && $taxonomy->query_var) {
+                $query_vars[] = $taxonomy->query_var;
+            }
+        }
+        if (!$wp_rewrite->using_permalinks() || array_intersect($query_vars, array_keys($route_args))) {
+            return AISEO_Multilingual::localized_archive_url(add_query_arg('paged', $paged, $url));
+        }
+
+        $base = preg_split('/[?#]/', $url, 2)[0];
+        if ($posts_home && $wp_rewrite->using_index_permalinks()) {
+            $home_path = trailingslashit((string) wp_parse_url(get_option('home'), PHP_URL_PATH));
+            $base_path = trailingslashit((string) wp_parse_url($base, PHP_URL_PATH));
+            if (strpos($base_path, $home_path . $wp_rewrite->index . '/') !== 0) {
+                $base = trailingslashit($base) . $wp_rewrite->index;
+            }
+        }
+        $url = user_trailingslashit(trailingslashit($base) . $wp_rewrite->pagination_base . '/' . $paged, 'paged')
+            . ($query !== '' ? '?' . $query : '');
+        return AISEO_Multilingual::localized_archive_url($url);
+    }
+
     /** Keep saved first-page copy intact. Distinguish subsequent archive pages. */
     public static function archive_description($value, $fallback = '') {
         $description = is_string($value) ? wp_strip_all_tags($value, true) : '';
@@ -531,22 +610,7 @@ class AISEO_Meta {
             return;
         }
 
-        $paged = max(1, (int) get_query_var('paged'), (int) get_query_var('page'));
-        $url = '';
-        if (is_author()) {
-            $user = get_queried_object();
-            if (!$user instanceof WP_User) {
-                return;
-            }
-            $url = $paged > 1 ? get_pagenum_link($paged, false) : self::author_url($user->ID);
-        } elseif (is_home()) {
-            $posts_page = (int) get_option('page_for_posts');
-            $url = $paged > 1 ? get_pagenum_link($paged, false) : ($posts_page ? get_permalink($posts_page) : home_url('/'));
-        } elseif (is_date() || is_post_type_archive()) {
-            $url = get_pagenum_link($paged, false);
-        }
-
-        $url = esc_url(self::filter_public_canonical($url, get_queried_object()));
+        $url = self::filter_public_canonical(self::archive_canonical_url(), get_queried_object());
         if ($url === '') {
             return;
         }

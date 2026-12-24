@@ -340,7 +340,7 @@ class AISEO_Breadcrumbs {
         }
         
         // Don't show on homepage if disabled
-        if (is_front_page() && !$settings['show_on_home']) {
+        if (is_front_page() && !is_paged() && !$settings['show_on_home']) {
             return '';
         }
         
@@ -371,409 +371,151 @@ class AISEO_Breadcrumbs {
     private function build_breadcrumbs($home_text) {
         $items = $this->base_breadcrumbs($home_text);
         $page = max((int) get_query_var('paged'), (int) get_query_var('page'));
-        if ($items && $page > 1) {
+        return $page > 1 && !is_404() ? self::append_page($items, $page) : $items;
+    }
+
+    private static function append_page($items, $page) {
+        if ($items) {
             $items[count($items) - 1]['current'] = false;
-            $items[] = array(
-                /* translators: %d: current archive or post page number. */
-                'title' => sprintf(__('Page %d', 'seo-wordpress'), $page),
-                'url' => '',
-                'current' => true,
-            );
         }
+        $items[] = self::item(
+            /* translators: %d: current archive or post page number. */
+            sprintf(__('Page %d', 'seo-wordpress'), $page),
+            '',
+            true
+        );
+        return $items;
+    }
+
+    private static function item($title, $url, $current = false) {
+        return array('title' => $title, 'url' => $url, 'current' => $current);
+    }
+
+    private function home_items($home_text, $current = false) {
+        $settings = $this->get_settings();
+        if (empty($settings['show_home'])) {
+            return array();
+        }
+        $label = $home_text ?? $settings['home_text'];
+        $url = AISEO_Multilingual::localized_archive_url(AISEO_Multilingual::posts_home_url());
+        return array(self::item($label !== '' ? $label : __('Home', 'seo-wordpress'), $url, $current));
+    }
+
+    private static function term_items($term, $current = false) {
+        if (!$term instanceof WP_Term) {
+            return array();
+        }
+        $ancestors = array_reverse(get_ancestors($term->term_id, $term->taxonomy, 'taxonomy'));
+        $items = array();
+        foreach ($ancestors as $id) {
+            $parent = get_term($id, $term->taxonomy);
+            if ($parent instanceof WP_Term) {
+                $items[] = self::item($parent->name, get_term_link($parent));
+            }
+        }
+        $items[] = self::item($term->name, get_term_link($term), $current);
+        return $items;
+    }
+
+    private static function shop_items() {
+        $shop = function_exists('wc_get_page_id') ? wc_get_page_id('shop') : 0;
+        return $shop > 0 ? array(self::item(self::post_title($shop), get_permalink($shop))) : array();
+    }
+
+    /** Use the same navigation path in the visible trail and in a post's structured data. */
+    public function singular_items(WP_Post $post, $home_text = null) {
+        if (get_option('show_on_front') === 'page' && (int) get_option('page_on_front') === $post->ID) {
+            return $this->home_items($home_text, true);
+        }
+        $items = $this->home_items($home_text);
+        if ($post->post_type === 'post') {
+            $items = array_merge($items, self::term_items(self::primary_category($post->ID)));
+        } elseif ($post->post_type === 'product' && function_exists('wc_get_product_terms')) {
+            $term = self::assigned_product_category($post->ID, get_post_meta($post->ID, '_aiseo_primary_category', true));
+            if (!$term) {
+                $terms = wc_get_product_terms($post->ID, 'product_cat', array('orderby' => 'parent', 'order' => 'DESC'));
+                $term = is_array($terms) && $terms ? reset($terms) : null;
+            }
+            $items = array_merge($items, self::shop_items(), self::term_items($term));
+        } elseif ($post->post_type !== 'page') {
+            $type = get_post_type_object($post->post_type);
+            if ($type && $type->has_archive) {
+                $items[] = self::item($type->labels->name, AISEO_Multilingual::localized_archive_url(get_post_type_archive_link($type->name)));
+            }
+            $items = array_merge($items, self::topic_trail($post));
+        }
+
+        if (is_post_type_hierarchical($post->post_type)) {
+            foreach (array_reverse(get_post_ancestors($post)) as $id) {
+                $parent = get_post($id);
+                if ($parent && $parent->post_status === 'publish' && $parent->post_password === ''
+                    && is_post_type_viewable($parent->post_type)
+                    && ((int) get_option('page_on_front') !== $id || get_option('show_on_front') !== 'page')) {
+                    $items[] = self::item(self::post_title($parent), get_permalink($parent));
+                }
+            }
+        }
+        $items[] = self::item(self::post_title($post), get_permalink($post), true);
         return $items;
     }
 
     private function base_breadcrumbs($home_text) {
-        $settings = $this->get_settings();
-        $breadcrumbs = array();
-        
-        // Home
-        if ($settings['show_home']) {
-            $breadcrumbs[] = array(
-                'title' => $home_text,
-                'url' => home_url('/'),
-                'current' => is_front_page(),
-            );
+        $context = get_queried_object();
+        if (is_singular() && $context instanceof WP_Post) {
+            return $this->singular_items($context, $home_text);
         }
-        
-        // Front page - just home
+        $items = $this->home_items($home_text, is_front_page());
         if (is_front_page()) {
-            return $breadcrumbs;
+            return $items;
         }
-        
-        // Blog page
         if (is_home()) {
-            $blog_page_id = get_option('page_for_posts');
-            if ($blog_page_id) {
-                $breadcrumbs[] = array(
-                    'title' => get_the_title($blog_page_id),
-                    'url' => get_permalink($blog_page_id),
-                    'current' => true,
-                );
-            } else {
-                $breadcrumbs[] = array(
-                    'title' => __('Blog', 'seo-wordpress'),
-                    'url' => '',
-                    'current' => true,
-                );
+            $blog = (int) get_option('page_for_posts');
+            $items[] = self::item($blog ? self::post_title($blog) : __('Blog', 'seo-wordpress'), $blog ? get_permalink($blog) : '', true);
+        } elseif (function_exists('is_shop') && is_shop()) {
+            $shop = self::shop_items();
+            $item = $shop ? $shop[0] : self::item(__('Shop', 'seo-wordpress'), '');
+            $item['current'] = true;
+            $items[] = $item;
+        } elseif ($context instanceof WP_Term && (is_category() || is_tag() || is_tax())) {
+            if (function_exists('is_product_category') && is_product_category()) {
+                $items = array_merge($items, self::shop_items());
             }
-            return $breadcrumbs;
+            $items = array_merge($items, self::term_items($context, true));
+        } elseif (is_author() && $context instanceof WP_User) {
+            $items[] = self::item($context->display_name, AISEO_Multilingual::localized_archive_url(get_author_posts_url($context->ID)), true);
+        } elseif (is_date()) {
+            $items = array_merge($items, self::date_items());
+        } elseif (is_search()) {
+            /* translators: %s: text. */
+            $items[] = self::item(sprintf(__('Search: %s', 'seo-wordpress'), get_search_query(false)), '', true);
+        } elseif (is_404()) {
+            $items[] = self::item(__('Page Not Found', 'seo-wordpress'), '', true);
+        } elseif (is_post_type_archive() && $context instanceof WP_Post_Type) {
+            $items[] = self::item($context->labels->name, AISEO_Multilingual::localized_archive_url(get_post_type_archive_link($context->name)), true);
         }
-        
-        // Single post
-        if (is_singular('post')) {
-            $category = self::primary_category(get_queried_object_id());
-            if ($category) {
-                
-                // Parent categories
-                $parents = get_ancestors($category->term_id, 'category');
-                $parents = array_reverse($parents);
-                
-                foreach ($parents as $parent_id) {
-                    $parent = get_term($parent_id, 'category');
-                    $breadcrumbs[] = array(
-                        'title' => $parent->name,
-                        'url' => get_term_link($parent),
-                        'current' => false,
-                    );
-                }
-                
-                $breadcrumbs[] = array(
-                    'title' => $category->name,
-                    'url' => get_term_link($category),
-                    'current' => false,
-                );
-            }
-            
-            // Current post
-            $breadcrumbs[] = array(
-                'title' => self::post_title(),
-                'url' => get_permalink(),
-                'current' => true,
-            );
-            
-            return $breadcrumbs;
-        }
-        
-        // Page
-        if (is_page()) {
-            global $post;
-            
-            // Parent pages
-            if ($post->post_parent) {
-                $parents = get_ancestors($post->ID, 'page');
-                $parents = array_reverse($parents);
-                
-                foreach ($parents as $parent_id) {
-                    $breadcrumbs[] = array(
-                        'title' => self::post_title($parent_id),
-                        'url' => get_permalink($parent_id),
-                        'current' => false,
-                    );
-                }
-            }
-            
-            // Current page
-            $breadcrumbs[] = array(
-                'title' => self::post_title(),
-                'url' => get_permalink(),
-                'current' => true,
-            );
-            
-            return $breadcrumbs;
-        }
-
-        if (function_exists('is_product') && is_product()) {
-            if (function_exists('wc_get_page_id')) {
-                $shop_id = wc_get_page_id('shop');
-                if ($shop_id > 0) {
-                    $breadcrumbs[] = array(
-                        'title' => get_the_title($shop_id),
-                        'url' => get_permalink($shop_id),
-                        'current' => false,
-                    );
-                }
-            }
-            $product_id = get_queried_object_id();
-            $term = self::assigned_product_category($product_id, get_post_meta($product_id, '_aiseo_primary_category', true));
-            if (!$term && $product_id && function_exists('wc_get_product_terms')) {
-                $terms = wc_get_product_terms($product_id, 'product_cat', array(
-                    'orderby' => 'parent',
-                    'order' => 'DESC',
-                ));
-                $term = is_array($terms) && $terms ? reset($terms) : null;
-            }
-            if ($term instanceof WP_Term) {
-                $parents = array_reverse(get_ancestors($term->term_id, 'product_cat'));
-                foreach ($parents as $parent_id) {
-                    $parent = get_term($parent_id, 'product_cat');
-                    if ($parent instanceof WP_Term && !is_wp_error($parent)) {
-                        $breadcrumbs[] = array(
-                            'title' => $parent->name,
-                            'url' => get_term_link($parent),
-                            'current' => false,
-                        );
-                    }
-                }
-                $breadcrumbs[] = array(
-                    'title' => $term->name,
-                    'url' => get_term_link($term),
-                    'current' => false,
-                );
-            }
-            $breadcrumbs[] = array(
-                'title' => self::post_title(),
-                'url' => get_permalink(),
-                'current' => true,
-            );
-            return $breadcrumbs;
-        }
-
-        if (function_exists('is_shop') && is_shop()) {
-            $shop_id = function_exists('wc_get_page_id') ? wc_get_page_id('shop') : 0;
-            $breadcrumbs[] = array(
-                'title' => $shop_id > 0 ? get_the_title($shop_id) : __('Shop', 'seo-wordpress'),
-                'url' => $shop_id > 0 ? get_permalink($shop_id) : '',
-                'current' => true,
-            );
-            return $breadcrumbs;
-        }
-
-        if (function_exists('is_product_category') && is_product_category()) {
-            if (function_exists('wc_get_page_id')) {
-                $shop_id = wc_get_page_id('shop');
-                if ($shop_id > 0) {
-                    $breadcrumbs[] = array(
-                        'title' => get_the_title($shop_id),
-                        'url' => get_permalink($shop_id),
-                        'current' => false,
-                    );
-                }
-            }
-            $category = get_queried_object();
-            if ($category instanceof WP_Term) {
-                $parents = array_reverse(get_ancestors($category->term_id, 'product_cat'));
-                foreach ($parents as $parent_id) {
-                    $parent = get_term($parent_id, 'product_cat');
-                    if ($parent instanceof WP_Term && !is_wp_error($parent)) {
-                        $breadcrumbs[] = array(
-                            'title' => $parent->name,
-                            'url' => get_term_link($parent),
-                            'current' => false,
-                        );
-                    }
-                }
-                $breadcrumbs[] = array(
-                    'title' => $category->name,
-                    'url' => get_term_link($category),
-                    'current' => true,
-                );
-            }
-            return $breadcrumbs;
-        }
-
-        // Other public singular types, such as a custom post type.
-        if (is_singular()) {
-            $post = get_queried_object();
-            if ($post instanceof WP_Post) {
-                $post_type = get_post_type_object($post->post_type);
-                if ($post_type && !empty($post_type->has_archive)) {
-                    $archive = get_post_type_archive_link($post->post_type);
-                    if ($archive) {
-                        $breadcrumbs[] = array(
-                            'title' => $post_type->labels->name,
-                            'url' => $archive,
-                            'current' => false,
-                        );
-                    }
-                }
-                $breadcrumbs = array_merge($breadcrumbs, self::topic_trail($post));
-                $breadcrumbs[] = array(
-                    'title' => self::post_title($post),
-                    'url' => get_permalink($post),
-                    'current' => true,
-                );
-            }
-            return $breadcrumbs;
-        }
-        
-        // Category
-        if (is_category()) {
-            $category = get_queried_object();
-            
-            // Parent categories
-            $parents = get_ancestors($category->term_id, 'category');
-            $parents = array_reverse($parents);
-            
-            foreach ($parents as $parent_id) {
-                $parent = get_term($parent_id, 'category');
-                $breadcrumbs[] = array(
-                    'title' => $parent->name,
-                    'url' => get_term_link($parent),
-                    'current' => false,
-                );
-            }
-            
-            $breadcrumbs[] = array(
-                'title' => $category->name,
-                'url' => get_term_link($category),
-                'current' => true,
-            );
-            
-            return $breadcrumbs;
-        }
-        
-        // Tag
-        if (is_tag()) {
-            $tag = get_queried_object();
-            $breadcrumbs[] = array(
-                'title' => $tag->name,
-                'url' => get_term_link($tag),
-                'current' => true,
-            );
-            
-            return $breadcrumbs;
-        }
-        
-        // Author
-        if (is_author()) {
-            $author = get_queried_object();
-            $breadcrumbs[] = array(
-                'title' => $author->display_name,
-                'url' => get_author_posts_url($author->ID),
-                'current' => true,
-            );
-            
-            return $breadcrumbs;
-        }
-        
-        // Date archives
-        if (is_date()) {
-            if (is_year()) {
-                $breadcrumbs[] = array(
-                    'title' => get_the_date('Y'),
-                    'url' => get_year_link(get_the_date('Y')),
-                    'current' => true,
-                );
-            } elseif (is_month()) {
-                $breadcrumbs[] = array(
-                    'title' => get_the_date('Y'),
-                    'url' => get_year_link(get_the_date('Y')),
-                    'current' => false,
-                );
-                $breadcrumbs[] = array(
-                    'title' => get_the_date('F'),
-                    'url' => get_month_link(get_the_date('Y'), get_the_date('m')),
-                    'current' => true,
-                );
-            } elseif (is_day()) {
-                $breadcrumbs[] = array(
-                    'title' => get_the_date('Y'),
-                    'url' => get_year_link(get_the_date('Y')),
-                    'current' => false,
-                );
-                $breadcrumbs[] = array(
-                    'title' => get_the_date('F'),
-                    'url' => get_month_link(get_the_date('Y'), get_the_date('m')),
-                    'current' => false,
-                );
-                $breadcrumbs[] = array(
-                    'title' => get_the_date('j'),
-                    'url' => get_day_link(get_the_date('Y'), get_the_date('m'), get_the_date('d')),
-                    'current' => true,
-                );
-            }
-            
-            return $breadcrumbs;
-        }
-        
-        // Search
-        if (is_search()) {
-            $breadcrumbs[] = array(
-                /* translators: %s: text. */
-                'title' => sprintf(__('Search: %s', 'seo-wordpress'), get_search_query()),
-                'url' => '',
-                'current' => true,
-            );
-            
-            return $breadcrumbs;
-        }
-        
-        // 404
-        if (is_404()) {
-            $breadcrumbs[] = array(
-                'title' => __('Page Not Found', 'seo-wordpress'),
-                'url' => '',
-                'current' => true,
-            );
-            
-            return $breadcrumbs;
-        }
-        
-        // Custom post type
-        if (is_singular()) {
-            $post_type = get_post_type();
-            $post_type_obj = get_post_type_object($post_type);
-            
-            if ($post_type_obj && $post_type_obj->has_archive) {
-                $breadcrumbs[] = array(
-                    'title' => $post_type_obj->labels->name,
-                    'url' => get_post_type_archive_link($post_type),
-                    'current' => false,
-                );
-            }
-            
-            $breadcrumbs[] = array(
-                'title' => self::post_title(),
-                'url' => get_permalink(),
-                'current' => true,
-            );
-            
-            return $breadcrumbs;
-        }
-        
-        // Post type archive
-        if (is_post_type_archive()) {
-            $post_type_obj = get_queried_object();
-            $breadcrumbs[] = array(
-                'title' => $post_type_obj->labels->name,
-                'url' => get_post_type_archive_link($post_type_obj->name),
-                'current' => true,
-            );
-            
-            return $breadcrumbs;
-        }
-        
-        // Taxonomy
-        if (is_tax()) {
-            $term = get_queried_object();
-            $taxonomy = get_taxonomy($term->taxonomy);
-            
-            // Parent terms
-            $parents = get_ancestors($term->term_id, $term->taxonomy);
-            $parents = array_reverse($parents);
-            
-            foreach ($parents as $parent_id) {
-                $parent = get_term($parent_id, $term->taxonomy);
-                $breadcrumbs[] = array(
-                    'title' => $parent->name,
-                    'url' => get_term_link($parent),
-                    'current' => false,
-                );
-            }
-            
-            $breadcrumbs[] = array(
-                'title' => $term->name,
-                'url' => get_term_link($term),
-                'current' => true,
-            );
-            
-            return $breadcrumbs;
-        }
-        
-        return $breadcrumbs;
+        return $items;
     }
-    
+
+    private static function date_items() {
+        $compact = (string) get_query_var('m');
+        $year = (int) get_query_var('year') ?: (int) substr($compact, 0, 4);
+        $month = (int) get_query_var('monthnum') ?: (int) substr($compact, 4, 2);
+        $day = (int) get_query_var('day') ?: (int) substr($compact, 6, 2);
+        if (!checkdate($month ?: 1, $day ?: 1, $year)) {
+            return array();
+        }
+
+        $items = array(self::item((string) $year, AISEO_Multilingual::localized_archive_url(get_year_link($year)), !$month));
+        if ($month) {
+            $month_name = wp_date('F', gmmktime(12, 0, 0, $month, 1, $year), new DateTimeZone('UTC'));
+            $items[] = self::item($month_name, AISEO_Multilingual::localized_archive_url(get_month_link($year, $month)), !$day);
+        }
+        if ($month && $day) {
+            $items[] = self::item((string) $day, AISEO_Multilingual::localized_archive_url(get_day_link($year, $month, $day)), true);
+        }
+        return $items;
+    }
+
     /**
      * Generate HTML output
      *
@@ -784,24 +526,30 @@ class AISEO_Breadcrumbs {
      * @return string HTML
      */
     private function generate_html($breadcrumbs, $separator, $wrapper_class, $settings) {
+        $breadcrumbs = array_values(array_filter($breadcrumbs, static function ($crumb) {
+            return is_string($crumb['title']) && $crumb['title'] !== '';
+        }));
+        $last = end($breadcrumbs);
+        if ($last && $last['current'] && empty($settings['show_current'])) {
+            array_pop($breadcrumbs);
+        }
+        if (!$breadcrumbs) {
+            return '';
+        }
         $html = '<nav class="' . esc_attr($wrapper_class) . '" aria-label="' . esc_attr__('Breadcrumb', 'seo-wordpress') . '"><ol>';
         $count = count($breadcrumbs);
 
         foreach ($breadcrumbs as $index => $crumb) {
             $is_last = ($index === $count - 1);
-            if ($is_last && !$settings['show_current']) {
-                continue;
-            }
-
             $html .= '<li>';
-            if (!empty($crumb['url']) && !$crumb['current']) {
+            if (!$crumb['current'] && is_string($crumb['url']) && esc_url($crumb['url']) !== '') {
                 $html .= '<a href="' . esc_url($crumb['url']) . '">' . esc_html($crumb['title']) . '</a>';
             } else {
                 $title = esc_html($crumb['title']);
                 if ($settings['bold_current'] && $crumb['current']) {
                     $title = '<strong>' . $title . '</strong>';
                 }
-                $html .= '<span>' . $title . '</span>';
+                $html .= ($crumb['current'] ? '<span aria-current="page">' : '<span>') . $title . '</span>';
             }
             $html .= '</li>';
 
