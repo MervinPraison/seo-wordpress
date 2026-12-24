@@ -35,7 +35,7 @@ Open **Posts → Categories**, choose **View** on the term, and inspect the resu
 </Step>
 </Steps>
 
-Use the link WordPress generates when updating menus. Test existing inbound links separately and [add a redirect](redirects.md) if needed.
+Use the link WordPress generates when updating menus. Requests to the original archive redirect to the shorter address when WordPress can serve the same term at that address. Check a bookmarked URL and a paginated archive after changing this setting.
 
 <AccordionGroup>
 <Accordion title="Why does my archive keep its original base?">
@@ -45,6 +45,12 @@ The original base stays in place when any of these conditions apply.
 - A page already owns the shorter path.
 - The path matches a reserved route.
 - Two selected taxonomies request the same path.
+
+</Accordion>
+
+<Accordion title="What happens to an existing archive feed?">
+
+The original feed URL redirects when the corresponding short feed route is available. Check both a standard `/feed/` URL and any named feed format you share. Keep using the original URL for an endpoint whose short path belongs to another page or route.
 
 </Accordion>
 </AccordionGroup>

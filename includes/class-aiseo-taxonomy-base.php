@@ -11,10 +11,14 @@ if (!defined('ABSPATH')) {
 
 class AISEO_Taxonomy_Base {
     const OPTION_KEY = 'aiseo_strip_term_bases';
+    private const RULES_VERSION_OPTION = 'aiseo_short_taxonomy_rules_version';
+    private $legacy_term_link = false;
 
     public function init() {
         add_filter('rewrite_rules_array', array($this, 'add_rules'));
         add_filter('term_link', array($this, 'term_link'), 10, 2);
+        add_action('wp_loaded', array($this, 'maybe_refresh_rules'));
+        add_action('template_redirect', array($this, 'redirect_legacy_archive'), 9);
         foreach (array('created_term', 'edited_term', 'delete_term') as $hook) {
             add_action($hook, array($this, 'term_changed'), 10, 3);
         }
@@ -39,6 +43,13 @@ class AISEO_Taxonomy_Base {
     public function invalidate() {
         // Core rebuilds the rules on demand, after all post types and taxonomies are registered.
         delete_option('rewrite_rules');
+    }
+
+    public function maybe_refresh_rules() {
+        if (get_option(self::OPTION_KEY) && get_option(self::RULES_VERSION_OPTION) !== '1') {
+            $this->invalidate();
+            update_option(self::RULES_VERSION_OPTION, '1', false);
+        }
     }
 
     public function term_changed($id, $tt_id, $taxonomy) {
@@ -73,7 +84,9 @@ class AISEO_Taxonomy_Base {
                 array_unshift($parts, $parent->slug);
             }
         }
-        return implode('/', $parts);
+        global $wp_rewrite;
+        $prefix = $wp_rewrite->using_index_permalinks() ? $wp_rewrite->index . '/' : '';
+        return $prefix . implode('/', $parts);
     }
 
     private function term_query($term) {
@@ -81,8 +94,12 @@ class AISEO_Taxonomy_Base {
     }
 
     public function term_link($url, $term) {
+        return $this->legacy_term_link ? $url : ($this->short_term_url($term) ?: $url);
+    }
+
+    private function short_term_url($term) {
         if (!in_array($term->taxonomy, (array) get_option(self::OPTION_KEY, array()), true) || !get_option('permalink_structure')) {
-            return $url;
+            return '';
         }
         // Advertise a short address only when the installed rule resolves this exact term.
         $path = $this->term_path($term);
@@ -93,7 +110,64 @@ class AISEO_Taxonomy_Base {
         }
         $key = '^' . preg_quote($path, '#') . '/?$';
         return isset($rules[$key]) && $rules[$key] === $this->term_query($term)
-            ? home_url(user_trailingslashit($path, 'category')) : $url;
+            ? home_url(user_trailingslashit($path, 'category')) : '';
+    }
+
+    public function redirect_legacy_archive() {
+        $method = isset($_SERVER['REQUEST_METHOD']) ? sanitize_key(wp_unslash($_SERVER['REQUEST_METHOD'])) : '';
+        if (!in_array($method, array('get', 'head'), true) || (!is_category() && !is_tax())
+            || is_404() || is_preview() || is_search() || is_embed() || is_trackback() || !isset($_SERVER['REQUEST_URI'])) {
+            return;
+        }
+        $term = get_queried_object();
+        if (!$term instanceof WP_Term) {
+            return;
+        }
+        // Use WordPress redirect sanitization to preserve the request query.
+        $request = wp_parse_url(wp_sanitize_redirect(wp_unslash($_SERVER['REQUEST_URI'])));
+        $destination = $this->legacy_redirect_url($term, $request);
+        if ($destination !== '' && wp_safe_redirect($destination, 301, 'Praison AI SEO')) {
+            exit;
+        }
+    }
+
+    private function legacy_redirect_url($term, $request) {
+        $short = $this->short_term_url($term);
+        if ($short === '' || empty($request['path'])) {
+            return '';
+        }
+        $this->legacy_term_link = true;
+        try {
+            $legacy = get_term_link($term);
+        } finally {
+            $this->legacy_term_link = false;
+        }
+        $legacy_path = is_string($legacy) ? wp_parse_url($legacy, PHP_URL_PATH) : '';
+        if (!$legacy_path || wp_parse_url($legacy, PHP_URL_HOST) !== wp_parse_url($short, PHP_URL_HOST)) {
+            return '';
+        }
+        $base = untrailingslashit($legacy_path);
+        $path = untrailingslashit($request['path']);
+        if (!$base || ($path !== $base && strpos($path, $base . '/') !== 0)) {
+            return '';
+        }
+        $suffix = substr($path, strlen($base));
+        $short_path = untrailingslashit(wp_parse_url($short, PHP_URL_PATH));
+        if ($path === $short_path . $suffix) {
+            return '';
+        }
+        $route = $this->matching_query($this->term_path($term) . $suffix, get_option('rewrite_rules', array()));
+        $query = $this->term_query($term);
+        if ($route !== $query && $route !== $query . '&paged=$matches[1]' && $route !== $query . '&feed=$matches[1]') {
+            return '';
+        }
+        // An endpoint can have the same path as another nested term.
+        if (($suffix === '') !== ($route === $query)) {
+            return '';
+        }
+        $type = strpos($route, '&feed=') !== false ? 'feed' : 'paged';
+        $target = $suffix !== '' ? trailingslashit($short) . user_trailingslashit(ltrim($suffix, '/'), $type) : $short;
+        return isset($request['query']) && $request['query'] !== '' ? $target . '?' . $request['query'] : $target;
     }
 
     public function add_rules($rules) {
@@ -104,7 +178,11 @@ class AISEO_Taxonomy_Base {
         }
         $short = array();
         $taken = array();
-        $types = array_values(get_post_types(array('public' => true), 'names'));
+        $endpoints = array();
+        $types = array_values(array_filter(get_post_types(array(), 'names'), 'is_post_type_viewable'));
+        $feed_paths = $this->published_paths($types, $wp_rewrite->feeds);
+        $feed_base = preg_quote($wp_rewrite->feed_base, '#');
+        $pagination = preg_quote($wp_rewrite->pagination_base, '#');
         foreach ($selected as $taxonomy) {
             $terms = get_terms(array('taxonomy' => $taxonomy, 'hide_empty' => false));
             if (is_wp_error($terms)) {
@@ -116,29 +194,83 @@ class AISEO_Taxonomy_Base {
                 $match = $key . '/?$';
                 if (isset($taken[$path])) {
                     // Colliding taxonomies both retain the base.
-                    unset($short[$match], $short[$key . '/' . $wp_rewrite->pagination_base . '/([0-9]+)/?$'], $short[$key . '/feed/?$']);
+                    unset($short[$match], $endpoints[$path]);
                     continue;
                 }
                 $taken[$path] = true;
-                if (get_page_by_path($path, OBJECT, $types) || $this->reserved($path, $rules)) {
+                if ($this->reserved($path, $rules) || isset($this->published_paths($types, array(basename($path)))[$this->home_path($path)])) {
                     continue;
                 }
                 $query = $this->term_query($term);
                 $short[$match] = $query;
-                $short[$key . '/' . $wp_rewrite->pagination_base . '/([0-9]+)/?$'] = $query . '&paged=$matches[1]';
-                $short[$key . '/feed/?$'] = $query . '&feed=feed';
+                $endpoints[$path] = array(
+                    $key . '/' . $pagination . '/([0-9]+)/?$' => $query . '&paged=$matches[1]',
+                );
+                foreach (array('' => $key, '/' . $wp_rewrite->feed_base => $key . '/' . $feed_base) as $suffix => $prefix) {
+                    $pattern = $this->feed_pattern($path . $suffix, $wp_rewrite->feeds, $rules, $feed_paths);
+                    if ($pattern !== '') {
+                        $endpoints[$path][$prefix . '/(' . $pattern . ')/?$'] = $query . '&feed=$matches[1]';
+                    }
+                }
             }
+        }
+        foreach ($endpoints as $term_rules) {
+            $short += $term_rules;
         }
         return $short + $rules;
     }
 
-    private function reserved($path, $rules) {
-        foreach ($rules as $pattern => $query) {
-            if (preg_match('#^' . $pattern . '#', $path)) {
-                // A generic page or post pattern can yield to a term after the post lookup above.
-                return !preg_match('/[?&](pagename|name|attachment)=\$matches\[/', $query);
+    private function feed_pattern($base, $names, $rules, $published) {
+        $available = array();
+        foreach ($names as $feed) {
+            $path = $base . '/' . $feed;
+            if (!isset($published[$this->home_path($path)]) && !$this->reserved($path, $rules)) {
+                $available[] = preg_quote($feed, '#');
             }
         }
-        return false;
+        return implode('|', $available);
+    }
+
+    private function home_path($path) {
+        return untrailingslashit(wp_parse_url(home_url('/' . $path), PHP_URL_PATH));
+    }
+
+    private function published_paths($types, $names) {
+        if (!$types || !$names) {
+            return array();
+        }
+        $paths = array();
+        $posts = get_posts(array(
+            'post_type' => $types,
+            'post_status' => array('publish', 'inherit'),
+            'post_name__in' => $names,
+            'numberposts' => -1,
+            'update_post_meta_cache' => false,
+            'update_post_term_cache' => false,
+        ));
+        foreach ($posts as $post) {
+            $path = wp_parse_url(get_permalink($post), PHP_URL_PATH);
+            if ($path && get_post_status($post) === 'publish') {
+                $paths[untrailingslashit($path)] = true;
+            }
+        }
+        return $paths;
+    }
+
+    private function reserved($path, $rules) {
+        $query = $this->matching_query($path, $rules);
+        // A generic page or post pattern can yield to a term after the post lookup.
+        return $query !== '' && !preg_match('/[?&](pagename|name|attachment)=\$matches\[/', $query);
+    }
+
+    private function matching_query($path, $rules) {
+        // Use a delimiter outside the characters in rewrite patterns.
+        $delimiter = chr(31);
+        foreach ($rules as $pattern => $query) {
+            if (preg_match($delimiter . '^' . $pattern . $delimiter, $path)) {
+                return $query;
+            }
+        }
+        return '';
     }
 }

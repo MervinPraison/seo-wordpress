@@ -142,6 +142,7 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 * Use the same hierarchy and saved labels in visible breadcrumbs and structured data. Connect archive and post breadcrumbs to the page schema, with a separate control for breadcrumb structured data.
 * Improve permanent deletion responses, social image metadata, feed and reading time handling, and webmaster verification. Recheck term visibility before sending IndexNow notifications and restore the daily 404 log cleanup schedule when needed.
 * Apply optional image alt suggestions on classic and REST uploads. Preserve authored and decorative alt text and skip generic camera filenames.
+* When short taxonomy URLs are enabled, redirect eligible original archive URLs and preserve supported pagination and feed endpoints.
 
 = 5.6.4 =
 * Restore saved indexing and follow rules from new JSON backups without turning inherited visibility into a permanent post rule. Preserve existing choices by default and allow an explicit overwrite to restore inheritance.
