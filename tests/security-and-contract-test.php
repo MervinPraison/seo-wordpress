@@ -2186,9 +2186,11 @@ try {
 		));
 		$bot_ct_46 = is_wp_error($r_bot_46) ? '' : (string) $get_header_joined($r_bot_46, 'content-type');
 
-		// Verify DONOTCACHEPAGE constant is defined in serve_negotiated_markdown()
+		// Verify negotiated Markdown uses the shared helper that disables page caching.
 		$m_neg_46 = $extract_method_body('AISEO_Agent_Discovery', 'serve_negotiated_markdown');
-		$has_donotcache_46 = strpos($m_neg_46['body'], "define('DONOTCACHEPAGE', true)") !== false;
+		$m_cache_46 = $extract_method_body('AISEO_Agent_Discovery', 'prevent_page_cache');
+		$has_donotcache_46 = strpos($m_neg_46['body'], 'self::prevent_page_cache();') !== false
+			&& strpos($m_cache_46['body'], "define('DONOTCACHEPAGE', true)") !== false;
 
 		$neg_ok_46 = ($md_code_46 === 200)
 			&& (stripos($md_ct_46, 'text/markdown') !== false)
