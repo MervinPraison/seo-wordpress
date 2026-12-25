@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.6.5
+Stable tag: 5.6.6
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -134,6 +134,10 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 12. See setup detect Yoast SEO and keep its output active while you open the migration preview.
 
 == Changelog ==
+
+= 5.6.6 =
+* Internal linking suggests only public, unprotected destinations and refreshes saved suggestions when a destination becomes unavailable or its permalink changes.
+* The block editor requests internal link suggestions when you select **Get suggestions**. Private and restricted source posts use local keyword matching.
 
 = 5.6.5 =
 * Serve Praison XML sitemaps at the shared sitemap address while keeping Jetpack News available. Include the latest-posts homepage and eligible public post-type archives.

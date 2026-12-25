@@ -189,7 +189,7 @@ class AISEO_Agent_Discovery {
         }
 
         // 3. No password protection.
-        if ($post->post_password !== '' || (function_exists('post_password_required') && post_password_required($post))) {
+        if ($post->post_password !== '') {
             return false;
         }
 
@@ -230,22 +230,8 @@ class AISEO_Agent_Discovery {
             return false;
         }
 
-        // 8. Membership / paywall plugins.
-        if (class_exists('MeprRule') && method_exists('MeprRule', 'is_locked') && MeprRule::is_locked($post)) {
-            return false;
-        }
-        if (function_exists('wc_memberships_is_post_content_restricted') && wc_memberships_is_post_content_restricted($post->ID)) {
-            return false;
-        }
-        if (function_exists('pmpro_has_membership_access') && !pmpro_has_membership_access($post->ID, 0)) {
-            return false;
-        }
-        if (function_exists('rcp_is_restricted_content') && rcp_is_restricted_content($post->ID)) {
-            return false;
-        }
-
-        // Some membership systems can gate arbitrary public post types without using core restrictions.
-        if (self::has_unmapped_membership_rules() && !apply_filters('aiseo_agent_membership_allows_public_post', false, $post)) {
+        // 8. Anonymous access, including membership and paywall plugins.
+        if (!self::anonymous_post_access_allowed($post)) {
             return false;
         }
 
@@ -257,6 +243,42 @@ class AISEO_Agent_Discovery {
          * @param WP_Post $post       Post object.
          */
         return (bool) apply_filters('aiseo_markdown_can_expose_post', true, $post);
+    }
+
+    /** Check whether password filters and known paywalls allow guest access. */
+    public static function anonymous_post_access_allowed(WP_Post $post) {
+        if ($post->post_password !== '') {
+            return false;
+        }
+        $password_filter = has_filter('post_password_required');
+        $memberpress = class_exists('MeprRule') && method_exists('MeprRule', 'is_locked');
+        $woo_memberships = function_exists('wc_memberships_is_post_content_restricted');
+        $paid_memberships = function_exists('pmpro_has_membership_access');
+        $restrict_content = function_exists('rcp_is_restricted_content');
+        $unmapped_rules = self::has_unmapped_membership_rules();
+        if (!$password_filter && !$memberpress && !$woo_memberships && !$paid_memberships && !$restrict_content && !$unmapped_rules) {
+            return true;
+        }
+
+        // Several providers use the current user even when called with a zero user ID.
+        $user_id = get_current_user_id();
+        if ($user_id) {
+            wp_set_current_user(0);
+        }
+        try {
+            if (($password_filter && post_password_required($post))
+                || ($memberpress && MeprRule::is_locked($post))
+                || ($woo_memberships && wc_memberships_is_post_content_restricted($post->ID))
+                || ($paid_memberships && !pmpro_has_membership_access($post->ID, 0))
+                || ($restrict_content && rcp_is_restricted_content($post->ID))) {
+                return false;
+            }
+            return !$unmapped_rules || (bool) apply_filters('aiseo_agent_membership_allows_public_post', false, $post);
+        } finally {
+            if ($user_id) {
+                wp_set_current_user($user_id);
+            }
+        }
     }
 
     /** Rules that can change independently of post metadata and site settings. */

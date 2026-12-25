@@ -28,11 +28,13 @@ class AISEO_Internal_Linking {
      * Maximum posts to analyze at once
      */
     const MAX_POSTS_TO_ANALYZE = 20;
+
+    private const SUGGESTIONS_CACHE = 'suggestions_v2';
     
     /**
      * Get cache key for suggestions
      */
-    private function get_cache_key($post_id, $type = 'suggestions') {
+    private function get_cache_key($post_id, $type) {
         return 'aiseo_linking_' . $type . '_' . $post_id;
     }
     
@@ -40,7 +42,7 @@ class AISEO_Internal_Linking {
      * Clear cache for a post
      */
     public function clear_cache($post_id) {
-        delete_transient($this->get_cache_key($post_id, 'suggestions'));
+        delete_transient($this->get_cache_key($post_id, self::SUGGESTIONS_CACHE));
         delete_transient($this->get_cache_key($post_id, 'distribution'));
         delete_transient($this->get_cache_key($post_id, 'opportunities'));
     }
@@ -58,6 +60,29 @@ class AISEO_Internal_Linking {
             return true;
         }
         return (bool) AISEO_Helpers::get_api_key();
+    }
+
+    /** Check whether visitors can open a suggested destination. */
+    private function is_public_destination($post) {
+        return AISEO_Link_Index::eligible($post) && $this->is_unrestricted($post);
+    }
+
+    /** Use the same access checks for suggested destinations and provider input. */
+    private function is_unrestricted($post) {
+        return is_post_type_viewable($post->post_type) && AISEO_Agent_Discovery::anonymous_post_access_allowed($post);
+    }
+
+    /** Check current visibility and permalinks before reusing a cached result. */
+    private function cached_destinations_are_current($suggestions) {
+        foreach ($suggestions as $suggestion) {
+            $target = get_post($suggestion['post_id']);
+            if (!$this->is_public_destination($target)
+                || get_permalink($target) !== $suggestion['post_url']
+                || $target->post_title !== $suggestion['post_title']) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -100,41 +125,56 @@ class AISEO_Internal_Linking {
             'force_refresh' => false
         ];
         $options = wp_parse_args($options, $defaults);
+        $post_id = (int) $post->ID;
+        $options['limit'] = is_numeric($options['limit']) ? max(1, min(self::MAX_POSTS_TO_ANALYZE + 10, (int) $options['limit'])) : 5;
+        $options['exclude_ids'] = array_map('absint', array_filter((array) $options['exclude_ids'], 'is_numeric'));
+        $public_types = array_values(array_filter(AISEO_Link_Index::types(), 'is_post_type_viewable'));
+        $configured_types = get_option('aiseo_sitemap_post_types', null);
+        $post_types = is_array($configured_types) && $configured_types
+            ? array_values(array_intersect($public_types, $configured_types)) : $public_types;
+        $status = get_post_status_object(get_post_status($post));
+        $use_ai = $post->post_type !== 'attachment' && $status && !$status->private && !$status->internal
+            && $this->is_unrestricted($post) && $this->is_ai_ready();
+        $cache_key = $this->get_cache_key($post_id, self::SUGGESTIONS_CACHE);
+        $source_version = md5($post->post_title . "\0" . $post->post_content);
+        $cache_options = array($source_version, $options['limit'], $options['exclude_ids'], $options['min_relevance'], $post_types, $use_ai);
         
         // Check cache first (unless force refresh)
         if ($options['use_cache'] && !$options['force_refresh']) {
-            $cached = get_transient($this->get_cache_key($post_id, 'suggestions'));
-            if ($cached !== false) {
-                return $cached;
+            $cached = get_transient($cache_key);
+            if (isset($cached['options'], $cached['result']['suggestions']) && $cached['options'] === $cache_options
+                && $this->cached_destinations_are_current($cached['result']['suggestions'])) {
+                $cached['result']['cached'] = true;
+                return $cached['result'];
             }
         }
         
         // Get post content and metadata
         $content = $post->post_content;
         $title = $post->post_title;
-        $excerpt = $post->post_excerpt ?: wp_trim_words($content, 55);
+        $provider_content = $use_ai ? (new AISEO_Markdown())->post_body_to_markdown($post) : '';
         
         // Find related posts using AI
-        $related_posts = $this->find_related_posts($post_id, $content, $title, $options);
-        
-        if (is_wp_error($related_posts)) {
-            return $related_posts;
-        }
+        $related_posts = $post_types ? $this->find_related_posts($post, $provider_content, $options, $post_types, $use_ai) : [];
         
         // Generate anchor text suggestions for each related post
         $suggestions = [];
-        foreach ($related_posts as $related_post) {
-            $anchor_suggestions = $this->suggest_anchor_text($content, $related_post);
+        foreach ($related_posts as $related) {
+            $related_post = get_post($related['post']->ID);
+            if (!$this->is_public_destination($related_post)) {
+                continue;
+            }
+            $anchor_suggestions = $this->suggest_anchor_text($provider_content, $related_post, $use_ai);
             
             $suggestions[] = [
                 'post_id' => $related_post->ID,
                 'post_title' => $related_post->post_title,
                 'post_url' => get_permalink($related_post->ID),
                 'post_type' => $related_post->post_type,
-                'relevance_score' => $related_post->relevance_score ?? 0.8,
+                'relevance_score' => $related['relevance_score'],
                 'anchor_suggestions' => $anchor_suggestions,
                 'context' => $this->extract_context($content, $related_post->post_title),
-                'reason' => $related_post->reason ?? 'Related content',
+                'reason' => $related['reason'],
                 'cornerstone' => get_post_meta($related_post->ID, '_aiseo_cornerstone', true) === '1',
             ];
         }
@@ -150,7 +190,7 @@ class AISEO_Internal_Linking {
         
         // Cache the results
         if ($options['use_cache']) {
-            set_transient($this->get_cache_key($post_id, 'suggestions'), $result, self::CACHE_DURATION);
+            set_transient($cache_key, array('options' => $cache_options, 'result' => $result), self::CACHE_DURATION);
         }
         
         return $result;
@@ -159,33 +199,27 @@ class AISEO_Internal_Linking {
     /**
      * Find related posts using AI
      *
-     * @param int $post_id Current post ID
-     * @param string $content Post content
-     * @param string $title Post title
+     * @param WP_Post $source Source post.
+     * @param string $provider_content Source text stripped of restricted markup.
      * @param array $options Options
-     * @return array|WP_Error Related posts or error
+     * @param array $post_types Public post types eligible as destinations.
+     * @param bool $use_ai Whether the source can be sent to the AI provider.
+     * @return array Ranked candidate posts.
      */
-    private function find_related_posts($post_id, $content, $title, $options) {
+    private function find_related_posts($source, $provider_content, $options, $post_types, $use_ai) {
         // Get all published posts (excluding current post)
         // Limit to recent posts for performance on large sites
         $posts_per_page = min(self::MAX_POSTS_TO_ANALYZE, 50);
         
-        $post_types = get_option('aiseo_sitemap_post_types', null);
-        if (!is_array($post_types) || !$post_types) {
-            $post_types = get_post_types(array('public' => true), 'names');
-            unset($post_types['attachment']);
-            $post_types = array_values($post_types);
-        }
-        if (!$post_types) {
-            $post_types = array('post');
-        }
+        $exclude_ids = array_merge(array($source->ID), $options['exclude_ids']);
 
         $args = [
             'post_type' => $post_types,
             'post_status' => 'publish',
+            'has_password' => false,
             'posts_per_page' => $posts_per_page,
             // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Necessary to exclude current post
-            'post__not_in' => array_merge([$post_id], $options['exclude_ids']),
+            'post__not_in' => $exclude_ids,
             'orderby' => 'date',
             'order' => 'DESC',
             'no_found_rows' => true, // Performance optimization
@@ -194,10 +228,11 @@ class AISEO_Internal_Linking {
         ];
         
         $posts = get_posts($args);
-        $exclude_lookup = array_flip(array_map('intval', array_merge(array($post_id), $options['exclude_ids'])));
+        $exclude_lookup = array_fill_keys($exclude_ids, true);
         $cornerstones_raw = get_posts(array(
             'post_type' => $post_types,
             'post_status' => 'publish',
+            'has_password' => false,
             'posts_per_page' => 10 + count($exclude_lookup),
             // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Small bounded cornerstone lookup with no_found_rows.
             'meta_query' => array(
@@ -210,7 +245,7 @@ class AISEO_Internal_Linking {
         ));
         $cornerstones = array();
         foreach ($cornerstones_raw as $candidate) {
-            if (!isset($exclude_lookup[(int) $candidate->ID])) {
+            if (!isset($exclude_lookup[$candidate->ID]) && $this->is_public_destination($candidate)) {
                 $cornerstones[] = $candidate;
                 if (count($cornerstones) >= 10) {
                     break;
@@ -219,37 +254,39 @@ class AISEO_Internal_Linking {
         }
         $by_id = array();
         foreach (array_merge($cornerstones, $posts) as $candidate) {
-            $by_id[$candidate->ID] = $candidate;
+            if (!isset($exclude_lookup[$candidate->ID]) && $this->is_public_destination($candidate)) {
+                $by_id[$candidate->ID] = $candidate;
+            }
         }
-        $posts = array_values($by_id);
         
-        if (empty($posts)) {
+        if (!$by_id) {
             return [];
         }
 
-        if (!$this->is_ai_ready()) {
-            return $this->fallback_related_posts($post_id, $content, $posts, $options['limit']);
+        if (!$use_ai) {
+            return $this->fallback_related_posts($source->post_content, $by_id, $options['limit']);
         }
         
         // Use AI to analyze relevance
         $api = new AISEO_API();
         
         // Create a concise summary of the current post
-        $current_summary = wp_trim_words($content, 100);
+        $current_summary = wp_trim_words($provider_content, 100);
         
         // Build prompt for AI to find related posts
         $posts_data = [];
-        foreach ($posts as $post) {
+        $markdown = new AISEO_Markdown();
+        foreach ($by_id as $post) {
             $posts_data[] = [
                 'id' => $post->ID,
                 'title' => $post->post_title,
-                'excerpt' => wp_trim_words($post->post_content, 50)
+                'excerpt' => wp_trim_words($markdown->post_body_to_markdown($post), 50)
             ];
         }
         
         $prompt = "Analyze the following post and identify the most related posts for internal linking.\n\n";
         $prompt .= "Current Post:\n";
-        $prompt .= "Title: {$title}\n";
+        $prompt .= "Title: {$source->post_title}\n";
         $prompt .= "Content: {$current_summary}\n\n";
         $prompt .= "Available Posts:\n";
         $prompt .= wp_json_encode($posts_data, JSON_PRETTY_PRINT) . "\n\n";
@@ -262,36 +299,28 @@ class AISEO_Internal_Linking {
             'max_tokens' => 500
         ]);
         
-        if (is_wp_error($response)) {
-            return $this->fallback_related_posts($post_id, $content, $posts, $options['limit']);
-        }
-        
-        // Parse AI response
-        $related_data = json_decode($response, true);
+        $related_data = is_wp_error($response) ? null : json_decode($response, true);
         
         if (!is_array($related_data)) {
             // Fallback to simple keyword matching
-            return $this->fallback_related_posts($post_id, $content, $posts, $options['limit']);
+            return $this->fallback_related_posts($source->post_content, $by_id, $options['limit']);
         }
         
-        // Get full post objects with AI data
         $related_posts = [];
         foreach ($related_data as $item) {
-            if (isset($item['id'])) {
-                $post = get_post($item['id']);
-                if ($post) {
-                    $post->relevance_score = $item['relevance_score'] ?? 0.7;
-                    $post->reason = $item['reason'] ?? 'Related content';
-                    if (get_post_meta($post->ID, '_aiseo_cornerstone', true) === '1') {
-                        $post->relevance_score = min(1, (float) $post->relevance_score + 0.15);
-                        $post->reason = $post->reason . ' (cornerstone)';
-                    }
-                    
-                    // Filter by minimum relevance
-                    if ($post->relevance_score >= $options['min_relevance']) {
-                        $related_posts[] = $post;
-                    }
-                }
+            $id = $item['id'] ?? null;
+            if ((!is_int($id) && !is_string($id)) || !isset($by_id[$id]) || isset($related_posts[$id])) {
+                continue;
+            }
+            $score = isset($item['relevance_score']) && is_numeric($item['relevance_score'])
+                ? max(0, min(1, (float) $item['relevance_score'])) : 0.7;
+            $reason = isset($item['reason']) && is_string($item['reason']) ? $item['reason'] : 'Related content';
+            if (get_post_meta($id, '_aiseo_cornerstone', true) === '1') {
+                $score = min(1, $score + 0.15);
+                $reason .= ' (cornerstone)';
+            }
+            if ($score >= $options['min_relevance']) {
+                $related_posts[$id] = array('post' => $by_id[$id], 'relevance_score' => $score, 'reason' => $reason);
             }
         }
         
@@ -301,13 +330,12 @@ class AISEO_Internal_Linking {
     /**
      * Fallback method to find related posts using keyword matching
      *
-     * @param int $post_id Current post ID
      * @param string $content Post content
      * @param array $posts Available posts
      * @param int $limit Limit
      * @return array Related posts
      */
-    private function fallback_related_posts($post_id, $content, $posts, $limit) {
+    private function fallback_related_posts($content, $posts, $limit) {
         // Extract keywords from content
         $keywords = $this->extract_keywords($content);
         
@@ -322,19 +350,22 @@ class AISEO_Internal_Linking {
                 }
             }
             
-            if (get_post_meta($post->ID, '_aiseo_cornerstone', true) === '1') {
+            $cornerstone = get_post_meta($post->ID, '_aiseo_cornerstone', true) === '1';
+            if ($cornerstone) {
                 $score += 0.3;
             }
             if ($score > 0) {
-                $post->relevance_score = min($score, 1.0);
-                $post->reason = get_post_meta($post->ID, '_aiseo_cornerstone', true) === '1' ? 'Cornerstone content' : 'Keyword match';
-                $scored_posts[] = $post;
+                $scored_posts[] = array(
+                    'post' => $post,
+                    'relevance_score' => min($score, 1.0),
+                    'reason' => $cornerstone ? 'Cornerstone content' : 'Keyword match',
+                );
             }
         }
         
         // Sort by score
         usort($scored_posts, function($a, $b) {
-            return $b->relevance_score <=> $a->relevance_score;
+            return $b['relevance_score'] <=> $a['relevance_score'];
         });
         
         return array_slice($scored_posts, 0, $limit);
@@ -378,12 +409,13 @@ class AISEO_Internal_Linking {
     /**
      * Suggest anchor text for a related post
      *
-     * @param string $content Current post content
+     * @param string $content Source text stripped of restricted markup.
      * @param WP_Post $related_post Related post
+     * @param bool $use_ai Whether the source can be sent to the AI provider.
      * @return array Anchor text suggestions
      */
-    private function suggest_anchor_text($content, $related_post) {
-        if (!$this->is_ai_ready()) {
+    private function suggest_anchor_text($content, $related_post, $use_ai) {
+        if (!$use_ai) {
             return array(
                 $related_post->post_title,
                 __('Read more', 'seo-wordpress'),
@@ -393,7 +425,8 @@ class AISEO_Internal_Linking {
         
         $prompt = "Suggest 3 natural anchor text variations for linking to this article:\n\n";
         $prompt .= "Target Article Title: {$related_post->post_title}\n";
-        $prompt .= "Target Article Excerpt: " . wp_trim_words($related_post->post_content, 30) . "\n\n";
+        $excerpt = (new AISEO_Markdown())->post_body_to_markdown($related_post);
+        $prompt .= "Target Article Excerpt: " . wp_trim_words($excerpt, 30) . "\n\n";
         $prompt .= "Context (current article): " . wp_trim_words($content, 50) . "\n\n";
         $prompt .= "Provide 3 anchor text suggestions that are:\n";
         $prompt .= "1. Natural and contextual\n";
@@ -471,6 +504,7 @@ class AISEO_Internal_Linking {
         $args = [
             'post_type' => $options['post_type'],
             'post_status' => 'publish',
+            'has_password' => false,
             'posts_per_page' => $options['batch_size'],
             'offset' => $options['offset'],
             'orderby' => 'date',
@@ -491,6 +525,10 @@ class AISEO_Internal_Linking {
         
         if (!empty($query->posts)) {
             foreach ($query->posts as $post_id) {
+                $post = get_post($post_id);
+                if (!$this->is_public_destination($post)) {
+                    continue;
+                }
                 // Get suggestions for this post
                 $suggestions = $this->get_suggestions($post_id, [
                     'limit' => 5,
@@ -499,10 +537,9 @@ class AISEO_Internal_Linking {
                 ]);
                 
                 if (!is_wp_error($suggestions)) {
-                    $post = get_post($post_id);
                     $results['posts'][] = [
                         'post_id' => $post_id,
-                        'post_title' => $post ? $post->post_title : '',
+                        'post_title' => $post->post_title,
                         'suggestions_count' => $suggestions['total'],
                         'cached' => isset($suggestions['cached']) ? $suggestions['cached'] : false
                     ];

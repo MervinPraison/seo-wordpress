@@ -214,6 +214,11 @@
         var relatedList = relatedState[0];
         var setRelatedList = relatedState[1];
 
+        var relatedStatusState = useState('idle');
+        var relatedStatus = relatedStatusState[0];
+        var setRelatedStatus = relatedStatusState[1];
+        var relatedRequest = useRef(0);
+
         var copiedIdState = useState(0);
         var copiedId = copiedIdState[0];
         var setCopiedId = copiedIdState[1];
@@ -235,21 +240,29 @@
         var setSchemaPreviewOpen = schemaPreviewOpenState[1];
 
         function loadRelatedLinks() {
-            if (!editorState.postId || !apiFetch) {
+            if (!editorState.postId || !apiFetch || relatedStatus === 'loading') {
                 return;
             }
+            var request = ++relatedRequest.current;
+            setRelatedList([]);
+            setRelatedStatus('loading');
             apiFetch({ path: '/aiseo/v1/internal-linking/suggestions/' + editorState.postId + '?limit=5' })
                 .then(function (response) {
+                    if (request !== relatedRequest.current) { return; }
                     var items = response && response.data && response.data.suggestions ? response.data.suggestions : [];
                     setRelatedList(items.slice(0, 5));
+                    setRelatedStatus('ready');
                 })
                 .catch(function () {
-                    setRelatedList([]);
+                    if (request !== relatedRequest.current) { return; }
+                    setRelatedStatus('error');
                 });
         }
 
         useEffect(function () {
-            loadRelatedLinks();
+            setRelatedList([]);
+            setRelatedStatus('idle');
+            return function () { relatedRequest.current++; };
         }, [editorState.postId]);
 
         useEffect(function () {
@@ -715,15 +728,16 @@
                     renderCheckList(analysis.groups.links_media)
                 ),
 
-                // Related Internal Links with Copy URL + Refresh
+                // Related Internal Links with explicit requests and copy/insert actions.
                 el('div', { className: 'aiseo-related-links' },
                     el('div', { className: 'aiseo-sidebar-ai-row' },
                         el('strong', null, __('Internal link suggestions', 'seo-wordpress')),
                         el(Button, {
                             variant: 'link',
                             size: 'small',
+                            disabled: !editorState.postId || !apiFetch || relatedStatus === 'loading',
                             onClick: loadRelatedLinks
-                        }, __('Refresh', 'seo-wordpress'))
+                        }, __('Get suggestions', 'seo-wordpress'))
                     ),
                     relatedList.length ? relatedList.map(function (item) {
                         var safeHref = isSafeUrl(item.post_url) ? item.post_url : '#';
@@ -744,7 +758,11 @@
                                 }, copiedId === item.post_id ? __('Copied', 'seo-wordpress') : __('Copy URL', 'seo-wordpress'))
                             )
                         );
-                    }) : el('p', { className: 'aiseo-muted' }, __('No related posts suggested yet.', 'seo-wordpress'))
+                    }) : el('p', { className: 'aiseo-muted', role: 'status' },
+                        relatedStatus === 'loading' ? __('Finding related posts…', 'seo-wordpress')
+                            : relatedStatus === 'error' ? __('Suggestions could not be loaded. Try again.', 'seo-wordpress')
+                                : relatedStatus === 'ready' ? __('No eligible related posts found.', 'seo-wordpress')
+                                    : __('Get suggestions for the saved version of this post.', 'seo-wordpress'))
                 )
             );
         }
