@@ -166,7 +166,8 @@ foreach (array('no-index' => false, 'indexifembedded' => false, 'index' => true)
 delete_post_meta($target, '_aiseo_noindex');
 $assert(is_wp_error(AISEO_Link_Crawl::redirect($test, $url)), 'Unconfirmed broken source rejected');
 $assert(!is_wp_error(AISEO_Link_Crawl::redirect($broken, $url)), 'Approve confirmed redirect');
-$external = 'https://198.51.100.42/incoming-' . $target;
+// WordPress rejects documentation ranges off-site. Use a public IP with mocked HTTP.
+$external = 'https://93.184.216.34/incoming-' . $target;
 $assert(AISEO_Link_Repairs::import($external . ',' . $broken . "\n" . $external . ',' . $broken) === 1, 'Backlink import deduplicated');
 $backlinks = new AISEO_Backlink();
 $tracked = $backlinks->get_backlinks(array('target_url' => $broken))[0]['id'];
