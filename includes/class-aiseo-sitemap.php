@@ -18,7 +18,7 @@ class AISEO_Sitemap {
     /**
      * Sitemap cache key
      */
-    const CACHE_KEY = 'aiseo_sitemap_cache_v9';
+    const CACHE_KEY = 'aiseo_sitemap_cache_v10';
     
     /**
      * Cache duration (12 hours)
@@ -172,6 +172,7 @@ class AISEO_Sitemap {
             '^wp-sitemap-posts-([a-z0-9_-]+)-([0-9]+)\.xml$' => 'index.php?aiseo_sitemap=posts-$matches[1]-$matches[2]',
             '^wp-sitemap-taxonomies-([a-z0-9_-]+)-([0-9]+)\.xml$' => 'index.php?aiseo_sitemap=taxonomies-$matches[1]-$matches[2]',
             '^wp-sitemap-users-([0-9]+)\.xml$' => 'index.php?aiseo_sitemap=users-$matches[1]',
+            '^' . self::ARCHIVE_MAP_PREFIX . '-([1-9][0-9]{0,8})\.xml$' => 'index.php?aiseo_sitemap=archives-$matches[1]',
             '^([a-z0-9_-]+)-sitemap\.xml$' => 'index.php?aiseo_sitemap=posts-$matches[1]-1',
         );
         return $new_rules + $rules;
@@ -246,9 +247,16 @@ class AISEO_Sitemap {
      */
     private function sitemap_var_from_request() {
         $requested = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
+        return $this->sitemap_var_from_url($requested);
+    }
+
+    private function sitemap_var_from_url($requested) {
         $path = wp_parse_url($requested, PHP_URL_PATH);
+        if (!is_string($path) || substr(rtrim($path, '/'), -4) !== '.xml') {
+            return '';
+        }
         $home_path = trailingslashit((string) wp_parse_url(home_url('/'), PHP_URL_PATH));
-        if (strpos((string) $path, $home_path) !== 0) {
+        if (strpos($path, $home_path) !== 0) {
             return '';
         }
         $path = trim(substr($path, strlen($home_path)), '/');
@@ -1441,8 +1449,10 @@ class AISEO_Sitemap {
         
         $xml .= $this->alternate_xml($alternates);
         // Last modified
-        $lastmod = get_post_modified_time('c', false, $post);
-        $xml .= "\t\t<lastmod>" . esc_html($lastmod) . "</lastmod>\n";
+        $lastmod = get_post_modified_time('c', true, $post);
+        if ($lastmod) {
+            $xml .= "\t\t<lastmod>" . esc_html($lastmod) . "</lastmod>\n";
+        }
         
         // Change frequency
         $changefreq = $this->get_changefreq($post);
@@ -1784,15 +1794,10 @@ class AISEO_Sitemap {
      * @return string|false Modified redirect URL or false to prevent redirect
      */
     public function prevent_sitemap_redirect($redirect_url, $requested_url) {
-        // Check if this is a sitemap request
-        if (strpos($requested_url, 'wp-sitemap') !== false || 
-            strpos($requested_url, 'sitemap') !== false && strpos($requested_url, '.xml') !== false) {
-            if ($this->is_enabled()) {
-                // Prevent redirect
-                return false;
-            }
+        if ($this->sitemap_var_from_url($requested_url) !== '' && $this->is_enabled()) {
+            return false;
         }
-        
+
         return $redirect_url;
     }
     

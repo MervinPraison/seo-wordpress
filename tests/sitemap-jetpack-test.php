@@ -69,6 +69,26 @@ try {
         $check(apply_filters('jetpack_sitemap_include_in_robotstxt', true) === $discover, 'Master sitemap discovery for ' . $message);
         $check(apply_filters('jetpack_news_sitemap_include_in_robotstxt', true) === true, 'Jetpack News discovery survives for ' . $message);
     }
+    $enabled = '1';
+    $standby = '0';
+    $destination = home_url('/canonical/');
+    $aliases = array('sitemap_index.xml', 'sitemap.xml', 'wp-sitemap.xml', 'wp-sitemap-archives-1.xml',
+        'post-sitemap2.xml', 'wp-sitemap-image-2.xml', 'wp-sitemap-taxonomies-category-1.xml');
+    foreach ($aliases as $alias) {
+        $request = home_url('/' . $alias . '?ref=example');
+        $check($sitemap->prevent_sitemap_redirect($destination, $request) === false, 'Keep sitemap address ' . $alias);
+    }
+    $other_routes = array('wp-sitemap-guide', '?ref=wp-sitemap', 'docs/sitemap.xml', 'sitemap.xml-example', '../wp-sitemap.xml');
+    foreach ($other_routes as $route) {
+        $check($sitemap->prevent_sitemap_redirect($destination, home_url('/' . $route)) === $destination, 'Preserve canonical redirect for ' . $route);
+    }
+    $check($sitemap->prevent_sitemap_redirect($destination, 'https://qa.example.test/subsite-other/wp-sitemap.xml') === $destination, 'Preserve canonical redirect outside the home path');
+    $check(isset($sitemap->register_rewrite_rules(array())['^wp-sitemap-archives-([1-9][0-9]{0,8})\.xml$']), 'Register the archive sitemap rewrite');
+    $enabled = '0';
+    $check($sitemap->prevent_sitemap_redirect($destination, home_url('/sitemap.xml')) === $destination, 'Preserve redirects while sitemaps are disabled');
+    $enabled = '1';
+    $standby = '1';
+    $check($sitemap->prevent_sitemap_redirect($destination, home_url('/sitemap.xml')) === $destination, 'Preserve redirects during migration standby');
 } finally {
     foreach ($options as $option => $filter) {
         remove_filter('pre_option_' . $option, $filter);
@@ -83,4 +103,4 @@ try {
     }
 }
 
-WP_CLI::success(count($scenarios) . ' Jetpack sitemap ownership scenarios passed.');
+WP_CLI::success('Jetpack sitemap ownership and sitemap canonical redirect scenarios passed.');

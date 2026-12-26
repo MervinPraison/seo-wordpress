@@ -70,6 +70,14 @@ The scan pauses on HTTP 429 or server errors. Wait for the server to recover bef
 
 </Accordion>
 
+<Accordion title="What should I check when Site Scan flags conflicting indexing directives?">
+
+1. Open the affected URL and check the `robots` and `googlebot` meta tags in the page source.
+2. Check the document response for `X-Robots-Tag`. Look for a general `noindex` or `none` rule, or a rule addressed to `googlebot`. The `max-image-preview:none` directive limits image previews. It can coexist with an indexable page.
+3. Match the public response to the indexing choice in the editor and the URL's presence in the XML sitemap. Start a fresh scan after changes or when checking findings saved by an older plugin version.
+
+</Accordion>
+
 <Accordion title="What does this scan cover?">
 
 It checks this site's URLs from published content, saved links, XML sitemaps and [tracked backlinks](backlinks.md). It reads the public HTML response without running JavaScript. Menus, scripts, off-site destinations and links stored only by page builders can require manual checks.

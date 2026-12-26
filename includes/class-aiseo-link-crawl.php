@@ -277,7 +277,7 @@ class AISEO_Link_Crawl {
         $head = $heads->item(0);
         $titles = $head->getElementsByTagName('title');
         $out['title'] = $titles->length ? trim($titles->item(0)->textContent) : '';
-        $robots = implode(',', (array) wp_remote_retrieve_header($response, 'x-robots-tag'));
+        $robots = self::header_indexing_directives($response);
         $descriptions = $canonicals = 0;
         foreach ($head->getElementsByTagName('meta') as $tag) {
             $name = strtolower($tag->getAttribute('name'));
@@ -285,10 +285,12 @@ class AISEO_Link_Crawl {
                 ++$descriptions;
                 $out['description'] = trim($tag->getAttribute('content'));
             } elseif (in_array($name, array('robots','googlebot'), true)) {
-                $robots .= ',' . $tag->getAttribute('content');
+                foreach (explode(',', strtolower($tag->getAttribute('content'))) as $directive) {
+                    $robots[trim($directive)] = true;
+                }
             }
         }
-        $out['noindex'] = (bool) preg_match('/\b(noindex|none)\b/i', $robots);
+        $out['noindex'] = isset($robots['noindex']) || isset($robots['none']);
         foreach ($head->getElementsByTagName('link') as $tag) {
             if (strtolower($tag->getAttribute('rel')) === 'canonical') {
                 ++$canonicals;
@@ -313,7 +315,7 @@ class AISEO_Link_Crawl {
             $expected = AISEO_Meta::canonical_url_raw($post);
             $excluded = AISEO_Meta::post_is_noindex($id) || !get_option('blog_public');
             if ($excluded !== $out['noindex'] || ($out['noindex'] && $row['listed'])
-                || ($out['noindex'] && preg_match('/\bindex\b/i', $robots))) {
+                || ($out['noindex'] && isset($robots['index']))) {
                 $out['issues'][] = __('Review conflicting indexing directives', 'seo-wordpress');
             }
             if (!$excluded && !$out['title']) {
@@ -330,6 +332,28 @@ class AISEO_Link_Crawl {
             }
         }
         return $out;
+    }
+
+    /** Read generic and Googlebot directives, preserving scope across repeated HTTP fields. */
+    private static function header_indexing_directives($response) {
+        $lines = (array) wp_remote_retrieve_header($response, 'x-robots-tag');
+        $parameterized = array('max-snippet', 'max-image-preview', 'max-video-preview', 'unavailable_after');
+        $directives = array();
+        foreach ($lines as $line) {
+            $applies = true;
+            foreach (explode(',', strtolower($line)) as $part) {
+                $part = trim($part);
+                if (preg_match('/^([a-z0-9_.-]+|\*)\s*:\s*(.*)$/D', $part, $scope)
+                    && !in_array($scope[1], $parameterized, true)) {
+                    $applies = $scope[1] === 'googlebot';
+                    $part = trim($scope[2]);
+                }
+                if ($applies) {
+                    $directives[$part] = true;
+                }
+            }
+        }
+        return $directives;
     }
 
     public static function result($post_id) {

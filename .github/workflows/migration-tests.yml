@@ -60,9 +60,11 @@ jobs:
           for test in "$GITHUB_WORKSPACE"/tests/migration-*-test.php; do
             wp --path="$wp_path" --user=reviewer eval-file "$test"
           done
-          for test in legacy-preservation breadcrumbs-and-schema sitemap-jetpack image-seo-upload multilingual-sitemap internal-link-suggestions; do
+          for test in legacy-preservation breadcrumbs-and-schema sitemap-jetpack sitemap-canonical image-seo-upload multilingual-sitemap internal-link-suggestions; do
             wp --path="$wp_path" --user=reviewer eval-file "$GITHUB_WORKSPACE/tests/$test-test.php"
           done
+
+          AISEO_LINK_TEST_SITE=1 wp --path="$wp_path" --user=reviewer eval-file "$GITHUB_WORKSPACE/tests/link-repairs-test.php"
 
           wp --path="$wp_path" --user=reviewer --context=admin eval-file "$GITHUB_WORKSPACE/tests/cleanup-cron-test.php"
 

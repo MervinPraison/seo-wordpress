@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.6.6
+Stable tag: 5.6.7
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -134,6 +134,11 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 12. See setup detect Yoast SEO and keep its output active while you open the migration preview.
 
 == Changelog ==
+
+= 5.6.7 =
+* Keep WordPress canonical redirects working for posts and pages whose addresses or tracking parameters contain sitemap-related text. Preserve XML sitemap aliases and register the archive sitemap route.
+* Write post sitemap modification dates in UTC. Omit the date when an older import has no recorded UTC timestamp.
+* Improve Site Scan indexing checks. It interprets whole robots directives and honors Googlebot scope when reading HTTP headers, avoiding false indexing alerts for image preview limits or rules addressed to other crawlers.
 
 = 5.6.6 =
 * Internal linking suggests only public, unprotected destinations and refreshes saved suggestions when a destination becomes unavailable or its permalink changes.

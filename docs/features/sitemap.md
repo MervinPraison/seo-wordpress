@@ -78,6 +78,11 @@ Submit `/sitemap_index.xml` while Praison AI SEO XML sitemaps are enabled. Prais
 Existing addresses such as `post-sitemap2.xml` resolve when the requested batch has eligible URLs. Use `sitemap_index.xml` when submitting the plugin's sitemap in Search Console. Each provider paginates the eligible URLs it finds, so compare the complete set when validating a migration.
 
 </Accordion>
+<Accordion title="Where does a sitemap modification date come from?">
+
+The posts sitemap uses the UTC modification time recorded in WordPress. Open the XML source and find `lastmod` beneath the page URL. Older imports may lack a UTC modification time. Their URLs can still be listed without a date.
+
+</Accordion>
 <Accordion title="Can a post hidden from the blog still appear in XML?">
 
 Yes. A category filter can hide posts from the blog or an archive while leaving their direct URLs public. Open the posts sitemap and check the canonical URL.

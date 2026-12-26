@@ -96,6 +96,26 @@ try {
         $assert(!array_intersect(array($target_url, get_permalink($hidden), get_permalink($excluded), get_permalink($private), $missing), $locations($media_xml)), 'Duplicate content supplies no entry to the ' . $kind . ' map');
     }
 
+    $timezone = static function () { return 'Asia/Kolkata'; };
+    add_filter('pre_option_timezone_string', $timezone);
+    try {
+        // Historical local timestamps can differ from the current WordPress site timezone.
+        $historical = clone get_post($target);
+        $historical->post_modified = '2025-07-10 08:30:00';
+        $historical->post_modified_gmt = '2025-07-10 12:30:00';
+        $entry = new ReflectionMethod($sitemap, 'generate_url_entry');
+        if (PHP_VERSION_ID < 80100) {
+            $entry->setAccessible(true);
+        }
+        $xml = simplexml_load_string($entry->invoke($sitemap, $historical, $target_url));
+        $assert((string) $xml->lastmod === '2025-07-10T12:30:00+00:00', 'Use the recorded UTC timestamp after a change of site timezone');
+        $historical->post_modified_gmt = '0000-00-00 00:00:00';
+        $xml = simplexml_load_string($entry->invoke($sitemap, $historical, $target_url));
+        $assert(!isset($xml->lastmod), 'Omit an unknown UTC timestamp from the XML entry');
+    } finally {
+        remove_filter('pre_option_timezone_string', $timezone);
+    }
+
     $term_meta = new AISEO_Taxonomy_SEO();
     foreach (array('Canonical term', 'Duplicate term') as $label) {
         $term = wp_insert_term($seed . ' ' . $label, 'post_tag');

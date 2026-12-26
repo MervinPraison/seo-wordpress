@@ -15,6 +15,8 @@ $assert = static function ($condition, $label) use (&$checks) {
 };
 $fixtures = array();
 add_filter('pre_option_aiseo_enable_indexnow', '__return_zero');
+// A documentation address lets the public-URL validation run without a DNS lookup.
+add_filter('pre_option_home', static function () { return 'http://192.0.2.42'; });
 add_filter('pre_http_request', static function ($default, $args, $url) use (&$fixtures) {
     if (!isset($fixtures[$url])) {
         return new WP_Error('fixture', 'No external requests in test');
@@ -98,8 +100,8 @@ $fixtures[$map] = array(200, '<sitemapindex xmlns="http://www.sitemaps.org/schem
 $fixtures[$xml] = array(200, '<urlset><url><loc>' . $url . '</loc></url></urlset>', array());
 $fixtures[$url] = array(200, '<html><head><title>Harbour</title><meta name="description" content="Arrival"><link rel="canonical" href="' . $url . '"><script type="application/ld+json">{"@type":"WebPage"}</script></head><body>Harbour</body></html>', array());
 $fixtures[$broken] = array(404, 'Missing', array());
-$inspect = static function ($url, $id = 0) {
-    return AISEO_Link_Crawl::inspect(array('url' => $url, 'post_id' => $id, 'kind' => 'post', 'listed' => 1), array('sitemap' => true,'sitemap_ok' => true));
+$inspect = static function ($url, $id = 0, $listed = true) {
+    return AISEO_Link_Crawl::inspect(array('url' => $url, 'post_id' => $id, 'kind' => 'post', 'listed' => $listed), array('sitemap' => true,'sitemap_ok' => true));
 };
 $assert(AISEO_Link_Crawl::control('start') === true, 'Start scan');
 AISEO_Link_Crawl::tick();
@@ -136,9 +138,35 @@ $assert(!$inspect($test)['verified'], 'Off-site redirect rejected');
 $fixtures[$test] = array(200, '<head><title>A</title><title>B</title><script type="application/ld+json">{</script></head>', array('x-robots-tag' => 'noindex'));
 $check = $inspect($test, $target);
 $assert(count($check['issues']) >= 3 && $check['noindex'] && !$check['schema_valid'], 'Duplicate tags, invalid schema and robots conflicts');
+$header_class = class_exists('WpOrg\Requests\Utility\CaseInsensitiveDictionary')
+    ? 'WpOrg\Requests\Utility\CaseInsensitiveDictionary'
+    : 'Requests_Utility_CaseInsensitiveDictionary';
+$page_head = '<html><head><title>Harbour</title><link rel="canonical" href="' . esc_url($url) . '">';
+$index_conflict = __('Review conflicting indexing directives', 'seo-wordpress');
+foreach (array(
+    array('Neither headers nor meta', '', array(), false),
+    array('Preview limits in headers and meta', '<meta name="robots" content="max-image-preview:none">', array('googlebot: max-image-preview:none, max-snippet:0, noimageindex'), false),
+    array('Other crawlers and their continuation directives', '<meta name="googlebot-news" content="noindex">', array('googlebot-news: nofollow, noindex', 'bingbot: noindex'), false),
+    array('Generic header after a different crawler field', '', array('bingbot: nofollow', ' NoInDeX '), true),
+    array('Googlebot scope in a combined header', '', array('bingbot: follow, Googlebot: max-snippet:0, NOINDEX'), true),
+    array('Generic none in HTML', '<meta name="robots" content="none">', array(), true),
+    array('Googlebot noindex in HTML', '<meta name="Googlebot" content="noindex, follow">', array(), true),
+) as [$label, $meta, $lines, $noindex]) {
+    $headers = new $header_class($lines ? array('X-Robots-Tag' => $lines) : array());
+    $fixtures[$url] = array(200, $page_head . $meta . '</head><body>Harbour</body></html>', $headers);
+    $check = $inspect($url, $target);
+    $assert($check['verified'] && $check['noindex'] === $noindex && in_array($index_conflict, $check['issues'], true) === $noindex, $label);
+}
+update_post_meta($target, '_aiseo_noindex', '1');
+foreach (array('no-index' => false, 'indexifembedded' => false, 'index' => true) as $directive => $conflict) {
+    $fixtures[$url] = array(200, $page_head . '</head><body>Harbour</body></html>', array('x-robots-tag' => 'noindex, ' . $directive));
+    $check = $inspect($url, $target, false);
+    $assert($check['noindex'] && in_array($index_conflict, $check['issues'], true) === $conflict, 'Detect only an explicit index conflict with noindex for ' . $directive);
+}
+delete_post_meta($target, '_aiseo_noindex');
 $assert(is_wp_error(AISEO_Link_Crawl::redirect($test, $url)), 'Unconfirmed broken source rejected');
 $assert(!is_wp_error(AISEO_Link_Crawl::redirect($broken, $url)), 'Approve confirmed redirect');
-$external = 'https://example.com/incoming-' . $target;
+$external = 'https://198.51.100.42/incoming-' . $target;
 $assert(AISEO_Link_Repairs::import($external . ',' . $broken . "\n" . $external . ',' . $broken) === 1, 'Backlink import deduplicated');
 $backlinks = new AISEO_Backlink();
 $tracked = $backlinks->get_backlinks(array('target_url' => $broken))[0]['id'];
