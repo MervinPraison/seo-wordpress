@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.6.7
+Stable tag: 5.6.8
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -38,7 +38,7 @@ Every plugin feature is free, including WooCommerce product schema, redirects, a
 * **AI search and agent discovery.** Give AI tools a readable index of your eligible public content at `/llms.txt`, longer excerpts at `/llms-full.txt`, and Markdown versions of individual pages. Set robots.txt rules for individual AI crawlers and publish your preferences for search, AI input, and training.
 * **WooCommerce product SEO.** Sell a shirt in several sizes? Product schema can describe its variants, prices, availability, and GTINs using your WooCommerce data. Add shipping details when you have them. Choose how out-of-stock products are indexed.
 * **XML sitemaps, redirects, and 404 monitoring.** Help crawlers find articles, images, videos, and news. See which old URLs still get traffic and send visitors to the right replacement.
-* **Google Search Console in WordPress.** Compare 28- or 90-day results to see which pages and search queries gained or lost clicks and impressions. Filter by device, country, or page, and save the filtered results as CSV. Check submitted sitemaps, inspect selected posts once or add them to a recurring watchlist, or open **Pages to review** to find pages with high impressions and few clicks.
+* **Google Search Console in WordPress.** Compare 28- or 90-day results to see which pages and search queries gained or lost clicks and impressions. Filter by device, country, or page, and save the filtered results as CSV. Check submitted sitemaps, inspect selected posts once or add them to a recurring watchlist, then show saved results in the optional **Google index** column. Open **Pages to review** to find pages with high impressions and few clicks.
 
 = Tools for publishers and content teams =
 
@@ -134,6 +134,10 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 12. See setup detect Yoast SEO and keep its output active while you open the migration preview.
 
 == Changelog ==
+
+= 5.6.8 =
+* Add a **Google index** column to Screen Options on Posts and Pages for administrators who connect Search Console. View saved background inspection results, dates and refresh warnings without using more Google API quota.
+* Hide saved URL Inspection results when the public permalink changes, even if WordPress still resolves the old address to the same post.
 
 = 5.6.7 =
 * Keep WordPress canonical redirects working for posts and pages whose addresses or tracking parameters contain sitemap-related text. Preserve XML sitemap aliases and register the archive sitemap route.

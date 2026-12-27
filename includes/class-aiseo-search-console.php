@@ -27,6 +27,7 @@ class AISEO_Search_Console {
     const WATCH_LIMIT = 100;
     const WATCH_BATCH = 3;
     const INSPECTION_HOURLY_LIMIT = 16;
+    const INSPECTION_STALE_AFTER = 3 * DAY_IN_SECONDS;
 
     /**
      * Register admin-post handlers.
@@ -518,7 +519,9 @@ class AISEO_Search_Console {
         $key = 'aiseo_gsc_inspection_' . $user;
         if ($url === null) {
             $saved = $this->read_private_report($key);
-            return $saved && $this->inspectable_post($saved['url'], $user) ? $saved : null;
+            $saved_url = $saved['url'] ?? '';
+            $post = $saved_url !== '' ? $this->inspectable_post($saved_url, $user) : null;
+            return $post && get_permalink($post) === $saved_url ? $saved : null;
         }
         $post = $this->inspectable_post($url, $user);
         $permalink = $post ? $this->inspectable_permalink($post, $user) : '';
@@ -768,8 +771,11 @@ class AISEO_Search_Console {
         return true;
     }
 
-    private function get_watch() {
+    private function get_watch($post_id = 0) {
         $watch = get_option(self::WATCH_OPTION);
+        if ($post_id && !isset($watch['posts'][$post_id]) && !isset($watch['once'][$post_id])) {
+            return null;
+        }
         return $this->matches_connection($watch) && is_array($watch['posts'] ?? null)
             && ($watch['posts'] || !empty($watch['once'])) ? $watch : null;
     }
@@ -818,6 +824,42 @@ class AISEO_Search_Console {
         return 'aiseo_gsc_watch_' . hash('sha256', $watch['connection'] . "\n" . $watch['property'] . "\n" . $post_id . "\n" . $url);
     }
 
+    /** Resolve a watched page for a viewer while the administrator who queued it retains access. */
+    private function watch_page_permalink($post_id, $owner) {
+        if (!$owner || !user_can($owner, 'manage_options') || !user_can($owner, 'edit_post', $post_id)) {
+            return '';
+        }
+        return $this->inspectable_permalink(get_post($post_id), get_current_user_id());
+    }
+
+    /** Read a saved background inspection for one row without contacting Google or scheduling work. */
+    public function cached_watch_status($post_id) {
+        if (!$post_id || !current_user_can('manage_options')) {
+            return null;
+        }
+        $watch = $this->get_watch($post_id);
+        $once = $watch['once'][$post_id] ?? array();
+        $owner = $watch['posts'][$post_id] ?? 0;
+        if (!$owner && ($once['attempted'] ?? $once['queued'] ?? 0) > time() - WEEK_IN_SECONDS) {
+            $owner = $once['owner'] ?? 0;
+        }
+        if (!$owner || !$this->is_connected()) {
+            return null;
+        }
+        $url = $this->watch_page_permalink($post_id, $owner);
+        $saved = $url !== '' ? get_transient($this->watch_result_key($watch, $post_id, $url)) : false;
+        $report = $saved['report'] ?? null;
+        if (!is_array($report) || ($report['url'] ?? '') !== $url || ($report['property'] ?? '') !== $watch['property']
+            || ($report['connection'] ?? '') !== $watch['connection'] || empty($report['checked'])) {
+            return null;
+        }
+        return array(
+            'coverage' => $report['coverage'] ?? '',
+            'checked' => $report['checked'],
+            'failed' => !empty($saved['failed']),
+        );
+    }
+
     /** Read the watchlist and valid cached checks without making HTTP requests. */
     public function watched_pages() {
         if (!current_user_can('manage_options') || !$this->is_connected()) {
@@ -826,9 +868,7 @@ class AISEO_Search_Console {
         $watch = $this->active_watch_entries($this->get_watch() ?: array());
         $rows = array();
         foreach ($this->watch_owners($watch) as $post_id => $owner) {
-            $post = get_post($post_id);
-            $url = $post && user_can($owner, 'manage_options') && user_can($owner, 'edit_post', $post_id)
-                ? $this->inspectable_permalink($post, get_current_user_id()) : '';
+            $url = $this->watch_page_permalink($post_id, $owner);
             $saved = $url !== '' ? get_transient($this->watch_result_key($watch, $post_id, $url)) : false;
             $rows[] = array('id' => $post_id, 'priority' => $watch['priority'][$post_id] ?? true,
                 'once' => $watch['once'][$post_id] ?? null, 'url' => $url, 'saved' => is_array($saved) ? $saved : array());

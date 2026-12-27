@@ -195,6 +195,7 @@ navigation:
       - monitoring/search-console
       - monitoring/inspection-watchlist
       - monitoring/one-time-inspection
+      - monitoring/google-index-column
       - monitoring/google-ai-search
       - monitoring/search-opportunities
       - monitoring/search-console-csv

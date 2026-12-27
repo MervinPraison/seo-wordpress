@@ -30,6 +30,8 @@ Open **Posts** or **Pages**, select your published entries, and choose **Check S
 
 Click **View scheduled checks** in the confirmation. Wait for WordPress to run the batch, then expand **Inspection details** on a row to see the returned values.
 
+To see the saved status while editing your posts or pages, enable the [Google index column](google-index-column.md).
+
 </Step>
 </Steps>
 

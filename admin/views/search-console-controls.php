@@ -124,7 +124,7 @@ $aiseo_inspection_labels = array(
                         </th>
                         <td>
                             <?php if (is_array($aiseo_scheduled_result)) : ?>
-                                <?php if (time() - $aiseo_scheduled_result['checked'] > 3 * DAY_IN_SECONDS) : ?>
+                                <?php if (time() - $aiseo_scheduled_result['checked'] > AISEO_Search_Console::INSPECTION_STALE_AFTER) : ?>
                                     <strong><?php esc_html_e('Stale result', 'seo-wordpress'); ?></strong><br>
                                 <?php endif; ?>
                                 <?php if (!empty($aiseo_scheduled_result['google_canonical']) && $aiseo_scheduled_result['google_canonical'] !== ($aiseo_scheduled_result['user_canonical'] ?: $aiseo_scheduled_result['url'])) : ?>

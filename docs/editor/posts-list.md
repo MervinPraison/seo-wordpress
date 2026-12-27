@@ -41,6 +41,8 @@ Open **Posts → All Posts**. The SEO column shows each post’s status. Apply a
 
 Other filters include focus keyword, score, noindex and cornerstone status.
 
+Site administrators who connect Search Console can add the [Google index column](../monitoring/google-index-column.md) to see saved inspections alongside the local **Index** setting.
+
 Read the article before choosing what to change.
 
 - **One small correction:** Use [Quick Edit](/docs/editor/quick-edit).

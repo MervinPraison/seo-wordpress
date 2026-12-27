@@ -81,25 +81,23 @@ class AISEO_Admin_Columns {
      * @return array
      */
     public function columns($columns) {
+        $seo_columns = array(
+            'aiseo_score' => __('SEO Details', 'seo-wordpress'),
+            'aiseo_title' => __('SEO title', 'seo-wordpress'),
+            'aiseo_keyword' => __('Focus keyword', 'seo-wordpress'),
+            'aiseo_index' => __('Index', 'seo-wordpress'),
+        );
+        if (current_user_can('manage_options') && (new AISEO_Search_Console())->is_connected()) {
+            $seo_columns['aiseo_google_index'] = __('Google index', 'seo-wordpress');
+        }
         $new = array();
-        $inserted = false;
         foreach ($columns as $key => $label) {
             $new[$key] = $label;
             if ($key === 'title') {
-                $new['aiseo_score'] = __('SEO Details', 'seo-wordpress');
-                $new['aiseo_title'] = __('SEO title', 'seo-wordpress');
-                $new['aiseo_keyword'] = __('Focus keyword', 'seo-wordpress');
-                $new['aiseo_index'] = __('Index', 'seo-wordpress');
-                $inserted = true;
+                $new = array_merge($new, $seo_columns);
             }
         }
-        if (!$inserted) {
-            $new['aiseo_score'] = __('SEO Details', 'seo-wordpress');
-            $new['aiseo_title'] = __('SEO title', 'seo-wordpress');
-            $new['aiseo_keyword'] = __('Focus keyword', 'seo-wordpress');
-            $new['aiseo_index'] = __('Index', 'seo-wordpress');
-        }
-        return $new;
+        return array_key_exists('title', $columns) ? $new : array_merge($new, $seo_columns);
     }
 
     /**
@@ -116,7 +114,7 @@ class AISEO_Admin_Columns {
         if (!in_array($screen->post_type, $this->get_enabled_post_types(), true)) {
             return $hidden;
         }
-        return array_values(array_unique(array_merge((array) $hidden, array('aiseo_title', 'aiseo_keyword', 'aiseo_index'))));
+        return array_values(array_unique(array_merge((array) $hidden, array('aiseo_title', 'aiseo_keyword', 'aiseo_index', 'aiseo_google_index'))));
     }
 
     /**
@@ -298,7 +296,7 @@ class AISEO_Admin_Columns {
     public function column_content($column, $post_id) {
         $post_id = absint($post_id);
         if (!$post_id || !current_user_can('edit_post', $post_id)) {
-            if (in_array($column, array('aiseo_score', 'aiseo_title', 'aiseo_keyword', 'aiseo_index'), true)) {
+            if (in_array($column, array('aiseo_score', 'aiseo_title', 'aiseo_keyword', 'aiseo_index', 'aiseo_google_index'), true)) {
                 echo '&mdash;';
             }
             return;
@@ -363,12 +361,38 @@ class AISEO_Admin_Columns {
             return;
         }
 
+        if ($column === 'aiseo_google_index') {
+            $this->render_google_index($post_id);
+            return;
+        }
+
         if ($column === 'aiseo_index') {
             if (class_exists('AISEO_Meta') && AISEO_Meta::post_is_noindex($post_id)) {
                 echo '<span class="aiseo-col-noindex">' . esc_html__('noindex', 'seo-wordpress') . '</span>';
             } else {
                 echo '<span class="aiseo-col-index">' . esc_html__('index', 'seo-wordpress') . '</span>';
             }
+        }
+    }
+
+    private function render_google_index($post_id) {
+        $saved = (new AISEO_Search_Console())->cached_watch_status($post_id);
+        if (!$saved) {
+            esc_html_e('No saved result', 'seo-wordpress');
+            return;
+        }
+        $checked = (int) $saved['checked'];
+        echo esc_html($saved['coverage'] ?: __('Index status unavailable', 'seo-wordpress'));
+        echo '<br><small>' . esc_html(sprintf(
+            /* translators: %s: date and time of the saved Google Search Console check. */
+            __('Checked %s', 'seo-wordpress'),
+            wp_date(get_option('date_format') . ' ' . get_option('time_format'), $checked)
+        )) . '</small>';
+        if (time() - $checked > AISEO_Search_Console::INSPECTION_STALE_AFTER) {
+            echo '<br><small>' . esc_html__('Stale result', 'seo-wordpress') . '</small>';
+        }
+        if ($saved['failed']) {
+            echo '<br><small>' . esc_html__('Last attempt failed', 'seo-wordpress') . '</small>';
         }
     }
 

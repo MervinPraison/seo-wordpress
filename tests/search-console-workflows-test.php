@@ -446,6 +446,92 @@ try {
     $checked_keys[] = $once_key;
     $check(count($inspections) === $before_once + 1 && $gsc->watched_pages()[0]['saved']['report']['url'] === get_permalink($loss)
         && !wp_next_scheduled($hook), 'A one-time check retains the shared inspection result and stops an idle cron.');
+    $read_counts = array(count($auth), count($inspections), count($requests), (int) get_transient($hour));
+    $render_column = static function ($id, $column = 'aiseo_google_index') use ($columns) {
+        ob_start();
+        $columns->column_content($column, $id);
+        return ob_get_clean();
+    };
+    $first_saved = get_transient($once_key);
+    $result = $gsc->cached_watch_status($loss);
+    $column = $render_column($loss);
+    $check(isset($columns->columns(array('title' => 'Title'))['aiseo_google_index'])
+        && in_array('aiseo_google_index', $columns->default_hidden_columns(array(), (object) array('base' => 'edit', 'post_type' => 'page')), true)
+        && $result === array('coverage' => 'Indexed', 'checked' => $first_saved['report']['checked'], 'failed' => false)
+        && strpos($column, 'Indexed') !== false && strpos($column, 'Checked') !== false
+        && strpos($render_column($loss, 'aiseo_index'), 'aiseo-col-index') !== false,
+        'Screen Options offers saved Google coverage and date separately from the local directive.');
+    $check($gsc->cached_watch_status($protected) === null && $gsc->cached_watch_status($beyond_cap) === null
+        && $render_column($beyond_cap) === 'No saved result', 'Untracked rows have no saved status.');
+
+    $manual_key = 'aiseo_gsc_inspection_' . $admin;
+    set_transient($manual_key, $first_saved['report'], HOUR_IN_SECONDS);
+    $check($gsc->inspect_page() === $first_saved['report'], 'A current saved manual report remains readable.');
+    $old_address = add_query_arg('page_id', $loss, home_url('/'));
+    set_transient($manual_key, array('url' => $old_address) + $first_saved['report'], HOUR_IN_SECONDS);
+    $check(url_to_postid($old_address) === $loss && $gsc->inspect_page() === null,
+        'An old manual report for a plain permalink is hidden even when WordPress resolves its alias.');
+    delete_transient($manual_key);
+
+    $stale = $first_saved;
+    $stale['report']['checked'] = time() - 3 * DAY_IN_SECONDS - 1;
+    $stale['report']['coverage'] = '<em>Saved coverage</em>';
+    $stale['failed'] = true;
+    set_transient($once_key, $stale, WEEK_IN_SECONDS);
+    $column = $render_column($loss);
+    $check(strpos($column, 'Stale result') !== false && strpos($column, 'Last attempt failed') !== false
+        && strpos($column, '&lt;em&gt;Saved coverage&lt;/em&gt;') !== false
+        && $gsc->cached_watch_status($loss)['checked'] === $stale['report']['checked'],
+        'A failed refresh keeps the last success and its date, and escapes saved coverage.');
+    set_transient($once_key, $first_saved, WEEK_IN_SECONDS);
+    $prior_slug = get_post($loss)->post_name;
+    wp_update_post(array('ID' => $loss, 'post_name' => $prior_slug . '-changed'));
+    $check($gsc->cached_watch_status($loss) === null, 'Changing the permalink hides the previous URL result.');
+    wp_update_post(array('ID' => $loss, 'post_name' => $prior_slug, 'post_password' => 'fixture-protected'));
+    $check($gsc->cached_watch_status($loss) === null, 'A newly protected post hides its saved result.');
+    wp_update_post(array('ID' => $loss, 'post_password' => ''));
+
+    $current_property = $property;
+    $property = home_url('/unrelated-property/');
+    $check($gsc->cached_watch_status($loss) === null, 'Changing the selected property hides old results.');
+    $property = $current_property;
+    $generation = get_option($generation_option);
+    update_option($generation_option, 'different-column-generation-' . $nonce, false);
+    $check($gsc->cached_watch_status($loss) === null, 'Changing the connection generation hides old results.');
+    update_option($generation_option, $generation, false);
+    $expired_once = $once_watch;
+    $expired_once['once'][$loss]['attempted'] = time() - WEEK_IN_SECONDS - 1;
+    update_option($watch_option, $expired_once, false);
+    $check($gsc->cached_watch_status($loss) === null, 'An expired one-time row hides a result that still exists in cache.');
+    $promoted = $once_watch;
+    unset($promoted['once'][$loss]);
+    $promoted['posts'][$loss] = $admin;
+    update_option($watch_option, $promoted, false);
+    $check($gsc->cached_watch_status($loss) === $result, 'Recurring checks use the same saved status.');
+    update_option($watch_option, $once_watch, false);
+
+    (new WP_User($editor))->set_role('editor');
+    wp_set_current_user($editor);
+    $check(current_user_can('edit_post', $loss) && !isset($columns->columns(array('title' => 'Title'))['aiseo_google_index'])
+        && $gsc->cached_watch_status($loss) === null && strpos($render_column($loss), 'Indexed') === false,
+        'Editors with access to the post cannot see the Search Console property result.');
+    wp_set_current_user($admin);
+    $revoked = $once_watch;
+    $revoked['once'][$loss]['owner'] = $editor;
+    update_option($watch_option, $revoked, false);
+    $check($gsc->cached_watch_status($loss) === null, 'A check is hidden when its owner lacks administrator authority.');
+    update_option($watch_option, $once_watch, false);
+    $deny_edit = static function ($caps, $cap, $user, $args) use ($loss, $admin) {
+        return $cap === 'edit_post' && $user === $admin && ($args[0] ?? 0) === $loss ? array('do_not_allow') : $caps;
+    };
+    add_filter('map_meta_cap', $deny_edit, 10, 4);
+    $check($gsc->cached_watch_status($loss) === null && strpos($render_column($loss), 'Indexed') === false,
+        'Post-level capability checks still apply to an administrator.');
+    remove_filter('map_meta_cap', $deny_edit, 10);
+    (new WP_User($editor))->set_role('subscriber');
+    $check($read_counts === array(count($auth), count($inspections), count($requests), (int) get_transient($hour))
+        && get_option($watch_option) === $once_watch && !wp_next_scheduled($hook),
+        'Reading and rendering saved status changes no quota, queue or scheduled event and sends no HTTP.');
     delete_transient($once_key);
     do_action($hook);
     $check(count($inspections) === $before_once + 1 && !empty($gsc->watched_pages()[0]['once']['attempted']),
