@@ -148,6 +148,73 @@ try {
     $html_author = $sitemap->author_entry($author);
     $assert($html_author && $html_author['url'] === $missing, 'HTML author links still follow the configured canonical');
 
+    // Warm the ordinary XML cache, then change a callback without writing to WordPress data.
+    $term_meta->update_term_meta($terms[1], 'post_tag', array('canonical' => ''));
+    update_user_meta($author, 'aiseo_author_canonical', $author_url);
+    $post_map_path = home_url('/' . $type . '-sitemap.xml');
+    $secondary_term_url = get_term_link($terms[1], 'post_tag');
+    $assert(in_array($post_map_path, $locations($capture('output_sitemap_index')), true), 'Warm the sitemap index with the post type');
+    $assert(in_array($target_url, $locations($capture('output_sitemap', array($type))), true), 'Warm the post map with its owning post');
+    $assert(in_array($secondary_term_url, $locations($capture('output_taxonomy_sitemap', array('post_tag'))), true), 'Warm the term map with both terms');
+    $assert(in_array($author_url, $locations($capture('output_users_sitemap')), true), 'Warm the author map with the author');
+
+    $suppress_type = false;
+    $author_canonical = $missing;
+    $received_legacy = '';
+    $filter_canonical = static function ($url, $context) use (
+        $type, $target, $media, $self, $self_legacy, $legacy, $author, $terms, $primary_term_url, $missing,
+        &$suppress_type, &$author_canonical, &$received_legacy
+    ) {
+        if ($context instanceof WP_Post && $context->post_type === $type) {
+            if ($suppress_type) {
+                return $missing;
+            }
+            if ($context->ID === $legacy) {
+                $received_legacy = $url;
+                return get_permalink($context);
+            }
+            if (in_array($context->ID, array($target, $media), true)) {
+                return 'https://example.invalid/alternate/';
+            }
+            if ($context->ID === $self) {
+                return '';
+            }
+            if ($context->ID === $self_legacy) {
+                return false;
+            }
+        } elseif ($context instanceof WP_Term && $context->term_id === $terms[1]) {
+            return $primary_term_url;
+        } elseif ($context instanceof WP_User && $context->ID === $author) {
+            return $author_canonical;
+        }
+        return $url;
+    };
+    add_filter('aiseo_canonical', $filter_canonical, 10, 2);
+    try {
+        $post_locations = $locations($capture('output_sitemap', array($type)));
+        $assert(!array_intersect(array($target_url, get_permalink($media)), $post_locations), 'A filtered external canonical removes its source from a warm post map');
+        $assert(in_array(get_permalink($legacy), $post_locations, true) && $received_legacy === $target_url, 'The hook receives the legacy canonical and may restore the owning URL');
+        $assert(!array_diff(array($self_url, get_permalink($self_legacy)), $post_locations), 'Blank and non-string results preserve an otherwise self-owned entry');
+        $assert(!in_array($secondary_term_url, $locations($capture('output_taxonomy_sitemap', array('post_tag'))), true), 'A filtered canonical removes the duplicate term from a warm map');
+        $assert(!in_array($author_url, $locations($capture('output_users_sitemap')), true), 'A filtered canonical removes the author from a warm map');
+        $author_canonical = $author_url;
+        $assert(in_array($author_url, $locations($capture('output_users_sitemap')), true), 'An author can qualify again after changing only the filter result');
+        foreach (array('image', 'video', 'news') as $kind) {
+            $assert(!in_array(get_permalink($media), $locations($capture('output_' . $kind . '_sitemap')), true), 'Filtered canonical eligibility also applies to ' . $kind . ' entries');
+        }
+        $suppress_type = true;
+        $assert(!in_array($post_map_path, $locations($capture('output_sitemap_index')), true), 'Skip the fully excluded small post type in a warm index');
+        $suppress_type = false;
+        $assert(in_array($post_map_path, $locations($capture('output_sitemap_index')), true), 'The index reflects a change in the callback result');
+        $suppress_type = true;
+        $assert(!in_array($post_map_path, $locations($capture('output_sitemap_index')), true), 'End with an index that must not overwrite the ordinary cache');
+    } finally {
+        remove_filter('aiseo_canonical', $filter_canonical);
+    }
+    $assert(in_array($target_url, $locations($capture('output_sitemap', array($type))), true), 'Filtered XML never replaces the unfiltered post cache');
+    $assert(in_array($secondary_term_url, $locations($capture('output_taxonomy_sitemap', array('post_tag'))), true), 'Filtered XML never replaces the unfiltered term cache');
+    $assert(in_array($post_map_path, $locations($capture('output_sitemap_index')), true), 'Removing the hook restores the ordinary index cache');
+
     // Exercise adjacent candidate windows without making the default suite insert thousands of posts.
     $slice = static function ($query) use ($type, $target, $duplicates) {
         if ($query->get('aiseo_xml_sitemap') && $query->get('post_type') === $type) {

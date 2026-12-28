@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.6.8
+Stable tag: 5.6.9
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -56,7 +56,7 @@ Every plugin feature is free, including WooCommerce product schema, redirects, a
 * **Indexing and crawl controls.** Choose canonical URLs, robots directives, search preview limits, and individual crawl cleanup options. Set external link attributes, customize RSS output, or shorten taxonomy archive URLs with collision checks.
 * **Sitemaps for people and search engines.** Publish a paginated HTML sitemap for visitors and XML sitemaps that list eligible content, including public post-type archives. Keep site-wide permanent redirects and removed URLs out of sitemap listings. Use IndexNow to notify participating search engines when you publish changes.
 * **Automatic URL changes.** Send old post and category URLs to their replacements with 301 redirects, or return 410 Gone for removed content. Use regex rules for URL patterns and CSV import or export for larger moves.
-* **Caching for busy sites.** The plugin caches generated XML sitemaps and AI discovery indexes so repeated crawler visits can reuse the same output.
+* **Caching for busy sites.** The plugin caches generated XML sitemaps and AI discovery indexes so repeated crawler visits can reuse the same output. XML is generated on request when site code uses the custom canonical filter.
 * **Migration and rollback.** Preview metadata from eight SEO plugins, preserve saved values and apply changes in resumable batches. Use WP-CLI to switch SEO output or reactivate the source on a single site, with an optional private database snapshot before applying metadata.
 * **Large metadata backups.** Download SEO metadata in batches and check an entire JSON file before restoring it. Pause or retry a batch from the open browser tab. Supported browsers can save directly to disk for large sites.
 * **Bring over redirects.** Preview compatible rules from installed Yoast SEO Premium and Redirection data. Keep existing rules and review unsupported matching conditions before applying. CSV and Redirection JSON file imports are also available.
@@ -134,6 +134,9 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 12. See setup detect Yoast SEO and keep its output active while you open the migration preview.
 
 == Changelog ==
+
+= 5.6.9 =
+* Keep XML sitemap entries and language alternates consistent with custom canonical URLs set by a theme or site plugin. Apply the existing canonical filter to posts, terms, and author archives, including when an older sitemap is already cached.
 
 = 5.6.8 =
 * Add a **Google index** column to Screen Options on Posts and Pages for administrators who connect Search Console. View saved background inspection results, dates and refresh warnings without using more Google API quota.

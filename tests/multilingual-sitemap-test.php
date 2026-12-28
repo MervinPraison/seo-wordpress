@@ -139,6 +139,49 @@ try {
     $xml = $read($term_map->invoke($map, 'category', 1));
     $assert($xml[$term_links['en']] === $expected_terms && $xml[$term_links['region']] === $expected_terms, 'Terms emit reciprocal alternate locations');
 
+    $filtered_urls = array();
+    $record_canonical = static function ($url, $record) use (&$filtered_urls, $posts, $terms, $post_links, $term_links) {
+        if ($record instanceof WP_Post && $record->ID === $posts['region']) {
+            $filtered_urls['post'] = $url;
+            return remove_query_arg('lang', $post_links['region']);
+        }
+        if ($record instanceof WP_Term && $record->term_id === $terms['region']->term_id) {
+            $filtered_urls['term'] = $url;
+            return $term_links['en'];
+        }
+        return $url;
+    };
+    $term_window = static function ($args) use ($terms) {
+        if ($args['taxonomy'] === array('category') && $args['number'] === AISEO_Sitemap::URLS_PER_PAGE
+            && $args['orderby'] === 'term_id' && $args['hide_empty']) {
+            $args['include'] = array($terms['en']->term_id, $terms['region']->term_id);
+            $args['offset'] = (int) ($args['offset'] / AISEO_Sitemap::URLS_PER_PAGE);
+            $args['number'] = 1;
+        }
+        return $args;
+    };
+    $language = 'en';
+    add_action('pre_get_posts', $paginate);
+    add_filter('get_terms_args', $term_window);
+    add_filter('aiseo_canonical', $record_canonical, 10, 2);
+    try {
+        $assert($read($map->generate_sitemap($type)) === array($post_links['en'] => array()), 'An off-page post with a different filtered language query is no longer an alternate');
+        $assert($read($map->generate_sitemap($type, 2)) === array(), 'The filtered post is not listed on its old page or substituted by its target');
+        $assert($read($term_map->invoke($map, 'category', 1)) === array($term_links['en'] => array()), 'An off-page term with a different filtered canonical is no longer an alternate');
+        $assert($read($term_map->invoke($map, 'category', 2)) === array(), 'The filtered term is not listed on its old page or substituted by its target');
+        $assert($filtered_urls === array('post' => $post_links['region'], 'term' => $term_links['region']), 'The hook receives the links of the records, independent of the current language');
+    } finally {
+        remove_filter('aiseo_canonical', $record_canonical, 10);
+    }
+    try {
+        $assert($read($map->generate_sitemap($type, 2)) === array($post_links['region'] => $expected), 'Removing the callback restores the second post page with reciprocal alternates');
+        $assert($read($term_map->invoke($map, 'category', 2)) === array($term_links['region'] => $expected_terms), 'Removing the callback restores the second term page with reciprocal alternates');
+    } finally {
+        remove_action('pre_get_posts', $paginate);
+        remove_filter('get_terms_args', $term_window);
+        $language = 'region';
+    }
+
     foreach (array('_aiseo_noindex' => '1', '_aiseo_canonical_url' => $post_links['en'], '_aiseo_exclude_sitemap' => '1', '_aiseo_redirect_type' => '410') as $key => $value) {
         update_post_meta($posts['region'], $key, $value);
         $xml = $read($map->generate_sitemap($type));

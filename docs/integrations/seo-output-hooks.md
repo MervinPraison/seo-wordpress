@@ -10,22 +10,14 @@ Use these WordPress filters to carry custom SEO behavior over from a theme or pl
 ```diagram
 type: flow
 label: Verify an output filter
-direction: LR
-nodes:
-  - id: match
-    title: Match the request
-    description: Inspect the queried post, term, author, or post type before changing its metadata.
-  - id: return
-    title: Return the new value
-    description: Use the value type shown under each filter. Keep the input for other routes.
-  - id: verify
-    title: Inspect the public response
+numbered: true
+steps:
+  - title: Match the record
+    description: Check the post, term, author, or post type passed to the callback.
+  - title: Return the new value
+    description: Return the type shown under each filter. Keep the input for other records.
+  - title: Inspect the public response
     description: Check the HTML or XML as a signed-out visitor after the change.
-edges:
-  - from: match
-    to: return
-  - from: return
-    to: verify
 ```
 
 <Tabs>
@@ -38,7 +30,9 @@ edges:
 | `aiseo_canonical` | Canonical URL |
 | `aiseo_robots` | WordPress robots directive array or a comma-separated string such as `noindex, follow` |
 
-These filters receive the WordPress queried object as a second argument. A custom public route can supply a description and canonical when its initial value is empty.
+On HTML pages these filters receive the WordPress queried object as the second argument. A custom public route can supply a description or canonical when its initial value is empty.
+
+For XML sitemaps, `aiseo_canonical` receives the record's default or saved canonical URL and the record being listed, such as a `WP_Post`, `WP_Term`, or `WP_User`. Use that object and URL to match a record. The main WordPress query describes the sitemap itself, so `is_singular()` and `is_tax()` describe a different context there.
 
 </Tab>
 <Tab title="Share cards">
@@ -63,7 +57,7 @@ Each filter receives a string and the queried object. Return an empty string for
 | `aiseo_sitemap_exclude_post_ids` | Array of post IDs to omit. The second argument is a post type name or list. |
 | `aiseo_sitemap_post_type_urls` | List of local URLs on the map page. The second and third arguments are the post type and page number. |
 
-Schema filters also receive the queried object. When WordPress has no matching post or archive, the graph filter can supply nodes for a custom public route. Sitemap URLs must be on your site. The XML index and individual files cache generated results, so allow their cache to refresh before comparing changes.
+Schema filters also receive the queried object. When WordPress has no matching post or archive, the graph filter can supply nodes for a custom public route. Sitemap URLs must be on your site. The final `aiseo_sitemap_post_type_urls` filter can supply additional virtual URLs. If you use it, make sure each added URL matches its public canonical.
 
 </Tab>
 </Tabs>
@@ -78,6 +72,32 @@ add_filter('aiseo_title', function ($title, $context) {
     return $title;
 }, 10, 2);
 ```
+
+## Verify a canonical change
+
+<Steps>
+<Step title="Check the public page">
+
+Open the source of the post or archive and find its `rel="canonical"`. If the filter returns the address of a different page, that is the preferred URL. An empty return omits the tag and leaves the ordinary sitemap rules in effect.
+
+</Step>
+<Step title="Check the corresponding XML file">
+
+Open the child file from `/sitemap_index.xml`. The original URL drops out when its canonical points to another URL. The destination can appear through its own eligible record.
+
+</Step>
+<Step title="Check a translated pair">
+
+If your integration supplies [language alternates](../technical/multilingual.md), inspect both sitemap entries. When a translation's canonical points elsewhere, the original route also drops out of its siblings’ alternate links. Check later numbered files for translations outside the first file.
+
+</Step>
+</Steps>
+
+<Accordion title="When does the change appear in XML?">
+
+Praison builds the XML index and affected child maps on request whenever an `aiseo_canonical` callback is registered. This lets it honor changes to the callback without waiting for its plugin cache to expire. Keep callbacks fast and avoid external requests. Purge your CDN or reverse proxy if it still serves an earlier response.
+
+</Accordion>
 
 <Accordion title="How do I review my existing SEO callbacks?">
 

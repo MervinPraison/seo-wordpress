@@ -18,7 +18,7 @@ class AISEO_Sitemap {
     /**
      * Sitemap cache key
      */
-    const CACHE_KEY = 'aiseo_sitemap_cache_v10';
+    const CACHE_KEY = 'aiseo_sitemap_cache_v11';
     
     /**
      * Cache duration (12 hours)
@@ -315,7 +315,7 @@ class AISEO_Sitemap {
         if ($xml === false) {
             $xml = $this->generate_sitemap_index();
             // Refresh time-based news eligibility even if no post or setting changes.
-            set_transient($cache_key, array('generation' => $generation, 'xml' => $xml), 5 * MINUTE_IN_SECONDS);
+            $this->cache_xml($cache_key, $xml, $generation, 5 * MINUTE_IN_SECONDS);
         }
         $this->send_sitemap_xml($xml);
     }
@@ -424,7 +424,7 @@ class AISEO_Sitemap {
         $urls = array();
         if (get_option('show_on_front') === 'posts') {
             $home = home_url('/');
-            $url = $this->sitemap_entry_url($home, AISEO_Meta::filter_public_canonical($home, null));
+            $url = $this->sitemap_entry_url($home, '', null);
             if ($this->is_sitemap_destination($url)) {
                 $urls[$url] = $url;
             }
@@ -453,7 +453,7 @@ class AISEO_Sitemap {
         if (!$this->is_sitemap_destination($url) || url_to_postid($url)) {
             return '';
         }
-        return $xml ? $this->sitemap_entry_url($url, AISEO_Meta::filter_public_canonical($url, $object)) : $url;
+        return $xml ? $this->sitemap_entry_url($url, '', $object) : $url;
     }
 
     private function output_archives_sitemap($page = 1, $require_entries = false) {
@@ -972,7 +972,7 @@ class AISEO_Sitemap {
             return array();
         }
         $url = $xml
-            ? $this->sitemap_entry_url(get_term_link($term), $meta['canonical'])
+            ? $this->sitemap_entry_url(get_term_link($term), $meta['canonical'], $term)
             : ($meta['canonical'] !== '' ? $meta['canonical'] : get_term_link($term));
         if (!$this->is_sitemap_destination($url)) {
             return array();
@@ -996,7 +996,7 @@ class AISEO_Sitemap {
         }
         $url = AISEO_Meta::author_url($id);
         if ($xml) {
-            $url = $this->sitemap_entry_url(get_author_posts_url($id), $url);
+            $url = $this->sitemap_entry_url(get_author_posts_url($id), $url, get_userdata($id));
         }
         if (!$this->is_sitemap_destination($url)) {
             return array();
@@ -1328,7 +1328,7 @@ class AISEO_Sitemap {
             }
         }
         if ($xml) {
-            return $this->sitemap_entry_url($permalink, AISEO_Meta::saved_canonical_url($post->ID));
+            return $this->sitemap_entry_url($permalink, AISEO_Meta::saved_canonical_url($post->ID), $post);
         }
         $url = AISEO_Meta::local_canonical_url($post);
         return $url === $permalink || $this->is_sitemap_destination($url) ? $url : '';
@@ -1410,11 +1410,16 @@ class AISEO_Sitemap {
     }
 
     /** Only the record that owns a URL can list it in XML. */
-    private function sitemap_entry_url($url, $canonical) {
+    private function sitemap_entry_url($url, $canonical, $context) {
         $url = is_string($url) ? esc_url_raw($url) : '';
         if (!AISEO_Meta::is_site_url($url)) {
             return '';
         }
+        if (has_filter('aiseo_canonical')) {
+            // Use the record's base URL. The main query belongs to the XML route.
+            $canonical = AISEO_Meta::filter_public_canonical($canonical !== '' ? $canonical : $url, $context);
+        }
+        // Suppressing the HTML tag does not nominate a different URL.
         if ($canonical === '') {
             return $url;
         }
@@ -1774,12 +1779,18 @@ class AISEO_Sitemap {
     }
 
     private function cached_xml($key, $generation) {
+        // A site's callback may change without a corresponding WordPress data update.
+        if (has_filter('aiseo_canonical')) {
+            return false;
+        }
         $record = get_transient($key);
         return is_array($record) && ($record['generation'] ?? null) === $generation ? $record['xml'] : false;
     }
 
-    private function cache_xml($key, $xml, $generation) {
-        set_transient($key, array('generation' => $generation, 'xml' => $xml), self::CACHE_DURATION);
+    private function cache_xml($key, $xml, $generation, $duration = self::CACHE_DURATION) {
+        if (!has_filter('aiseo_canonical')) {
+            set_transient($key, array('generation' => $generation, 'xml' => $xml), $duration);
+        }
     }
 
     private function cache_key($section, $page) {

@@ -57,7 +57,7 @@ Start in **AISEO → Advanced → Custom Post Types** and confirm the post type 
 
 - Turn off **Exclude from XML sitemap** for a post you want listed.
 - Check that the post permits indexing.
-- Inspect the canonical URL. A post that points to another page stays out of XML. The destination can appear from its own record if it meets the sitemap rules.
+- Inspect the canonical URL. A post that points to another page stays out of XML. The destination can appear from its own record if it meets the sitemap rules. If a theme or site plugin sets canonicals in code, open [SEO output filters](../integrations/seo-output-hooks.md) and follow **Verify a canonical change**.
 - Check the [redirect in the post editor](../technical/post-redirect.md) and any rule in [Redirects Manager](../technical/redirects.md). A route that returns a permanent redirect or HTTP 410 is excluded. A temporary redirect preserves eligibility.
 
 Reopen the XML. Clear any page or CDN cache that still serves the previous response.
