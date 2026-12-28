@@ -45,6 +45,7 @@ jobs:
         with:
           path: site
 
+          include-hidden-files: true
   deploy:
     needs: build
     runs-on: ubuntu-latest
