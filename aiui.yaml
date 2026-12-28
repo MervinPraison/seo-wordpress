@@ -25,6 +25,32 @@ site:
     }
 seo:
   siteUrl: https://seo.praison.ai
+  siteType: content
+  titleTemplate: '%s | %s'
+  ogImages: true
+  twitter:
+    handle: '@MervinPraison'
+  contentSignals:
+    search: true
+    aiInput: true
+    aiTrain: true
+  organization:
+    name: PraisonAI
+    url: https://praison.ai
+    description: Practical WordPress guides for content, technical SEO, WooCommerce, search reporting, and AI discovery.
+    logo: /og/docs/index.png
+    email: contact@praison.com
+    contactUrl: https://github.com/MervinPraison/seo-wordpress/issues
+    address:
+      addressCountry: GB
+    sameAs:
+    - https://github.com/MervinPraison/seo-wordpress
+    - https://wordpress.org/plugins/seo-wordpress/
+    - https://x.com/MervinPraison
+    - https://youtube.com/@MervinPraison
+  robots:
+    index: true
+    follow: true
 navigation:
   tabs:
   - tab: Start here
@@ -251,6 +277,12 @@ navigation:
       - integrations/seo-output-hooks
       - integrations/wp-cli
       - integrations/permalink-optimization
+    - group: Info
+      icon: info
+      pages:
+      - about
+      - contact
+      - privacy
 navbar:
   primary:
     type: button
@@ -259,6 +291,17 @@ navbar:
 footer:
   socials:
     github: https://github.com/MervinPraison/seo-wordpress
+  links:
+  - header: Project
+    items:
+    - label: About
+      href: /docs/about
+    - label: Contact
+      href: /docs/contact
+    - label: Privacy Policy
+      href: /docs/privacy
+    - label: GitHub
+      href: https://github.com/MervinPraison/seo-wordpress
 search:
   enabled: true
 content:
@@ -297,3 +340,10 @@ components:
 routes:
 - match: /docs/**
   template: docs
+redirects:
+- source: /about
+  destination: /docs/about
+- source: /contact
+  destination: /docs/contact
+- source: /privacy
+  destination: /docs/privacy

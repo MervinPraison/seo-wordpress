@@ -25,11 +25,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install PraisonAIUI
-        run: pip install --upgrade "aiui[og]>=0.3.208"
+        run: pip install --upgrade "aiui[og]>=0.3.211"
       - name: Build documentation site
         run: |
           aiui validate --config aiui.yaml --strict
