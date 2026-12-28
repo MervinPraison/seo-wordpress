@@ -73,7 +73,7 @@ class AISEO_Meta_Variations_CLI {
         }
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             $table_data = [];
             foreach ($result['variations'] as $index => $variation) {
@@ -139,7 +139,7 @@ class AISEO_Meta_Variations_CLI {
         }
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($variations, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($variations, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::line("\n=== Saved Variations for Post {$post_id} ===\n");
             foreach ($variations as $index => $variation) {

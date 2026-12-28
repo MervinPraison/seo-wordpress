@@ -480,7 +480,7 @@ class AISEO_CLI_Command {
                 $analysis = $this->perform_analysis($post_id);
                 if (!$dry_run && $analysis) {
                     update_post_meta($post_id, '_aiseo_seo_score', $analysis['overall_score']);
-                    update_post_meta($post_id, '_aiseo_analysis_data', serialize($analysis));
+                    update_post_meta($post_id, '_aiseo_analysis_data', $analysis);
                     update_post_meta($post_id, '_aiseo_last_analyzed', current_time('mysql'));
                 }
                 $generated['analysis'] = $analysis['overall_score'] ?? 0;

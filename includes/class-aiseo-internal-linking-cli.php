@@ -69,7 +69,7 @@ class AISEO_Internal_Linking_CLI {
         }
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
             return;
         }
         
@@ -206,7 +206,7 @@ class AISEO_Internal_Linking_CLI {
         }
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
             return;
         }
         
@@ -294,7 +294,7 @@ class AISEO_Internal_Linking_CLI {
         }
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
             return;
         }
         

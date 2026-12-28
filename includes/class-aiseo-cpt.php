@@ -233,18 +233,23 @@ class AISEO_CPT {
      */
     public function bulk_generate_for_type($post_type, $options = []) {
         $defaults = [
-            'limit' => -1,
+            'limit' => 10,
             'overwrite' => false,
             'meta_types' => ['title', 'description']
         ];
         
         $options = wp_parse_args($options, $defaults);
+        $raw_limit = (int) $options['limit'];
+        $limit = $raw_limit > 0 ? min(20, $raw_limit) : 10;
         
         $args = [
             'post_type' => $post_type,
-            'posts_per_page' => $options['limit'],
+            'posts_per_page' => $limit,
             'post_status' => 'publish'
         ];
+        if (!current_user_can('edit_others_posts')) {
+            $args['author'] = get_current_user_id();
+        }
         
         $posts = get_posts($args);
         

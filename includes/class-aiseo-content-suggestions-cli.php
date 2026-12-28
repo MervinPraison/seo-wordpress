@@ -79,7 +79,7 @@ class AISEO_Content_Suggestions_CLI {
         WP_CLI::success("Generated {$result['total']} topic suggestions");
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
         } elseif ($format === 'csv') {
             foreach ($result['topics'] as $topic) {
                 WP_CLI::line(implode(',', [
@@ -161,7 +161,7 @@ class AISEO_Content_Suggestions_CLI {
         WP_CLI::line('');
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             $table_data = [];
             foreach ($result['tips'] as $tip) {
@@ -240,7 +240,7 @@ class AISEO_Content_Suggestions_CLI {
         WP_CLI::success("Found {$result['total']} trending topics");
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             $table_data = [];
             foreach ($result['topics'] as $topic) {
@@ -317,7 +317,7 @@ class AISEO_Content_Suggestions_CLI {
         WP_CLI::line('');
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             // YAML-like output
             $brief = $result['brief'];
@@ -424,7 +424,7 @@ class AISEO_Content_Suggestions_CLI {
         WP_CLI::success("Identified {$result['total_gaps']} content gaps");
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             $table_data = [];
             foreach ($result['gaps'] as $gap) {

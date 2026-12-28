@@ -987,9 +987,10 @@ class AISEO_Search_Console {
         $lock = array('owner' => wp_generate_uuid4(), 'expires' => time() + 3 * MINUTE_IN_SECONDS);
         if (!$this->insert_inspection_lock($lock)) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read the lock without stale option caches.
-            $old = maybe_unserialize($wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::INSPECTION_LOCK)));
+            $raw_old = $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::INSPECTION_LOCK));
+            $old = AISEO_Helpers::safe_unserialize($raw_old);
             if (is_array($old) && ($old['expires'] ?? 0) <= time()) {
-                $this->release_inspection_lock($old);
+                $this->release_inspection_lock($old, is_string($raw_old) ? $raw_old : null);
             }
             if (!$this->insert_inspection_lock($lock)) {
                 return new WP_Error('watch_busy', __('Another URL Inspection operation is running. Try again shortly.', 'seo-wordpress'));
@@ -1009,15 +1010,16 @@ class AISEO_Search_Console {
         return (bool) $wpdb->query($wpdb->prepare(
             "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
             self::INSPECTION_LOCK,
-            maybe_serialize($lock)
+            wp_json_encode($lock)
         ));
     }
 
-    private function release_inspection_lock($lock) {
+    private function release_inspection_lock($lock, $raw_value = null) {
         global $wpdb;
+        $option_value = is_string($raw_value) ? $raw_value : wp_json_encode($lock);
         // Delete only this owner so an expired worker cannot clear its replacement.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Compare-and-delete for the mutex.
-        $wpdb->delete($wpdb->options, array('option_name' => self::INSPECTION_LOCK, 'option_value' => maybe_serialize($lock)), array('%s', '%s'));
+        $wpdb->delete($wpdb->options, array('option_name' => self::INSPECTION_LOCK, 'option_value' => $option_value), array('%s', '%s'));
         wp_cache_delete(self::INSPECTION_LOCK, 'options');
     }
 

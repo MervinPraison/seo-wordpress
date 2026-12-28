@@ -72,7 +72,7 @@ class AISEO_FAQ_CLI {
         }
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::line("\n=== Generated FAQs ===\n");
             foreach ($result['faqs'] as $index => $faq_item) {
@@ -127,7 +127,7 @@ class AISEO_FAQ_CLI {
         }
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($faqs, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($faqs, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::line("\n=== Saved FAQs for Post {$post_id} ===\n");
             foreach ($faqs as $index => $faq_item) {

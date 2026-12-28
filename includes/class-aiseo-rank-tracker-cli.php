@@ -145,7 +145,7 @@ class AISEO_Rank_Tracker_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($history, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($history, JSON_PRETTY_PRINT));
         } else {
             $display_data = [];
             foreach ($history as $record) {
@@ -213,7 +213,7 @@ class AISEO_Rank_Tracker_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($keywords, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($keywords, JSON_PRETTY_PRINT));
         } else {
             WP_CLI\Utils\format_items($format, $keywords, 
                 ['keyword', 'location', 'post_id', 'current_position', 'last_checked']);
@@ -268,7 +268,7 @@ class AISEO_Rank_Tracker_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::log('Ranking Comparison:');
             if ($result['status'] === 'unavailable') {
@@ -333,7 +333,7 @@ class AISEO_Rank_Tracker_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             if (!empty($result['features'])) {
                 WP_CLI::log('SERP Features:');
@@ -421,7 +421,7 @@ class AISEO_Rank_Tracker_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($keywords, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($keywords, JSON_PRETTY_PRINT));
         } else {
             WP_CLI\Utils\format_items($format, $keywords, 
                 ['keyword', 'location', 'post_id', 'current_position', 'last_checked', 'tracking_count']);
@@ -496,7 +496,7 @@ class AISEO_Rank_Tracker_CLI {
         $summary = $tracker->get_summary();
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($summary, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($summary, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::log('Rank Tracking Summary:');
             WP_CLI::log('');

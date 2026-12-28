@@ -87,7 +87,7 @@ class AISEO_Taxonomy_CLI_Command {
         WP_CLI::log("");
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($meta, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($meta, JSON_PRETTY_PRINT));
             return;
         }
         
@@ -265,7 +265,7 @@ class AISEO_Taxonomy_CLI_Command {
         $format = WP_CLI\Utils\get_flag_value($assoc_args, 'format', 'table');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($terms, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($terms, JSON_PRETTY_PRINT));
             return;
         }
         

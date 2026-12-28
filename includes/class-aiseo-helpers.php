@@ -22,11 +22,73 @@ class AISEO_Helpers {
             return false;
         }
         $host = trim((string) wp_parse_url($url, PHP_URL_HOST), '.');
-        return (bool) filter_var(
-            gethostbyname($host),
-            FILTER_VALIDATE_IP,
-            FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
-        );
+        if ($host === '') {
+            return false;
+        }
+        $unbracketed = trim($host, '[]');
+        if (filter_var($unbracketed, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            return (bool) filter_var(
+                $unbracketed,
+                FILTER_VALIDATE_IP,
+                FILTER_FLAG_IPV6 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+            );
+        }
+        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return (bool) filter_var(
+                $host,
+                FILTER_VALIDATE_IP,
+                FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+            );
+        }
+        $has_public_ip = false;
+        $ipv4_records = gethostbynamel($host);
+        if (is_array($ipv4_records)) {
+            foreach ($ipv4_records as $ipv4) {
+                if (!filter_var($ipv4, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                    return false;
+                }
+                $has_public_ip = true;
+            }
+        }
+        if (function_exists('dns_get_record')) {
+            $ipv6_records = dns_get_record($host, DNS_AAAA);
+            if (is_array($ipv6_records)) {
+                foreach ($ipv6_records as $record) {
+                    if (!isset($record['ipv6']) || !is_string($record['ipv6'])) {
+                        continue;
+                    }
+                    if (!filter_var($record['ipv6'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                        return false;
+                    }
+                    $has_public_ip = true;
+                }
+            }
+        }
+        return $has_public_ip;
+    }
+
+    /**
+     * Safely decode JSON or legacy PHP-serialized values without instantiating objects.
+     *
+     * @param mixed $value Stored option or column value.
+     * @return mixed
+     */
+    public static function safe_unserialize($value) {
+        if (!is_string($value) || $value === '') {
+            return $value;
+        }
+        $trimmed = trim($value);
+        if ($trimmed !== '' && ($trimmed[0] === '[' || $trimmed[0] === '{')) {
+            $decoded = json_decode($trimmed, true);
+            if (json_last_error() === JSON_ERROR_NONE) {
+                return $decoded;
+            }
+        }
+        if (is_serialized($value)) {
+            // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- Legacy serialized data decoded with allowed_classes disabled to prevent PHP Object Injection.
+            return unserialize($trimmed, array('allowed_classes' => false));
+        }
+        return $value;
     }
 
     /** Fetch a public page and apply the same URL check to each redirect. */

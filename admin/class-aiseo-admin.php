@@ -2132,12 +2132,16 @@ class AISEO_Admin {
             wp_send_json_error(__('Permission denied', 'seo-wordpress'));
         }
         
-        // Get all posts with images
-        $posts = get_posts(array(
+        // Get bounded batch of published posts with images (scoped to own posts unless user can edit others' posts).
+        $query_args = array(
             'post_type' => 'any',
-            'posts_per_page' => -1,
-            'post_status' => 'publish'
-        ));
+            'posts_per_page' => 100,
+            'post_status' => 'publish',
+        );
+        if (!current_user_can('edit_others_posts')) {
+            $query_args['author'] = get_current_user_id();
+        }
+        $posts = get_posts($query_args);
         
         $results = array();
         $success_count = 0;
@@ -2165,10 +2169,10 @@ class AISEO_Admin {
                             $new_img_tag = $this->set_img_alt_attribute($img_tag, $alt_text);
                             $new_content = str_replace($img_tag, $new_img_tag, $post->post_content);
                             
-                            // Update post
+                            // Update post (wp_slash preserves backslashes because wp_update_post runs wp_unslash).
                             $updated = wp_update_post(array(
                                 'ID' => $post->ID,
-                                'post_content' => $new_content
+                                'post_content' => wp_slash($new_content),
                             ));
 
                             $saved = !is_wp_error($updated) && $updated > 0;
@@ -3335,12 +3339,16 @@ class AISEO_Admin {
             wp_send_json_error(__('Permission denied', 'seo-wordpress'));
         }
         
-        // Get all posts with images
-        $posts = get_posts(array(
+        // Get bounded batch of published posts with images (scoped to own posts unless user can edit others' posts).
+        $query_args = array(
             'post_type' => 'any',
-            'posts_per_page' => -1,
-            'post_status' => 'publish'
-        ));
+            'posts_per_page' => 100,
+            'post_status' => 'publish',
+        );
+        if (!current_user_can('edit_others_posts')) {
+            $query_args['author'] = get_current_user_id();
+        }
+        $posts = get_posts($query_args);
         
         $images_without_alt = array();
         
@@ -3417,10 +3425,10 @@ class AISEO_Admin {
             // Replace in content
             $new_content = str_replace($img_tag, $new_img_tag, $content);
             
-            // Update post
+            // Update post (wp_slash preserves backslashes because wp_update_post runs wp_unslash).
             $updated = wp_update_post(array(
                 'ID' => $post_id,
-                'post_content' => $new_content
+                'post_content' => wp_slash($new_content),
             ));
             
             if (is_wp_error($updated) || !$updated) {
@@ -3465,7 +3473,10 @@ class AISEO_Admin {
         
         // Wrap in root <div> because LIBXML_HTML_NOIMPLIED omits <html>/<body> wrappers.
         $dom = new DOMDocument();
-        @$dom->loadHTML('<?xml encoding="UTF-8">' . '<div>' . $html . '</div>', LIBXML_NONET | LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $prev_use_errors = libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="UTF-8">' . '<div>' . $html . '</div>', LIBXML_NONET | LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NOERROR | LIBXML_NOWARNING);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prev_use_errors);
         
         $root = $dom->documentElement;
         if (!$root) {
@@ -3576,7 +3587,10 @@ class AISEO_Admin {
         
         // Parse FAQ HTML
         $dom = new DOMDocument();
-        @$dom->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NONET | LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $prev_use_errors = libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NONET | LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NOERROR | LIBXML_NOWARNING);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prev_use_errors);
         
         // Find all faq-item divs
         $xpath = new DOMXPath($dom);

@@ -74,7 +74,7 @@ class AISEO_Keyword_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             $display_data = [];
             foreach ($result as $kw) {
@@ -156,7 +156,7 @@ class AISEO_Keyword_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             $display_data = [];
             foreach ($result as $index => $kw) {
@@ -216,7 +216,7 @@ class AISEO_Keyword_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::log('Difficulty Analysis (AI estimate, not a SERP score):');
             WP_CLI::log(sprintf('  Level: %s', $result['difficulty_level'] ?? 'unknown'));
@@ -298,7 +298,7 @@ class AISEO_Keyword_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             $display_data = [];
             foreach ($result as $q) {
@@ -359,7 +359,7 @@ class AISEO_Keyword_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::log('Trend Analysis:');
             WP_CLI::log(sprintf('  Trend: %s', $result['trend']));
@@ -408,7 +408,7 @@ class AISEO_Keyword_CLI {
         $summary = $keyword_research->get_summary();
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($summary, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($summary, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::log('Keyword Research Summary:');
             WP_CLI::log('');

@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.6.9
+Stable tag: 5.6.10
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -134,6 +134,11 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 12. See setup detect Yoast SEO and keep its output active while you open the migration preview.
 
 == Changelog ==
+
+= 5.6.10 =
+* Security hardening: escape HTML tags in JSON-LD output (`JSON_HEX_TAG | JSON_UNESCAPED_UNICODE` in `AISEO_Schema::output_schema()`), add IPv6 `AAAA` private/reserved range validation in SSRF checks, bound and author-scope bulk CPT metadata and image alt queries with `wp_slash()` preservation, eliminate PCRE backreference expansion in title template separators, and replace unsafe `maybe_unserialize()` calls with safe JSON/no-object decoding.
+* Add regression tests covering `CVE-2026-134055` (`WP_HTML_Tag_Processor` and legacy `wp_html_split` + `wp_kses_hair` fallback), JSON-LD escaping, title separator safety, and SSRF protection.
+* WordPress Coding Standards and Plugin Check hygiene: eliminate global variable overrides and file-wide `phpcs:disable` in link repairs view, replace direct `serialize()` and `json_encode()` calls with WordPress APIs, remove `@` error suppression on `DOMDocument::loadHTML()`, and document legacy Universal Analytics alongside GA4 under External Services.
 
 = 5.6.9 =
 * Keep XML sitemap entries and language alternates consistent with custom canonical URLs set by a theme or site plugin. Apply the existing canonical filter to posts, terms, and author archives, including when an older sitemap is already cached.
@@ -404,7 +409,7 @@ On WordPress 7.0 or later, AI generation features automatically use the core Wor
 
 = Google Analytics (optional) =
 
-If you enable Google Analytics and enter your own GA4 Measurement ID, the plugin loads Google Tag (`gtag.js`) on your site's front end. Disabled by default.
+If you enable Google Analytics and enter your own GA4 Measurement ID, the plugin loads Google Tag (`https://www.googletagmanager.com/gtag/js`) on your site's front end. If you enter a legacy Universal Analytics (`UA-`) ID, the plugin loads Google Analytics (`https://www.google-analytics.com/analytics.js`). Disabled by default.
 
 * Terms of service: https://policies.google.com/terms
 * Privacy policy: https://policies.google.com/privacy
@@ -453,7 +458,7 @@ On request, WordPress sends a GA4 property, dates, report options and a temporar
 
 == Privacy Policy ==
 
-This plugin does not collect, track, or store any personal data on the plugin author's servers. All SEO metadata, analytics caches, and settings remain on your WordPress installation. Your optional OpenAI API key is encrypted at rest using AES-256-CBC encryption.
+This plugin does not collect, track, or store any personal data on the plugin author's servers. All SEO metadata, analytics caches, and settings remain on your WordPress installation. Your optional OpenAI API key is encrypted at rest using AES-256-GCM (with read-only legacy AES-256-CBC fallback).
 
 == Support ==
 

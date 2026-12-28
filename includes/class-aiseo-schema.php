@@ -2629,7 +2629,7 @@ class AISEO_Schema {
         }
         
         $output = '<script type="application/ld+json">' . "\n";
-        $output .= wp_json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+        $output .= wp_json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_PRETTY_PRINT);
         $output .= "\n" . '</script>' . "\n";
         
         return $output;

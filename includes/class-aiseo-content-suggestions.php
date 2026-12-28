@@ -51,7 +51,7 @@ class AISEO_Content_Suggestions {
         }
         
         // Check cache
-        $cache_key = $this->get_cache_key('topics', serialize($options));
+        $cache_key = $this->get_cache_key('topics', wp_json_encode($options));
         if ($options['use_cache'] && !$options['force_refresh']) {
             $cached = get_transient($cache_key);
             if ($cached !== false) {
@@ -288,7 +288,7 @@ Format as JSON array with keys: topic, reason, angles (array), audience, interes
         $options = wp_parse_args($options, $defaults);
         
         // Check cache
-        $cache_key = $this->get_cache_key('brief', md5($topic . serialize($options)));
+        $cache_key = $this->get_cache_key('brief', md5($topic . wp_json_encode($options)));
         if ($options['use_cache']) {
             $cached = get_transient($cache_key);
             if ($cached !== false) {

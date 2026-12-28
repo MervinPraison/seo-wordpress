@@ -991,7 +991,9 @@ class AISEO_REST {
                 'limit' => array(
                     'required' => false,
                     'type' => 'integer',
-                    'default' => -1,
+                    'default' => 10,
+                    'minimum' => 1,
+                    'maximum' => 20,
                 ),
                 'overwrite' => array(
                     'required' => false,
@@ -3300,7 +3302,7 @@ class AISEO_REST {
      */
     public function bulk_generate_cpt($request) {
         $post_type = $request->get_param('post_type');
-        $limit = $request->get_param('limit');
+        $limit = max(1, min(20, (int) $request->get_param('limit')));
         $overwrite = $request->get_param('overwrite');
         
         $cpt = new AISEO_CPT();

@@ -16,6 +16,7 @@
 /.claude
 /.cursor
 /.playwright-cli
+/.playwright-mcp
 .DS_Store
 Thumbs.db
 

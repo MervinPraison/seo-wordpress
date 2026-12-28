@@ -80,7 +80,7 @@ class AISEO_Backlink_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($backlinks, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($backlinks, JSON_PRETTY_PRINT));
         } else {
             $display_data = [];
             foreach ($backlinks as $bl) {
@@ -225,7 +225,7 @@ class AISEO_Backlink_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::log('Status Check Results:');
             WP_CLI::log(sprintf('  Status: %s', $result['status']));
@@ -277,7 +277,7 @@ class AISEO_Backlink_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::log('Quality Analysis:');
             WP_CLI::log(sprintf('  Quality Score: %d/100', $result['quality_score']));
@@ -363,7 +363,7 @@ class AISEO_Backlink_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($backlinks, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($backlinks, JSON_PRETTY_PRINT));
         } else {
             $display_data = [];
             foreach ($backlinks as $bl) {
@@ -426,7 +426,7 @@ class AISEO_Backlink_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($backlinks, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($backlinks, JSON_PRETTY_PRINT));
         } else {
             $display_data = [];
             foreach ($backlinks as $bl) {
@@ -547,7 +547,7 @@ class AISEO_Backlink_CLI {
         $summary = $backlink->get_summary();
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($summary, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($summary, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::log('Backlink Monitoring Summary:');
             WP_CLI::log('');

@@ -63,7 +63,7 @@ class AISEO_Homepage_CLI_Command {
         $format = WP_CLI\Utils\get_flag_value($assoc_args, 'format', 'table');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($settings, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($settings, JSON_PRETTY_PRINT));
             return;
         }
         

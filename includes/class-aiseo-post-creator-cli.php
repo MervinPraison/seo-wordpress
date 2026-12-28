@@ -285,7 +285,7 @@ class AISEO_Post_Creator_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($stats, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($stats, JSON_PRETTY_PRINT));
             return;
         }
         

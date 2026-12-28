@@ -111,7 +111,7 @@ class AISEO_CPT_CLI {
         }
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($supported, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($supported, JSON_PRETTY_PRINT));
             return;
         }
         
@@ -293,7 +293,7 @@ class AISEO_CPT_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($stats, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($stats, JSON_PRETTY_PRINT));
         } else {
             $stats_table = [];
             foreach ($stats as $key => $value) {

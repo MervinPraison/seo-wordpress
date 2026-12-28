@@ -78,7 +78,7 @@ class AISEO_Outline_CLI {
         }
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::line("\n=== Content Outline ===\n");
             WP_CLI::line("Topic: {$result['topic']}");
@@ -134,7 +134,7 @@ class AISEO_Outline_CLI {
         }
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($saved_outline, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($saved_outline, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::line("\n=== Saved Outline for Post {$post_id} ===\n");
             WP_CLI::success('Outline saved successfully.');

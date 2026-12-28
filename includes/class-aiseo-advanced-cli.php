@@ -70,7 +70,7 @@ class AISEO_Advanced_CLI {
         }
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($result, JSON_PRETTY_PRINT));
             return;
         }
         

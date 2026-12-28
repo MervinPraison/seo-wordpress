@@ -60,7 +60,7 @@ class AISEO_Permalink_CLI {
         $result = $permalink->optimize_permalink($post->post_name, $keyword);
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::line("Original: {$result['original']}");
             WP_CLI::line("Optimized: {$result['optimized']}");

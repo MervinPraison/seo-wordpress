@@ -304,7 +304,7 @@ class AISEO_Image_CLI {
             $average_score = round($total_score / $image_count);
             
             if ($format === 'json') {
-                WP_CLI::log(json_encode([
+                WP_CLI::log(wp_json_encode([
                     'average_score' => $average_score,
                     'total_images' => $image_count,
                     'images' => $results

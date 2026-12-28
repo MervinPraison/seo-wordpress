@@ -60,7 +60,7 @@ class AISEO_Redirects_CLI {
         WP_CLI::success("Found {$result['total']} 404 errors");
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
         } elseif ($format === 'csv') {
             WP_CLI::line('URL,Hits,Last Hit,Referrer');
             foreach ($result['errors'] as $error) {
@@ -129,7 +129,7 @@ class AISEO_Redirects_CLI {
         WP_CLI::success('Redirect suggestion generated');
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::line('');
             WP_CLI::line("Suggested URL: {$result['suggested_url']}");
@@ -247,7 +247,7 @@ class AISEO_Redirects_CLI {
         WP_CLI::success("Found {$result['total']} redirects");
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT));
         } elseif ($format === 'csv') {
             WP_CLI::line('ID,Source,Target,Type,Hits,Regex');
             foreach ($result['redirects'] as $redirect) {
@@ -485,7 +485,7 @@ class AISEO_Redirects_CLI {
         $stats = $redirects->get_statistics();
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($stats, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($stats, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::line('=== Redirect Statistics ===');
             WP_CLI::line('');

@@ -180,7 +180,7 @@ class AISEO_Competitor_CLI {
         WP_CLI::log('');
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             // Display key metrics
             WP_CLI::log('SEO Metrics:');
@@ -238,7 +238,7 @@ class AISEO_Competitor_CLI {
         }
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($analysis, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($analysis, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::log('Competitor Analysis:');
             WP_CLI::log('');
@@ -297,7 +297,7 @@ class AISEO_Competitor_CLI {
         }
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($result, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($result, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::log('Comparison Results:');
             WP_CLI::log('');
@@ -355,7 +355,7 @@ class AISEO_Competitor_CLI {
         $summary = $competitor->get_summary();
         
         if ($format === 'json') {
-            WP_CLI::log(json_encode($summary, JSON_PRETTY_PRINT));
+            WP_CLI::log(wp_json_encode($summary, JSON_PRETTY_PRINT));
         } else {
             WP_CLI::log('Competitor Summary:');
             WP_CLI::log('');

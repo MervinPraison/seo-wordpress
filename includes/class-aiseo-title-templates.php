@@ -606,9 +606,16 @@ class AISEO_Title_Templates {
             $title .= ' ' . $templates['separator'] . ' ' . $replacements['%page%'];
         }
         
-        // Clean up multiple separators and spaces
+        // Clean up multiple separators and spaces without expanding PCRE backreferences in the separator.
         $sep = preg_quote($templates['separator'], '/');
-        $title = preg_replace('/\s*' . $sep . '\s*' . $sep . '\s*/', ' ' . $templates['separator'] . ' ', $title);
+        $separator_replacement = ' ' . $templates['separator'] . ' ';
+        $title = (string) preg_replace_callback(
+            '/\s*' . $sep . '\s*' . $sep . '\s*/',
+            static function () use ($separator_replacement) {
+                return $separator_replacement;
+            },
+            $title
+        );
         $title = preg_replace('/\s+/', ' ', $title);
         $title = trim($title, ' ' . $templates['separator']);
         

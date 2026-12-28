@@ -159,7 +159,7 @@ class AISEO_Rank_Tracker {
                 'url' => esc_url_raw($rank_data['url']),
                 'date' => current_time('mysql', true),
                 'location' => $language === 'en' && $device === 'desktop' ? $location : $location . '/' . $language . '/' . $device,
-                'serp_features' => maybe_serialize($rank_data['serp_features'])
+                'serp_features' => wp_json_encode($rank_data['serp_features'])
             ],
             ['%d', '%s', '%d', '%s', '%s', '%s', '%s']
         );
@@ -320,9 +320,10 @@ class AISEO_Rank_Tracker {
             return [];
         }
         
-        // Unserialize SERP features
+        // Safely decode SERP features (JSON or legacy serialized) without PHP object instantiation.
         foreach ($results as &$result) {
-            $result['serp_features'] = maybe_unserialize($result['serp_features']);
+            $decoded_features = AISEO_Helpers::safe_unserialize($result['serp_features']);
+            $result['serp_features'] = is_array($decoded_features) ? $decoded_features : [];
         }
         
         return $results;

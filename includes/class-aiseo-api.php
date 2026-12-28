@@ -352,7 +352,7 @@ class AISEO_API {
                 'Authorization' => 'Bearer ' . $api_key,
                 'Content-Type' => 'application/json',
             ),
-            'body' => json_encode($body),
+            'body' => wp_json_encode($body),
             'timeout' => get_option('aiseo_api_timeout', 45),
             'sslverify' => true,
         );
@@ -560,7 +560,7 @@ class AISEO_API {
                     'Authorization' => 'Bearer ' . $api_key,
                     'Content-Type' => 'application/json',
                 ),
-                'body' => json_encode($body),
+                'body' => wp_json_encode($body),
                 'timeout' => get_option('aiseo_api_timeout', 60),
                 'sslverify' => true,
             );

@@ -55,7 +55,7 @@ class AISEO_Readability_CLI {
         $analysis = $readability->analyze($post->post_content);
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($analysis, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($analysis, JSON_PRETTY_PRINT));
         } elseif ($format === 'summary') {
             WP_CLI::line("=== Readability Analysis for Post {$post_id} ===");
             WP_CLI::line("Flesch Reading Ease: {$analysis['flesch_reading_ease']}");
@@ -153,7 +153,7 @@ class AISEO_Readability_CLI {
         }
         
         if ($format === 'json') {
-            WP_CLI::line(json_encode($results, JSON_PRETTY_PRINT));
+            WP_CLI::line(wp_json_encode($results, JSON_PRETTY_PRINT));
         } else {
             WP_CLI\Utils\format_items($format, $results, ['ID', 'Title', 'Flesch', 'Grade', 'Passive%', 'Transition%']);
         }
