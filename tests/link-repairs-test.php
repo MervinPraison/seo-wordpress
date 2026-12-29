@@ -119,6 +119,37 @@ while (get_option(AISEO_Link_Crawl::STATE)['phase'] !== 'done' && microtime(true
 $assert(get_option(AISEO_Link_Crawl::STATE)['phase'] === 'done', 'Finish the entire fixture crawl before checking issues');
 $entry = AISEO_Link_Crawl::result($target);
 $assert($entry && $entry['title'] === 'Harbour' && $entry['description'] === 'Arrival' && $entry['schema_valid'] && !$entry['issues'], 'Sitemap reconciliation and actual rendered tags');
+$unexpected_canonical = __('Unexpected canonical', 'seo-wordpress');
+$missing_sitemap = __('Missing from the XML sitemap', 'seo-wordpress');
+$original_fixture = $fixtures[$url];
+$preferred_url = add_query_arg('lang', 'alternate', $url);
+$filtered_canonical = $preferred_url;
+$canonical_callback = static function ($canonical, $post) use ($target, &$filtered_canonical) {
+    return $post instanceof WP_Post && $post->ID === $target ? $filtered_canonical : $canonical;
+};
+add_filter('aiseo_canonical', $canonical_callback, 10, 2);
+try {
+    $fixtures[$url][1] = str_replace('href="' . $url . '"', 'href="' . esc_url($preferred_url) . '"', $original_fixture[1]);
+    $check = $inspect($url, $target, false);
+    $assert($check['verified'] && $check['canonical'] === $preferred_url && !$check['issues'], 'A matching alternate canonical and intentional XML omission raise no issues');
+
+    $fixtures[$url] = $original_fixture;
+    $check = $inspect($url, $target, false);
+    $assert($check['issues'] === array($unexpected_canonical), 'Actual canonical drift still raises an issue when XML correctly omits the source');
+
+    $filtered_canonical = $url;
+    $check = $inspect($url, $target, false);
+    $assert($check['issues'] === array($missing_sitemap), 'A missing self-canonical page still raises a sitemap issue');
+
+    $filtered_canonical = '';
+    $fixtures[$url][1] = str_replace('<link rel="canonical" href="' . $url . '">', '', $original_fixture[1]);
+    $check = $inspect($url, $target, false);
+    $assert($check['issues'] === array($missing_sitemap), 'A suppressed canonical tag still leaves the owning page eligible for XML');
+    $assert(!$inspect($url, $target)['issues'], 'A listed page can intentionally omit its HTML canonical tag');
+} finally {
+    remove_filter('aiseo_canonical', $canonical_callback, 10);
+    $fixtures[$url] = $original_fixture;
+}
 $site_name = get_option('blogname');
 update_option('blogname', 'Changed HTML');
 $assert(AISEO_Link_Crawl::result($target) === null, 'A site title change invalidates a prior response');

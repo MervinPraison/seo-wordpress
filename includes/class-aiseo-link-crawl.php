@@ -312,7 +312,7 @@ class AISEO_Link_Crawl {
         }
         if ($id && $out['verified']) {
             $post = get_post($id);
-            $expected = AISEO_Meta::canonical_url_raw($post);
+            $expected = AISEO_Meta::filter_public_canonical(AISEO_Meta::canonical_url_raw($post), $post);
             $excluded = AISEO_Meta::post_is_noindex($id) || !get_option('blog_public');
             if ($excluded !== $out['noindex'] || ($out['noindex'] && $row['listed'])
                 || ($out['noindex'] && isset($robots['index']))) {
@@ -325,10 +325,12 @@ class AISEO_Link_Crawl {
                 $out['issues'][] = __('Unexpected canonical', 'seo-wordpress');
             }
             if (!$row['listed'] && $state['sitemap'] && $state['sitemap_ok'] && !$excluded
-                && !get_post_meta($id, '_aiseo_exclude_sitemap', true)
-                && in_array($post->post_type, (new AISEO_Sitemap())->get_enabled_post_types(), true)
-                && untrailingslashit($url) === untrailingslashit($expected)) {
-                $out['issues'][] = __('Missing from the XML sitemap', 'seo-wordpress');
+                && !get_post_meta($id, '_aiseo_exclude_sitemap', true)) {
+                $sitemap = new AISEO_Sitemap();
+                if (in_array($post->post_type, $sitemap->get_enabled_post_types(), true)
+                    && untrailingslashit($url) === untrailingslashit($sitemap->post_sitemap_url($post))) {
+                    $out['issues'][] = __('Missing from the XML sitemap', 'seo-wordpress');
+                }
             }
         }
         return $out;

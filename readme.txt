@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.6.10
+Stable tag: 5.6.11
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -134,6 +134,9 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 12. See setup detect Yoast SEO and keep its output active while you open the migration preview.
 
 == Changelog ==
+
+= 5.6.11 =
+* Keep Site Scan canonical and sitemap checks consistent with the custom canonical filter. Intentional alternate canonicals no longer trigger missing-sitemap warnings. The scan still reports an unexpected HTML canonical or a missing eligible page.
 
 = 5.6.10 =
 * Security hardening: escape HTML tags in JSON-LD output (`JSON_HEX_TAG | JSON_UNESCAPED_UNICODE` in `AISEO_Schema::output_schema()`), add IPv6 `AAAA` private/reserved range validation in SSRF checks, bound and author-scope bulk CPT metadata and image alt queries with `wp_slash()` preservation, eliminate PCRE backreference expansion in title template separators, and replace unsafe `maybe_unserialize()` calls with safe JSON/no-object decoding.

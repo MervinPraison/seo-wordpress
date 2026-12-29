@@ -53,7 +53,7 @@ Use **Recheck issues** after restoring a page. Start a new scan after changing t
 | 404 or 410 | Was the page removed on purpose? Update the referring link or restore the page. |
 | Redirect chain | Replace the old link with the final relevant URL. |
 | Missing from sitemap | Check saved exclusions and refresh the sitemap. |
-| Unexpected canonical | Compare the public canonical with the preferred URL in the editor. |
+| Unexpected canonical | Compare the page source with the canonical set in the editor or supplied by your theme or site plugin. |
 | Duplicate title | Give each page a distinct title that describes its content. |
 | Conflicting indexing directives | Compare the page settings, robots tag and HTTP headers. |
 | Unavailable | Check server logs, firewall rules and response size. |
@@ -67,6 +67,14 @@ Use a permanent redirect when an equivalent page has moved. Check the replacemen
 <Accordion title="Why did the scan pause?">
 
 The scan pauses on HTTP 429 or server errors. Wait for the server to recover before resuming. A slow or failed fetch does not establish that a page is gone.
+
+</Accordion>
+
+<Accordion title="How does Site Scan handle custom canonical URLs?">
+
+Site Scan compares the public HTML with the canonical expected for that post. If your theme or site plugin uses [the canonical filter](../integrations/seo-output-hooks.md), write the callback using the post record it receives. Site Scan runs in the background and has no front-end page query.
+
+A post that correctly points to a different canonical normally stays out of XML. If a filter omits the canonical tag, the post can still belong in the sitemap. Use **Recheck issues** to refresh an earlier finding, or **Start a new scan** after changing which URLs appear in the sitemap.
 
 </Accordion>
 
