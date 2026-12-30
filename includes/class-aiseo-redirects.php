@@ -1451,6 +1451,10 @@ class AISEO_Redirects {
 
     private function matching_redirect($requested_url, $request, $sitemap = false) {
         $redirect = $this->find_exact_redirect($requested_url, $sitemap);
+        // Keep historical rules available if the taxonomy later stops using this path.
+        if (!empty($redirect['managed_object']) && AISEO_Taxonomy_Base::resolves_short_path($requested_url)) {
+            $redirect = null;
+        }
         if ($redirect && !empty($redirect['source_match'])) {
             $redirect = self::match_imported_request($redirect, $request);
         }

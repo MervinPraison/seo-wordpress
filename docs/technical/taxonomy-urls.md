@@ -48,6 +48,27 @@ The original base stays in place when any of these conditions apply.
 
 </Accordion>
 
+<Accordion title="Will an archive reclaim its short URL after a conflict is removed?">
+
+Yes. When you permanently delete a page that occupied the short path, WordPress rebuilds the rules on demand. If the path is free, the term link switches back to the shorter URL and the original archive redirects there.
+
+An automatic removal rule for the old page yields to the archive or feed. If you set up a redirect for the short URL yourself, review it in **AISEO → Technical SEO → Redirects Manager**.
+
+<Steps>
+<Step title="Open the archive">
+
+In **Posts → Categories**, choose **View** for the affected term. Confirm the short URL displays the correct archive.
+
+</Step>
+<Step title="Check the URLs people already use">
+
+Open the original archive URL and any shared feed URLs. Each redirects only when its matching short route is available.
+
+</Step>
+</Steps>
+
+</Accordion>
+
 <Accordion title="What happens to an existing archive feed?">
 
 The original feed URL redirects when the corresponding short feed route is available. Check both a standard `/feed/` URL and any named feed format you share. Keep using the original URL for an endpoint whose short path belongs to another page or route.

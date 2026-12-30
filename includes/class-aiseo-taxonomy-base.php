@@ -11,8 +11,10 @@ if (!defined('ABSPATH')) {
 
 class AISEO_Taxonomy_Base {
     const OPTION_KEY = 'aiseo_strip_term_bases';
-    private const RULES_VERSION_OPTION = 'aiseo_short_taxonomy_rules_version';
+    const RULES_VERSION_OPTION = 'aiseo_short_taxonomy_rules_version';
+    private const RULES_VERSION = '2';
     private $legacy_term_link = false;
+    private $legacy_deletions = array();
 
     public function init() {
         add_filter('rewrite_rules_array', array($this, 'add_rules'));
@@ -24,6 +26,7 @@ class AISEO_Taxonomy_Base {
         }
         add_action('post_updated', array($this, 'post_changed'), 10, 3);
         add_action('transition_post_status', array($this, 'status_changed'), 10, 3);
+        add_action('delete_post', array($this, 'remember_legacy_deletion'), 10, 2);
         add_action('deleted_post', array($this, 'deleted_post'), 10, 2);
         add_action('update_option_' . self::OPTION_KEY, array($this, 'invalidate'));
         add_action('add_option_' . self::OPTION_KEY, array($this, 'invalidate'));
@@ -46,9 +49,9 @@ class AISEO_Taxonomy_Base {
     }
 
     public function maybe_refresh_rules() {
-        if (get_option(self::OPTION_KEY) && get_option(self::RULES_VERSION_OPTION) !== '1') {
+        if (get_option(self::OPTION_KEY) && get_option(self::RULES_VERSION_OPTION) !== self::RULES_VERSION) {
             $this->invalidate();
-            update_option(self::RULES_VERSION_OPTION, '1', false);
+            update_option(self::RULES_VERSION_OPTION, self::RULES_VERSION, false);
         }
     }
 
@@ -60,23 +63,47 @@ class AISEO_Taxonomy_Base {
 
     public function post_changed($id, $after, $before) {
         if ($after->post_status === 'publish' && ($after->post_name !== $before->post_name || $after->post_parent !== $before->post_parent)) {
-            $this->deleted_post($id, $after);
+            $this->invalidate_for_viewable_post($after);
         }
     }
 
     public function status_changed($new, $old, $post) {
         if ($new !== $old && ($new === 'publish' || $old === 'publish')) {
-            $this->deleted_post($post->ID, $post);
+            $this->invalidate_for_viewable_post($post);
+        }
+    }
+
+    public function remember_legacy_deletion($id, $post = null) {
+        // WordPress 5.4 passes only the ID. Look up the post before core deletes the row.
+        if ($post !== null || !get_option(self::OPTION_KEY)) {
+            return;
+        }
+        $post = get_post($id);
+        if ($post instanceof WP_Post && is_post_type_viewable($post->post_type)) {
+            $this->legacy_deletions[get_current_blog_id()][$id] = true;
         }
     }
 
     public function deleted_post($id, $post = null) {
+        if ($post instanceof WP_Post) {
+            $this->invalidate_for_viewable_post($post);
+            return;
+        }
+        $blog_id = get_current_blog_id();
+        $was_viewable = !empty($this->legacy_deletions[$blog_id][$id]);
+        unset($this->legacy_deletions[$blog_id][$id]);
+        if ($was_viewable && get_option(self::OPTION_KEY)) {
+            $this->invalidate();
+        }
+    }
+
+    private function invalidate_for_viewable_post($post) {
         if (get_option(self::OPTION_KEY) && $post instanceof WP_Post && is_post_type_viewable($post->post_type)) {
             $this->invalidate();
         }
     }
 
-    private function term_path($term) {
+    private static function term_path($term) {
         $parts = array($term->slug);
         foreach (get_ancestors($term->term_id, $term->taxonomy, 'taxonomy') as $id) {
             $parent = get_term($id, $term->taxonomy);
@@ -89,28 +116,61 @@ class AISEO_Taxonomy_Base {
         return $prefix . implode('/', $parts);
     }
 
-    private function term_query($term) {
+    private static function term_query($term) {
         return 'index.php?taxonomy=' . $term->taxonomy . '&term=' . $term->slug;
     }
 
-    public function term_link($url, $term) {
-        return $this->legacy_term_link ? $url : ($this->short_term_url($term) ?: $url);
+    private static function rewrite_prefix($path) {
+        global $wp_rewrite;
+        if (!$wp_rewrite->using_index_permalinks()) {
+            return '^' . preg_quote($path, '#');
+        }
+        $index = $wp_rewrite->index;
+        // Core checks the literal filename prefix before prepending it to PATH_INFO.
+        return $index . '(?<=' . preg_quote($index, '#') . ')' . preg_quote(substr($path, strlen($index)), '#');
     }
 
-    private function short_term_url($term) {
+    public function term_link($url, $term) {
+        return $this->legacy_term_link ? $url : (self::short_term_url($term) ?: $url);
+    }
+
+    private static function short_term_url($term) {
         if (!in_array($term->taxonomy, (array) get_option(self::OPTION_KEY, array()), true) || !get_option('permalink_structure')) {
             return '';
         }
         // Advertise a short address only when the installed rule resolves this exact term.
-        $path = $this->term_path($term);
+        $path = self::term_path($term);
         global $wp_rewrite;
         $rules = get_option('rewrite_rules', array());
         if (!$rules && did_action('wp_loaded') && !doing_filter('rewrite_rules_array')) {
             $rules = $wp_rewrite->wp_rewrite_rules();
         }
-        $key = '^' . preg_quote($path, '#') . '/?$';
-        return isset($rules[$key]) && $rules[$key] === $this->term_query($term)
+        $key = self::rewrite_prefix($path) . '/?$';
+        return isset($rules[$key]) && $rules[$key] === self::term_query($term)
             ? home_url(user_trailingslashit($path, 'category')) : '';
+    }
+
+    /** A managed redirect yields to a short taxonomy route that owns its source path. */
+    public static function resolves_short_path($source_path) {
+        if (!get_option(self::OPTION_KEY) || !get_option('permalink_structure')) {
+            return false;
+        }
+        $home_path = trailingslashit((string) wp_parse_url(home_url('/'), PHP_URL_PATH));
+        if (strpos($source_path, $home_path) !== 0) {
+            return false;
+        }
+        $path = substr($source_path, strlen($home_path));
+        global $wp_rewrite;
+        $query = self::matching_query($path, $wp_rewrite->wp_rewrite_rules());
+        if (!preg_match('/^index\.php\?taxonomy=([^&]+)&term=([^&]+)(?:&(feed|paged)=\$matches\[1\])?$/D', $query, $matches)) {
+            return false;
+        }
+        $term = get_term_by('slug', $matches[2], $matches[1]);
+        if (!$term || self::short_term_url($term) === '') {
+            return false;
+        }
+        $term_path = self::term_path($term);
+        return empty($matches[3]) ? $path === $term_path : strpos($path, $term_path . '/') === 0;
     }
 
     public function redirect_legacy_archive() {
@@ -132,7 +192,7 @@ class AISEO_Taxonomy_Base {
     }
 
     private function legacy_redirect_url($term, $request) {
-        $short = $this->short_term_url($term);
+        $short = self::short_term_url($term);
         if ($short === '' || empty($request['path'])) {
             return '';
         }
@@ -156,8 +216,8 @@ class AISEO_Taxonomy_Base {
         if ($path === $short_path . $suffix) {
             return '';
         }
-        $route = $this->matching_query($this->term_path($term) . $suffix, get_option('rewrite_rules', array()));
-        $query = $this->term_query($term);
+        $route = self::matching_query(self::term_path($term) . $suffix, get_option('rewrite_rules', array()));
+        $query = self::term_query($term);
         if ($route !== $query && $route !== $query . '&paged=$matches[1]' && $route !== $query . '&feed=$matches[1]') {
             return '';
         }
@@ -189,8 +249,8 @@ class AISEO_Taxonomy_Base {
                 continue;
             }
             foreach ($terms as $term) {
-                $path = $this->term_path($term);
-                $key = '^' . preg_quote($path, '#');
+                $path = self::term_path($term);
+                $key = self::rewrite_prefix($path);
                 $match = $key . '/?$';
                 if (isset($taken[$path])) {
                     // Colliding taxonomies both retain the base.
@@ -201,7 +261,7 @@ class AISEO_Taxonomy_Base {
                 if ($this->reserved($path, $rules) || isset($this->published_paths($types, array(basename($path)))[$this->home_path($path)])) {
                     continue;
                 }
-                $query = $this->term_query($term);
+                $query = self::term_query($term);
                 $short[$match] = $query;
                 $endpoints[$path] = array(
                     $key . '/' . $pagination . '/([0-9]+)/?$' => $query . '&paged=$matches[1]',
@@ -258,12 +318,12 @@ class AISEO_Taxonomy_Base {
     }
 
     private function reserved($path, $rules) {
-        $query = $this->matching_query($path, $rules);
+        $query = self::matching_query($path, $rules);
         // A generic page or post pattern can yield to a term after the post lookup.
         return $query !== '' && !preg_match('/[?&](pagename|name|attachment)=\$matches\[/', $query);
     }
 
-    private function matching_query($path, $rules) {
+    private static function matching_query($path, $rules) {
         // Use a delimiter outside the characters in rewrite patterns.
         $delimiter = chr(31);
         foreach ($rules as $pattern => $query) {

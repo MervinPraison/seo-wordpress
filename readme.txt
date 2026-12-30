@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.6.11
+Stable tag: 5.6.12
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -134,6 +134,11 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 12. See setup detect Yoast SEO and keep its output active while you open the migration preview.
 
 == Changelog ==
+
+= 5.6.12 =
+* Restore short taxonomy archive and feed routes on WordPress 5.4 after a conflicting page is permanently deleted. Existing stale rewrite rules refresh automatically, so there is no need to resave permalinks.
+* Let reclaimed short taxonomy URLs serve the archive or feed even when a former page has an automatic removal rule. Keep reclaimed archives eligible for XML sitemaps and preserve redirects you set up yourself.
+* Resolve short taxonomy archives and feeds when your server supplies PATH_INFO for index.php permalinks.
 
 = 5.6.11 =
 * Keep Site Scan canonical and sitemap checks consistent with the custom canonical filter. Intentional alternate canonicals no longer trigger missing-sitemap warnings. The scan still reports an unexpected HTML canonical or a missing eligible page.

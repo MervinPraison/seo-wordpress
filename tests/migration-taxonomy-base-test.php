@@ -40,6 +40,7 @@ foreach (array(AISEO_Taxonomy_Base::OPTION_KEY, 'aiseo_short_taxonomy_rules_vers
     $options[$name] = get_option($name, null);
 }
 $slug = 'aiseo-short-' . strtolower(wp_generate_password(8, false, false));
+$redirects = new AISEO_Redirects();
 $category_type = get_taxonomy('category');
 $category_rewrite = $category_type->rewrite;
 $term_ids = $post_ids = array();
@@ -51,8 +52,14 @@ $make_term = static function ($term_slug, $parent = 0) use (&$term_ids) {
     $term_ids[] = (int) $result['term_id'];
     return get_term($result['term_id'], 'category');
 };
-$make_page = static function ($name, $status = 'publish') use (&$post_ids) {
-    $id = wp_insert_post(array('post_title' => $name, 'post_name' => $name, 'post_type' => 'page', 'post_status' => $status), true);
+$make_page = static function ($name, $status = 'publish', $parent = 0) use (&$post_ids) {
+    $id = wp_insert_post(array(
+        'post_title' => $name,
+        'post_name' => $name,
+        'post_type' => 'page',
+        'post_status' => $status,
+        'post_parent' => $parent,
+    ), true);
     if (is_wp_error($id)) {
         throw new RuntimeException($id->get_error_message());
     }
@@ -68,8 +75,8 @@ try {
     $category = $make_term($slug);
     $child = $make_term($slug . '-child', $category->term_id);
     $collision = $make_term($slug . '-collision');
-    $make_page($slug, 'draft');
-    $make_page($collision->slug);
+    $draft = $make_page($slug, 'draft');
+    $collision_page = $make_page($collision->slug);
     $base = home_url('/archive-fixture/' . $slug . '/');
     $short = home_url('/' . $slug . '/');
     $base_child = $base . $child->slug . '/';
@@ -99,6 +106,26 @@ try {
     $check($reserved->invoke($feature, 'fixture', array('^fixture(?:#suffix)?$' => 'index.php?error=404')),
         'Reserved path matching accepts a rewrite regex containing a literal hash.');
 
+    // Core reserves feed slugs on new pages, but imported or plugin-managed content can already own one.
+    $allow_atom = static function () {
+        return 'atom';
+    };
+    add_filter('pre_wp_unique_post_slug', $allow_atom);
+    try {
+        $atom_page = $make_page('atom', 'publish', $draft);
+    } finally {
+        remove_filter('pre_wp_unique_post_slug', $allow_atom);
+    }
+    $check(get_term_link($category) === $short && $get_target($category, $base . 'atom/') === ''
+        && $get_target($category, $base . 'feed/atom/') === $short . 'feed/atom/',
+        'An existing page can own the direct Atom route while the prefixed feed stays available.');
+    $check(wp_delete_post($atom_page, true) instanceof WP_Post && get_option('rewrite_rules') === false,
+        'Permanently deleting a feed-path owner invalidates the persisted rules.');
+    $check(get_term_link($category) === $short && $get_target($category, $base . 'atom/') === $short . 'atom/',
+        'The direct Atom route recovers without saving permalinks again.');
+    $check(!$redirects->permanent_sitemap_redirect($short . 'atom/'),
+        'The retired page rule yields to the reclaimed Atom feed.');
+
     $wp_rewrite->set_permalink_structure('/index.php/%postname%/');
     $category_type->add_rewrite_rules();
     $wp_rewrite->flush_rules(false);
@@ -106,8 +133,63 @@ try {
     $pathinfo_base = home_url('/index.php/archive-fixture/' . $slug . '/');
     $check(get_term_link($category) === $pathinfo_short && $get_target($category, $pathinfo_base) === $pathinfo_short,
         'PATHINFO permalinks preserve the front controller.');
-    $check(get_term_link($collision) === home_url('/index.php/archive-fixture/' . $collision->slug . '/'),
+    $pathinfo_collision_base = home_url('/index.php/archive-fixture/' . $collision->slug . '/');
+    $pathinfo_collision_short = home_url('/index.php/' . $collision->slug . '/');
+    $check(get_term_link($collision) === $pathinfo_collision_base,
         'PATHINFO preserves the based archive when a published page owns the short path.');
+    $saved_collision_rules = get_option('rewrite_rules');
+    $check(wp_delete_post($collision_page, true) instanceof WP_Post && get_option('rewrite_rules') === false,
+        'Permanently deleting a short-path owner invalidates the persisted rules.');
+    $check(get_term_link($collision) === $pathinfo_collision_short
+        && $get_target($collision, $pathinfo_collision_base) === $pathinfo_collision_short,
+        'The formerly occupied short archive and its legacy redirect recover on PATHINFO.');
+    $saved_server = $_SERVER;
+    try {
+        foreach (array('' => '', 'atom/' => 'atom') as $suffix => $feed) {
+            $_SERVER['PATH_INFO'] = '/' . $collision->slug . '/' . $suffix;
+            $_SERVER['REQUEST_URI'] = wp_parse_url($pathinfo_collision_short . $suffix, PHP_URL_PATH);
+            $_SERVER['PHP_SELF'] = $_SERVER['REQUEST_URI'];
+            $request = new WP();
+            $request->parse_request();
+            $check(($request->query_vars['taxonomy'] ?? '') === 'category'
+                && ($request->query_vars['term'] ?? '') === $collision->slug
+                && ($request->query_vars['feed'] ?? '') === $feed,
+                'Core resolves the reclaimed taxonomy route with server-provided PATH_INFO ' . $suffix);
+        }
+    } finally {
+        $_SERVER = $saved_server;
+    }
+    $check(!$redirects->permanent_sitemap_redirect($pathinfo_collision_short),
+        'The retired page rule leaves the reclaimed archive eligible for XML sitemaps.');
+
+    $regex = '^' . preg_quote(AISEO_Redirects::normalize_path($pathinfo_collision_short), '~') . '/?$';
+    $manual_redirect = $redirects->create_redirect($regex, '', '410', array('is_regex' => true));
+    $check(!is_wp_error($manual_redirect) && $redirects->permanent_sitemap_redirect($pathinfo_collision_short),
+        'A manually added regex can still match a reclaimed path.');
+    $redirects->delete_redirect($manual_redirect);
+
+    update_option(AISEO_Taxonomy_Base::OPTION_KEY, array());
+    $check($redirects->permanent_sitemap_redirect($pathinfo_collision_short)
+        && $redirects->permanent_sitemap_redirect($short . 'atom/'),
+        'The managed removal rules remain available when the shorter paths are turned off.');
+    update_option(AISEO_Taxonomy_Base::OPTION_KEY, array('category'));
+    get_term_link($collision);
+
+    $revision = _wp_put_post_revision($draft);
+    $check(is_int($revision) && $revision > 0, 'A non-viewable revision is available for deletion.');
+    $warm_rules = get_option('rewrite_rules');
+    $check(wp_delete_post_revision($revision) instanceof WP_Post && get_option('rewrite_rules') === $warm_rules,
+        'Deleting a non-viewable revision leaves warmed rules in place.');
+
+    update_option('aiseo_short_taxonomy_rules_version', '1', false);
+    update_option('rewrite_rules', $saved_collision_rules);
+    $old_generation = get_option('aiseo_sitemap_generation');
+    $feature->maybe_refresh_rules();
+    $check(get_term_link($collision) === $pathinfo_collision_short
+        && $get_target($collision, $pathinfo_collision_base) === $pathinfo_collision_short,
+        'Upgrading an existing stale rule set restores the short archive and redirect.');
+    $check(get_option('aiseo_sitemap_generation') !== $old_generation,
+        'Upgrading clears cached sitemaps that could have omitted the restored archive.');
 } finally {
     if (isset($reserved_route)) {
         remove_filter('rewrite_rules_array', $reserved_route, 9);
@@ -117,6 +199,9 @@ try {
     }
     foreach (array_reverse($term_ids) as $id) {
         wp_delete_term($id, 'category');
+    }
+    foreach ($redirects->get_redirects(array('search' => $slug, 'limit' => 100))['redirects'] as $rule) {
+        $redirects->delete_redirect((int) $rule['id']);
     }
     foreach ($options as $name => $value) {
         if ($value === null) {

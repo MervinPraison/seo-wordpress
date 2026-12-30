@@ -59,7 +59,7 @@ class AISEO_Sitemap {
             add_action($event . '_post_meta', array($this, 'clear_meta_cache'), 10, 3);
             add_action($event . '_user_meta', array($this, 'clear_meta_cache'), 10, 3);
         }
-        foreach (array('aiseo_robots_settings', AISEO_Taxonomy_SEO::OPTION_KEY, 'permalink_structure', 'home', 'aiseo_sitemap_post_types', 'aiseo_sitemap_taxonomies', AISEO_Taxonomy_Base::OPTION_KEY) as $option) {
+        foreach (array('aiseo_robots_settings', AISEO_Taxonomy_SEO::OPTION_KEY, 'permalink_structure', 'home', 'aiseo_sitemap_post_types', 'aiseo_sitemap_taxonomies', AISEO_Taxonomy_Base::OPTION_KEY, AISEO_Taxonomy_Base::RULES_VERSION_OPTION) as $option) {
             add_action('update_option_' . $option, array($this, 'clear_cache'));
             add_action('add_option_' . $option, array($this, 'clear_cache'));
             add_action('delete_option_' . $option, array($this, 'clear_cache'));
