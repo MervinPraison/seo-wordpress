@@ -15,6 +15,8 @@ steps:
     description: Reserved routes, existing pages and two selected taxonomies can conflict with a shortened path.
   - title: Generated link
     description: WordPress uses the shorter path when available and retains the original base on a conflict.
+  - title: Check a page number
+    description: A numbered archive page keeps its original address whenever another route already uses the shorter one.
 ```
 
 <Steps>
@@ -63,6 +65,25 @@ In **Posts → Categories**, choose **View** for the affected term. Confirm the 
 <Step title="Check the URLs people already use">
 
 Open the original archive URL and any shared feed URLs. Each redirects only when its matching short route is available.
+
+</Step>
+</Steps>
+
+</Accordion>
+
+<Accordion title="Why does one numbered archive page keep the original URL?">
+
+If a plugin or custom route already handles `/guides/page/2/`, that address continues to serve the existing page. The archive uses `/category/guides/page/2/` for page two and can still use shorter URLs for other page numbers.
+
+<Steps>
+<Step title="Follow the archive pagination">
+
+Open the category archive and choose the affected page number. The link should display more posts from that category.
+
+</Step>
+<Step title="Check the original and shorter addresses">
+
+The archive page should declare its working URL as canonical. Open the shorter address separately to verify it still serves the existing route.
 
 </Step>
 </Steps>

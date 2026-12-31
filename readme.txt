@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.6.12
+Stable tag: 5.6.13
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -134,6 +134,9 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 12. See setup detect Yoast SEO and keep its output active while you open the migration preview.
 
 == Changelog ==
+
+= 5.6.13 =
+* Preserve existing registered routes at short taxonomy pagination URLs. Occupied page numbers retain their original archive URLs in navigation, redirects and canonical tags.
 
 = 5.6.12 =
 * Restore short taxonomy archive and feed routes on WordPress 5.4 after a conflicting page is permanently deleted. Existing stale rewrite rules refresh automatically, so there is no need to resave permalinks.

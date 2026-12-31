@@ -43,6 +43,7 @@ $slug = 'aiseo-short-' . strtolower(wp_generate_password(8, false, false));
 $redirects = new AISEO_Redirects();
 $category_type = get_taxonomy('category');
 $category_rewrite = $category_type->rewrite;
+$extra_rules_top = $wp_rewrite->extra_rules_top;
 $term_ids = $post_ids = array();
 $make_term = static function ($term_slug, $parent = 0) use (&$term_ids) {
     $result = wp_insert_term($term_slug, 'category', array('slug' => $term_slug, 'parent' => $parent));
@@ -190,9 +191,89 @@ try {
         'Upgrading an existing stale rule set restores the short archive and redirect.');
     $check(get_option('aiseo_sitemap_generation') !== $old_generation,
         'Upgrading clears cached sitemaps that could have omitted the restored archive.');
+
+    $wp_rewrite->set_permalink_structure('/%postname%/');
+    $category_type->add_rewrite_rules();
+    $wildcard = $make_term($slug . '-wildcard');
+    $landing = $make_page($slug . '-landing');
+    add_rewrite_rule('^' . $slug . '/page/97/?$', 'index.php?page_id=' . $landing, 'top');
+    add_rewrite_rule('^' . $slug . '/page/3[0-9]/?$', 'index.php?page_id=' . $landing, 'top');
+    $wildcard_key = '^' . preg_quote($wildcard->slug, '#') . '/page/([0-9]+)/?$';
+    add_rewrite_rule($wildcard_key, 'index.php?page_id=' . $landing, 'top');
+    $landing_term = $make_term($slug . '-landing');
+    $lookup_term = $make_term('lookup-' . $slug, $landing_term->term_id);
+    $capture_route = static function ($rules) use ($landing_term, $lookup_term) {
+        return array('^(' . $landing_term->slug . ')/' . $lookup_term->slug . '/page/9/?$' => 'index.php?pagename=$matches[1]') + $rules;
+    };
+    add_filter('rewrite_rules_array', $capture_route, 9);
+    $wp_rewrite->flush_rules(false);
+    $saved_rules = get_option('rewrite_rules');
+    $saved_matches = $wp_rewrite->matches;
+    $saved_server = $_SERVER;
+    try {
+        // A fresh request reads persisted rules before WP_Rewrite sets its capture variable.
+        $wp_rewrite->matches = '';
+        unset($_SERVER['PATH_INFO']);
+        $_SERVER['PHP_SELF'] = '/index.php';
+        foreach (array('97', '%39%37', '30', '41', 'double-slash') as $number) {
+            $_SERVER['REQUEST_URI'] = $number === 'double-slash'
+                ? '//' . $slug . '/page/97/' : wp_parse_url($short . 'page/' . $number . '/', PHP_URL_PATH);
+            $request = new WP();
+            $request->parse_request();
+            if ($number === '41') {
+                $check(($request->query_vars['term'] ?? '') === $slug && (int) $request->query_vars['paged'] === 41,
+                    'An available adjacent endpoint remains a short archive page.');
+            } else {
+                $check((int) ($request->query_vars['page_id'] ?? 0) === $landing,
+                    'An independent registered route keeps its exact, encoded or range-matched endpoint ' . $number);
+            }
+        }
+        $_SERVER['REQUEST_URI'] = '/' . $wildcard->slug . '/page/2/';
+        $request = new WP();
+        $request->parse_request();
+        $check((int) ($request->query_vars['page_id'] ?? 0) === $landing
+            && $saved_rules[$wildcard_key] === 'index.php?page_id=' . $landing && get_option('rewrite_rules') === $saved_rules,
+            'A native rule with the same array key is preserved and parsing leaves stored rules intact.');
+        $_SERVER['REQUEST_URI'] = '/' . $landing_term->slug . '/' . $lookup_term->slug . '/page/9/';
+        $request = new WP();
+        $request->parse_request();
+        $check(($request->query_vars['pagename'] ?? '') === $landing_term->slug && empty($request->query_vars['taxonomy']),
+            'A filtered rewrite rule with a captured page name keeps its native route.');
+    } finally {
+        $_SERVER = $saved_server;
+        $wp_rewrite->matches = $saved_matches;
+    }
+    $check($get_target($category, $base . 'page/97/') === ''
+        && $get_target($category, $base . 'page/41/?tag=test') === $short . 'page/41/?tag=test',
+        'Legacy archives redirect only to endpoints owned by the archive.');
+    $check(!AISEO_Taxonomy_Base::resolves_short_path(wp_parse_url($short . 'page/97/', PHP_URL_PATH))
+        && AISEO_Taxonomy_Base::resolves_short_path(wp_parse_url($short . 'page/41/', PHP_URL_PATH)),
+        'Managed redirect ownership follows the same rule as request routing.');
+
+    global $wp_query;
+    $saved_query = $wp_query;
+    try {
+        $wp_query = new WP_Query();
+        $wp_query->is_category = true;
+        $wp_query->queried_object = $category;
+        $wp_query->queried_object_id = $category->term_id;
+        $check(AISEO_Meta::archive_canonical_url(97) === $base . 'page/97/'
+            && AISEO_Meta::archive_canonical_url(41) === $short . 'page/41/',
+            'Archive canonicals use the based address only at a conflicting page number.');
+        $check(apply_filters('paginate_links', $short . 'page/97/?label=one%20two#navigation') ===
+            $base . 'page/97/?label=one%20two#navigation'
+            && apply_filters('redirect_canonical', $short . 'page/97/', $base . 'page/97/') === $base . 'page/97/',
+            'Page links and WordPress canonical redirects retain the archive and its query and fragment.');
+    } finally {
+        $wp_query = $saved_query;
+    }
 } finally {
+    $wp_rewrite->extra_rules_top = $extra_rules_top;
     if (isset($reserved_route)) {
         remove_filter('rewrite_rules_array', $reserved_route, 9);
+    }
+    if (isset($capture_route)) {
+        remove_filter('rewrite_rules_array', $capture_route, 9);
     }
     foreach ($post_ids as $id) {
         wp_delete_post($id, true);

@@ -506,7 +506,7 @@ class AISEO_Meta {
         }
         $url = user_trailingslashit(trailingslashit($base) . $wp_rewrite->pagination_base . '/' . $paged, 'paged')
             . ($query !== '' ? '?' . $query : '');
-        return AISEO_Multilingual::localized_archive_url($url);
+        return AISEO_Multilingual::localized_archive_url(apply_filters('aiseo_archive_pagination_url', $url));
     }
 
     /** Keep saved first-page copy intact. Distinguish subsequent archive pages. */
