@@ -3,7 +3,7 @@ Contributors: MervinPraison
 Tags: seo, ai, schema, sitemap, redirects
 Requires at least: 5.4
 Tested up to: 7.2
-Stable tag: 5.6.13
+Stable tag: 5.6.14
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -12,7 +12,7 @@ Free WordPress SEO tools for content audits, search previews, bulk editing, AI w
 
 == Description ==
 
-**Find your next SEO fix on the WordPress dashboard.** Start with prioritized links to setup, indexing, and content fixes. The Content Health Audit checks recent posts for duplicate titles and missing descriptions, including generated text. Pick a post to see a live search preview, or use the bulk editor to update a group of posts together.
+**Find your next SEO fix on the WordPress dashboard.** Start with prioritized links to setup, indexing, and content fixes. The Content Health Audit groups pages that share a search description, including generated descriptions. It also flags duplicate titles and missing descriptions. Pick a post to see a live search preview, or use the bulk editor to update a group of posts together.
 
 Every plugin feature is free, including WooCommerce product schema, redirects, and AI discovery tools. Core SEO works without an AI account. If you want AI writing or image descriptions, connect your own provider. Its usage charges may apply.
 
@@ -67,7 +67,7 @@ Every plugin feature is free, including WooCommerce product schema, redirects, a
 = Get your first result =
 
 * **Starting a site?** Open **AISEO → Setup wizard**, choose **Easy Mode**, and write your homepage search title and description. Visit `/sitemap_index.xml`, then copy and open the posts sitemap URL to see which pages it lists.
-* **Improving an established site?** Open **AISEO → Dashboard → Content Health Audit** and pick a post under **Quick wins — add meta descriptions**. Write a description, check its mobile preview, and update the post. To work through several posts, select them in **Posts → All Posts** and apply **Fill empty SEO descriptions from page text**.
+* **Improving an established site?** Open **AISEO → Dashboard → Content Health Audit** and expand a group under **Duplicate descriptions**. Open an editable page from the group, write a description for that page, and check its mobile preview before updating. For missing descriptions, select posts in **Posts → All Posts** and apply **Fill empty SEO descriptions from page text**.
 * **Choosing what to improve next?** Connect Google Search Console and look at your top pages and queries. If a page earns impressions for a relevant query but few clicks, revisit its title and description, then follow its performance over time.
 
 [Explore the documentation](https://seo.praison.ai/).
@@ -132,8 +132,12 @@ See the [documentation](https://seo.praison.ai/), ask in the [WordPress.org supp
 10. Choose individual crawl cleanup settings, shown here with shortlink removal enabled.
 11. Preview a Yoast SEO migration. Review proposed changes, existing values and flagged fields before applying the import.
 12. See setup detect Yoast SEO and keep its output active while you open the migration preview.
+13. Find pages that share a search description. Expand a group and open a page’s SEO controls from Content Health Audit.
 
 == Changelog ==
+
+= 5.6.14 =
+* Group duplicate effective search descriptions across distinct eligible URLs in Content Health Audit. Compare matching pages and open their SEO controls from the dashboard.
 
 = 5.6.13 =
 * Preserve existing registered routes at short taxonomy pagination URLs. Occupied page numbers retain their original archive URLs in navigation, redirects and canonical tags.

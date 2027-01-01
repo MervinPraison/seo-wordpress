@@ -1,33 +1,57 @@
 # Content Health Audit
 
-Go to **AISEO → Dashboard → Content Health Audit** and choose an article to improve.
+Open **AISEO → Dashboard → Content Health Audit** to find published content that needs a clearer search title or description.
 
 ```diagram
 type: graph
 direction: LR
-label: An audit finding leads to a targeted edit and a public check.
+label: Find a Content Health Audit issue and verify the published fix
 nodes:
-  - {id: audits, title: Review the audit, description: "Check recently modified, eligible published content."}
-  - {id: desc, title: Missing description, description: "Write a custom description that states what the article helps readers do."}
-  - {id: titles, title: Duplicate title, description: "Compare the articles and distinguish their titles if they answer different questions."}
-  - {id: verify, title: Verify the page, description: "Confirm the title or description in the public source and allow the audit cache to refresh."}
+  - {id: audit, title: Review the audit, description: "Start with the recently updated published pages in the audit sample."}
+  - {id: matching, title: Compare matching descriptions, description: "Open a matching group and check what each page helps readers do."}
+  - {id: missing, title: Fill a blank description, description: "Describe what readers will find on the page."}
+  - {id: titles, title: Compare matching titles, description: "Give pages with different purposes distinct search titles."}
+  - {id: verify, title: Verify the published page, description: "Check the page source after saving and allow the audit cache to refresh."}
 edges:
-  - {from: audits, to: desc}
-  - {from: audits, to: titles}
-  - {from: desc, to: verify}
+  - {from: audit, to: matching}
+  - {from: audit, to: missing}
+  - {from: audit, to: titles}
+  - {from: matching, to: verify}
+  - {from: missing, to: verify}
   - {from: titles, to: verify}
 ```
 
 ## Act on a finding
 
 <Tabs>
+<Tab title="Duplicate descriptions">
+
+<Steps>
+<Step title="Expand a matching group">
+
+Under **Duplicate descriptions**, expand a group to see the pages that share its text. Compare the purpose of each page.
+
+</Step>
+<Step title="Edit pages you can update">
+
+Follow an edit link to open the page's SEO controls. Write a [meta description](../features/meta-description.md) that reflects what makes that page useful, then update the page.
+
+</Step>
+<Step title="Check the published result">
+
+Open each changed page and check the description in its source. Return to the dashboard after the audit cache refreshes.
+
+</Step>
+</Steps>
+
+</Tab>
 <Tab title="Missing descriptions">
 
-1. Select an article in **Quick wins — add meta descriptions**.
-2. Write a custom [meta description](../features/meta-description.md).
+1. Choose a post from **Posts without descriptions** in the audit.
+2. Write a [meta description](../features/meta-description.md) that describes the content.
 3. Check the preview and update the post.
 
-The audit flags a missing saved description even when a template supplies a fallback.
+An item appears here when the description stays blank after AISEO checks the saved value, the description template, and the excerpt or content fallback.
 
 </Tab>
 <Tab title="Duplicate titles">
@@ -36,15 +60,24 @@ The audit flags a missing saved description even when a template supplies a fall
 2. Give articles with different purposes distinct SEO titles.
 3. Update and inspect each affected page.
 
-The audit compares the custom SEO title when saved and uses the WordPress title as a fallback.
+The audit uses the saved SEO title, then the configured title template, then the WordPress title with the site name.
 
 </Tab>
 </Tabs>
 
+## Understand the audit scope
+
+<Accordion title="Which pages count toward duplicate descriptions?">
+
+- **Sample.** The audit checks up to 200 recently updated, published items and skips password-protected content.
+- **Matching.** AISEO compares nonempty descriptions across distinct local URLs that are eligible for indexing under the site's settings. A saved description, template, excerpt, or content can supply the text.
+- **Eligibility.** The duplicate check skips the blog posts archive, noindex pages, pages with a canonical pointing elsewhere, and permanently redirected or removed URLs. The check uses WordPress metadata. Frontend-only filters can change what appears in a page's source.
+
+</Accordion>
+
 <Accordion title="Why hasn’t the audit count changed?">
 
-- **Coverage.** The audit checks up to 200 recently updated, published items in the selected post types, skipping password-protected items.
-- **Timing.** Results can be cached for five minutes. Check the published edit before refreshing the count.
+Results can stay cached for up to five minutes. Confirm the edit on the published page, then reload the dashboard after the cache has had time to refresh.
 
 </Accordion>
 

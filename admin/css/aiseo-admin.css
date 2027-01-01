@@ -677,6 +677,10 @@ button.is-confirming {
 .aiseo-audit-chip strong { font-size: 22px; line-height: 1.2; }
 .aiseo-audit-chip span { color: var(--aiseo-muted); font-size: 12px; }
 .aiseo-audit-chip.is-alert { border-color: #dba617; background: var(--aiseo-warn-bg); }
+.aiseo-audit-description-group { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--aiseo-border); border-radius: var(--aiseo-radius-sm); overflow-wrap: anywhere; }
+.aiseo-audit-description-group summary { cursor: pointer; font-weight: 600; }
+.aiseo-audit-description-group summary span { margin-inline-start: 6px; font-weight: 400; white-space: nowrap; }
+.aiseo-audit-description-group[open] summary { margin-bottom: 8px; }
 
 .aiseo-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 14px; }
 .aiseo-stat-item { text-align: center; padding: 14px; background: var(--aiseo-surface-subtle); border-radius: var(--aiseo-radius-sm); border: 1px solid var(--aiseo-border); }

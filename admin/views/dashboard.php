@@ -12,50 +12,60 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * Duplicate titles and missing descriptions from published posts.
+ * Inspect the same bounded set of recent content for each dashboard metadata check.
  *
  * @param string[] $post_types Public post types.
- * @return array{checked:int,duplicates:array<int,array{title:string,ids:int[]}>,missing_description:int[],missing_keyword:int[]}
+ * @return array Dashboard audit counts and groups.
  */
 function aiseo_collect_dashboard_audit($post_types) {
+    $limit = 200;
+    $scope = array(
+        'post_types' => $post_types ? $post_types : array('post'),
+        'home' => home_url('/'),
+        'locale' => get_locale(),
+        'permalink_structure' => get_option('permalink_structure'),
+        // Extension callbacks can vary their output by viewer.
+        'viewer' => has_filter('aiseo_metadesc') || has_filter('aiseo_canonical') ? get_current_user_id() : 0,
+        'route_generation' => get_option('aiseo_sitemap_generation', 'v2'),
+        'posts_page' => get_option('show_on_front') === 'page' ? (int) get_option('page_for_posts') : 0,
+        'compare_descriptions' => (bool) get_option('blog_public') && !AISEO_Migration_Standby::active(),
+    );
     $cached = get_transient('aiseo_dashboard_audit');
-    if (is_array($cached) && isset($cached['checked'], $cached['duplicates'], $cached['missing_description'], $cached['missing_keyword'])) {
+    if (is_array($cached) && isset($cached['scope'], $cached['duplicate_descriptions']) && $cached['scope'] === $scope) {
         return $cached;
     }
     $posts = get_posts(array(
-        'post_type' => $post_types ? $post_types : array('post'),
+        'post_type' => $scope['post_types'],
         'post_status' => 'publish',
-        'posts_per_page' => 200,
-        'orderby' => 'modified',
-        'order' => 'DESC',
-        'fields' => 'ids',
+        'posts_per_page' => $limit,
+        'orderby' => array('modified' => 'DESC', 'ID' => 'DESC'),
         'no_found_rows' => true,
         'has_password' => false,
+        'update_post_term_cache' => false,
     ));
-    if (!empty($posts) && function_exists('_prime_post_caches')) {
-        _prime_post_caches($posts, false, true);
-    }
     $titles = array();
+    $descriptions = array();
     $missing_description = array();
     $missing_keyword = array();
     $meta = new AISEO_Meta();
-    foreach ($posts as $post_id) {
-        $post_id = absint($post_id);
-        $post = $post_id ? get_post($post_id) : null;
-        if (!$post) {
-            continue;
-        }
+    foreach ($posts as $post) {
+        $post_id = (int) $post->ID;
         $title = $meta->get_meta_title($post);
         $key = strtolower(trim(wp_strip_all_tags((string) $title)));
         if ($key !== '') {
-            if (!isset($titles[$key])) {
-                $titles[$key] = array();
-            }
             $titles[$key][] = $post_id;
         }
         $description = $meta->get_meta_description($post);
         if (!is_string($description) || $description === '') {
             $missing_description[] = $post_id;
+        }
+        if ($scope['compare_descriptions'] && $post_id !== $scope['posts_page'] && is_post_type_viewable($post->post_type)) {
+            $public_description = AISEO_Meta::filter_public_description($description, $post);
+            $decoded = html_entity_decode($public_description, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $normalized = trim(preg_replace('/[\p{Z}\s]+/u', ' ', $decoded) ?? '');
+            if ($normalized !== '') {
+                $descriptions[$normalized][] = $post;
+            }
         }
         $keyword = get_post_meta($post_id, '_aiseo_focus_keyword', true);
         if (!is_string($keyword) || $keyword === '') {
@@ -72,13 +82,57 @@ function aiseo_collect_dashboard_audit($post_types) {
         }
     }
     $audit = array(
+        'scope' => $scope,
+        'limit' => $limit,
         'checked' => count($posts),
         'duplicates' => $duplicates,
+        'duplicate_descriptions' => aiseo_dashboard_duplicate_descriptions($descriptions),
         'missing_description' => $missing_description,
         'missing_keyword' => $missing_keyword,
     );
     set_transient('aiseo_dashboard_audit', $audit, 5 * MINUTE_IN_SECONDS);
     return $audit;
+}
+
+/** Keep only duplicate groups with distinct public URL owners. */
+function aiseo_dashboard_duplicate_descriptions($descriptions) {
+    $candidates = array();
+    foreach ($descriptions as $posts) {
+        if (count($posts) > 1) {
+            $candidates = array_merge($candidates, $posts);
+        }
+    }
+    if (!$candidates) {
+        return array();
+    }
+
+    $sitemap = new AISEO_Sitemap();
+    $sitemap->prime_post_routes($candidates);
+    $groups = array();
+    foreach ($descriptions as $description => $posts) {
+        if (count($posts) < 2) {
+            continue;
+        }
+        $ids = array();
+        foreach ($posts as $post) {
+            if (AISEO_Meta::post_is_noindex($post->ID)) {
+                continue;
+            }
+            $url = $sitemap->post_sitemap_url($post);
+            if ($url !== '' && !isset($ids[$url])) {
+                $ids[$url] = $post->ID;
+            }
+        }
+        if (count($ids) > 1) {
+            $description = (string) $description;
+            $preview = mb_substr($description, 0, 120, 'UTF-8');
+            $groups[] = array(
+                'description' => $preview === $description ? $preview : rtrim($preview) . '…',
+                'ids' => array_values($ids),
+            );
+        }
+    }
+    return $groups;
 }
 
 /**
@@ -347,6 +401,11 @@ $duplicate_count = 0;
 foreach ($site_audit['duplicates'] as $duplicate_group) {
     $duplicate_count += count($duplicate_group['ids']);
 }
+$duplicate_description_ids = array();
+foreach ($site_audit['duplicate_descriptions'] as $group) {
+    $duplicate_description_ids = array_merge($duplicate_description_ids, $group['ids']);
+}
+$duplicate_description_count = count($duplicate_description_ids);
 $missing_description_count = count($site_audit['missing_description']);
 $missing_keyword_count = count($site_audit['missing_keyword']);
 $gsc_summary = null;
@@ -666,8 +725,9 @@ $module_cards = array(
         $orphan_total = $orphans_loaded
             ? (isset($orphan_report['total']) ? (int) $orphan_report['total'] : count($orphan_report['orphans']))
             : 0;
-        if (!empty($site_audit['missing_description']) && function_exists('_prime_post_caches')) {
-            _prime_post_caches(array_slice($site_audit['missing_description'], 0, 5), false, false);
+        $audit_details_ids = array_merge($duplicate_description_ids, array_slice($site_audit['missing_description'], 0, 5));
+        if ($audit_details_ids) {
+            _prime_post_caches($audit_details_ids, false, false);
         }
         ?>
         <div class="aiseo-card">
@@ -682,9 +742,10 @@ $module_cards = array(
                 <p class="aiseo-muted">
                     <?php
                     echo esc_html(sprintf(
-                        /* translators: %d: number of published posts checked */
-                        __('Scanned %d recent published posts on your site.', 'seo-wordpress'),
-                        (int) $site_audit['checked']
+                        /* translators: 1: number of items checked, 2: maximum sample size */
+                        __('Checked %1$s of up to %2$s recently updated, published items.', 'seo-wordpress'),
+                        number_format_i18n($site_audit['checked']),
+                        number_format_i18n($site_audit['limit'])
                     ));
                     ?>
                 </p>
@@ -697,6 +758,12 @@ $module_cards = array(
                         <strong class="aiseo-num"><?php echo esc_html((string) $missing_description_count); ?></strong>
                         <span><?php esc_html_e('Missing descriptions', 'seo-wordpress'); ?></span>
                     </div>
+                    <?php if ($site_audit['scope']['compare_descriptions']) : ?>
+                        <div class="aiseo-audit-chip<?php echo $duplicate_description_count ? ' is-alert' : ''; ?>">
+                            <strong class="aiseo-num"><?php echo esc_html(number_format_i18n($duplicate_description_count)); ?></strong>
+                            <span><?php esc_html_e('Pages with duplicate descriptions', 'seo-wordpress'); ?></span>
+                        </div>
+                    <?php endif; ?>
                     <div class="aiseo-audit-chip<?php echo $missing_keyword_count ? ' is-alert' : ''; ?>">
                         <strong class="aiseo-num"><?php echo esc_html((string) $missing_keyword_count); ?></strong>
                         <span><?php esc_html_e('Missing keywords', 'seo-wordpress'); ?></span>
@@ -733,7 +800,7 @@ $module_cards = array(
                     </ul>
                 <?php endif; ?>
                 <?php if ($site_audit['missing_description']) : ?>
-                    <h4 class="aiseo-subhead"><?php esc_html_e('Posts using default descriptions', 'seo-wordpress'); ?></h4>
+                    <h4 class="aiseo-subhead"><?php esc_html_e('Posts without descriptions', 'seo-wordpress'); ?></h4>
                     <ul class="aiseo-list-compact">
                         <?php foreach (array_slice($site_audit['missing_description'], 0, 5) as $missing_id) : ?>
                             <li>
@@ -745,6 +812,39 @@ $module_cards = array(
                             </li>
                         <?php endforeach; ?>
                     </ul>
+                <?php endif; ?>
+                <?php if ($site_audit['duplicate_descriptions']) : ?>
+                    <h4 class="aiseo-subhead"><?php esc_html_e('Duplicate descriptions', 'seo-wordpress'); ?></h4>
+                    <p class="aiseo-muted"><?php esc_html_e('Open a group to see which pages share a description. Give pages with different purposes their own summary.', 'seo-wordpress'); ?></p>
+                    <?php foreach ($site_audit['duplicate_descriptions'] as $group) : ?>
+                        <details class="aiseo-audit-description-group">
+                            <summary>
+                                <?php echo esc_html($group['description']); ?>
+                                <span class="aiseo-muted">
+                                    <?php
+                                    $count = count($group['ids']);
+                                    /* translators: %s: number of pages that share this description */
+                                    echo esc_html(sprintf(_n('%s page', '%s pages', $count, 'seo-wordpress'), number_format_i18n($count)));
+                                    ?>
+                                </span>
+                            </summary>
+                            <ul class="aiseo-list-compact">
+                                <?php foreach ($group['ids'] as $id) : ?>
+                                    <?php
+                                    $title = get_the_title($id) ?: __('Untitled post', 'seo-wordpress');
+                                    $edit_url = get_edit_post_link($id, 'raw');
+                                    ?>
+                                    <li>
+                                        <?php if ($edit_url) : ?>
+                                            <a href="<?php echo esc_url(add_query_arg('aiseo_panel', 'seo', $edit_url)); ?>"><?php echo esc_html($title); ?></a>
+                                        <?php else : ?>
+                                            <?php echo esc_html($title); ?>
+                                        <?php endif; ?>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </details>
+                    <?php endforeach; ?>
                 <?php endif; ?>
                 <?php if ($site_audit['duplicates']) : ?>
                     <h4 class="aiseo-subhead"><?php esc_html_e('Duplicate titles to resolve', 'seo-wordpress'); ?></h4>
